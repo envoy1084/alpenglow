@@ -1,0 +1,81 @@
+import EngineCore
+import EngineMetal
+import Foundation
+import Metal
+import simd
+
+/// A baked model: one vertex block and named parts, each with its own texture set. See Art/Models/export_model.py.
+struct Model {
+    struct Part {
+        let name: String
+        let skin: String
+        let tint: V3
+        let origin: V3
+        let triangles: Range<Int>
+    }
+
+    let mesh: IndexedMesh
+    let parts: [Part]
+    /// Centre and radius of a sphere around it.
+    let middle: V3
+    let reach: Float
+    /// Tint, occlusion and wear of each vertex, for buildings. See Shaders/Structures.metal.
+    let dressing: MTLBuffer?
+
+    private struct Head: Decodable {
+        struct Part: Decodable {
+            let name, skin: String
+            let tint, origin: [Float]
+            let start, count: Int
+        }
+        let vertices, indices: Int
+        let parts: [Part]
+        let dressed: Bool?
+    }
+
+    init(_ device: MTLDevice, _ url: URL) throws {
+        guard let data = try? Data(contentsOf: url, options: .alwaysMapped), data.prefix(4) == Data("AMDL".utf8)
+        else {
+            throw BuildError.resource("\(url.lastPathComponent) is missing. Run make assets.")
+        }
+        let length = Int(data.withUnsafeBytes { $0.loadUnaligned(fromByteOffset: 4, as: UInt32.self) })
+        let head = try JSONDecoder().decode(Head.self, from: data[8..<(8 + length)])
+        let start = 8 + length
+        let middle = start + head.vertices * 24
+        mesh = try data.withUnsafeBytes { raw in
+            try IndexedMesh(
+                device: device, name: url.lastPathComponent,
+                vertices: UnsafeRawBufferPointer(rebasing: raw[start..<middle]),
+                stride: 24,
+                triangles: UnsafeRawBufferPointer(rebasing: raw[middle..<(middle + head.indices * 4)]).bindMemory(
+                    to: UInt32.self))
+        }
+        dressing =
+            head.dressed == true
+            ? try data.withUnsafeBytes { raw in
+                let bytes = UnsafeRawBufferPointer(
+                    rebasing: raw[(middle + head.indices * 4)...].prefix(head.vertices * 8))
+                guard let from = bytes.baseAddress, bytes.count == head.vertices * 8,
+                    let buffer = device.makeBuffer(bytes: from, length: bytes.count)
+                else { throw BuildError.resource("\(url.lastPathComponent) is cut short. Run make assets.") }
+                return buffer
+            } : nil
+        var low = V3(repeating: .infinity)
+        var high = -low
+        data.withUnsafeBytes { raw in
+            for vertex in 0..<head.vertices {
+                let p = raw.loadUnaligned(fromByteOffset: start + vertex * 24, as: SIMD3<Float>.self)
+                low = simd_min(low, p)
+                high = simd_max(high, p)
+            }
+        }
+        self.middle = (low + high) / 2
+        reach = simd_length(high - low) / 2
+        parts = head.parts.map {
+            Part(
+                name: $0.name, skin: $0.skin, tint: V3($0.tint[0], $0.tint[1], $0.tint[2]),
+                origin: V3($0.origin[0], $0.origin[1], $0.origin[2]),
+                triangles: ($0.start / 3)..<(($0.start + $0.count) / 3))
+        }
+    }
+}

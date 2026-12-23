@@ -13,14 +13,24 @@ final class Settlement {
         /// Degrees clockwise from north, for the model's -Z side.
         let heading: Float
         var wetLine: Float?
+        /// What this one model stands for from afar, such as the houses of a hamlet.
+        var members: [Place]?
     }
 
     private struct Standing {
-        let near, far: Model
+        /// Missing for a hamlet, which only has a distant version.
+        let near: Model?
+        let far: Model
         let place: Matrix
         let middle: V3
         let wetLine: Float
+        let members: [Standing]
+
+        var reach: Float { far.reach }
     }
+
+    /// A hamlet breaks up into its houses when the eye comes this near to its edge.
+    private static let mergeBeyond: Float = 420
 
     private var standing: [Standing] = []
 
@@ -35,31 +45,36 @@ final class Settlement {
             loaded[name] = model
             return model
         }
+        func stand(_ place: Place) throws -> Standing {
+            let far = try model(place.model + "Far")
+            let matrix =
+                translation(V3(place.position[0], place.position[1], place.position[2]))
+                * rotation(-place.heading * .pi / 180, [0, 1, 0])
+            return Standing(
+                near: place.members == nil ? try model(place.model) : nil, far: far, place: matrix,
+                middle: simd_make_float3(matrix * V4(far.middle, 1)), wetLine: place.wetLine ?? -10,
+                members: try (place.members ?? []).map(stand))
+        }
         for list in lists.filter({ $0.pathExtension == "json" }).sorted(by: { $0.path < $1.path }) {
-            for place in try JSONDecoder().decode([Place].self, from: Data(contentsOf: list)) {
-                let near = try model(place.model)
-                let matrix =
-                    translation(V3(place.position[0], place.position[1], place.position[2]))
-                    * rotation(-place.heading * .pi / 180, [0, 1, 0])
-                standing.append(
-                    Standing(
-                        near: near, far: try model(place.model + "Far"), place: matrix,
-                        middle: simd_make_float3(matrix * V4(near.middle, 1)), wetLine: place.wetLine ?? -10))
-            }
+            standing += try JSONDecoder().decode([Place].self, from: Data(contentsOf: list)).map(stand)
         }
     }
 
     /// What is large enough to see from the eye, far models once their detail is under a pixel or two.
     func objects(eye: V3) -> [ModelRenderer.Placed] {
-        let shift = translation(-eye)
-        return standing.compactMap { item in
-            let distance = length(item.middle - eye)
-            guard item.near.reach / max(distance, 1) > 0.0012 else { return nil }
-            let now = shift * item.place
-            return ModelRenderer.Placed(
-                model: distance > item.near.reach * 14 + 12 ? item.far : item.near, far: item.far, now: now,
-                before: now,
-                wetLine: item.wetLine)
+        standing.flatMap { item -> [ModelRenderer.Placed] in
+            let close = distance(item.middle, eye) - item.reach < Self.mergeBeyond
+            guard close, !item.members.isEmpty else { return [Self.placed(item, eye: eye)].compactMap { $0 } }
+            return item.members.compactMap { Self.placed($0, eye: eye) }
         }
+    }
+
+    private static func placed(_ item: Standing, eye: V3) -> ModelRenderer.Placed? {
+        let range = distance(item.middle, eye)
+        guard item.reach / max(range, 1) > 0.0012 else { return nil }
+        let now = translation(-eye) * item.place
+        let near = range > item.reach * 14 + 12 ? nil : item.near
+        return ModelRenderer.Placed(
+            model: near ?? item.far, far: item.far, now: now, before: now, wetLine: item.wetLine)
     }
 }

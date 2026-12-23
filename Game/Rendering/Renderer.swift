@@ -170,7 +170,9 @@ final class Renderer {
         encoder.setDepthStencilState(solid)
         encoder.set(frame, at: 0)
         terrain.draw(encoder, sky: sky, shadows: shadows, mirror: mirror)
-        models.draw(encoder, objects, sky: sky, shadows: shadows, ridges: terrain.ridges, far: mirror)
+        models.draw(
+            encoder, objects, sky: sky, shadows: shadows, ridges: terrain.ridges, view: frame.clip,
+            far: mirror)
     }
 
     /// Sky fills whatever nothing else covered.

@@ -4,70 +4,7 @@ import Foundation
 import Metal
 import simd
 
-/// A baked model: one vertex block and named parts, each with its own texture set. See Art/Models/export_model.py.
-struct Model {
-    struct Part {
-        let name: String
-        let skin: String
-        let tint: V3
-        let origin: V3
-        let triangles: Range<Int>
-    }
-
-    let mesh: IndexedMesh
-    let parts: [Part]
-    /// Centre and radius of a sphere around it.
-    let middle: V3
-    let reach: Float
-
-    private struct Head: Decodable {
-        struct Part: Decodable {
-            let name, skin: String
-            let tint, origin: [Float]
-            let start, count: Int
-        }
-        let vertices, indices: Int
-        let parts: [Part]
-    }
-
-    init(_ device: MTLDevice, _ url: URL) throws {
-        guard let data = try? Data(contentsOf: url, options: .alwaysMapped), data.prefix(4) == Data("AMDL".utf8)
-        else {
-            throw BuildError.resource("\(url.lastPathComponent) is missing. Run make assets.")
-        }
-        let length = Int(data.withUnsafeBytes { $0.loadUnaligned(fromByteOffset: 4, as: UInt32.self) })
-        let head = try JSONDecoder().decode(Head.self, from: data[8..<(8 + length)])
-        let start = 8 + length
-        let middle = start + head.vertices * 24
-        mesh = try data.withUnsafeBytes { raw in
-            try IndexedMesh(
-                device: device, name: url.lastPathComponent,
-                vertices: UnsafeRawBufferPointer(rebasing: raw[start..<middle]),
-                stride: 24,
-                triangles: UnsafeRawBufferPointer(rebasing: raw[middle..<(middle + head.indices * 4)]).bindMemory(
-                    to: UInt32.self))
-        }
-        var low = V3(repeating: .infinity)
-        var high = -low
-        data.withUnsafeBytes { raw in
-            for vertex in 0..<head.vertices {
-                let p = raw.loadUnaligned(fromByteOffset: start + vertex * 24, as: SIMD3<Float>.self)
-                low = simd_min(low, p)
-                high = simd_max(high, p)
-            }
-        }
-        self.middle = (low + high) / 2
-        reach = simd_length(high - low) / 2
-        parts = head.parts.map {
-            Part(
-                name: $0.name, skin: $0.skin, tint: V3($0.tint[0], $0.tint[1], $0.tint[2]),
-                origin: V3($0.origin[0], $0.origin[1], $0.origin[2]),
-                triangles: ($0.start / 3)..<(($0.start + $0.count) / 3))
-        }
-    }
-}
-
-/// Draws the kayak, the paddle and other single objects.
+/// Draws the kayak, the paddle, buildings and other solid objects.
 final class ModelRenderer {
     /// Mirrors `Item` in Shaders/Models.metal.
     private struct Item {
@@ -93,7 +30,7 @@ final class ModelRenderer {
         var wetLine: Float = -10
     }
 
-    private let paint, cast: MTLRenderPipelineState
+    private let paint, paintBuilt, cast: MTLRenderPipelineState
     private var skins: [String: Skin] = [:]
     private let textures: TextureLibrary
     private let folder: URL
@@ -104,6 +41,9 @@ final class ModelRenderer {
         textures = TextureLibrary(device)
         folder = assets
         paint = try library.pipeline("placeModel", "paintModel") {
+            $0.colorAttachments[1].pixelFormat = .rg16Float
+        }
+        paintBuilt = try library.pipeline("placeBuilt", "paintBuilt") {
             $0.colorAttachments[1].pixelFormat = .rg16Float
         }
         cast = try library.pipeline("castModel", nil)
@@ -120,7 +60,10 @@ final class ModelRenderer {
         return model
     }
 
+    /// A coat below zero marks a window pane. `Item.finish.y` of a building is the light its leaves let through.
     private static func finish(_ skin: String) -> (metal: Float, coat: Float) {
+        if skin == "Built_Window" { return (0, -1) }
+        if skin == "Built_Metal" { return (0.35, 0) }
         if skin.contains("Steel") { return (1, 0) }
         if skin.contains("Shell.1001") { return (0, 0.32) }
         if skin.contains("Carbon") { return (0, 0.9) }
@@ -132,15 +75,16 @@ final class ModelRenderer {
         let look = Self.finish(part.skin)
         return Item(
             now: placed.now * local, before: placed.before * local, tint: V4(part.tint, look.metal),
-            finish: V4(look.coat, placed.wetLine, 1, 1))
+            finish: V4(
+                look.coat, part.skin == "Built_Leaf" ? 1 : placed.model.dressing == nil ? placed.wetLine : 0, 1, 1)
+        )
     }
 
     func draw(
         _ encoder: MTLRenderCommandEncoder, _ objects: [Placed], sky: SkyLight, shadows: ShadowMaps,
-        ridges: MTLTexture,
-        far: Bool
+        ridges: MTLTexture, view: Matrix, far: Bool
     ) {
-        encoder.setRenderPipelineState(paint)
+        let sides = Self.sides(view)
         encoder.setCullMode(.none)
         encoder.setFragmentBuffer(sky.ambient, offset: 0, index: 3)
         for (index, texture) in [sky.sky, sky.air, ridges, shadows.map].enumerated() {
@@ -148,6 +92,10 @@ final class ModelRenderer {
         }
         for object in objects {
             let model = far ? object.far : object.model
+            let middle = object.now * V4(model.middle, 1)
+            guard sides.allSatisfy({ dot($0, middle) > -model.reach }) else { continue }
+            encoder.setRenderPipelineState(model.dressing == nil ? paint : paintBuilt)
+            encoder.setVertexBuffer(model.dressing, offset: 0, index: 3)
             for part in model.parts {
                 guard let skin = skins[part.skin] else { continue }
                 encoder.set(item(object, part), at: 2)
@@ -158,10 +106,22 @@ final class ModelRenderer {
         }
     }
 
+    /// The four side planes of a view, facing inwards.
+    private static func sides(_ view: Matrix) -> [V4] {
+        let rows = view.transpose
+        return [
+            rows.columns.3 + rows.columns.0, rows.columns.3 - rows.columns.0, rows.columns.3 + rows.columns.1,
+            rows.columns.3 - rows.columns.1,
+        ].map { $0 / length(simd_make_float3($0)) }
+    }
+
     func castShadows(_ encoder: MTLRenderCommandEncoder, _ objects: [Placed]) {
         encoder.setRenderPipelineState(cast)
         encoder.setCullMode(.none)
         for object in objects {
+            // Beyond the widest shadow square nothing casts.
+            let middle = simd_make_float3(object.now * V4(object.far.middle, 1))
+            guard length(middle) - object.far.reach < ShadowMaps.widths.last! * 2.2 else { continue }
             for part in object.far.parts {
                 encoder.set(item(object, part), at: 2)
                 object.far.mesh.draw(encoder, triangles: part.triangles)
