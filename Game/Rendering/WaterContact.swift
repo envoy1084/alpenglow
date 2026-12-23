@@ -49,7 +49,7 @@ final class WaterContact {
         bow(dt, kayak, swell)
         deck.update(dt, kayak, swell)
         for station in 0..<DeckWater.stations { pour(station, dt, kayak) }
-        pump(dt, kayak)
+        pump(dt, kayak, swell)
         tumble(dt, kayak, swell)
         whirls = whirls.compactMap { whirl in
             var whirl = whirl
@@ -179,27 +179,33 @@ final class WaterContact {
                 speed: motion * 0.95, scatter: 0.05, radius: 0.0015...0.0034))
     }
 
-    /// A hand pump throws half a litre over the side on each pull, one pull a second.
-    private func pump(_ dt: Float, _ kayak: Kayak) {
+    /// A pump throws half a litre over the side on each pull, one pull a second.
+    private func pump(_ dt: Float, _ kayak: Kayak, _ swell: Swell) {
         guard kayak.bilge.isPumping else { return pumping = 0 }
         pumping = (pumping + dt).truncatingRemainder(dividingBy: 1)
-        let push = sin(pumping / 0.55 * .pi)
-        guard pumping < 0.55, push > 0.1 else { return }
         // The outlet sits in the deck beside the knee.
         let outlet = V3(0.27, 0.285, -0.42)
         let spout = kayak.point(outlet)
-        let throwing =
-            kayak.attitude.act([2.1 * push, 1.5 * push, -0.2]) + kayak.pointVelocity(outlet)
-        // One frame of flight, so the drops of two frames join into one jet.
-        let end = spout + throwing * dt
+        let speed = kayak.attitude.act([1.9, 1.5, -0.2]) + kayak.pointVelocity(outlet)
+        let pull: Float = 0.55
+        if pumping < pull {
+            spouts.append(
+                .init(
+                    .stream, from: spout, to: spout + speed * dt, count: 16, speed: speed, scatter: 0,
+                    radius: 0.0055...0.0055, life: 2))
+        }
+        // What lands now left a flight ago.
+        let drop = max(0, spout.y - swell.surface(spout.x, spout.z).height)
+        let flight = (speed.y + sqrt(speed.y * speed.y + 2 * 9.81 * drop)) / 9.81
+        guard pumping > flight, pumping < flight + pull else { return }
+        var place = spout + speed * flight
+        place.y = swell.surface(place.x, place.z).height + 0.006
+        pushes.append(WakeField.Push(place: V4(place.x, place.z, 0.055, 0), force: V4(-1.2, 0, 0, 2.2)))
+        let edge = V3(0.018, 0, 0)
         spouts.append(
             .init(
-                .droplet, from: spout, to: end, count: drops(6000 * push, dt, 6), speed: throwing, scatter: 0.09,
-                radius: 0.0012...0.0045))
-        spouts.append(
-            .init(
-                .sheet, from: spout, to: end, count: 2, speed: throwing, scatter: 0.04, radius: 0.007...0.013,
-                life: 0.4))
+                .droplet, from: place - edge, to: place + edge, count: drops(700, dt, 6),
+                speed: V3(speed.x * 0.12, 0.8, speed.z * 0.12), scatter: 0.5, radius: 0.0006...0.0026))
     }
 
     /// A deck and a trunk that turn over drag air down with them. It comes back up as bubbles and froth.

@@ -12,6 +12,8 @@ final class SprayRenderer {
         case droplet = 0
         case sheet
         case bubble
+        /// A coherent jet that breaks into drops. Its radius is the lower bound and nothing scatters.
+        case stream
     }
 
     /// A line that sheds drops. Mirrors `Spout` in Shaders/Spray.metal.

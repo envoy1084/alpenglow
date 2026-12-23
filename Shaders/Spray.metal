@@ -1,6 +1,6 @@
 #include "Water.h"
 
-enum DropKind { droplet = 0, sheet = 1, bubble = 2 };
+enum DropKind { droplet = 0, sheet = 1, bubble = 2, stream = 3 };
 
 struct Drop {
     packed_float3 place; // metres in the world
@@ -10,7 +10,7 @@ struct Drop {
     float life;
     float kind;
     float seed;
-    float spare;
+    float share; // of a second that one piece of a stream stands for
 };
 
 // A line that sheds drops. Mirrors `SprayRenderer.Spout`.
@@ -44,7 +44,21 @@ kernel void shedDrops(constant Frame &f [[buffer(0)]], device Drop *drops [[buff
     d.life = s.look.z * (.6 + .6 * b.y);
     d.kind = s.speed.w;
     d.seed = fract(a.x * 91.7 + b.x);
-    d.spare = 0.;
+    d.share = 0.;
+    if (int(d.kind) == stream) {
+        // Pieces of one jet leave in order, evenly, as if poured all through the frame.
+        float count = s.from.w, late = (float(left) + .5) / count;
+        // The first out has already fallen by what flyDrops gives in one step, so the frames join without a
+        // kink.
+        float fall = 9.81 * late * f.wake.w;
+        d.speed = s.speed.xyz - float3(0., fall, 0.);
+        d.place = mix(s.from.xyz, s.to.xyz, late) - float3(0., fall * f.wake.w * (1. + late) / 2., 0.);
+        d.size = s.look.x;
+        d.life = s.look.z;
+        d.share = f.wake.w / count;
+        // Ripples along the jet that grow until it breaks into drops.
+        d.seed = fract((f.eye.w - late * f.wake.w) * 90.);
+    }
     drops[(ring.x + id) % ring.y] = d;
 }
 
@@ -73,9 +87,10 @@ kernel void flyDrops(constant Frame &f [[buffer(0)]], device Drop *drops [[buffe
             d.age = d.life;
             // The dent it leaves, shared over the cells around it. storeWake turns it into rings.
             uint n = wake.get_width();
-            float cell = f.wake.z / float(n), deep = min(.0045, d.size * 1.1);
+            float cell = f.wake.z / float(n),
+                  deep = min(.0045, d.size * 1.1) * (int(d.kind) == stream ? .3 : 1.);
             int2 at = int2(floor(p.xz / cell));
-            if (insideWake(p.xz, f) > .5 && int(d.kind) == droplet)
+            if (insideWake(p.xz, f) > .5 && (int(d.kind) == droplet || int(d.kind) == stream))
                 for (int i = 0; i < 9; ++i) {
                     int2 o = int2(i % 3, i / 3) - 1;
                     uint2 q = uint2((at + o) % int(n) + int(n)) % n;
@@ -100,6 +115,7 @@ struct DropPoint {
     float seed;
     float age;
     float kind [[flat]];
+    float3 across [[flat]];
 };
 
 // Drops are finer and faster than the temporal rebuild can hold, so they go over the rebuilt picture.
@@ -117,6 +133,11 @@ vertex DropPoint placeDrop(uint corner [[vertex_id]], uint id [[instance_id]], c
     float size = d.size;
     if (int(d.kind) == sheet)
         size *= 1. + out.age * 2.2;
+    float broken = 0.;
+    if (int(d.kind) == stream) {
+        broken = smoothstep(.24, .42, d.age);
+        size *= mix(1., 1.7 * sqrt(max(0., cos((d.seed - .5) * 2. * pi) * .8 + .2)), broken);
+    }
     float drawn = max(size, range * f.up.w * .45);
     // Smear along the path for the time the shutter is open.
     float3 along = v - toEye * dot(v, toEye);
@@ -124,12 +145,17 @@ vertex DropPoint placeDrop(uint corner [[vertex_id]], uint id [[instance_id]], c
     along = speed > .05 ? along / speed : normalize(f.up.xyz);
     float3 across = normalize(cross(along, toEye));
     float smear = int(d.kind) == bubble ? 0. : speed * (int(d.kind) == sheet ? .02 : .0025);
-    out.offset = offset + across * out.corner.x * drawn + along * out.corner.y * (drawn + smear);
+    float half_ = drawn + smear;
+    if (int(d.kind) == stream)
+        half_ = .5 * speed * d.share; // end to end: where two clear pieces overlap, a rung shows
+    out.across = across;
+    out.offset = offset + across * out.corner.x * drawn + along * out.corner.y * half_;
     float4 clip = f.clip * float4(out.offset, 1.);
     clip.xy -= f.jitter.xy * clip.w;
     out.uv = clip.xy / max(clip.w, .001) * float2(.5, -.5) + .5;
-    out.clip = d.age >= d.life || range < .06 ? float4(0., 0., -1., 1.) : clip;
-    out.share = size * size / (drawn * drawn) * (drawn / (drawn + smear * .5));
+    out.clip = d.age >= d.life || range < .06 || size < .0002 ? float4(0., 0., -1., 1.) : clip;
+    out.share =
+        int(d.kind) == stream ? size / drawn : size * size / (drawn * drawn) * (drawn / (drawn + smear * .5));
     return out;
 }
 
@@ -140,7 +166,9 @@ fragment float4 paintDrop(DropPoint in [[stage_in]], constant Frame &f [[buffer(
     float2 q = in.corner;
     float r2 = dot(q, q);
     float shape = 1. - smoothstep(.75, 1., r2);
-    bool film = int(in.kind) == sheet;
+    bool film = int(in.kind) == sheet, jet = int(in.kind) == stream;
+    if (jet)
+        shape = 1. - smoothstep(.8, 1., abs(q.x));
     if (film) {
         // A sheet tears into strings, then beads.
         float torn = brokenNoise(float2(q.x * 2.6, q.y * 1.3) + in.seed * 57.);
@@ -151,7 +179,10 @@ fragment float4 paintDrop(DropPoint in [[stage_in]], constant Frame &f [[buffer(
     if (shape <= .002)
         discard_fragment();
     float3 toEye = normalize(-in.offset), side = normalize(f.right.xyz), up = normalize(f.up.xyz);
-    float3 lean = side * q.x - up * q.y, n = normalize(lean + toEye * sqrt(max(.05, 1. - r2)));
+    float3 lean = jet ? in.across * q.x : side * q.x - up * q.y;
+    if (jet)
+        r2 = q.x * q.x;
+    float3 n = normalize(lean + toEye * sqrt(max(.05, 1. - r2)));
     if (film)
         n = normalize(n + side * (valueNoise(q * 4. + in.seed * 9.) - .5) * 1.4);
     float lit =
@@ -168,10 +199,17 @@ fragment float4 paintDrop(DropPoint in [[stage_in]], constant Frame &f [[buffer(
     float3 h = normalize(f.sun.xyz + toEye);
     // Once from the front and once from inside the far wall, where the sun comes to a point.
     float glint =
-        pow(saturate(dot(n, h)), 260.) * 3. + pow(saturate(dot(normalize(lean * 1.3 - toEye), -h)), 40.);
-    float3 c = mix(inside, above, edge) + sun * (glint + .10 * pow(saturate(dot(-toEye, f.sun.xyz)), 6.));
+        pow(saturate(dot(n, h)), 260.) * 3. + .5 * pow(saturate(dot(normalize(lean * 1.3 - toEye), -h)), 90.);
+    float3 bright = sun * (glint + .10 * pow(saturate(dot(-toEye, f.sun.xyz)), 6.));
+    float3 c = mix(inside, above, edge);
+    // Water is clear: what lies behind shows through the middle, and only the rim bends light from elsewhere.
+    float body = film || int(in.kind) == bubble ? 1. : .16 + .64 * smoothstep(.35, .95, r2);
+    if (film)
+        c += bright;
     if (int(in.kind) == bubble)
         c = (sun * saturate(f.sun.y) + soft) * (.10 + .5 * smoothstep(.4, .9, r2) + glint);
     float cover = saturate(shape * in.share * (film ? .75 * (1. - in.age) : 1.));
-    return float4(c * cover, cover);
+    if (film || int(in.kind) == bubble)
+        return float4(c * cover, cover);
+    return float4((c * body + bright) * cover, body * cover);
 }
