@@ -16,14 +16,20 @@ OUT = Path(__file__).resolve().parents[2] / "Assets/Skins"
 Image.MAX_IMAGE_PIXELS = None
 
 
-def compress(image, target, color):
+def compress(image, target, color, fine=False):
     with tempfile.TemporaryDirectory() as folder:
         file = Path(folder) / "map.png"
         image.save(file)
         space = ["--gamma_in=sRGB", "--gamma_out=sRGB"] if color else ["--gamma_in=1", "--gamma_out=1"]
-        subprocess.run(["xcrun", "TextureConverter", "--compression_format=ASTC6x6" if color else
+        subprocess.run(["xcrun", "TextureConverter", "--compression_format=ASTC6x6" if color and not fine else
                         "--compression_format=ASTC4x4", "--compression_quality=Normal", "--compressor=ISPC", "--alpha_mode=Preserve", *space,
                         "--wrap_mode=Repeat", f"--output={target}", str(file)], check=True, stdout=subprocess.DEVNULL)
+
+
+def compress_layers(strip, target, color):
+    """A tall strip of square layers becomes `<target>.0.ktx`, `<target>.1.ktx` and so on."""
+    for k in range(strip.height // strip.width):
+        compress(strip.crop((0, k * strip.width, strip.width, (k + 1) * strip.width)), f"{target}.{k}.ktx", color, True)
 
 
 def main(folder, prefix, size="2048"):
