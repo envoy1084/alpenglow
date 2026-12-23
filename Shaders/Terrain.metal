@@ -264,7 +264,12 @@ fragment Shaded paintGround(GroundIn in [[stage_in]], constant Frame &f [[buffer
         mix(float3(.012, .026, .009), float3(.034, .060, .012), smoothstep(.03, .13, luminance(seen)));
     float grain = brokenNoise(at * .31);
     Covering on;
-    on.cliff = cliffShare(n.y, grain);
+    // The walls stand out from the survey and draw a narrow ledge between them upright, so it is rock like
+    // them.
+    float3 wall = groundNormal(at, max(footprint, 5.), survey, land);
+    float ledge = smoothstep(.34, .5, 1. - wall.y) * (1. - cliffShare(n.y, .5));
+    n = normalize(mix(n, wall, ledge));
+    on.cliff = max(cliffShare(n.y, grain), ledge);
     on.mist = misted(at, survey, fallsCover);
     on.wood = saturate(max(max(here.x * 1.6 - .15, here.z), on.mist));
     on.earth = 0.;
