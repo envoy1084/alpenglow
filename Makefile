@@ -98,6 +98,8 @@ assets:
 	$(BLENDER) --python Art/Shore/extract.py
 	$(PYTHON) Art/Shore/stock.py
 	$(PYTHON) Art/Shore/herbs.py
+	$(PYTHON) Art/Shore/ferns.py
+	$(PYTHON) Art/Shore/masonry.py
 	$(PYTHON) Art/Shore/scatter.py
 	$(PYTHON) Art/Shore/water.py
 	$(PYTHON) Art/Forest/leaves.py

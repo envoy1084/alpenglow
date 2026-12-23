@@ -105,7 +105,7 @@ fragment Shaded paintStone(PlantIn in [[stage_in]], constant Frame &f [[buffer(0
     s.coat = 0.;
     float2 side = abs(broad.y) > .7 ? world.xz : abs(broad.x) > abs(broad.z) ? world.zy : world.xy;
     float grain = brokenNoise(side * 2.3 + in.seed * 50.);
-    float2 here = standing(world.xz, survey, cover, fallsCover);
+    float3 here = standing(world.xz, survey, cover, fallsCover);
     // Up close the scan runs out of detail, so a finer one takes over.
     float close = smoothstep(14., 4., range) * (isStone ? 1. : .4);
     if (close > 0.) {
@@ -122,8 +122,10 @@ fragment Shaded paintStone(PlantIn in [[stage_in]], constant Frame &f [[buffer(0
     // Moss and lichen hold on where waves do not reach.
     float line = world.y + (grain - .5) * .16;
     float dryish = smoothstep(.45, 1.1, line);
-    float moss =
-        smoothstep(.45, .8, n.y * .55 + grain * .6 + here.x * .22 - .12) * dryish * (isStone ? .85 : .6);
+    float mist = misted(world.xz, survey, fallsCover);
+    s.albedo *= mix(1., .55, mist * float(isStone));
+    float moss = smoothstep(.45, .8, n.y * .55 + grain * .6 + here.x * .22 + mist * .16 - .12) * dryish *
+                 (isStone ? .85 : .6);
     s.albedo = mix(s.albedo, float3(.045, .066, .014) * (.55 + map.w * .7), moss);
     float spots = smoothstep(.70, .73, brokenNoise(side * 9. + 13.) + (map.w - .8) * .2) * dryish *
                   (1. - moss) * float(isStone);
@@ -131,7 +133,7 @@ fragment Shaded paintStone(PlantIn in [[stage_in]], constant Frame &f [[buffer(0
     // A dark band of blue-green algae sits at the waterline. Below it stone wears a coat of green and brown.
     float band = smoothstep(.62, .22, line) * smoothstep(-.35, .0, line);
     s.albedo *= mix(1., .55, band * (.5 + grain * .6));
-    float slime = smoothstep(.04, -.35, line) * (.5 + .4 * grain);
+    float slime = smoothstep(.02, -.35, line) * smoothstep(.25, .7, grain) * .8;
     s.albedo = mix(s.albedo, float3(.058, .066, .022) * (.7 + map.w * .5), slime);
     float wet =
         max(smoothstep(.24 + grain * .16, .07, world.y), max(here.y, f.air.w * mix(1., .5, here.x)) * .95);
@@ -140,16 +142,17 @@ fragment Shaded paintStone(PlantIn in [[stage_in]], constant Frame &f [[buffer(0
     s.coat = wet * step(0., world.y) * saturate(.4 + n.y * .5) * .8;
     s.roughness = mix(s.roughness, .95, moss);
     // Soil, leaves and gravel gather against the foot of everything that lies on the bank.
-    float foot = smoothstep(.10, .0, lift - (grain - .35) * .16) * step(.05, broad.y + .6);
+    float foot =
+        smoothstep(.05, .0, lift - (brokenNoise(side * 7.) - .42) * .22) * smoothstep(2.5, .6, abs(lift) * 20.);
     int layer = world.y < .9 && here.x < 2. ? int(shingle) : here.x > .2 ? int(litter) : int(soil);
-    float3 dirt = colors.sample(tiled, world.xz / (layer == shingle ? .9 : 1.9), layer).rgb * mix(1., .5, wet);
+    float3 dirt = colors.sample(tiled, side / (layer == shingle ? .9 : 1.9), layer).rgb * mix(1., .5, wet);
     if (range < 60.)
-        s.albedo = mix(s.albedo, dirt, foot * .85);
+        s.albedo = mix(s.albedo, dirt, foot * .7);
     s.normal = n;
+    float roof = overhung(world.xz, survey, cover, fallsCover);
     // Light under leaves has lost its blue.
-    s.albedo *= mix(float3(1.), float3(1.12, 1.08, .74), saturate(here.x * 1.5));
-    float roof = overhung(world.xz, survey, cover, fallsCover),
-          corner = mix(.35, 1., smoothstep(-.05, .45, lift));
+    s.albedo *= mix(float3(1.), float3(1.10, 1.08, .78), roof);
+    float corner = mix(.35, 1., smoothstep(-.05, .45, lift));
     s.open *= corner * mix(1., .25, roof);
     float2 far = farShadow(world, ridges);
     s.open *= far.y;
@@ -173,7 +176,7 @@ fragment Shaded paintStone(PlantIn in [[stage_in]], constant Frame &f [[buffer(0
 inline float leafShare(float alpha, float2 uv, float2 texels) {
     float2 a = dfdx(uv) * texels, b = dfdy(uv) * texels;
     float level_ = max(0., .5 * log2(max(dot(a, a), dot(b, b))));
-    return alpha * (1. + level_ * .28);
+    return alpha * (1. + min(level_, 2.) * .22);
 }
 
 fragment Shaded paintHerb(PlantIn in [[stage_in]], bool front [[front_facing]], constant Frame &f [[buffer(0)]],

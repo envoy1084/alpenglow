@@ -3,7 +3,7 @@
   {"name": "Wedge", "sort": "rock", "reach": 700}, {"name": "Outcrop", "sort": "rock", "reach": 900},
   {"name": "Rubble", "sort": "rock", "reach": 900}, {"name": "Flat", "sort": "rock", "reach": 600},
   {"name": "Round", "sort": "rock", "reach": 700}, {"name": "Rough", "sort": "rock", "reach": 700},
-  {"name": "FaceA", "sort": "rock", "reach": 1400}, {"name": "FaceB", "sort": "rock", "reach": 1400},
+  {"name": "FaceA", "sort": "rock", "reach": 700}, {"name": "FaceB", "sort": "rock", "reach": 700},
   {"name": "MossA", "sort": "rock", "reach": 700}, {"name": "MossB", "sort": "rock", "reach": 700},
   {"name": "MossC", "sort": "rock", "reach": 700},
   {"name": "Trunk", "sort": "wood", "reach": 500}, {"name": "Snag", "sort": "wood", "reach": 600},
@@ -13,8 +13,8 @@
   {"name": "CobbleB", "sort": "rock", "reach": 24, "grown": 6000, "shadow": false},
   {"name": "CobbleC", "sort": "rock", "reach": 24, "grown": 6000, "shadow": false},
   {"name": "CobbleD", "sort": "rock", "reach": 24, "grown": 6000, "shadow": false},
-  {"name": "FernA", "sort": "leaf", "reach": 85, "grown": 4000, "sway": 0.10},
-  {"name": "FernB", "sort": "leaf", "reach": 85, "grown": 4000, "sway": 0.10},
+  {"name": "FernA", "sort": "leaf", "reach": 130, "grown": 4000, "sway": 0.10},
+  {"name": "FernB", "sort": "leaf", "reach": 130, "grown": 4000, "sway": 0.10},
   {"name": "Shrub", "sort": "leaf", "reach": 110, "grown": 2500, "sway": 0.06},
   {"name": "Creeper", "sort": "leaf", "reach": 60, "grown": 3000, "sway": 0.05},
   {"name": "Weed", "sort": "leaf", "reach": 30, "grown": 3000, "sway": 0.05, "shadow": false},
@@ -27,5 +27,10 @@
   {"name": "Daisies", "sort": "leaf", "reach": 40, "grown": 3000, "sway": 0.16, "shadow": false},
   {"name": "Buttercups", "sort": "leaf", "reach": 40, "grown": 3000, "sway": 0.16, "shadow": false},
   {"name": "Bells", "sort": "leaf", "reach": 40, "grown": 3000, "sway": 0.16, "shadow": false},
-  {"name": "Meadow", "sort": "leaf", "reach": 55, "grown": 12000, "sway": 0.20, "shadow": false}
+  {"name": "Meadow", "sort": "leaf", "reach": 55, "grown": 12000, "sway": 0.20, "shadow": false},
+  {"name": "Seedling", "sort": "leaf", "reach": 90, "grown": 3000, "sway": 0.08},
+  {"name": "Turf", "sort": "leaf", "reach": 110, "grown": 3000, "sway": 0.06},
+  {"name": "Rootlets", "sort": "leaf", "reach": 45, "grown": 2000, "sway": 0.03, "shadow": false},
+  {"name": "Wall", "sort": "rock", "reach": 700},
+  {"name": "Malefern", "sort": "leaf", "reach": 130, "grown": 8000, "sway": 0.08}
 ]
