@@ -19,7 +19,7 @@ RESOURCES := $(shell find App/Resources -type f ! -name '.DS_Store')
 # Bakes the game loads. The rest of Assets is source material for them.
 BAKES := $(shell find Assets -type f ! -name 'Basin.png' ! -name '.DS_Store' 2>/dev/null)
 
-.PHONY: app run engine format lint test check assets waterfront paddler
+.PHONY: app run engine format lint test check assets waterfront paddler people
 app: Alpenglow.app/Contents/_CodeSignature/CodeResources
 
 # Swap the signed bundle in one step, so a running game keeps its own code pages.
@@ -77,7 +77,7 @@ test: $(OUT)/Tests
 check: lint test app
 
 # Rebuild everything in Assets from its sources. Needs Blender, about 6 GB of disk for the surveys, and:
-#   PYTHON         a Python with numpy, scipy, pillow, rasterio, shapely and matplotlib
+#   PYTHON         a Python with numpy, scipy, pillow, rasterio, shapely, matplotlib, fast-simplification and embreex
 #   KAYAK_SOURCES  the kayak and paddle project
 #   KAYAK_ASSETS   the material library
 #   BODY_MESHES    human_base_meshes_bundle.blend, from the zip named in Art/Paddler/SOURCES.md
@@ -86,6 +86,7 @@ KAYAK_SOURCES ?= $(HOME)/Projects/kayak-ue5
 KAYAK_ASSETS ?= $(HOME)/Projects/kayak-assets
 BODY_MESHES ?= research/scratchpad/paddler/human_base_meshes_bundle.blend
 PADDLER := research/scratchpad/paddler
+PEOPLE := research/scratchpad/people
 export KAYAK_ASSETS
 BLENDER := blender -b --disable-autoexec
 EXPORT := --python Art/Models/export_model.py --
@@ -125,7 +126,7 @@ assets:
 	$(BLENDER) $(KAYAK_SOURCES)/assets/paddle/blender/Paddle.blend $(EXPORT) paddle 1 Assets/Models/PaddleFar.model
 	$(BLENDER) $(KAYAK_SOURCES)/assets/kayak/blender/Kayak.blend --python Art/Models/export_proxy.py -- \
 		Assets/Models/Kayak.hull
-	$(MAKE) waterfront paddler
+	$(MAKE) waterfront paddler people
 
 # Jetties, boathouses, boats and the steamer. Reads the baked lake.
 waterfront:
@@ -153,3 +154,10 @@ paddler:
 	$(PYTHON) Art/Paddler/assemble.py $(PADDLER)
 	$(PYTHON) Art/Paddler/cloth_maps.py
 	$(PYTHON) Art/Paddler/skin_maps.py $(PADDLER)
+
+# The people around the lake, and where they stand. Reads the waterfront.
+people:
+	mkdir -p $(PEOPLE) Assets/Models Assets/People
+	$(BLENDER) $(BODY_MESHES) --python Art/People/extract.py -- $(PEOPLE)
+	$(PYTHON) Art/People/build.py $(PEOPLE)
+	$(PYTHON) Art/People/place.py
