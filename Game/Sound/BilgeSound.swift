@@ -4,8 +4,6 @@ import simd
 
 /// Water inside the boat: it runs from side to side as the boat rolls, and a hand pump throws it back into the lake.
 final class BilgeSound {
-    /// Pump strokes a second. Each lifts just under half a litre.
-    private static let rate: Float = 1.1
     /// Natural swing of shallow water in a half metre wide hull, in radians a second.
     private static let swing: Float = 5.2
     private static let side: Float = 0.17
@@ -16,7 +14,6 @@ final class BilgeSound {
     private var place: Float = 0
     private var speed: Float = 0
     private var stroke: Float = 0
-    private var draw: Float = 1
     private var since: Float = 1
 
     init(_ board: SoundBoard) throws {
@@ -32,7 +29,7 @@ final class BilgeSound {
         guard dt > 0 else { return }
         let share = kayak.crew == .swimming ? 0 : min(1, kayak.bilge.litres / 45)
         var water = Texture(place: kayak.point([place, -0.03, -0.1]))
-        var gush = Texture(place: kayak.point([0.52, -0.05, -0.25]))
+        var gush = Texture(place: kayak.point([0.95, -0.1, -0.45]))
         if share > 0 {
             slosh(kayak, share, dt)
             let run = min(1.3, abs(speed) * 2.6) * sqrt(share)
@@ -49,7 +46,7 @@ final class BilgeSound {
             speed = 0
         }
         if kayak.bilge.isPumping {
-            pump(kayak, &water, &gush, dt)
+            pump(kayak, &water, &gush)
         } else {
             stroke = 0
         }
@@ -76,38 +73,33 @@ final class BilgeSound {
     }
 
     /// The handle comes up and a slug of water leaves the spout. It goes down light, and the valve claps.
-    private func pump(_ kayak: Kayak, _ water: inout Texture, _ gush: inout Texture, _ dt: Float) {
+    private func pump(_ kayak: Kayak, _ water: inout Texture, _ gush: inout Texture) {
         let before = stroke
-        stroke += dt * Self.rate * draw
-        if stroke >= 1 {
-            stroke -= 1
-            // Arms are not a motor.
-            draw = board.noise.between(0.86, 1.12)
-        }
+        stroke = kayak.bilge.stroke
         let dregs = max(0, 1 - kayak.bilge.litres / 2.5)
-        if before < 0.56, stroke >= 0.56 { clap(kayak, 0.10) }
-        if stroke < before { clap(kayak, 0.06) }
-        if stroke < 0.56 {
-            let lift = sin(.pi * stroke / 0.56)
+        if before < 0.55, stroke >= 0.55 { clap(kayak, board.noise.between(0.08, 0.11)) }
+        if stroke < before { clap(kayak, board.noise.between(0.045, 0.07)) }
+        if stroke < 0.55 {
+            let lift = sin(.pi * stroke / 0.55)
             // Suction below, with air in it once the boat is nearly dry.
             water.rush += 0.035 * lift
             water.tone = 540 + 420 * lift
             water.bubbles += (24 + 90 * dregs) * lift
             water.ring = max(water.ring, 0.10 * lift + 0.08 * dregs * lift)
-            // The water needs a moment up the tube.
-            let pour = max(0, sin(.pi * min(1, max(0, stroke - 0.1) / 0.5))) * (1 - 0.6 * dregs)
-            gush.rush = 0.06 * pour * pour
-            gush.tone = 1250 + 500 * pour
-            gush.width = 1.8
-            gush.bubbles = 210 * pour
-            gush.radius = 3.4
-            gush.ring = 0.15 * pour
-            gush.grain = 0.26 * pour
-            gush.pace = 0.95
         } else {
-            water.rush += 0.012 * sin(.pi * (stroke - 0.56) / 0.44)
+            water.rush += 0.012 * sin(.pi * (stroke - 0.55) / 0.45)
             water.tone = 1500
         }
+        // The jet is a third of a second in the air before it meets the lake.
+        let pour = max(0, sin(.pi * min(1, max(0, stroke - 0.32) / 0.55))) * (1 - 0.6 * dregs)
+        gush.rush = 0.06 * pour * pour
+        gush.tone = 1250 + 500 * pour
+        gush.width = 1.8
+        gush.bubbles = 210 * pour
+        gush.radius = 3.4
+        gush.ring = 0.15 * pour
+        gush.grain = 0.26 * pour
+        gush.pace = 0.95
     }
 
     private func clap(_ kayak: Kayak, _ gain: Float) {
