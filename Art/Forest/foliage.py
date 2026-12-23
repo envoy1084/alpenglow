@@ -136,7 +136,7 @@ class Mesh:
         way = unit(way)
         across = unit(np.cross(way, flat))
         flat = unit(np.cross(across, way))
-        t = np.array([0.0, 0.5, 1.0])
+        t = np.array([0.0, 1.0])
         stem = root + np.outer(t, way) * span + np.outer(t * t, flat * -0.35 - UP * 0.65) * droop * span
         face = flat + np.outer(t * droop, way) * 1.4
         place, normal, uv = [], [], []
@@ -144,14 +144,13 @@ class Mesh:
             s = u - 0.5
             place.append(stem + (across * s - flat * abs(s) * fold) * span)
             normal.append(face + across * np.sign(s) * fold)
-            uv.append(np.stack([np.full(3, u), 1 - t], 1))
-        faces = [[c * 3 + r + a, c * 3 + r + b, c * 3 + r + d]
-                 for c in range(2) for r in range(2) for a, b, d in ((0, 3, 1), (3, 4, 1))]
+            uv.append(np.stack([np.full(2, u), 1 - t], 1))
+        faces = [[c * 2 + a, c * 2 + b, c * 2 + d] for c in range(2) for a, b, d in ((0, 2, 1), (2, 3, 1))]
         normal = np.concatenate(normal)
-        self.middles.append(stem[1])
+        self.middles.append(stem.mean(0))
         self.areas.append(span * span * (right - left) * 0.3)
         self.add(np.concatenate(place), normal / np.linalg.norm(normal, axis=1, keepdims=True), np.concatenate(uv),
-                 np.tile([0, layer + CLOSE, 1.0, hue], (9, 1)), faces)
+                 np.tile([0, layer + CLOSE, 1.0, hue], (6, 1)), faces)
 
     def parts(self, height):
         """Which part each piece belongs to: 0 for long wood, then slice by slice, wedge by wedge."""

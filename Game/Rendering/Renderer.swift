@@ -197,7 +197,7 @@ final class Renderer {
                 * translation([-frame.jitter.x, -frame.jitter.y, 0])
             below.clip = fit * frame.clip * turn
             below.air.z = 1
-            try forest.find(command, frame, mirror: below, shadows: views)
+            try forest.find(command, frame, mirror: below, shadows: views, redrawn: shadows.redraws)
             try shadows.draw(command, frame, views: views) { encoder, index in
                 models.castShadows(encoder, objects)
                 if index < 2 {

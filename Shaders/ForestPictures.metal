@@ -195,8 +195,10 @@ fragment Shaded paintCard(CardIn in [[stage_in]], constant Frame &f [[buffer(0)]
     float swap = .5 + (noise - .5) * .16;
     int turn = int(in.turn + 1. - swap), tilt = min(tilts - 1, int(in.tilt + 1. - swap));
     Look a = lookAt(turn, tilt, in.local, in.toEye, p.kind, k, colors, reliefs);
-    if (notMine(in.share, noise) || a.color.a < .42)
+    if (notMine(in.share, noise) || a.color.a < .42) {
         discard_fragment();
+        return {};
+    }
     constexpr sampler smooth(filter::linear, mip_filter::linear, address::clamp_to_edge);
     Stance t = stand(p, k, f);
     Foliage leaf;

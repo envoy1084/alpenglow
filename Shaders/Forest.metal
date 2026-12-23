@@ -190,12 +190,16 @@ fragment Shaded paintLeaf(LeafIn in [[stage_in]], constant Frame &f [[buffer(0)]
     float shown = leaf ? smoothstep(.03, .24, across) : 1.;
     // What touches the lens would fill the picture.
     shown *= smoothstep(.45, .85, away);
-    if (notMine(in.share, noise) || (leaf && cut) || fract(noise * 3.37 + .5) >= shown)
-        discard_fragment();
     float4 relief = reliefs.sample(tiled, in.uv, in.layer, bias(finer));
+    float3 normal = mapNormal(normalize(float3(in.normal)), in.offset, in.uv, (relief.xy * 2. - 1.) * 1.15);
+    // Most of a spray is empty. Leaving here spares those pixels all that follows.
+    if (notMine(in.share, noise) || (leaf && cut) || fract(noise * 3.37 + .5) >= shown) {
+        discard_fragment();
+        return {};
+    }
     Foliage a;
     a.albedo = color.rgb * float3(in.tint);
-    a.normal = mapNormal(normalize(float3(in.normal)), in.offset, in.uv, (relief.xy * 2. - 1.) * 1.15);
+    a.normal = normal;
     a.open = in.light.x;
     a.sunny = in.light.y;
     a.leafy = leaf ? relief.b : 0.;
@@ -240,7 +244,7 @@ fragment void cutCast(CastPoint in [[stage_in]], constant float *cover [[buffer(
                       texture2d_array<float> colors [[texture(0)]]) {
     if (in.layer < firstBark) {
         float alpha = colors.sample(tiled, in.uv, in.layer).a;
-        if (cutLeaf(alpha, colors.calculate_unclamped_lod(tiled, in.uv), in.layer, .5, cover))
+        if (wholeLeaf(alpha, colors.calculate_unclamped_lod(tiled, in.uv), in.layer, cover) < .5)
             discard_fragment();
     }
 }
