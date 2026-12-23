@@ -30,6 +30,12 @@ def rosettes(mesh, centres, normals, radii, colour, lobes, bend):
              faces.reshape(-1, 3), tint=tint.reshape(-1, 3))
 
 
+def stalks(mesh, bases, tips, radius):
+    side = unit(np.cross(tips - bases, UP)) * radius
+    mesh.quads("Built_Leaf", np.stack([bases - side, bases + side, tips + side, tips - side], 1),
+               np.tile([[0, 0], [0.01, 0], [0.01, 0.1], [0, 0.1]], (len(tips), 1, 1)), tint=swatch("4C5B19"))
+
+
 def geraniums(mesh, origin, along, out, length):
     rng = mesh.random
     bunches = max(2, round(length * 6))
@@ -45,8 +51,12 @@ def geraniums(mesh, origin, along, out, length):
         mesh.tube("Built_Leaf", [bend, head], 0.003, 4, caps=False, tint=swatch("607230"))
         leaves.extend(np.linspace(base, bend, 6))
         leaves.extend(np.linspace(bend, tip, 10))
-        heads.extend([head, tip, (head + bend) / 2 + 0.08 * along])
-    leaves = np.array(leaves) + rng.normal(0, 0.037, (len(leaves), 3))
+        branch = (head + bend) / 2 + 0.08 * along
+        mesh.tube("Built_Leaf", [bend, branch], 0.002, 4, caps=False, tint=swatch("657134"))
+        heads.extend([head, tip, branch])
+    stems = np.array(leaves)
+    leaves = stems + rng.normal(0, 0.03, (len(leaves), 3))
+    stalks(mesh, stems, leaves, 0.002)
     normals = rng.normal(size=leaves.shape) + out * 0.95 + UP
     tones = rng.uniform(0.28, 1.06, (len(leaves), 1)) * np.array(swatch("53722D"))
     rosettes(mesh, leaves, normals, rng.uniform(0.038, 0.082, len(leaves)), tones, 6, -0.32)
@@ -55,7 +65,8 @@ def geraniums(mesh, origin, along, out, length):
     normals = unit(rng.normal(size=heads.shape) + out * 0.85 + UP * 0.7)
     colour = np.array(PETALS[rng.integers(len(PETALS))])
     tones = colour * rng.uniform(0.55, 1.48, (len(heads), 1))
-    rosettes(mesh, heads + normals * 0.034, normals, rng.uniform(0.024, 0.038, len(heads)), tones, 5, 0.37)
+    stalks(mesh, heads, heads + normals * 0.034, 0.0015)
+    rosettes(mesh, heads + normals * 0.034, normals, rng.uniform(0.021, 0.035, len(heads)), tones, 5, 0.37)
 
 
 def flower_box(wall, u, v, d, style):

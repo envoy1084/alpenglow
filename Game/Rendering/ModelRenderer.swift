@@ -33,6 +33,8 @@ final class ModelRenderer {
         var wetLine: Float = -10
         /// Water on the kayak's fore deck.
         var deck: DeckWater?
+        /// Millimetre relief above a continuous backing. Its parent casts the shadow and reflection.
+        var relief = false
     }
 
     private let paint, paintBuilt, cast: MTLRenderPipelineState
@@ -94,7 +96,7 @@ final class ModelRenderer {
             now: placed.now * local, before: placed.before * earlier, tint: V4(part.tint, look.metal),
             finish: V4(
                 look.coat, part.skin == "Built_Leaf" ? 1 : placed.model.dressing == nil ? placed.wetLine : 0,
-                stone ? -1 : 1, 1),
+                placed.relief ? 2 : stone ? -1 : 1, 1),
             glow: V4(repeating: part.name == "Lamp" ? placed.lamp * 14 : 0),
             film: Self.lanes(placed.deck?.film), damp: Self.lanes(placed.deck?.damp))
     }
@@ -110,6 +112,7 @@ final class ModelRenderer {
             encoder.setFragmentTexture(texture, index: 2 + index)
         }
         for object in objects {
+            if far && object.relief { continue }
             let model = far ? object.far : object.model
             let middle = object.now * V4(model.middle, 1)
             guard sides.allSatisfy({ dot($0, middle) > -model.reach }) else { continue }
@@ -138,6 +141,7 @@ final class ModelRenderer {
         encoder.setRenderPipelineState(cast)
         encoder.setCullMode(.none)
         for object in objects {
+            if object.relief { continue }
             // Beyond the widest shadow square nothing casts.
             let middle = simd_make_float3(object.now * V4(object.far.middle, 1))
             guard length(middle) - object.far.reach < ShadowMaps.widths.last! * 2.2 else { continue }

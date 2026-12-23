@@ -33,6 +33,18 @@ struct Model {
     /// Tint, occlusion and wear of each vertex, for buildings. See Shaders/Structures.metal.
     let dressing: MTLBuffer?
 
+    struct Panel: Decodable {
+        let name: String
+        let low, high, normal: V3
+
+        func distanceToFace(_ eye: V3) -> Float {
+            let away = eye - (low + high) / 2
+            if dot(away, normal) < -0.25 { return .infinity }
+            return length(eye - simd_clamp(eye, low, high))
+        }
+    }
+    let panels: [Panel]
+
     private struct Head: Decodable {
         struct Part: Decodable {
             let name, skin: String
@@ -42,6 +54,7 @@ struct Model {
         let vertices, indices: Int
         let parts: [Part]
         let dressed: Bool?
+        let panels: [Panel]?
     }
 
     init(_ device: MTLDevice, _ url: URL, skin: ((String) throws -> ModelSkin)? = nil) throws {
@@ -51,6 +64,7 @@ struct Model {
         }
         let length = Int(data.withUnsafeBytes { $0.loadUnaligned(fromByteOffset: 4, as: UInt32.self) })
         let head = try JSONDecoder().decode(Head.self, from: data[8..<(8 + length)])
+        panels = head.panels ?? []
         let start = 8 + length
         let middle = start + head.vertices * 24
         mesh = try data.withUnsafeBytes { raw in

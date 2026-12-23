@@ -3,65 +3,26 @@
 python Art/Structures/skins.py [NAME ...]
 """
 
-import io
-import json
 import struct
 import sys
-import urllib.request
 from pathlib import Path
 
 import numpy as np
 from PIL import Image
 from scipy.ndimage import gaussian_filter
 
+from scans import SCANS, read
+
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "Art/Models"))
 import skins as pack  # noqa: E402
 
-CACHE = ROOT / "research/scratchpad/materials"
-# Skin: Poly Haven texture, size to keep.
-SCANS = {
-    "Built_Clay": ("roof_09", 2048),
-    "Built_Slate": ("roof_slates_03", 2048),
-    "Built_Shingle": ("roof_slates_02", 2048),
-    "Built_Log": ("weathered_brown_planks", 4096),
-    "Built_Board": ("weathered_planks", 2048),
-    "Built_GreyBoard": ("wood_planks_grey", 2048),
-    "Built_NewBoard": ("wood_planks", 2048),
-    "Built_Beam": ("rough_wood", 2048),
-    "Built_Plaster": ("painted_plaster_wall", 2048),
-    "Built_Rubble": ("castle_wall_slates", 2048),
-    "Built_Ashlar": ("rough_block_wall", 2048),
-    "Built_Limestone": ("concrete_wall_008", 2048),
-    "Built_Asphalt": ("asphalt_02", 1024),
-}
 # Skin: roughness, relief, for surfaces whose colour comes from the model's tint.
 PLAIN = {"Built_Paint": (0.5, 0.05), "Built_Metal": (0.45, 0.04), "Built_Leaf": (0.6, 0.1), "Built_Gloss": (0.12, 0.0), "Built_Window": (0.05, 0.0)}
 
 
 # Share of a scan to keep, top to bottom, where its edge holds something that must not repeat.
 KEEP = {"Built_Slate": (0.069, 0.9895)}
-
-
-def get(url):
-    request = urllib.request.Request(url, headers={"User-Agent": "texture-fetch/1.0"})
-    with urllib.request.urlopen(request, timeout=120) as reply:
-        return reply.read()
-
-
-def scan(texture, side):
-    """Colour, OpenGL normal and occlusion-roughness-metal from one scan."""
-    size = "4k" if side > 2048 else "2k"
-    folder = CACHE / texture / size
-    folder.mkdir(parents=True, exist_ok=True)
-    maps = {}
-    for kind in ("Diffuse", "nor_gl", "arm"):
-        file = folder / f"{kind}.jpg"
-        if not file.exists():
-            listing = json.loads(get(f"https://api.polyhaven.com/files/{texture}"))
-            file.write_bytes(get(listing[kind][size]["jpg"]["url"]))
-        maps[kind] = Image.open(io.BytesIO(file.read_bytes())).convert("RGB")
-    return maps
 
 
 def even(image):
@@ -135,9 +96,8 @@ def finish(name, roughness, relief, rng):
     height = broad + 0.055 * pits
     wear = np.zeros_like(broad)
     if name == "Built_Paint":
-        wood = scan("rough_wood", side)
-        fibres = np.asarray(wood["Diffuse"].convert("L").rotate(90), dtype=float) / 255
-        relief_map = np.asarray(wood["arm"].rotate(90))[:, :, 0] / 255
+        fibres = np.asarray(read("rough_wood", "Diffuse").convert("L").rotate(90), dtype=float) / 255
+        relief_map = np.asarray(read("rough_wood", "arm").rotate(90))[:, :, 0] / 255
         wear = np.clip(1.8 * (1 - relief_map) - 0.24 + 0.25 * broad, 0, 1)
         height += 0.65 * (fibres - fibres.mean()) - 0.8 * wear
     elif name == "Built_Metal":
@@ -184,10 +144,11 @@ def main(names):
         if names and name not in names:
             continue
         top, foot = KEEP.get(name, (0, 1))
-        maps = {
-            k: v.crop((0, int(top * v.height), v.width, int(foot * v.height))).resize((side, side), Image.LANCZOS)
-            for k, v in scan(texture, side).items()
-        }
+        maps = {}
+        for layer in ("Diffuse", "nor_gl", "arm"):
+            image = read(texture, layer, side)
+            crop = image.crop((0, int(top * image.height), image.width, int(foot * image.height)))
+            maps[layer] = crop.resize((side, side), Image.LANCZOS)
         if name == "Built_Clay":
             maps["Diffuse"] = even(maps["Diffuse"])
         normal, arm = np.asarray(maps["nor_gl"]), np.asarray(maps["arm"])

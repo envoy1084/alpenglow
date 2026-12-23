@@ -35,9 +35,16 @@ vertex BuiltPoint placeBuilt(uint id [[vertex_id]], constant Frame &f [[buffer(0
     float4 p = float4(float3(v.place), 1.);
     BuiltPoint out;
     out.offset = (item.now * p).xyz;
-    out.clip = f.clip * float4(out.offset, 1.);
-    out.before = f.previous * float4((item.before * p).xyz, 1.);
     out.normal = (item.now * float4(unfold(short2(v.normal)), 0.)).xyz;
+    // Sink the displaced scan into its backing before its panel leaves the shelf.
+    float3 settle = 0.;
+    if (item.finish.z > 1.5) {
+        float excursion = .05 * float(d.wear.z) / 255.;
+        settle = out.normal * ((excursion * 1.6 + .002) * smoothstep(7., 10.8, length(out.offset)));
+        out.offset -= settle;
+    }
+    out.clip = f.clip * float4(out.offset, 1.);
+    out.before = f.previous * float4((item.before * p).xyz - settle, 1.);
     out.uv = v.uv;
     float4 t = float4(d.tint) / 255.;
     out.tint = float4(t.rgb * t.rgb * 2., t.a);

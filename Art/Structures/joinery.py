@@ -3,6 +3,7 @@
 import numpy as np
 import shapely
 
+import relief
 from flower_boxes import flower_box
 from mesh import swatch, unit
 from surveyed import UP
@@ -23,6 +24,7 @@ class Wall:
         self.axes = np.stack([self.u, UP, self.n])
         self.shape = shapely.transform(plane.shape, lambda p: np.stack([(plane.at(p) - self.origin) @ self.u, plane.at(p)[:, 1]], 1)).buffer(0)
         self.holes = []
+        self.detail = None
 
     def at(self, u, v, d=0.0):
         return self.origin + self.u * u + UP * v + self.n * d
@@ -90,6 +92,8 @@ def window(wall, u, v, w, h, style, arch=False):
     for sash in sashes:
         wall.mesh.prism(paint, sash.difference(sash.buffer(-0.048, join_style="mitre")), wall.at(0, 0, back), wall.u, UP, 0.058, back=False,
                         tint=frame)
+        if wall.detail is not None:
+            relief.sash_bead(wall, sash, back, frame)
         a, c, b, e = sash.buffer(-0.04, join_style="mitre").bounds
         for k in range(1, style.panes):
             y = c + (e - c) * k / style.panes
@@ -152,6 +156,12 @@ def shutters(wall, u, v, w, h, style):
         for y in (v + 0.044, v + h - 0.04):
             wall.mesh.tube("Built_Metal", [wall.at(hinge, y + dy, 0.078) for dy in (-0.046, 0.046)], 0.013, 6, tint=IRON)
             wall.box("Built_Metal", (hinge, hinge + side * leaf * 0.61), (y - 0.014, y + 0.014), (0.068, 0.075), tint=IRON)
+            if wall.detail is not None:
+                for dy in (-0.047, 0.047):
+                    cap = wall.at(hinge, y + dy, 0.078)
+                    step = UP * np.sign(dy)
+                    wall.detail.tube("Built_Metal", [cap - step * 0.002, cap + step * 0.004, cap + step * 0.01],
+                                     [0.015, 0.015, 0.007], 10, tint=IRON, seed=0.4)
             for t in (0.16, 0.54):
                 wall.mesh.tube("Built_Metal", [wall.at(hinge + side * t * leaf, y, z) for z in (0.074, 0.081)],
                                0.009, 5, tint=(0.16, 0.14, 0.115))
@@ -278,6 +288,9 @@ def balcony(wall, u, v, deep, style, flowers=True, ends=True):
                 origin = start + along * (x - offset[0]) - UP * offset[1] - face * 0.012
                 tone = tuple(np.array(stain) * wall.mesh.random.uniform(0.82, 1.1))
                 wall.mesh.prism(wood, board, origin, along, UP, 0.024, tint=tone, grime=0.3)
+                if wall.detail is not None:
+                    centre = start + along * x + UP * (low + top) / 2 + face * 0.013
+                    relief.rosette(wall.detail, centre, along, face, tone)
     if flowers:
         wall_length = b - a - 0.2
         boxes = max(1, round(wall_length / 1.0))

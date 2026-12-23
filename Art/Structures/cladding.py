@@ -3,6 +3,7 @@
 import numpy as np
 import shapely
 
+import relief
 from mesh import Mesh, REACH, unit
 from surveyed import UP
 
@@ -47,6 +48,8 @@ def boards(wall, shape, skin, tint, start, seed):
             origin = wall.origin + wall.n * (z0 - (y + lo) * slope)
             mesh.sheet(skin, strip, origin, along, across + wall.n * slope, 1.15 if z0 == z1 else 0,
                        uv=uv, tint=tuple(tone * (1 if z0 == z1 else 0.78)), grime=0.48)
+            if z0 == z1:
+                relief.surface(wall, strip, origin, along, across, skin, uv, tint=tuple(tone), grime=0.48)
     wall.mesh.join(mesh)
 
 

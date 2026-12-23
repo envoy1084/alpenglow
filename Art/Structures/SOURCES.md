@@ -1,6 +1,6 @@
 # Building sources
 
-Every model here is made by the scripts in this folder. `skins.py` downloads these scans.
+Every model here is made by the scripts in this folder. `scans.py` fetches these [CC0 scans](https://polyhaven.com/license). `skins.py` packs the colour and shading. `relief.py` uses their height maps on the closest walls.
 
 | Asset | Author | Licence | From | Used for |
 | --- | --- | --- | --- | --- |

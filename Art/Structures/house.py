@@ -7,6 +7,7 @@ import shapely
 
 import cladding
 import joinery
+import relief
 import roofing
 from joinery import CREAM, Wall
 from mesh import Mesh, WHITE, swatch
@@ -121,7 +122,12 @@ class House:
     def build(self):
         gables = self.gables()
         for plane in self.building.walls:
-            self.furnish(Wall(self.mesh, plane, self.near), plane is gables)
+            wall = Wall(self.mesh, plane, self.near)
+            if self.near and self.style.roof.fine and wall.shape.area > 0.8:
+                wall.detail = Mesh(self.building.number)
+            self.furnish(wall, plane is gables)
+            if wall.detail is not None:
+                relief.panels(wall)
         for piece in self.building.roofs:
             roofing.roof(self.mesh, self.building, piece, self.style.roof, self.near, self.building.foot, self.ground)
         for k in range(self.style.chimneys if len(self.building.roofs) > 1 else 0):
@@ -231,8 +237,9 @@ class House:
             if self.near and style.roof.fine and skin in cladding.BOARDS:
                 cladding.boards(wall, part, skin, tint, low, self.building.number + int(abs(a * 100)))
                 continue
-            mesh.sheet(skin, part, wall.at(0, 0, out), wall.u, UP, spacing, tint=tint, grime=0.7 if low < foot else 0.45,
-                       moss=0.35 if low < foot else 0.0)
+            finish = dict(tint=tint, grime=0.7 if low < foot else 0.45, moss=0.35 if low < foot else 0.0)
+            mesh.sheet(skin, part, wall.at(0, 0, out), wall.u, UP, spacing, **finish)
+            relief.surface(wall, part, wall.at(0, 0, out), wall.u, UP, skin, **finish)
         if self.near and base_top > foot:
             self.ledge(wall, whole, base_top, "Built_Limestone", (0.85, 0.85, 0.85), 0.05, 0.075)
         if style.upper[0] != style.lower[0] and lower_top < top - 0.4:

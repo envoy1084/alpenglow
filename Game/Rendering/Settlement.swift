@@ -105,6 +105,17 @@ final class Settlement {
                     ModelRenderer.Placed(
                         model: range < shown.closeUp ? near ?? shown.far : shown.far, far: shown.far, now: now,
                         before: now, lamp: lamp, wetLine: shown.wetLine))
+                guard let near, !near.panels.isEmpty, range < shown.closeUp else { continue }
+                let localEye = simd_make_float3(now.inverse.columns.3)
+                for panel in near.panels {
+                    let gap = panel.distanceToFace(localEye)
+                    guard gap < 17 else { continue }
+                    wanted.insert(panel.name)
+                    guard gap < 14, let model = try shelf.model(panel.name, waiting: jumped && gap < 11),
+                        gap < 11
+                    else { continue }
+                    result.append(.init(model: model, far: model, now: now, before: now, relief: true))
+                }
             }
         }
         shelf.turn(keeping: wanted)

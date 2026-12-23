@@ -52,6 +52,7 @@ def triangles(shape):
 class Mesh:
     def __init__(self, seed=0):
         self.blocks = {}
+        self.details = []
         self.random = np.random.default_rng(seed)
 
     def add(self, skin, points, normals, uv, faces, tint=WHITE, moss=0.0, grime=0.0, seed=None):
@@ -213,11 +214,30 @@ class Mesh:
         solid = [(b[0], b[3]) for skin, b in blocks if skin != "Built_Leaf"]
         points, normals = (np.concatenate([b[k] for _, b in blocks]) for k in (0, 1))
         bake = occlusion.joinery if fine else occlusion.bake
+        # Millimetre relief shares sky visibility within a 6 cm cell. Trace the original wall behind it.
+        extra = [b for _, tile in self.details for parts in tile.blocks.values() for b in parts]
+        if extra:
+            xyz = np.concatenate([b[0] for b in extra])
+            cells = np.floor(xyz / 0.06).astype(np.int32).view("V12").ravel()
+            _, sample, inverse = np.unique(cells, return_index=True, return_inverse=True)
+            samples = np.concatenate([b[1] for b in extra])[sample]
+            points = np.vstack([points, xyz[sample]])
+            normals = np.vstack([normals, samples])
         seen = bake(solid, points, normals, ground)
+        if extra:
+            seen, shade = seen[:-len(sample)], seen[-len(sample):][inverse]
+            for b, part in zip(extra, np.split(shade, np.cumsum([len(b[0]) for b in extra])[:-1])):
+                b[4][:, 6] = part
         for (_, b), part in zip(blocks, np.split(seen, np.cumsum([len(b[0]) for _, b in blocks])[:-1])):
             b[4][:, 6] = part
 
-    def write(self, target):
+    def write(self, target, detail=False):
+        panels = []
+        for index, (normal, tile) in enumerate(self.details):
+            name = f"{target.stem}Detail{index}"
+            tile.write(target.with_name(name + ".model"), detail=True)
+            xyz = np.concatenate([b[0] for parts in tile.blocks.values() for b in parts])
+            panels.append(dict(name=name, normal=normal.tolist(), low=xyz.min(0).tolist(), high=xyz.max(0).tolist()))
         skins = sorted(self.blocks)
         merged = []
         for skin in skins:
@@ -232,8 +252,12 @@ class Mesh:
             table["d"][:, :3] = np.clip(np.sqrt(look[:, :3] / 2) * 255, 0, 255)
             table["d"][:, 3] = np.clip(look[:, 6] * 255, 0, 255)
             table["d"][:, 4:7] = np.clip(look[:, 3:6] * 255, 0, 255)
-            unique, inverse = np.unique(table.view("V32"), return_inverse=True)
-            unique = unique.view(table.dtype)
+            if detail:
+                # Grids already have shared vertices.
+                unique, inverse = table, np.arange(len(table))
+            else:
+                unique, inverse = np.unique(table.view("V32"), return_inverse=True)
+                unique = unique.view(table.dtype)
             packed = np.zeros(len(unique), [("p", "<f4", 3), ("n", "<i2", 2), ("t", "<f4", 2)])
             for key in "pnt":
                 packed[key] = unique[key]
@@ -243,7 +267,10 @@ class Mesh:
             parts.append(dict(name="", skin=skin, tint=[1, 1, 1], origin=[0, 0, 0], start=start, count=faces.size))
             base += len(unique)
             start += faces.size
-        head = json.dumps(dict(vertices=base, indices=start, parts=parts, dressed=True)).encode()
+        head = dict(vertices=base, indices=start, parts=parts, dressed=True)
+        if panels:
+            head["panels"] = panels
+        head = json.dumps(head).encode()
         head += b" " * (-(8 + len(head)) % 16)
         target.write_bytes(b"".join([b"AMDL", struct.pack("<I", len(head)), head, *vertices, *indices, *dressing]))
         return start // 3, base
