@@ -32,6 +32,7 @@ enum Capture {
         if let hour = value("hour").flatMap(Float.init) { scene.weather.hour = hour }
         if let wind = value("wind").flatMap(Float.init) { scene.weather.windSpeed = wind }
         if let clouds = value("clouds").flatMap(Float.init) { scene.weather.clouds = clouds }
+        if let cirrus = value("cirrus").flatMap(Float.init) { scene.weather.cirrus = cirrus }
         if let haze = value("haze").flatMap(Float.init) { scene.weather.haze = haze }
         if let eye = vector("eye") {
             scene.fixedEye = Eye(

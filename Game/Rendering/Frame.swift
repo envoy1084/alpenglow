@@ -19,6 +19,8 @@ struct Frame {
     var sunRight = V4.zero
     var sunUp = V4.zero
     var wake = V4.zero
+    var cloud = V4.zero
+    var high = V4(repeating: 1)
     var boat = identity
 }
 

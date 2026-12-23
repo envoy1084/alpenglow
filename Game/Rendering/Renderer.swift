@@ -86,9 +86,11 @@ final class Renderer {
         frame.jitter = V4(jitter.x, jitter.y, frame.jitter.z, count)
         let weather = scene.weather
         frame.sun = V4(weather.sun, 0)
-        frame.sunlight = V4(weather.sunlight, Weather.sunPower)
+        let low = weather.sunlight
+        frame.sunlight = V4(low, Weather.sunPower)
+        frame.high = V4(weather.sunlight(above: 3) / simd_max(low, V3(repeating: 1e-6)), 1)
         let wind = weather.windDirection
-        frame.wind = V4(wind.x, wind.y, weather.windSpeed, 4000 + scene.time * 5)
+        frame.wind = V4(wind.x, wind.y, weather.windSpeed, 4000 + scene.time * 3)
         frame.air = V4(weather.haze, weather.clouds, 0, 0)
         frame.wake = V4(scene.kayak.position.x, scene.kayak.position.z, WaterRenderer.wakeWidth, dt)
         return frame
@@ -106,6 +108,7 @@ final class Renderer {
             throw MetalFailure.allocation("scene targets")
         }
         var frame = try compose(scene, dt: dt, width: width, height: height, output: output)
+        sky.clouds.prepare(&frame, cirrus: scene.weather.cirrus, whole: whole)
         let views = shadows.prepare(
             &frame, eye: scene.eye.position, forward: scene.eye.forward, focus: scene.kayak.position)
         let craftObjects = craft.objects(scene.kayak, eye: scene.eye.position, moved: frame.forward.w > 0)
@@ -114,6 +117,7 @@ final class Renderer {
         let command = try frames.submit(presenting: drawable) { command, _ in
             try sky.update(command, frame, weather: scene.weather, whole: whole)
             try terrain.update(command, frame)
+            try sky.clouds.shade(command, frame, terrain: terrain, whole: whole)
             try water.update(
                 command, frame, swell: scene.swell, footprint: craft.footprint(scene.kayak),
                 pushes: craft.pushes(scene.kayak))
@@ -166,7 +170,7 @@ final class Renderer {
         encoder.setRenderPipelineState(backdrop)
         encoder.setDepthStencilState(still)
         encoder.set(frame, at: 0)
-        encoder.setFragmentTextures([sky.sky, sky.clear, sky.clouds])
+        encoder.setFragmentTextures([sky.blue, sky.clouds.older, sky.clouds.newer])
         encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
     }
 }

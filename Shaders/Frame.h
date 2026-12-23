@@ -21,6 +21,8 @@ struct Frame {
     float4 sunRight;
     float4 sunUp;
     float4 wake;   // centre XZ, width, seconds in this step
+    float4 cloud;  // seconds since each cloud painting, blend from older to newer, cirrus
+    float4 high;   // sunlight three kilometres up over that at the lake
     float4x4 boat; // metres relative to the eye to kayak axes
 };
 

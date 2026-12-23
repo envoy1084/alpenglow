@@ -33,7 +33,7 @@ inline float nearShadow(float3 offset, float3 normal, float2 pixel, constant Fra
         if (max(abs(p.x), abs(p.y)) > .97)
             continue;
         float2 uv = p.xy * float2(.5, -.5) + .5;
-        float z = p.z * f.sunRight.w + .5;
+        float z = max(0., p.z * f.sunRight.w + .5);
         // The sun is half a degree wide, so shadows soften with distance from what casts them.
         float spread = max(1.3 / float(map.get_width()), i == 0 ? .0022 : .0009);
         float lit = 0.;
@@ -48,10 +48,15 @@ inline float nearShadow(float3 offset, float3 normal, float2 pixel, constant Fra
 
 constant float farSpan = 24576.;
 
-// Mountain shade: how high above the lake the shadow reaches at each place, and how open the sky is.
+// Shade of mountains and clouds, and how open the sky is.
 inline float2 farShadow(float3 world, texture2d<float> ridges) {
     float4 r = ridges.sample(smooth_, world.xz / farSpan + .5, level(0));
-    return float2(smoothstep(-12., 12., world.y - r.r), r.g);
+    return float2(smoothstep(-12., 12., world.y - r.r) * r.b, r.g);
+}
+
+// At dusk the summits stand in light the lake has already lost: their own, redder, sun.
+inline float3 heightLight(float altitude, constant Frame &f) {
+    return powr(f.high.rgb, saturate(altitude / 3000.));
 }
 
 inline float3 skylight(float3 n, device const float4 *sh) {
@@ -74,7 +79,7 @@ inline float glint(float roughness, float nl, float nv, float nh) {
     return a2 / (pi * d * d) * v;
 }
 
-inline float3 shade(Surface s, float3 toEye, float sunShare, constant Frame &f, device const float4 *sh,
+inline float3 shade(Surface s, float3 toEye, float3 sunShare, constant Frame &f, device const float4 *sh,
                     texture2d<float> sky) {
     float3 n = s.normal, l = f.sun.xyz, h = normalize(l + toEye);
     float nl = saturate(dot(n, l)), nv = max(.02, dot(n, toEye)), nh = saturate(dot(n, h)),

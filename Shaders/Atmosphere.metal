@@ -79,16 +79,18 @@ kernel void bakeManyScatter(constant Frame &f [[buffer(0)]], texture2d<float> cl
 }
 
 kernel void bakeSky(constant Frame &f [[buffer(0)]], texture2d<float> clear [[texture(0)]],
-                    texture2d<float> many [[texture(1)]], texture2d<float> clouds [[texture(2)]],
-                    texture2d<float, access::write> out [[texture(3)]], uint2 at [[thread_position_in_grid]]) {
+                    texture2d<float> many [[texture(1)]], texture2d<float> older [[texture(2)]],
+                    texture2d<float> newer [[texture(3)]], texture2d<float, access::write> out [[texture(4)]],
+                    texture2d<float, access::write> blue [[texture(5)]], uint2 at [[thread_position_in_grid]]) {
     float2 uv = (float2(at) + .5) / float2(out.get_width(), out.get_height());
     float3 d = skyDirection(uv), p = float3(0., earth + lakeHeight + .002, 0.);
     float ground = sphere(p, d, earth + lakeHeight - .01);
     bool hits = d.y < 0. && ground > 0.;
     Scatter s = gather(p, d, hits ? ground : sphere(p, d, airTop), 40, f, clear, many);
-    float4 cloud = cloudAt(d, clouds, around);
+    float4 cloud = cloudAt(d, older, newer, f);
     if (hits)
         s.light += s.through * float3(.05, .09, .06) / pi * f.sunlight.rgb * saturate(f.sun.y);
+    blue.write(float4(s.light, 1.), at);
     out.write(float4(s.light * cloud.a + cloud.rgb, luminance(s.through)), at);
 }
 
@@ -139,19 +141,19 @@ vertex Screen fullscreen(uint id [[vertex_id]]) {
 }
 
 fragment Backdrop drawSky(Screen in [[stage_in]], constant Frame &f [[buffer(0)]],
-                          texture2d<float> sky [[texture(0)]], texture2d<float> clear [[texture(1)]],
-                          texture2d<float> clouds [[texture(2)]]) {
+                          texture2d<float> blue [[texture(0)]], texture2d<float> older [[texture(1)]],
+                          texture2d<float> newer [[texture(2)]]) {
     float3 ray = cameraRay(in.uv, f), d = normalize(ray);
     if (f.air.z > 0.)
         d.y = -d.y;
-    float3 c = sky.sample(around, skySpot(d), level(0)).rgb;
+    float4 cloud = cloudAt(d, older, newer, f);
+    float3 c = blue.sample(around, skySpot(d), level(0)).rgb * cloud.a + cloud.rgb;
     float away = length(d - f.sun.xyz), radius = .00465;
     float disk = smoothstep(radius + f.up.w, radius - f.up.w, away);
     float limb = sqrt(saturate(1. - away * away / (radius * radius))) * .6 + .4;
-    float open = cloudAt(d, clouds, around).a;
     // The disk keeps the sun's true size, so its radiance is its illuminance over its solid angle.
     float solid = pi * radius * radius;
-    c += disk * limb * open * open * min(f.sunlight.rgb / solid, 60000.);
+    c += disk * limb * cloud.a * cloud.a * min(f.sunlight.rgb / solid, 60000.);
     Backdrop out;
     out.color = float4(c, 1.);
     float4 now = f.clip * float4(ray, 0.), before = f.previous * float4(ray, 0.);

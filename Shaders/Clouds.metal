@@ -1,4 +1,4 @@
-#include "Sky.h"
+#include "Vapour.h"
 
 inline float3 hash3(float3 p, float period) {
     p = fmod(p + period, period);
@@ -42,80 +42,125 @@ kernel void bakeVapour(texture3d<float, access::write> out [[texture(0)]],
     out.write(float4(saturate((mass - .28) * 2.2), puff, fine, 1.), at);
 }
 
-constant float cloudBase = 2.35, cloudTop = 4.1;
+struct Cirrus {
+    float3 light;
+    float through;
+};
 
-inline float vapour(float3 p, float altitude, bool detail, constant Frame &f, texture3d<float> noise) {
+// Combed ice, drawn out along the wind aloft.
+inline Cirrus cirrus(float3 p, float3 d, constant Frame &f, texture3d<float> noise, texture2d<float> clear) {
     constexpr sampler wrap(filter::linear, address::repeat);
-    float rise = (altitude - cloudBase) / (cloudTop - cloudBase);
-    if (rise <= 0. || rise >= 1.)
-        return 0.;
-    p.xz -= f.wind.xy * f.wind.w * .001;
-    float4 broad = noise.sample(wrap, float3(p.x, 2.3, p.z) / 26.);
-    float4 n = noise.sample(wrap, p / 6.4);
-    float cover = saturate((broad.r - (.86 - f.air.y)) * 2.6);
-    // Fair weather cumulus: a flat base and a crown that narrows with height.
-    float profile = smoothstep(0., .07, rise) * smoothstep(cover * .95 + .05, cover * .25, rise);
-    float d = saturate((n.r * .45 + n.g * .75) * profile * (.35 + cover) - (.42 - .22 * cover));
-    if (d <= 0. || !detail)
-        return d;
-    float fine = noise.sample(wrap, p / 1.15).b;
-    return saturate(d - (1. - fine) * .2 * (1. - d)) * 1.6;
+    float reach = sphere(p, d, earth + cirrusHeight);
+    float2 q = (p + d * reach).xz - float2(.9, -.44) * f.wind.w * .0022;
+    q = float2(q.x * .9 - q.y * .44, q.x * .44 + q.y * .9);
+    // Fallstreaks bend slowly, never curl.
+    q += float2(3.1 * sin(q.y * .11 + 1.) + 1.2 * sin(q.x * .23 + q.y * .09),
+                2.2 * sin(q.x * .13 + 2.) + .7 * sin(q.x * .41));
+    float sheet = noise.sample(wrap, float3(q.x / 150., q.y / 90., .31), level(0)).r;
+    float tuft = noise.sample(wrap, float3(q.x / 70., q.y / 40., .58), level(0)).r;
+    float comb = noise.sample(wrap, float3(q.x / 95., q.y / 11., .77), level(0)).r * .5 +
+                 noise.sample(wrap, float3(q.x / 38., q.y / 4.2, .21), level(0)).r * .3 +
+                 noise.sample(wrap, float3(q.x / 13., q.y / 1.7, .47), level(0)).r * .2;
+    float place = smoothstep(.75 - f.cloud.w * .5, 1.1 - f.cloud.w * .35, sheet * .6 + tuft * .5);
+    float amount = place * smoothstep(.22, .85, comb) * f.cloud.w;
+    float depth = amount * .42 / max(.3, d.y);
+    float c = dot(d, f.sun.xyz), g = .7;
+    float phase = .55 * (1. - g * g) / (4. * pi * powr(1. + g * g - 2. * g * c, 1.5)) + .45 / (4. * pi);
+    float3 sun = clear.sample(smooth_, transmittanceSpot(cirrusHeight, f.sun.y)).rgb * f.sunlight.w;
+    float haze = exp(-reach * .008 * (1. + f.air.x));
+    float share = (1. - exp(-depth)) * haze;
+    return {sun * phase * 2.4 * share, 1. - share};
+}
+
+inline float distantHaze(float km, constant Frame &f) {
+    return exp(-km * .014 * (.6 + f.air.x));
 }
 
 // One narrow slice of the panorama each frame.
 kernel void bakeClouds(constant Frame &f [[buffer(0)]], constant uint2 &slice [[buffer(1)]],
                        device const float4 *sh [[buffer(2)]], texture3d<float> noise [[texture(0)]],
-                       texture2d<float> clear [[texture(1)]], texture2d<float> many [[texture(2)]],
-                       texture2d<float, access::write> out [[texture(3)]],
+                       texture2d<float> clear [[texture(1)]],
+                       texture2d<float, access::write> out [[texture(2)]],
                        uint2 at [[thread_position_in_grid]]) {
     at.x += slice.x;
     float2 uv = (float2(at) + .5) / float2(out.get_width(), out.get_height());
     float3 d = skyDirection(uv * float2(1., .5)), p = float3(0., earth + lakeHeight, 0.);
-    if (d.y < .012) {
-        out.write(float4(0., 0., 0., 1.), at);
-        return;
-    }
-    float near = sphere(p, d, earth + cloudBase), far = sphere(p, d, earth + cloudTop);
+    float near = sphere(p, d, earth + cloudBase), far = min(sphere(p, d, earth + cloudTop), 60.);
     float c = dot(d, f.sun.xyz);
     float3 light = 0.;
     float through = 1., weight = 0., depth = 0.;
-    const int steps = 72;
-    float step = min(far - near, 14.) / float(steps);
-    float start = hash(float2(at) + .37);
-    float3 sun = clear.sample(smooth_, transmittanceSpot(cloudBase + .6, f.sun.y)).rgb * f.sunlight.w;
-    float3 above = sh[0].rgb * .282095 * 1.25;
-    for (int i = 0; i < steps && through > .01; ++i) {
-        float t = near + (float(i) + start) * step;
+    float3 sun = clear.sample(smooth_, transmittanceSpot(cloudBase + .8, f.sun.y)).rgb * f.sunlight.w;
+    float3 above = sh[0].rgb * .282095 / pi, below = above * float3(.30, .36, .34);
+    float t = near + hash(float2(at) + .37) * .06;
+    bool inside = false;
+    int clear_ = 0;
+    for (int i = 0; i < 260 && t < far && through > .008; ++i) {
+        float fine = max(.022, t * .0028), wide = fine * 5.;
         float3 q = p + d * t;
         float altitude = length(q) - earth;
-        float amount = vapour(q - float3(0., earth, 0.), altitude, true, f, noise);
-        if (amount <= 0.)
+        q.y -= earth;
+        if (!inside) {
+            if (vapour(q, altitude, false, f, noise) <= 0.) {
+                t += wide;
+                continue;
+            }
+            inside = true;
+            clear_ = 0;
+            t = max(near, t - wide);
             continue;
-        float shade = 0., reach = .05;
-        for (int k = 0; k < 6; ++k, reach *= 1.7) {
-            float3 s = q + f.sun.xyz * reach;
-            shade += vapour(s - float3(0., earth, 0.), length(s) - earth, k < 2, f, noise) * reach * .75;
         }
-        const float loss = 26.;
+        float amount = vapour(q, altitude, true, f, noise);
+        if (amount <= 0.) {
+            inside = ++clear_ < 8;
+            t += fine;
+            continue;
+        }
+        clear_ = 0;
+        float shade = 0., reach = .028, gone = 0.;
+        for (int k = 0; k < 7; ++k, reach *= 1.75) {
+            float3 s = q + f.sun.xyz * (gone + reach * .5);
+            gone += reach;
+            shade += vapour(s, s.y, k < 3, f, noise) * reach;
+        }
+        shade *= cloudLoss;
         float rise = saturate((altitude - cloudBase) / (cloudTop - cloudBase));
-        // Six octaves stand in for light that bounces many times inside the cloud.
+        // Octaves stand in for light that bounces many times inside the cloud.
         float glow = 0., a = 1., b = 1., e = 1.;
-        for (int k = 0; k < 6; ++k, a *= .38, b *= .82, e *= .6) {
-            float g = .72 * e, g2 = g * g;
-            glow += b * exp(-shade * loss * a) * (1. - g2) / (4. * pi * powr(1. + g2 - 2. * g * c, 1.5));
+        for (int k = 0; k < 6; ++k, a *= .42, b *= .74, e *= .55) {
+            float g = .8 * e, g2 = g * g;
+            glow += b * exp(-shade * a) * (1. - g2) / (4. * pi * powr(1. + g2 - 2. * g * c, 1.5));
         }
-        float3 source = sun * glow * 1.1 + above / (4. * pi) * (.55 + .75 * rise) * 1.6;
-        float pass = exp(-amount * loss * step);
+        float3 source = sun * glow * 1.7 + mix(below, above, .25 + .75 * rise) * .5;
+        float pass = exp(-amount * cloudLoss * fine);
         light += through * source * (1. - pass);
         depth += t * through * (1. - pass);
         weight += through * (1. - pass);
         through *= pass;
+        t += fine;
     }
     if (weight > 0.) {
-        // Air between the lake and the cloud.
-        float km = depth / weight, haze = 1. - exp(-km * .016 * (1. + f.air.x));
-        float3 horizon = sh[0].rgb * .282095 / pi;
-        light = light * (1. - haze) + horizon * weight * haze;
+        // Air hides far clouds: what they lose, the clear sky behind them gives back.
+        float keep = distantHaze(depth / weight, f);
+        light *= keep;
+        through = 1. - (1. - through) * keep;
     }
-    out.write(float4(light, through), at);
+    Cirrus high = cirrus(p, d, f, noise, clear);
+    light += high.light * through;
+    through *= high.through;
+    float low = smoothstep(.0, .02, d.y);
+    out.write(float4(light * low, mix(1., through, low)), at);
+}
+
+// Shade from the clouds over the whole basin, kept beside the shade of the mountains.
+kernel void castClouds(constant Frame &f [[buffer(0)]], constant uint2 &slice [[buffer(1)]],
+                       constant float4 &basin [[buffer(2)]], texture3d<float> noise [[texture(0)]],
+                       texture2d<float> heights [[texture(1)]],
+                       texture2d<float, access::read_write> ridges [[texture(2)]],
+                       uint2 at [[thread_position_in_grid]]) {
+    at.y += slice.y;
+    float2 uv = (float2(at) + .5) / float2(ridges.get_width(), ridges.get_height());
+    float height = max(0., heights.sample(smooth_, uv, level(2)).r * basin.y + basin.x);
+    float4 r = ridges.read(at);
+    r.b = cloudShade((uv - .5) * basin.z, height, f, noise);
+    ridges.write(r, at);
 }
