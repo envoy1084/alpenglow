@@ -47,7 +47,8 @@ struct Settler {
             return nil
         }
         let start = V3(place.x, 0, place.y)
-        let open = ways.filter { canStand($0, clear: 0) }.sorted { distance($0, start) < distance($1, start) }
+        // Under the rim of a crown will do for a refuge.
+        let open = ways.filter { canStand($0, clear: -1) }.sorted { distance($0, start) < distance($1, start) }
         for clear in [Float(2), 1, 0] {
             if let first = open.first(where: { canStand($0, clear: clear) }) {
                 return [first] + open.filter { distance($0, first) > 40 }.prefix(5)
