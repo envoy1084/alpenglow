@@ -178,7 +178,7 @@ final class ForestRenderer {
         }
         cover.withUnsafeBytes { encoder.setFragmentBytes($0.baseAddress!, length: $0.count, index: 1) }
         encoder.setRenderPipelineState(paint)
-        encoder.setFragmentTextures([leaves, reliefs, sky.sky, sky.air, ridges, shadows.map])
+        encoder.setFragmentTextures([leaves, reliefs, sky.air, ridges, shadows.map])
         drawMeshes(encoder, finding)
         encoder.setRenderPipelineState(card)
         encoder.setFragmentTextures([pictures.colors, pictures.reliefs])

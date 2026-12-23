@@ -95,24 +95,25 @@ struct Foliage {
 
 // Light on a crown. `rise` is height over the height of the whole tree.
 inline float3 lightFoliage(Foliage a, Plant p, float rise, float3 offset, float2 pixel, constant Frame &f,
-                           device const float4 *sh, texture2d<float> sky, texture3d<float> air,
-                           texture2d<float> ridges, depth2d_array<float> shadow) {
+                           device const float4 *sh, texture3d<float> air, texture2d<float> ridges,
+                           depth2d_array<float> shadow) {
     // Neighbours close the lower crown in.
     float shut = float(p.closed) / 255. * (1. - smoothstep(.30, 1., rise));
-    float3 toEye = normalize(-offset);
-    Surface s;
-    s.albedo = a.albedo;
-    s.normal = a.normal;
-    s.roughness = mix(.9, .66, a.leafy);
-    s.metal = 0.;
-    s.open = a.open * .78 * (1. - .80 * shut);
-    s.leaf = a.albedo * float3(1.05, .95, .35) * a.leafy;
-    s.coat = 0.;
+    float3 n = a.normal, l = f.sun.xyz, toEye = normalize(-offset);
+    float open = a.open * .85 * (1. - .82 * shut);
+    // Light that comes through is yellower: leaves hold back blue and red.
+    float3 through = a.albedo * float3(1.05, .95, .30) * a.leafy;
     float3 world = offset + f.eye.xyz;
     float2 far = farShadow(world, ridges);
-    s.open *= far.y;
-    float3 lit = far.x * nearShadow(offset, a.normal, pixel, f, shadow) * heightLight(world.y, f);
+    open *= far.y;
+    float3 lit = far.x * nearShadow(offset, n, pixel, f, shadow) * heightLight(world.y, f);
     // Leaves too fine for the shadow maps still shade each other.
-    lit *= mix(1., smoothstep(.05, .75, a.open), .55) * (1. - .55 * shut);
-    return throughAir(shade(s, toEye, lit, f, sh, sky), offset, air);
+    lit *= mix(1., smoothstep(.05, .80, a.open), .65) * (1. - .55 * shut);
+    float nl = dot(n, l), nv = max(.05, dot(n, toEye));
+    float3 h = normalize(l + toEye);
+    float3 c = saturate(nl) * a.albedo + (saturate(-nl) * .8 + .2 * saturate(dot(-toEye, l))) * through;
+    // Among leaves the sky's reflection is mostly that of other leaves, so only the sun's glint is kept.
+    c += saturate(nl) * a.leafy * .035 * pi * glint(.52, saturate(nl), nv, saturate(dot(n, h)));
+    c = c * lit * f.sunlight.rgb + skylight(n, sh) * open * (a.albedo + through * .5);
+    return throughAir(c / pi, offset, air);
 }

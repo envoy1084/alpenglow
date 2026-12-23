@@ -128,9 +128,8 @@ inline bool cutLeaf(float alpha, float lod, uint layer, float noise, constant fl
 fragment Shaded paintLeaf(LeafIn in [[stage_in]], constant Frame &f [[buffer(0)]],
                           constant float *cover [[buffer(1)]], const device Plant *plants [[buffer(2)]],
                           device const float4 *sh [[buffer(3)]], texture2d_array<float> colors [[texture(0)]],
-                          texture2d_array<float> reliefs [[texture(1)]], texture2d<float> sky [[texture(2)]],
-                          texture3d<float> air [[texture(3)]], texture2d<float> ridges [[texture(4)]],
-                          depth2d_array<float> shadow [[texture(5)]]) {
+                          texture2d_array<float> reliefs [[texture(1)]], texture3d<float> air [[texture(2)]],
+                          texture2d<float> ridges [[texture(3)]], depth2d_array<float> shadow [[texture(4)]]) {
     float noise = dither(in.clip.xy, f.jitter.w);
     bool leaf = in.layer < firstBark;
     float4 color = colors.sample(tiled, in.uv, in.layer);
@@ -151,7 +150,7 @@ fragment Shaded paintLeaf(LeafIn in [[stage_in]], constant Frame &f [[buffer(0)]
     }
     Shaded out;
     out.color = float4(
-        lightFoliage(a, plants[in.plant], in.rise, in.offset, in.clip.xy, f, sh, sky, air, ridges, shadow), 1.);
+        lightFoliage(a, plants[in.plant], in.rise, in.offset, in.clip.xy, f, sh, air, ridges, shadow), 1.);
     out.motion = screenMotion(f.clip * float4(in.offset, 1.), in.before, f);
     return out;
 }

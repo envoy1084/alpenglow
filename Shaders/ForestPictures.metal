@@ -164,9 +164,8 @@ inline Look lookAt(int turn, int tilt, float3 local, float3 toEye, uint kind, Ki
 fragment Shaded paintCard(CardIn in [[stage_in]], constant Frame &f [[buffer(0)]],
                           const device Plant *plants [[buffer(2)]], device const float4 *sh [[buffer(3)]],
                           constant Kind *kinds [[buffer(4)]], texture2d_array<float> colors [[texture(0)]],
-                          texture2d_array<float> reliefs [[texture(1)]], texture2d<float> sky [[texture(2)]],
-                          texture3d<float> air [[texture(3)]], texture2d<float> ridges [[texture(4)]],
-                          depth2d_array<float> shadow [[texture(5)]]) {
+                          texture2d_array<float> reliefs [[texture(1)]], texture3d<float> air [[texture(2)]],
+                          texture2d<float> ridges [[texture(3)]], depth2d_array<float> shadow [[texture(4)]]) {
     float noise = dither(in.clip.xy, f.jitter.w);
     Plant p = plants[in.plant];
     Kind k = kinds[p.kind];
@@ -189,8 +188,8 @@ fragment Shaded paintCard(CardIn in [[stage_in]], constant Frame &f [[buffer(0)]
     float3 q = in.local + in.toEye * mix(a.depth, b.depth, w);
     float3 offset = in.offset + t.out((q - in.local) * t.scale.xyx);
     Shaded out;
-    out.color = float4(
-        lightFoliage(leaf, p, q.y / k.height + .5, offset, in.clip.xy, f, sh, sky, air, ridges, shadow), 1.);
+    out.color =
+        float4(lightFoliage(leaf, p, q.y / k.height + .5, offset, in.clip.xy, f, sh, air, ridges, shadow), 1.);
     out.motion = screenMotion(f.clip * float4(in.offset, 1.), in.before, f);
     return out;
 }
