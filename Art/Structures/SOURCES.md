@@ -25,5 +25,6 @@ Shapes and places come from swisstopo open data (free use, name the source: © s
 | swissBUILDINGS3D 3.0 | https://www.swisstopo.admin.ch/en/landscape-model-swissbuildings3d-3-0-beta | Every building |
 | swissTLM3D roads | https://www.swisstopo.admin.ch/en/landscape-model-swisstlm3d | Streets and paths |
 | SWISSIMAGE 10 cm | https://www.swisstopo.admin.ch/en/orthoimage-swissimage-10 | Where cars, gardens and landings lie. Read by eye, not shipped |
+| Electrical installations over 36 kV (Swiss Federal Office of Energy) | https://data.geo.admin.ch, layer ch.bfe.elektrische-anlagen_ueber_36 | The 220 kV pylons |
 
 Lettering uses DejaVu Serif (Bitstream Vera licence, free to embed). Photographs on Wikimedia Commons were only looked at.
