@@ -14,16 +14,29 @@ struct Surroundings {
     let kayak: V3
     let kayakAhead: SIMD2<Float>
     let kayakVelocity: SIMD2<Float>
+    /// Middle and bow direction of every other small boat.
+    let boats: [(place: SIMD2<Float>, ahead: SIMD2<Float>)]
     /// Blades that hit the water hard: place, and strength from 0 to 1.
     let splashes: [V4]
 
-    /// Distance from the hull, and the way out from it.
+    /// Distance from the nearest hull, and the way out from it.
     func hull(_ x: Float, _ z: Float) -> (distance: Float, away: SIMD2<Float>) {
-        let d = SIMD2(x - kayak.x, z - kayak.z)
-        let along = min(2.1, max(-2.1, dot(d, kayakAhead)))
-        let off = d - kayakAhead * along
+        var nearest = hull([x, z], from: [kayak.x, kayak.z], ahead: kayakAhead)
+        for boat in boats {
+            let other = hull([x, z], from: boat.place, ahead: boat.ahead)
+            if other.distance < nearest.distance { nearest = other }
+        }
+        return nearest
+    }
+
+    private func hull(_ point: SIMD2<Float>, from middle: SIMD2<Float>, ahead: SIMD2<Float>) -> (
+        distance: Float, away: SIMD2<Float>
+    ) {
+        let d = point - middle
+        let along = min(2.1, max(-2.1, dot(d, ahead)))
+        let off = d - ahead * along
         let distance = length(off)
-        return (distance, distance > 1e-3 ? off / distance : SIMD2(kayakAhead.y, -kayakAhead.x))
+        return (distance, distance > 1e-3 ? off / distance : SIMD2(ahead.y, -ahead.x))
     }
 
     /// How fast the kayak closes in on a place, in metres per second.

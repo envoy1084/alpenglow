@@ -52,7 +52,10 @@ enum Trials {
 
     static func main() throws {
         try input()
+        check("help keeps a wild beginner upright", try mashed(.natural), 0...65, "degrees")
+        check("without help the boat goes over", try mashed(.full), 80...180, "degrees")
         try tour()
+        try cameras()
         let scene = try calm()
         let boat = scene.kayak
         run(scene, 6)
@@ -202,7 +205,7 @@ enum Trials {
         let asks: [Controls] = [
             Controls(drive: 1), Controls(turn: 1), Controls(slide: -1), Controls(drive: -1),
             Controls(slide: 1), Controls(drive: 1), Controls(turn: -1, rudder: true), Controls(brace: true),
-            Controls(edge: -1, brace: true), Controls(slide: 1, brace: true),
+            Controls(edge: -1, brace: true), Controls(slide: 1, brace: true), Controls(drive: 1, sprint: true),
             Controls(),
         ]
         var poses: [PaddlePose] = []
@@ -215,6 +218,16 @@ enum Trials {
         let jolt = zip(speeds.dropFirst(), speeds).map { length($0 - $1) }.max()!
         check("moves the paddle", speeds.map { length($0) }.max()!, 2...10, "m/s")
         check("never jumps between strokes", jolt, 0...2.2, "m/s in a frame")
+        check("lifts the shaft over deck and bags", poses.map(roomAboveDeck).min()!, 0...0.3, "m")
+    }
+
+    /// Least height of the shaft above what is under it: coaming at 0.28 m, bags on the fore deck at 0.43 m.
+    static func roomAboveDeck(_ pose: PaddlePose) -> Float {
+        stride(from: Float(-0.6), through: 0.6, by: 0.05).map { along -> Float in
+            let p = pose.centre + pose.axis * along
+            if abs(p.x) < 0.16, (-1.1 ... -0.6).contains(p.z) { return p.y - 0.43 }
+            return abs(p.x) < 0.3 && abs(p.z) < 0.4 ? p.y - 0.28 : 1
+        }.min()!
     }
 
     static func capsizes() throws {
@@ -245,5 +258,12 @@ enum Trials {
         run(scene, 20)
         check("climbs back in", scene.kayak.crew == .aboard ? 1 : 0, 1...1, "")
         check("sits upright again", abs(scene.kayak.heel) * 180 / .pi, 0...5, "degrees")
+        scene.controls = Controls(drive: 1)
+        run(scene, 20)
+        check("paddles a flooded boat slowly", scene.kayak.speed, 0.8...1.7, "m/s")
+        check("still holds the water", scene.kayak.bilge.litres, 35...60, "litres")
+        scene.controls = Controls()
+        run(scene, 120)
+        check("is pumped dry at rest", scene.kayak.bilge.litres, 0...0, "litres")
     }
 }

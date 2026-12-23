@@ -14,7 +14,7 @@ from scipy import ndimage
 import survey
 
 OUT = survey.ROOT / "Assets/Lake"
-# Trees are drawn one by one inside this radius of the origin. Beyond it the lidar canopy is the ground.
+# Trees are drawn one by one inside this radius of the origin. Beyond it woods seen from afar are raised by Woods.png.
 GROVE = 1550.0
 
 
@@ -65,6 +65,13 @@ def delight(photo):
     return np.clip(lifted, 0, 1)
 
 
+def verdant(albedo):
+    """Haze below the survey aircraft greys the grass. Give it the reflectance measured on meadows."""
+    red, green, blue = np.moveaxis(albedo, -1, 0)
+    lush = np.clip(((2 * green - red - blue) / (red + green + blue + 1e-4) - 0.03) / 0.15, 0, 1)[..., None]
+    return albedo * (1 - lush * np.array([0.50, 0.36, 0.72], np.float32))
+
+
 def built(size, spacing):
     """Cells under buildings, which Art/Structures models, so that the lidar must not raise the ground there."""
     file = survey.CACHE / "buildings/clearings.json"
@@ -75,28 +82,37 @@ def built(size, spacing):
     return np.asarray(mask)
 
 
+def woods(ground, spacing):
+    """Metres that far woods add to the ground, as the lidar saw them. Woods.png holds them, 40 m at white."""
+    size = len(ground)
+    surface = survey.tiles("surface-4m", size, spacing)[0] - survey.LEVEL
+    canopy = np.clip(np.where(np.isnan(surface), 0, surface - ground), 0, 40)
+    red, green, blue = survey.tiles("photo", size, spacing)
+    # Roofs are not green. On a rock face the surface strays from the ground by its own height, for lack of trees.
+    leafy = ndimage.uniform_filter(green - 0.5 * (red + blue), 3) > 1.0
+    steep = np.hypot(*np.gradient(ground, spacing))
+    canopy *= leafy & (canopy > 3)
+    canopy *= np.clip((2.8 - steep) / 0.6, 0, 1)
+    x, z = axes(size, spacing)
+    canopy *= np.clip((np.hypot(x, z) - GROVE) / 60, 0, 1)
+    # Houses and tracks are drawn on their own. Art/FarShore/bake.py marks where those across the lake stand.
+    canopy[built(size, spacing) | (np.array(Image.open(survey.CACHE / "open-ground.png")) > 0)] = 0
+    canopy = ndimage.gaussian_filter(canopy, 0.6)
+    Image.fromarray(np.round(canopy / 40 * 255).astype(np.uint8)).save(OUT / "Woods.png")
+
+
 def basin():
     size, spacing = 4096, 6.0
     ground = holes(survey.tiles("ground", size, spacing)[0] - survey.LEVEL)
-    surface = survey.tiles("surface-4m", size, spacing)[0] - survey.LEVEL
-    surface = np.where(np.isnan(surface), ground, surface)
-    bed = survey.bed(size, spacing)
-    canopy = np.clip(surface - ground, 0, 45)
-    x, z = axes(size, spacing)
-    reach = np.hypot(x, z)
-    canopy *= np.clip((reach - GROVE) / 60, 0, 1)
-    lake = ~np.isnan(bed) & (bed < 0.3)
-    canopy[ndimage.binary_dilation(lake) | built(size, spacing)] = 0
-    # Houses and tracks across the lake are drawn on their own. Art/FarShore/bake.py marks where they stand.
-    canopy[np.array(Image.open(survey.CACHE / "open-ground.png")) > 0] = 0
-    write_height("Basin.height", (shoreline(ground, bed) + canopy).astype(np.float32), spacing)
+    woods(ground, spacing)
+    write_height("Basin.height", shoreline(ground, survey.bed(size, spacing)).astype(np.float32), spacing)
 
 
 def colour():
     size, spacing = 8192, 3.0
     photo = survey.tiles("photo", size, spacing)
     photo = np.stack([holes(band) for band in photo], axis=-1).astype(np.float32)
-    albedo = delight(photo)
+    albedo = verdant(delight(photo))
     image = np.round(255 * albedo ** (1 / 2.2)).astype(np.uint8)
     Image.fromarray(image).save(OUT / "Basin.png")
     print("Basin.png", image.reshape(-1, 3).mean(0), flush=True)

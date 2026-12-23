@@ -49,8 +49,15 @@ STANDING = [
     ("JettyIseltwald", -931.1, 610.6, 270, 0, None),
     ("JettyRental", -731.2, 498.2, 92, 0, None),
     ("JettyPontoon", -528.4, 590.6, 314, 0, None),
+    # Private jetties off the gardens of the bay and of the lakeside road.
+    ("JettyGarden", -746.5, 536.0, 80, 0, None), ("JettyGarden", -748.0, 552.5, 78, 0, None), ("JettyGarden", -697.0, 622.0, 20, 0, None),
+    ("JettyGarden", -664.0, 634.0, 12, 0, None), ("JettyGarden", -591.0, 641.0, 340, 0, None), ("JettyGarden", -462.5, 491.5, 285, 0, None),
+    ("JettyGarden", -933.5, 657.0, 290, 0, None), ("JettyGarden", -387.0, 471.0, 2, 0, None),
     ("LandingIseltwald", -941.3, 563.7, 303.4, 0, None),
-    ("LandingGiessbach", 3385.4, -2034.4, 322.6, 0, None),
+    # Closes the bank between the landing and the promenade wall.
+    ("QuayWall", -940.35, 576.8, 191.4, 0, None),
+    ("LandingGiessbach", 3389.0, -2028.5, 320.2, 0, None),
+    ("LandingGiessbachWall", 3364.0, -2006.9, 318.9, 0, None),
     ("BoathouseVillage", -878.0, 531.0, 300.7, 0, None),
     ("BoathouseSlip", -730.6, 513.2, 95, 0, None),
     ("BoathouseBank", -199.0, 417.0, 270, 0, None),
@@ -78,6 +85,11 @@ WALLS = [
     ([(-931.6, 615.0), (-932.2, 598.0), (-934.0, 577.8)], {1}),
     ([(-442.0, 479.6), (-460.5, 492.5), (-475.5, 506.0), (-492.0, 533.0), (-507.0, 555.5), (-516.0, 569.0),
       (-524.5, 583.5)], {4, 12}),
+    # The garden walls around the bay, each with its steps.
+    ([(-741.0, 526.0), (-749.0, 541.0), (-749.5, 560.0), (-744.0, 577.0), (-755.0, 588.0)], {3}),
+    ([(-733.0, 598.5), (-717.0, 608.0), (-701.0, 619.5)], {2}),
+    ([(-690.0, 625.5), (-672.0, 632.0), (-652.0, 637.0), (-630.0, 640.0), (-606.0, 643.0), (-588.0, 641.0), (-572.0, 628.0),
+      (-556.0, 613.5), (-543.0, 602.0)], {3, 10, 16}),
 ]
 
 

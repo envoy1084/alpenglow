@@ -159,27 +159,32 @@ class Strand(Villa):
 
     dress = Style(lower=("Built_Plaster", (1.7, 1.38, 0.9)), upper=("Built_Plaster", (1.7, 1.38, 0.9)), lower_floors=9, storey=2.95,
                   shutter=swatch("6E4128"), casing=swatch("D8C49A"), sill=("Built_Limestone", (1.3, 1.1, 0.8)), panes=3, chimneys=1, window=(0.95, 1.5),
-                  balcony=(0.8, 0.5, 0.32), railing=2, roof=roofing.Look(tint=(1.15, 0.8, 0.66), moss=0.08))
-    sign = "SEEHOTEL"
+                  balcony=(0.8, 0.5, 0.32), railing=2, roof=roofing.Look(tint=(0.86, 0.5, 0.38), moss=0.08))
+    sign = "STRAND HOTEL"
 
     def __init__(self, *rest):
         super().__init__(*rest)
         base = self.level + 0.2
         self.floors = [(base + 2.95 * k + 0.95, 0.95, 1.5, False, 2.05, 0 if k != 2 else 4) for k in range(6)]
 
+    def perch(self, wall, u, sill, w):
+        """On the gable the balcony hangs a floor lower, below the hotel's name."""
+        super().perch(wall, u, sill - 2.95 * (wall.n[0] < -0.9), w)
+
     def build(self):
         super().build()
         for piece in self.building.roofs:
             if piece.n[1] < 0.95 and piece.shape.area > 45:
-                ornament.dormers(self, piece, 1.6, 4.2, 1.0, 1.1, replace(self.style, upper=("Built_Board", (1.1, 0.8, 0.6))), self.style.roof, 1.8)
+                ornament.dormers(self, piece, 1.6, 4.2, 1.0, 1.1, replace(self.style, upper=("Built_Board", (1.1, 0.8, 0.6))), self.style.roof, 1.8,
+                                 3.8 if self.sign and piece.n[2] < -0.5 else 0)
         if not self.sign:
             return self.mesh
-        front = max(self.building.walls, key=lambda p: p.shape.area * (1.6 if self.ground(*(p.at([p.shape.centroid.coords[0]])[0] + 30 * p.n)[[0, 2]]) < 0 else 0.4))
-        wall = joinery.Wall(self.mesh, front, self.near)
+        # Gold letters on the gable towards the landing stage, white ones on a dark dormer towards the open lake.
+        wall = joinery.Wall(self.mesh, max(self.building.walls, key=lambda p: p.shape.area * (p.n[0] < -0.9)), self.near)
         a, _, b, _ = wall.shape.bounds
-        middle = (a + b) / 2
-        top = wall.shape.intersection(shapely.box(middle - 1.6, -99, middle + 1.6, 99)).bounds[3]
-        ornament.lettering(self.mesh, wall, self.sign, middle, min(self.level + 8.67, top - 0.7), 0.42, swatch("7A5A1E"))
+        ornament.lettering(self.mesh, wall, self.sign, (a + b) / 2, self.level + 6.1, 0.5, swatch("9A6510"))
+        slope = max(self.building.roofs, key=lambda p: p.shape.area * (p.n[2] < -0.5))
+        ornament.signboard(self.mesh, slope, self.sign.title().replace(" H", "h"), 0.62)
         return self.mesh
 
 
@@ -265,7 +270,7 @@ class Landing(House):
     """Giessbach See: a waiting hall, a roofed ramp on a limestone wall and the funicular's lower station."""
 
     dress = Style(lower=("Built_Ashlar", (1.75, 1.8, 1.85)), upper=("Built_GreyBoard", (1.5, 1.35, 1.2)), base=("Built_Ashlar", (1.75, 1.8, 1.85)), base_high=0,
-                  windows=False, chimneys=0, trim=(0.6, 0.5, 0.42), roof=roofing.Look(tint=(1.0, 0.72, 0.6), moss=0.25))
+                  windows=False, chimneys=0, trim=(0.6, 0.5, 0.42), roof=roofing.Look(tint=(0.76, 0.46, 0.36), moss=0.25))
 
     def furnish(self, wall, show):
         a, foot, b, top = wall.shape.bounds
@@ -351,15 +356,15 @@ LANDMARKS = [
     (4581, "GrandhotelGiessbach", Giessbach),
     (4838, "GiessbachLanding", Landing),
     (4225, "GiessbachUpperStation", chalet(lower=("Built_Ashlar", (1.6, 1.6, 1.65)), upper=("Built_GreyBoard", (1.4, 1.25, 1.1)), balconies=False,
-                                           shutter=None, roof=roofing.Look(tint=(0.85, 0.65, 0.56)), chimneys=0)),
+                                           shutter=None, roof=roofing.Look(tint=(0.66, 0.42, 0.34)), chimneys=0)),
     (5614, "StrandhotelIseltwald", Strand),
     (5615, "GuesthouseIseltwald", type("Guesthouse", (Strand,), {"sign": None, "dress": replace(
         Strand.dress, lower=("Built_Plaster", (1.65, 1.5, 1.25)), upper=("Built_Plaster", (1.65, 1.5, 1.25)), shutter=swatch("4C5A48"))})),
-    (5639, "ChaletHarbour", chalet(**OLD, shutter=swatch("2F5140"), roof=roofing.Look(tint=(0.62, 0.5, 0.46), moss=0.4), railing=0)),
-    (5453, "ChaletBay", chalet(upper=("Built_Log", (1.05, 0.8, 0.62)), shutter=swatch("7A2321"), roof=roofing.Look(tint=(1.0, 0.74, 0.62), moss=0.2),
+    (5639, "ChaletHarbour", chalet(**OLD, shutter=swatch("2F5140"), roof=roofing.Look(tint=(0.5, 0.35, 0.29), moss=0.4), railing=0)),
+    (5453, "ChaletBay", chalet(upper=("Built_Log", (1.05, 0.8, 0.62)), shutter=swatch("7A2321"), roof=roofing.Look(tint=(0.76, 0.46, 0.36), moss=0.2),
                                balcony=(0.7, 0.46, 0.32), railing=1, window=(0.92, 1.22))),
     (5126, "ChaletMeadow", chalet(**OLD, pairs=True, shutter=None, roof=roofing.Look("Built_Shingle", (0.7, 0.66, 0.63), moss=0.5), railing=0)),
-    (5496, "ChaletPoint", chalet(upper=("Built_NewBoard", (0.95, 0.82, 0.7)), shutter=swatch("3D5F4A"), roof=roofing.Look(tint=(1.15, 0.82, 0.7), moss=0.08),
+    (5496, "ChaletPoint", chalet(upper=("Built_NewBoard", (0.95, 0.82, 0.7)), shutter=swatch("3D5F4A"), roof=roofing.Look(tint=(0.86, 0.52, 0.4), moss=0.08),
                                  balcony=(0.95, 0.65, 0.44), railing=2, window=(1.1, 1.3))),
     (5119, "BarnMeadow", Barn),
     (5542, "BarnRoad", Barn),

@@ -161,3 +161,18 @@ def pontoon(m):
             m.solid(x, 0.2, z, 3.8, 0.3, 0.3)
             cleat(m, side * (half - 0.1), deck, z + 1.3, 0, (BLUE, HEMP)[m.rng.integers(0, 2)])
             m.rope(sag((side * (half - 0.1), deck + 0.03, z + 1.3), (side * (half + 0.8), 0.45, z + 1.9), 0.12), 0.007, HEMP)
+
+
+def garden(m):
+    """A private jetty off a garden wall: seven metres of boards on four pairs of piles, with a ladder and two cleats."""
+    deck, half, long = 0.95, 0.62, 7.0
+    for z in (-0.6, -2.7, -4.8, -6.8):
+        bent(m, z, (-half, half), 0.085, deck + (0.5 if z < -4 else 0.04), -3.6, deck)
+    for x in (-0.45, 0.45):
+        m.box("Timber", x, deck - 0.12, 0.2 - long / 2, 0.09, 0.15, long + 0.4, UNDER)
+    planks(m, -half, half, 0.4, -long, deck, (-0.45, 0.45))
+    m.solid(0, deck - 0.1, -long / 2, 2 * half, 0.25, long)
+    with m.at(shift(0.1, 0, -long - 0.03), spin(180)):
+        ladder(m, 0, 0, deck, -0.9)
+    cleat(m, -half + 0.12, deck, -3.6, 0, HEMP)
+    cleat(m, half - 0.12, deck, -5.6, 0, BLUE)

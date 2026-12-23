@@ -2,7 +2,7 @@ import EngineMetal
 import Metal
 import simd
 
-/// Pictures of each kind of tree from all around, drawn from its finest mesh when the game starts.
+/// Pictures of each kind of tree from all around, drawn from its mesh of whole sprays when the game starts.
 struct TreePictures {
     /// Mirror `turns` and `tilts` in Shaders/Forest.h.
     private static let turns = 16
@@ -29,6 +29,8 @@ struct TreePictures {
             spec.arrayLength = fine ? 1 : meshes.kinds.count
             spec.usage = fine ? [.renderTarget, .shaderRead] : .shaderRead
             spec.storageMode = .private
+            // Halves some 500 MB. The pictures are averaged down from larger ones, so the loss does not show.
+            if !fine, device.supportsFamily(.apple8) { spec.compressionType = .lossy }
             guard let texture = device.makeTexture(descriptor: spec) else { throw MetalFailure.allocation(label) }
             texture.label = label
             return texture
@@ -76,7 +78,7 @@ struct TreePictures {
             encoder.set(kind, at: 2)
             encoder.setFragmentTexture(leaves, index: 0)
             cover.withUnsafeBytes { encoder.setFragmentBytes($0.baseAddress!, length: $0.count, index: 1) }
-            let part = meshes.part(index, 0)
+            let part = meshes.part(index, 1)
             let side = SIMD2<Double>(Self.tile &* Self.finer)
             for turn in 0..<Self.turns {
                 for tilt in 0..<Self.tilts {

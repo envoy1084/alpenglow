@@ -37,9 +37,13 @@ fragment Shaded paintModel(ModelIn in [[stage_in]], bool front [[front_facing]],
     s.leaf = 0.;
     s.coat = item.finish.x;
     // Splashed up to a ragged line above the water.
-    float line = item.finish.y + (brokenNoise(in.uv * 37.) - .5) * .05;
-    float wet = smoothstep(line + .02, line - .02, world.y);
-    s.albedo *= mix(1., .8, wet);
+    float line = item.finish.y + (brokenNoise(in.uv * 37.) - .5) * .07;
+    float wet = smoothstep(line + .008, line - .008, world.y);
+    // Beads cling above the edge of the film.
+    float beads = smoothstep(.70, .78, valueNoise(in.uv * 610.)) * smoothstep(line + .12, line, world.y);
+    wet = max(wet, beads);
+    s.albedo *= mix(1., .7, wet);
+    s.roughness = mix(s.roughness, min(s.roughness, .12), wet);
     s.coat = max(s.coat, wet);
     float lit = farShadow(world, ridges).x * nearShadow(in.offset, n, in.clip.xy, f, shadow);
     // The lake throws light back up at anything close above it.
@@ -51,7 +55,8 @@ fragment Shaded paintModel(ModelIn in [[stage_in]], bool front [[front_facing]],
         c *= exp(float3(.30, .115, .105) * world.y);
     float3 bounce = float3(.020, .092, .100) / pi *
                     (f.sunlight.rgb * saturate(f.sun.y) * .9 + skylight(float3(0., 1., 0.), sh));
-    c += s.albedo * (1. - s.metal) * bounce * saturate(.5 - .5 * n.y) * s.open + s.albedo * item.glow.rgb;
+    c += s.albedo * (1. - s.metal) * bounce * exp(-max(0., world.y)) * saturate(.5 - .5 * n.y) * s.open +
+         s.albedo * item.glow.rgb;
     Shaded out;
     out.color = float4(throughAir(c, in.offset, air), 1.);
     out.motion = screenMotion(f.clip * float4(in.offset, 1.), in.before, f);

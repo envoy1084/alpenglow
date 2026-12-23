@@ -7,7 +7,7 @@ from house import House, spread
 from joinery import CREAM, Wall
 from surveyed import UP
 
-PANE = [[0.3, 0], [0.7, 0], [0.7, 1], [0.3, 1]]
+PANE = [[0, 0], [1, 0], [1, 1], [0, 1]]
 
 
 class Massing(House):
@@ -50,7 +50,7 @@ class Massing(House):
                 if self.trim:
                     wall.face("Built_Paint", (u - 0.09, u + wide + 0.09), (sill - 0.09, sill + high + 0.09), 0.03, tint=CREAM)
                 corners = [wall.at(x, y, 0.045) for x, y in ((u, sill), (u + wide, sill), (u + wide, sill + high), (u, sill + high))]
-                self.mesh.quads("Built_Window", [corners], [PANE])
+                self.mesh.quads("Built_Window", [corners], [PANE], moss=1)
                 for x in (u - 0.52, u + wide + 0.1) if style.shutter and self.trim else ():
                     wall.face("Built_Paint", (x, x + 0.42), (sill, sill + high), 0.05, tint=style.shutter)
             if self.trim and show and style.balconies and k > 0 and b - a > 4:

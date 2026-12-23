@@ -3,6 +3,7 @@
 import numpy as np
 
 from fittings import RUST, ZINC, arc, bench, bollard, lifebuoy, railing, sag
+from jetties import planks
 from lettering import spot
 from mesh import shift, spin
 from quays import coping, face
@@ -97,6 +98,9 @@ def iseltwald(m):
     """The landing stage in front of the Strandhotel: 22.7 m of quay, three gangways, a shelter and a name board."""
     top, half = 1.78, 11.35
     face(m, -half, half, top - 0.35, -7)
+    for side in (-1, 1):
+        with m.at(shift(side * half, 0, 3.1), spin(side * -90)):
+            face(m, -3.1, 3.1, top - 0.3, -5)
     m.box("Concrete", 0, top - 0.16, 2.1, 2 * half, 0.32, 4.5, bevel=0.02)
     coping(m, -half, half, top + 0.02, 0.6)
     for x in np.linspace(-half + 0.4, half - 0.4, 7):
@@ -130,56 +134,49 @@ def iseltwald(m):
 
 
 def giessbach(m):
-    """The quay below the Giessbach falls: 40 m of masonry, a long waiting hall on timber posts and a name board."""
-    top, half = 1.5, 20.0
+    """The quay below the Giessbach falls, in front of the waiting hall: 25 m of masonry, a boarding gap and a name board."""
+    top, half = 1.62, 12.4
     face(m, -half, half, top - 0.14, -6)
     coping(m, -half, half, top, 0.7)
-    m.box("Concrete", 0, top - 0.12, 4.4, 2 * half, 0.2, 7.8, (0.85, 0.84, 0.8), 0)
-    for x in np.linspace(-half + 1, half - 1, 9):
+    m.box("Concrete", 0, top - 0.12, 2.6, 2 * half, 0.2, 4.4, (0.85, 0.84, 0.8), 0)
+    for x in np.linspace(-half + 0.7, half - 0.7, 6):
         fender_pile(m, x, -0.4, top + 1.2)
-    for a, b in ((-half + 0.2, -7.2), (-5.2, 5.2), (7.2, half - 0.2)):
+    for a, b in ((-half + 0.2, -1.1), (1.5, half - 0.2)):
         railing(m, (a, top, 0.5), (b, top, 0.5), 1.05, 2.0, rails=(0.28, 0.54, 0.8), tint=(0.5, 0.55, 0.52))
-    timber, wide, deep = (0.62, 0.5, 0.42), 28.0, 5.6
-    eave, ridge = 2.9, 4.9
-    with m.at(shift(1.0, top, 5.0), spin(90)):
-        for z in np.linspace(-wide / 2 + 0.2, wide / 2 - 0.2, 9):
-            for x in (-deep / 2 + 0.15, deep / 2 - 0.15):
-                m.box("Timber", x, eave / 2, z, 0.2, eave, 0.2, timber)
-                m.box("Concrete", x, 0.1, z, 0.36, 0.3, 0.36)
-                for s in (-1, 1):
-                    if abs(z + s * 0.7) < wide / 2:
-                        m.beam("Timber", (x, eave - 0.75, z), (x, eave - 0.08, z + s * 0.68), 0.12, 0.12, timber)
-            m.box("Timber", 0, eave - 0.06, z, deep, 0.2, 0.16, timber)
-            m.beam("Timber", (0, eave, z), (0, ridge - 0.16, z), 0.16, 0.16, timber)
-        for x in (-deep / 2 + 0.15, deep / 2 - 0.15):
-            m.box("Timber", x, eave + 0.05, 0, 0.2, 0.2, wide + 0.4, timber)
-        m.box("Timber", 0, ridge - 0.18, 0, 0.16, 0.22, wide + 0.4, timber)
-        gable(m, deep / 2, eave, ridge, -wide / 2, wide / 2, over=0.8)
-        peak = lambda t: eave + (ridge - eave) * (1 - abs(2 * t - 1)) - 0.08  # noqa: E731
-        brown = (0.95, 0.72, 0.55)
-        boarded(m, (deep / 2, -wide / 2), (-deep / 2, -wide / 2), eave - 0.1, eave, peak, brown)
-        boarded(m, (-deep / 2, wide / 2), (deep / 2, wide / 2), eave - 0.1, eave, peak, brown)
-        boarded(m, (-deep / 2 + 0.1, -wide / 2), (-deep / 2 + 0.1, wide / 2), 0.1, eave, tint=brown)
-    for x in (-9.5, -4.0, 6.0, 11.5):
-        with m.at(shift(x, top, 6.6)):
-            bench(m, wide=2.4)
-    station_sign(m, "giessbach", -2.0, top, 1.35, wide=2.3)
-    timetable(m, 3.4, top, 2.1, 180)
-    lamp(m, -16.5, top, 1.6)
-    lamp(m, 17.0, top, 1.6)
-    gangway(m, 9.0, top, 1.75, 90)
-    for x in (-13, -1, 13):
+        flower_boxes(m, a + 1, b - 1, top)
+    m.rope(sag((-1.1, top + 0.95, 0.5), (1.5, top + 0.95, 0.5), 0.1), 0.008, (0.75, 0.12, 0.08))
+    station_sign(m, "giessbach", -5.2, top, 1.2, wide=2.3)
+    timetable(m, 5.2, top, 1.6, 180)
+    gangway(m, 0.9, top, 2.4, 0)
+    gangway(m, -1.0, top, 2.5, 2)
+    for x in (-9.5, 8.6):
         bollard(m, x, top, 1.0)
-    m.tube(RUST, [[15.0, top, 1.0], [15.0, top + 1.6, 1.0]], 0.03, 10)
-    with m.at(shift(15.0, top + 1.25, 0.95), spin(180)):
+    m.tube(RUST, [[10.6, top, 1.0], [10.6, top + 1.6, 1.0]], 0.03, 10)
+    with m.at(shift(10.6, top + 1.25, 0.95), spin(180)):
         lifebuoy(m, 0, 0, 0.06)
-    # Flower boxes on the rail, as the station keeps them.
-    for x in np.linspace(-16, 16, 9):
-        if min(abs(x - 6.2), abs(x + 6.2)) < 1.6:
-            continue
+
+
+def flower_boxes(m, x0, x1, top):
+    """Red geraniums on the rail, as the station keeps them."""
+    for x in np.arange(x0, x1, 2.6):
         m.box("Siding", x, top + 1.0, 0.36, 1.1, 0.2, 0.22, board=3)
-        if not m.far:
-            for _ in range(70):
-                p = [x + m.rng.uniform(-0.52, 0.52), top + 1.12 + m.rng.uniform(0, 0.17), 0.34 + m.rng.uniform(-0.15, 0.12)]
-                red = m.rng.random() < 0.45
-                m.ball("Paint", *p, m.rng.uniform(0.018, 0.04), (0.62, 0.02, 0.03) if red else (0.05, 0.13, 0.02), 6)
+        for _ in range(0 if m.far else 70):
+            p = [x + m.rng.uniform(-0.52, 0.52), top + 1.12 + m.rng.uniform(0, 0.17), 0.34 + m.rng.uniform(-0.15, 0.12)]
+            red = m.rng.random() < 0.45
+            m.ball("Paint", *p, m.rng.uniform(0.018, 0.04), (0.62, 0.02, 0.03) if red else (0.05, 0.13, 0.02), 6)
+
+
+def giessbach_wall(m):
+    """The low lake wall that carries on along the roofed ramp, with round lamps and a small jetty for rowing boats."""
+    top, half = 1.35, 20.5
+    face(m, -half, half, top - 0.1, -5)
+    coping(m, -half, half, top, 0.55)
+    m.box("Wall", 0, top - 0.5, 0.9, 2 * half, 0.8, 1.2, bevel=0)
+    for x in (-15.5, -3.0, 8.5, 17.5):
+        m.tube("Paint", [[x, top, 0.3], [x, top + 0.75, 0.3]], 0.035, 10, DARK)
+        m.ball("Paint", x, top + 0.93, 0.3, 0.19, WHITE, 16)
+    for z in (-1.2, -3.2):
+        for x in (-4.9, -4.1):
+            m.pile(x, z, 0.08, -4, 0.75)
+    planks(m, -5.0, -4.0, 0.1, -3.4, 0.62, (-4.85, -4.15))
+    m.solid(-4.5, 0.5, -1.6, 1.0, 0.25, 3.4)

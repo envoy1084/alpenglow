@@ -2,50 +2,76 @@ import EngineCore
 import Foundation
 import simd
 
-/// Waterfalls where OpenStreetMap has them, heard as far as the air carries them.
+/// Falling water: the surveyed streams of the south bank step by step, and falls further off from OpenStreetMap.
+/// Air takes the hiss out with distance. Close by, the weight of the water is felt more than heard.
 final class Falls {
-    private struct Drop {
+    private struct Stream: Decodable {
+        let name: String
+        let flow: Float
+        let line: [[Float]]
+    }
+    private struct Step {
         var emitter: Int
         var place: V3
-        /// Metres of free fall.
-        var height: Float
+        /// 0 for a trickle, 1 for the whole Giessbach over a high step.
+        var weight: Float
     }
 
     private let board: SoundBoard
-    private var drops: [Drop] = []
+    private var steps: [Step] = []
+    private let rumble: Int
 
-    /// East and south of the origin, and the height of each fall in metres. The Giessbach comes down in fourteen steps.
+    /// East and south of the origin, and the height of each fall in metres.
     private static let sites: [(SIMD2<Float>, Float)] = [
-        ([3490, -2057], 24), ([3610, -2004], 38), ([3718, -1955], 55), ([3760, -1770], 70),
         ([-774, 1164], 9), ([-3483, 3060], 30), ([3409, -5624], 60),
     ]
+    /// Metres of descent that make one voice.
+    private static let part: Float = 40
 
-    init(_ board: SoundBoard, _ lake: LakeSurvey) throws {
+    init(_ board: SoundBoard, _ lake: LakeSurvey, assets: URL) throws {
         self.board = board
+        rumble = board.add(Emitter(.nature, near: 16, falloff: 1.7, spread: 0.7, seed: 127))
         let stream = try board.library.first("Stream")
-        for (i, site) in Self.sites.enumerated() {
+        func add(_ place: V3, _ weight: Float) {
             let emitter = board.add(
                 Emitter(
-                    .nature, near: 9 + site.1 * 0.3, falloff: 0.95, spread: 0.12, recording: stream, grain: 0.9,
-                    seed: 101 + UInt32(i)))
-            drops.append(
-                Drop(
-                    emitter: emitter,
-                    place: V3(site.0.x, lake.height(site.0.x, site.0.y) + site.1 * 0.3, site.0.y),
-                    height: site.1))
+                    .nature, near: 3 + 25 * weight, falloff: 0.8, spread: 0.15, recording: stream, grain: 0.9,
+                    seed: 101 + UInt32(steps.count)))
+            steps.append(Step(emitter: emitter, place: place, weight: weight))
+        }
+        let file = assets.appendingPathComponent("Lake/Streams.json")
+        for course in try JSONDecoder().decode([Stream].self, from: Data(contentsOf: file)) {
+            let points = course.line.map { V3($0[0], $0[1], $0[2]) }
+            guard var top = points.first, let mouth = points.last else { continue }
+            for point in points where top.y - point.y > Self.part || point == mouth {
+                let drop = top.y - point.y
+                // Sound comes from the foot of each step, where the water lands.
+                if drop > 1 { add(point + V3(0, 1, 0), course.flow * sqrt(drop / Self.part)) }
+                top = point
+            }
+        }
+        for (at, height) in Self.sites {
+            add(V3(at.x, lake.height(at.x, at.y) + height * 0.3, at.y), min(1, height / 60))
         }
     }
 
     func update(eye: V3) {
-        for drop in drops {
-            let near = simd_distance(eye, drop.place) < 5200
-            let size = min(1, drop.height / 60)
-            board.textures[drop.emitter] =
-                near
-                ? Texture(
-                    place: drop.place, rush: 0.20 + 0.12 * size, tone: 520 - 260 * size, width: 1.9, grain: 0.16,
-                    pace: 0.62 - 0.2 * size)
-                : Texture(place: drop.place)
+        var nearest: (weight: Float, place: V3, level: Float) = (0, .zero, 0)
+        for step in steps {
+            let distance = simd_distance(eye, step.place)
+            var texture = Texture(place: step.place)
+            if distance < 900 + 4500 * step.weight {
+                texture.rush = 0.07 + 0.09 * step.weight
+                texture.tone = 1500 - 1150 * step.weight
+                texture.width = 1.9
+                texture.grain = 0.05 + 0.04 * step.weight
+                texture.pace = 0.85 - 0.4 * step.weight
+            }
+            board.textures[step.emitter] = texture
+            let level = step.weight / max(8, distance)
+            if level > nearest.level { nearest = (step.weight, step.place, level) }
         }
+        board.textures[rumble] = Texture(
+            place: nearest.place, rush: 0.75 * nearest.weight * nearest.weight, tone: 52, width: 1.3)
     }
 }

@@ -91,6 +91,8 @@ fragment Shaded paintBuilt(BuiltIn in [[stage_in]], bool front [[front_facing]],
         // Old glass is never quite flat.
         float2 wave =
             float2(valueNoise(in.uv * 2.3 + in.wear.z * 91.), valueNoise(in.uv * 2.7 + in.wear.z * 53.)) - .5;
+        // No two sashes hang quite alike.
+        wave += (float2(fract(in.wear.z * 71.), fract(in.wear.z * 29.)) - .5) * 1.6;
         float3 g = normalize(n + float3(wave.x, wave.y, -wave.x) * .022);
         float3 r = reflect(-toEye, g);
         float3 light = skylight(n, sh) * open + f.sunlight.rgb * lit * saturate(dot(n, f.sun.xyz));
@@ -102,6 +104,16 @@ fragment Shaded paintBuilt(BuiltIn in [[stage_in]], bool front [[front_facing]],
         float3 h = normalize(f.sun.xyz + toEye);
         c += f.sunlight.rgb * lit * fresnel *
              glint(.07, saturate(dot(g, f.sun.xyz)), saturate(dot(g, toEye)), saturate(dot(g, h)));
+        // Distant windows carry their sashes and glazing bars in the pane, and the shadow of the reveal.
+        if (in.wear.x > .5) {
+            float2 soft = max(fwidth(in.uv), .004), away = abs(in.uv - .5);
+            float bars = max(smoothstep(.43 - soft.x, .43 + soft.x, away.x),
+                             smoothstep(.45 - soft.y, .45 + soft.y, away.y));
+            bars = max(bars, smoothstep(.05 + soft.x, .05 - soft.x, away.x));
+            bars = max(bars, .8 * smoothstep(.014 + soft.y, .014 - soft.y, abs(in.uv.y - .64)));
+            c *= mix(1., .45, smoothstep(.78, .95, in.uv.y));
+            c = mix(c, float3(.72, .69, .62) * light / pi, bars);
+        }
     } else {
         float4 map = surface.sample(tiled, in.uv);
         Surface s;

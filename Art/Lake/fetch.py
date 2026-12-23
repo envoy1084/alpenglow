@@ -13,7 +13,7 @@ from pathlib import Path
 API = "https://data.geo.admin.ch/api/stac/v0.9/collections/"
 CACHE = Path(__file__).resolve().parents[2] / "research/scratchpad/geodata"
 # West, south, east, north in degrees.
-BASIN = (7.80, 46.635, 8.13, 46.80)
+BASIN = (7.80, 46.60, 8.145, 46.832)
 SHORE = (7.955, 46.703, 8.005, 46.730)
 # The Giessbach falls and their landing.
 FALLS = (8.012, 46.728, 8.036, 46.742)

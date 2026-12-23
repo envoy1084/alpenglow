@@ -81,6 +81,23 @@ def clay_tiles(mesh, roof, look):
     mesh.add("Built_Clay", points.reshape(-1, 3), normals.reshape(-1, 3), uv.reshape(-1, 2), faces, tint=tint, moss=moss)
 
 
+def clay_patches(mesh, roof, look, size):
+    """A sheet of tiles in patches of a few, each from another part of the scan, so that the scan never repeats."""
+    across, up = REACH["Built_Clay"]
+    wide, tall = across / CLAY[0] * size[0], up / CLAY[1] * size[1]
+    west, south, east, north = roof.shape.bounds
+    for k in range(int(np.ceil((north - south) / tall))):
+        for i in range(int(np.ceil((east - west) / wide))):
+            x, y = west + i * wide, south + k * tall
+            patch = shapely.intersection(shapely.box(x, y, x + wide, y + tall), roof.shape)
+            if patch.area < 1e-3:
+                continue
+            turn = mesh.random.integers(CLAY[0]) / CLAY[0], mesh.random.integers(CLAY[1]) / CLAY[1]
+            shade = np.exp(mesh.random.normal(0, 0.03)) * (1 + mesh.random.normal(0, 0.01, 3))
+            mesh.sheet("Built_Clay", patch, roof.origin + roof.n * 0.02, roof.u, roof.v, 0, uv=lambda p, t=turn: clay_uv(p, (west, south)) + t,
+                       tint=tuple(np.array(look.tint) * shade), moss=float(np.clip(look.moss + mesh.random.normal(0, 0.1), 0, 1)))
+
+
 def courses(mesh, roof, look, step=0.27):
     """Slate and shingle: thin steps, each course lapping the one below."""
     west, south, east, north = roof.shape.bounds
@@ -150,10 +167,10 @@ def roof(mesh, building, piece, look, near, foot=None):
     elif near and look.fine:
         courses(mesh, piece, look)
     else:
-        west, south = piece.shape.bounds[:2]
-        uv = (lambda p: clay_uv(p, (west, south))) if look.skin == "Built_Clay" else None
-        mesh.sheet(look.skin, piece.shape, piece.origin + piece.n * 0.02, piece.u, piece.v, 1.8 if near else 4, uv=uv, tint=look.tint,
-                   moss=look.moss)
+        if look.skin == "Built_Clay":
+            clay_patches(mesh, piece, look, (4, 3) if near else (9, 6))
+        else:
+            mesh.sheet(look.skin, piece.shape, piece.origin + piece.n * 0.02, piece.u, piece.v, 1.8 if near else 4, tint=look.tint, moss=look.moss)
     boards, stain = look.boards
     under = piece.origin - piece.n * THICK
     mesh.sheet(boards, shapely.transform(piece.shape, lambda p: p * [1, -1]), under, piece.u, -piece.v, 1.4 if near else 4, tint=stain)

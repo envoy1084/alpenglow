@@ -23,6 +23,7 @@ final class Kayak {
     /// Newtons that the paddle puts on each hand in world axes, left then right.
     private(set) var handForce = [V3.zero, V3.zero]
     private(set) var grounding = Grounding()
+    private(set) var bilge = Bilge()
     private(set) var wetted: Float = 0
     /// Leaves the person and the paddle out of the picture.
     var unmanned = false
@@ -65,6 +66,7 @@ final class Kayak {
         paddler = Paddler()
         blades = [Blade(), Blade()]
         grounding = Grounding()
+        bilge = Bilge()
         crew = .aboard
         hipLoad = 0
     }
@@ -75,6 +77,8 @@ final class Kayak {
         let senses = senses(scene.swell)
         paddler.update(dt, controls, senses, aboard: crew == .aboard)
         updateCrew(dt, controls)
+        bilge.update(dt, handsFree: crew == .aboard && paddler.stroke == .rest)
+        body.bilge = bilge.litres
 
         let basis = simd_float3x3(attitude)
         var sum = LinkedMotion.Forces()
@@ -94,7 +98,8 @@ final class Kayak {
         wetted = lift.wetted
         sum.force += basis.transpose * lift.force
         sum.moment += basis.transpose * lift.moment
-        push([0, -body.lowerMass * HullShape.gravity, 0], at: body.lowerCentre)
+        push([0, bilge.weight - body.lowerMass * HullShape.gravity, 0], at: body.lowerCentre)
+        push([0, -bilge.weight, 0], at: bilge.centre(heel: heel))
         pushTrunk([0, -body.trunkMass * HullShape.gravity, 0], at: body.trunkCentre)
         let weight = sum.hinge
         under = body.immerse(kayak: self, water: water, pushTrunk)
@@ -117,7 +122,7 @@ final class Kayak {
         let carried = sum.hinge - weight
         sum.hinge += paddler.hips(dt, controls, senses, load: hipLoad)
         hipLoad = carried
-        if crew != .aboard { turnUpright(push) }
+        if crew != .aboard { turnUpright(push) } else { catchFall(controls, push) }
 
         var next = body
         next.lean += motion.hipRate * dt
@@ -166,6 +171,7 @@ final class Kayak {
         case .aboard:
             guard capsized, under > 0.5, controls.exit || paddler.endurance.breath <= 0 else { return }
             crew = .swimming
+            bilge.flood()
             body.aboard = 0
             crewClock = 0
         case .swimming:
@@ -180,10 +186,25 @@ final class Kayak {
         }
     }
 
+    /// Help for players, not physics: past 25 degrees the boat rights itself harder than a real one.
+    /// None at assist 0, and none for someone who rolls on purpose or is already over.
+    private func catchFall(_ controls: Controls, _ push: (_ world: V3, _ local: V3) -> Void) {
+        guard controls.assist > 0, !controls.roll, paddler.roll == nil, !capsized else { return }
+        let past = max(0, abs(heel) - 0.44)
+        let sign: Float = heel > 0 ? 1 : -1
+        let hold = min(1, past / 0.2) * -spin.z * 60
+        twist((past * 700 * sign + hold) * controls.assist, push)
+    }
+
     /// Hands on the coaming, feet kicking: enough to turn an empty boat, and to steady it for climbing in.
     private func turnUpright(_ push: (_ world: V3, _ local: V3) -> Void) {
         guard crewClock > 1.5 || crew == .climbing else { return }
         let torque = min(110, max(-110, heel * 90 + -spin.z * 40))
+        twist(torque, push)
+    }
+
+    /// Newton metres that lift the right edge.
+    private func twist(_ torque: Float, _ push: (_ world: V3, _ local: V3) -> Void) {
         push(attitude.act([0, torque, 0]), [0.5, 0, 0])
         push(attitude.act([0, -torque, 0]), [-0.5, 0, 0])
     }

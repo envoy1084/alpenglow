@@ -11,18 +11,26 @@ struct Puff {
 
 /// Smoke from stoves on cool mornings and shreds of cloud that hang on the slopes after rain.
 struct Vapours {
-    private let chimneys: [V3]
+    /// Across the lake, and in the village that the kayak passes.
+    private let chimneys, hearths: [V3]
     /// Middle of each shred, with its half width.
     private let shreds: [V4]
     /// 1 right after rain, and dry again some hours later.
     private(set) var dampness: Float = 0
     private var hour: Float?
     private var time: Float = 0
-    private static let smokeAge: Float = 75
-    private static let smokeEvery: Float = 2.5
 
-    init(chimneys: [V3], lake: LakeSurvey) {
+    /// How long smoke lasts, how often a puff leaves, its first radius and how much it hides.
+    private struct Smoke {
+        let age, every, radius, cover: Float
+        static let distant = Smoke(age: 75, every: 2.5, radius: 1.1, cover: 0.42)
+        /// Close by, single puffs would show.
+        static let close = Smoke(age: 32, every: 0.15, radius: 0.8, cover: 0.065)
+    }
+
+    init(chimneys: [V3], hearths: [V3], lake: LakeSurvey) {
         self.chimneys = chimneys
+        self.hearths = hearths
         var seed = Seed(value: 1811)
         shreds = (0..<30).compactMap { _ in
             let x = -5200 + 12000 * seed.next()
@@ -51,7 +59,8 @@ struct Vapours {
 
     func puffs(_ weather: Weather, traffic: ValleyTraffic) -> [Puff] {
         let wind = V3(weather.windDirection.x, 0, weather.windDirection.y) * weather.windSpeed
-        return slopeCloud(wind) + stoves(weather, wind) + steam(traffic, wind)
+        return slopeCloud(wind) + stoves(chimneys, .distant, weather, wind)
+            + stoves(hearths, .close, weather, wind) + steam(traffic, wind)
     }
 
     private func slopeCloud(_ wind: V3) -> [Puff] {
@@ -75,22 +84,24 @@ struct Vapours {
         }
     }
 
-    private func stoves(_ weather: Weather, _ wind: V3) -> [Puff] {
+    private func stoves(_ chimneys: [V3], _ smoke: Smoke, _ weather: Weather, _ wind: V3) -> [Puff] {
         let amount = smokes(weather)
         guard amount > 0 else { return [] }
         // Cold air under warm air: smoke climbs a little and then lies down flat.
         return chimneys.enumerated().flatMap { index, chimney in
-            (0..<Int(Self.smokeAge / Self.smokeEvery)).map { step in
-                let shift = time / Self.smokeEvery + Float(index) * 0.37
-                let age = (Float(step) + shift - shift.rounded(.down)) * Self.smokeEvery
+            (0..<Int(smoke.age / smoke.every)).map { step in
+                let shift = time / smoke.every + Float(index) * 0.37
+                let age = (Float(step) + shift - shift.rounded(.down)) * smoke.every
                 let number = shift.rounded(.down) - Float(step)
                 let lift = 34 * (1 - exp(-age / 14))
                 let drift = wind * age * 0.32 + V3(0.35, 0, 0.12) * age
-                let gone = 1 - age / Self.smokeAge
-                let place = chimney + drift + V3(0, lift + 2 * sin(number * 2.4), 0)
+                let gone = 1 - age / smoke.age
+                let place = chimney + drift + V3(0, lift + min(2, age * 0.12) * sin(number * 2.4), 0)
                 return Puff(
-                    place: V4(place, 1.1 + age * 0.17),
-                    look: V4(0.42 * amount * gone * gone * min(1, age), number + Float(index) * 7, 0.7, 0.62))
+                    place: V4(place, smoke.radius + age * 0.17),
+                    look: V4(
+                        smoke.cover * amount * gone * gone * min(1, age * 0.8), number + Float(index) * 7, 0.7,
+                        0.62))
             }
         }
     }
