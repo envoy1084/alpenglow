@@ -111,8 +111,6 @@ assets:
 	$(PYTHON) Art/Structures/build.py
 	$(PYTHON) Art/Forest/leaves.py
 	$(PYTHON) Art/Forest/grow.py
-	$(PYTHON) Art/Forest/plant.py
-	$(PYTHON) Art/Forest/shade.py
 	$(PYTHON) Art/Sound/clips.py
 	$(PYTHON) Art/Sound/score.py
 	$(PYTHON) Art/Models/skins.py $(KAYAK_SOURCES)/assets/kayak/textures T_Kayak_
@@ -125,7 +123,7 @@ assets:
 		Assets/Models/Kayak.hull
 	$(MAKE) waterfront paddler
 
-# Jetties, boathouses, boats and the steamer. Reads the baked lake.
+# Jetties, boathouses, boats and the steamer, then the forest around all that is built. Reads the baked lake.
 waterfront:
 	mkdir -p Assets/Models Assets/Skins
 	$(PYTHON) Art/Waterfront/fetch.py
@@ -136,6 +134,8 @@ waterfront:
 	$(BLENDER) $(KAYAK_SOURCES)/assets/gear/blender/DeckStates.blend --python Art/Waterfront/export_craft.py -- gear
 	$(PYTHON) Art/Waterfront/build.py
 	$(PYTHON) Art/Waterfront/place.py
+	$(PYTHON) Art/Forest/plant.py
+	$(PYTHON) Art/Forest/shade.py
 
 # The person in the kayak: body, clothes, then the maps.
 paddler:
