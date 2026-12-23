@@ -116,7 +116,7 @@ def speculum(u, v):
 
 
 def duckling():
-    yellow, brown = rgb("D8B457"), rgb("4A3823")
+    yellow, brown = rgb("B0955A"), rgb("3B2C1D")
     spec = dict(
         cell=.0022, soft=.0042, seed=5,
         body=[(-.056, .022, .010, 1.2), (-.035, .018, .024, 1.18), (0, .013, .030, 1.1), (.028, .018, .024, 1.05)],
