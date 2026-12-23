@@ -15,6 +15,7 @@ final class Renderer {
     private let lens: LensStage
     private let temporal: TemporalImage
     private let models: ModelRenderer
+    private let forest: ForestRenderer
     private let craft: CraftView
     private let settlement: Settlement
     private let depths: DepthsRenderer
@@ -43,6 +44,8 @@ final class Renderer {
         temporal = TemporalImage(device)
         models = try ModelRenderer(device, library, assets: lake.folder.deletingLastPathComponent())
         craft = try CraftView(models)
+        forest = try ForestRenderer(
+            device, library, forest: Forest(assets: lake.folder.deletingLastPathComponent()), queue: setup)
         mist = try MistRenderer(library)
         settlement = try Settlement(models, assets: lake.folder.deletingLastPathComponent())
         depths = try DepthsRenderer(device, library)
@@ -130,14 +133,17 @@ final class Renderer {
             try water.update(
                 command, frame, swell: scene.swell, hull: craft.hull(scene.kayak), contact: contact,
                 terrain: terrain)
-            try shadows.draw(command, frame, views: views) { encoder, _ in
-                models.castShadows(encoder, objects)
-            }
 
             var below = frame
             let turn = Matrix([1, 0, 0, 0], [0, -1, 0, 0], [0, 0, 1, 0], [0, -2 * scene.eye.position.y, 0, 1])
             below.clip = frame.clip * turn
             below.air.z = 1
+            try forest.find(command, frame, mirror: below, shadows: views)
+            try shadows.draw(command, frame, views: views) { encoder, index in
+                models.castShadows(encoder, objects)
+                forest.castShadows(encoder, index)
+            }
+
             try command.render("Mirror", color: mirror, depth: mirrorDepth, secondary: mirrorMotion) { encoder in
                 try solids(encoder, below, objects, mirror: true)
                 backdrop(
@@ -185,6 +191,7 @@ final class Renderer {
         encoder.setDepthStencilState(solid)
         encoder.set(frame, at: 0)
         encoder.setFragmentTexture(water.caustics.map, index: CausticMap.slot)
+        forest.draw(encoder, sky: sky, shadows: shadows, ridges: terrain.ridges, mirror: mirror)
         terrain.draw(encoder, sky: sky, shadows: shadows, mirror: mirror)
         models.draw(encoder, objects, sky: sky, shadows: shadows, ridges: terrain.ridges, far: mirror)
     }
