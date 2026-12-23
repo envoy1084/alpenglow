@@ -131,6 +131,9 @@ def crowns(rng, g, stand):
     ax, az = np.concatenate([x, cx[near]]), np.concatenate([z, cz[near]])
     high = np.concatenate([height, tall[near] * rng.uniform(0.82, 1.0, len(near))])
     cone = np.concatenate([conifer, np.where(rng.random(len(near)) < 0.75, conifer[kin], rng.random(len(near)) < 0.3)])
+    # The survey takes a slim spruce among broad crowns for one of them. In photographs they stand out singly.
+    lone = ~cone & (high > 15) & (g.at(g.shore, ax, az) > 12) & (rng.random(len(cone)) < 0.16)
+    cone, high = cone | lone, np.where(lone, high * rng.uniform(1.04, 1.24, len(high)), high)
     wet = np.clip(1 - g.at(g.shore, ax, az) / 40, 0, 1)
     # Light reaches the foot of trees by the lake and wherever the canopy around them is broken.
     edge = np.clip(1.25 - g.at(g.shore, ax, az) / 45, 0, 1) + np.clip(1.1 - g.at(g.mean, ax, az) / (0.55 * high), 0, 0.8)
@@ -212,12 +215,15 @@ def beyond(rng, stand):
     crest = ground - ndimage.uniform_filter(ground, 15)
     odds[(crest > 7) & (there > FALLS_FINE)] = 0
     parts = []
-    for _ in range(2):
+    for _ in range(3):
         j, i = np.nonzero((canopy > 6) & (rng.random(canopy.shape) < odds * 0.5))
         px = (i + rng.random(len(i)) - size / 2) * spacing
         pz = (j + rng.random(len(j)) - size / 2) * spacing
         high = canopy[j, i] * rng.uniform(1.0, 1.32, len(i)) + 5
-        dark = luma[j, i] + 0.05 * rng.normal(size=len(i)) < np.quantile(luma[canopy > 6], 0.42)
+        dark = luma[j, i] + 0.05 * rng.normal(size=len(i)) < np.quantile(luma[canopy > 6], 0.22)
+        # Slim spruces stand singly among the broad crowns and rise over them.
+        lone = ~dark & (rng.random(len(i)) < 0.15)
+        dark, high = dark | lone, np.where(lone, high * rng.uniform(1.05, 1.3, len(i)), high)
         drift = stand[(j // 2) % len(stand), (i // 2) % len(stand)]
         kind = species(rng, dark, np.maximum(high, 12), np.zeros(len(i)), drift)
         parts.append(record(rng, px, ground[j, i] - 3, pz, high, kind, np.full(len(i), 0.7)))

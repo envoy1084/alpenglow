@@ -71,7 +71,7 @@ inline Stance stand(Plant p, Kind k, constant Frame &f) {
     float tall = p.height / k.height;
     // Broad crowns take what room they find. Spruces keep nearer to their shape.
     float wide = float(p.wide) / 255.;
-    t.scale = float2(tall * mix(mix(.95, 1.60, wide), mix(.86, 1.26, wide), k.conifer), tall);
+    t.scale = float2(tall * mix(mix(.80, 1.26, wide), mix(.86, 1.26, wide), k.conifer), tall);
     t.offset = float3(p.place) - f.eye.xyz;
     // The Earth curves away.
     t.offset.y -= dot(t.offset.xz, t.offset.xz) / 1.272e7;
@@ -139,7 +139,7 @@ inline float3 lightFoliage(Foliage a, Plant p, float rise, float3 offset, float2
     float3 through = a.albedo * float3(.95, .85, .25) * a.leafy;
     float3 world = offset + f.eye.xyz;
     float2 far = farShadow(world, ridges);
-    float open = (.20 + .80 * a.open) * (1. - .74 * shut) * far.y;
+    float open = (.27 + .73 * a.open) * (1. - .66 * shut) * far.y;
     float3 sun = far.x * nearShadow(offset, n, pixel, f, shadow) * heightLight(world.y, f) * f.sunlight.rgb;
     // Close by the shadow maps draw each leaf's shadow. Farther off a texel holds whole clumps, so what the
     // tree knows of itself takes over.
@@ -151,12 +151,13 @@ inline float3 lightFoliage(Foliage a, Plant p, float rise, float3 offset, float2
     c += saturate(nl) * a.leafy * .016 * pi * min(glint(a.rough, saturate(nl), nv, saturate(dot(n, h))), 5.);
     // Deep in the crown the light has met other leaves on its way and comes in green.
     float3 sky = skylight(n, sh);
-    float3 fill = mix(luminance(sky) * float3(.92, 1.08, .62), sky, saturate(open * 1.6));
-    c = c * sun + fill * open * (a.albedo + through * .25);
+    float3 fill = mix(luminance(sky) * float3(.98, 1.05, .80), sky, saturate(open * 1.9));
+    // A thin leaf also passes on what falls on its other side.
+    c = c * sun + open * (fill * a.albedo * 1.15 + luminance(skylight(-n, sh)) * through * .7);
     // The same wax gives shaded leaves the colour of the sky where they can see it.
-    c += skylight(reflect(-toEye, n), sh) * a.leafy * open * (.013 + .09 * pow(1. - nv, 4.));
+    c += skylight(reflect(-toEye, n), sh) * a.leafy * open * (.036 + .09 * pow(1. - nv, 4.));
     // Sunlit leaves all around throw some of their light into the shade.
     c +=
-        a.albedo * float3(.082, .100, .050) * f.sunlight.rgb * saturate(f.sun.y) * far.x * (.35 + .65 * a.open);
+        a.albedo * float3(.120, .138, .066) * f.sunlight.rgb * saturate(f.sun.y) * far.x * (.35 + .65 * a.open);
     return throughAir(c / pi, offset, air);
 }

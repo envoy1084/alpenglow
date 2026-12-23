@@ -32,7 +32,7 @@ kernel void meterLight(constant Frame &f [[buffer(0)]], device float4 &reading [
     }
     float3 fallen = f.sunlight.rgb * saturate(f.sun.y) + skylight(float3(0., 1., 0.), sh);
     float grey = log2(max(.18 / pi * luminance(fallen), 1e-6)), apart = held / max(share, 1e-3) - grey;
-    apart = apart < 0. ? 2.9 * (exp(apart / 2.9) - 1.) : 1.2 * (1. - exp(-apart / 1.2));
+    apart = apart < 0. ? 3.6 * (exp(apart / 3.6) - 1.) : 1.2 * (1. - exp(-apart / 1.2));
     float target = log2(.19) - grey - apart + f.right.w;
     bool fresh = f.forward.w == 0. || !isfinite(reading.x);
     reading.x = fresh ? target : mix(reading.x, target, 1. - exp(-f.day.w * 1.6));
@@ -76,8 +76,8 @@ inline float3 bicubic(texture2d<float> t, float2 uv) {
 // An eye opens in a wide shade and closes a little in a wide glare. Stops of light to add, from the
 // surroundings.
 inline float localStops(float around, float own) {
-    float stops = log2(max(mix(around, own, .3), 1e-4) / .18);
-    return .42 * clamp(-stops - 1., 0., 5.) - .22 * clamp(stops - 1.5, 0., 4.);
+    float stops = log2(max(mix(around, own, .06), 1e-4) / .18);
+    return .52 * clamp(-stops - 1., 0., 5.) - .22 * clamp(stops - 1.5, 0., 4.);
 }
 
 fragment float4 develop(Screen in [[stage_in]], constant Frame &f [[buffer(0)]],

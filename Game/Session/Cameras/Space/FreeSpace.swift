@@ -66,7 +66,7 @@ final class FreeSpace {
                 let turn = Float(raw[start + 17]) / 255 * 2 * .pi
                 let tall = value(3) / shapes[kind].height
                 let width = Float(raw[start + 21]) / 255
-                let wide = tall * (shapes[kind].conifer ? mix(0.86, 1.26, t: width) : mix(0.95, 1.60, t: width))
+                let wide = tall * (shapes[kind].conifer ? mix(0.86, 1.26, t: width) : mix(0.80, 1.26, t: width))
                 trees.append(
                     Tree(
                         foot: V3(value(0), value(1), value(2)), kind: kind, c: cos(turn), s: sin(turn),

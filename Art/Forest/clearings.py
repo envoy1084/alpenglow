@@ -11,6 +11,8 @@ from grow import KINDS, OUT
 ASSETS = OUT.parent
 # Metres kept free around walls, decks and tracks.
 MARGIN = 1.5
+# Metres beside the funicular that photographs show open.
+STRIP = 3.5
 # Views from the lake that photographs show open: where they are seen from, and what must show.
 CASTLE = {"from": [(-640, 330), (-690, 300), (-620, 250), (-720, 200)], "model": "Seeburg", "low": 0.15}
 
@@ -64,12 +66,12 @@ def filled(corners, gap=0.5):
     return np.concatenate(points)
 
 
-def built(reach):
-    """Points over all that stands within `reach` of the origin."""
+def built(reach, named=""):
+    """Points over all that stands within `reach` of the origin and whose name starts with `named`."""
     parts = []
     for file in sorted((ASSETS / "Structures").glob("*.json")):
         for place in json.loads(file.read_text()):
-            if np.hypot(place["position"][0], place["position"][2]) < reach:
+            if place["model"].startswith(named) and np.hypot(place["position"][0], place["position"][2]) < reach:
                 points = filled(placed(place))
                 parts.append(points[np.unique(np.floor(points[:, [0, 2]] / 0.4).astype(int), axis=0, return_index=True)[1]])
     return np.concatenate(parts)
@@ -80,6 +82,8 @@ def structures(plants, wide, reach):
     gap = cKDTree(points[:, [0, 2]]).query(plants["place"][:, [0, 2]], distance_upper_bound=12)[0]
     # A trunk may stand near a wall, but half its crown may not stand in the roof.
     keep = gap > MARGIN + np.clip(radii(plants, wide) * 0.6 - 0.8, 0, 4)
+    line = cKDTree(built(reach, "Funicular")[:, [0, 2]])
+    keep &= line.query(plants["place"][:, [0, 2]], distance_upper_bound=12)[0] > STRIP + radii(plants, wide) * 0.6
     print("built over", int((~keep).sum()), flush=True)
     return plants[keep]
 
