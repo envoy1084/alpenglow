@@ -66,7 +66,7 @@ final class Renderer {
         color = try device.renderTarget(.rgba16Float, width, height, label: "Scene")
         motion = try device.renderTarget(.rg16Float, width, height, label: "Motion")
         depth = try device.renderTarget(.depth32Float, width, height, label: "Depth")
-        mirror = try device.renderTarget(.rgba16Float, width, height, label: "Mirror")
+        mirror = try device.renderTarget(.rgba16Float, width, height, label: "Mirror", mipmaps: true)
         mirrorMotion = try device.renderTarget(
             .rg16Float, width, height, label: "Mirror motion", transient: true)
         mirrorDepth = try device.renderTarget(.depth32Float, width, height, label: "Mirror depth")
@@ -163,6 +163,7 @@ final class Renderer {
                         var f = frame; f.air.z = 1; return f
                     }())
             }
+            try command.mipmaps(mirror)
             try command.render("Scene", color: color, depth: depth, secondary: motion) { encoder in
                 try solids(encoder, frame, objects, mirror: false)
                 backdrop(encoder, frame: frame)

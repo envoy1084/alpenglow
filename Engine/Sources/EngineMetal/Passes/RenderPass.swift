@@ -3,11 +3,11 @@ import Metal
 extension MTLDevice {
     public func renderTarget(
         _ format: MTLPixelFormat, _ width: Int, _ height: Int, label: String, layers: Int = 1,
-        transient: Bool = false
+        transient: Bool = false, mipmaps: Bool = false
     ) throws -> MTLTexture {
         guard width > 0, height > 0, layers > 0 else { throw MetalFailure.allocation(label) }
         let spec = MTLTextureDescriptor.texture2DDescriptor(
-            pixelFormat: format, width: width, height: height, mipmapped: false)
+            pixelFormat: format, width: width, height: height, mipmapped: mipmaps)
         spec.textureType = layers > 1 ? .type2DArray : .type2D
         spec.arrayLength = layers
         spec.storageMode = transient ? .memoryless : .private
