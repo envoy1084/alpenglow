@@ -99,8 +99,8 @@ def iseltwald(m):
     top, half = 1.78, 11.35
     face(m, -half, half, top - 0.35, -7)
     for side in (-1, 1):
-        with m.at(shift(side * half, 0, 2.2), spin(side * -90)):
-            face(m, -2.2, 2.2, top - 0.3, -5)
+        with m.at(shift(side * half, 0, 3.1), spin(side * -90)):
+            face(m, -3.1, 3.1, top - 0.3, -5)
     m.box("Concrete", 0, top - 0.16, 2.1, 2 * half, 0.32, 4.5, bevel=0.02)
     coping(m, -half, half, top + 0.02, 0.6)
     for x in np.linspace(-half + 0.4, half - 0.4, 7):

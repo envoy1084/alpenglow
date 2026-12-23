@@ -55,7 +55,7 @@ STANDING = [
     ("JettyGarden", -933.5, 657.0, 290, 0, None), ("JettyGarden", -387.0, 471.0, 2, 0, None),
     ("LandingIseltwald", -941.3, 563.7, 303.4, 0, None),
     # Closes the bank between the landing and the promenade wall.
-    ("QuayWall", -940.45, 577.3, 198.7, 0, None),
+    ("QuayWall", -940.35, 576.8, 191.4, 0, None),
     ("LandingGiessbach", 3389.0, -2028.5, 320.2, 0, None),
     ("LandingGiessbachWall", 3364.0, -2006.9, 318.9, 0, None),
     ("BoathouseVillage", -878.0, 531.0, 300.7, 0, None),
