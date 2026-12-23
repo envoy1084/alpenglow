@@ -129,10 +129,10 @@ def paint(folder):
         lines += head * depth * np.exp(-(((y + waver - height) / 0.0006) ** 2)) * step(width, width * 0.4, x) * step(0, -0.02, z)
     for tilt in (-0.55, -0.18, 0.16, 0.5):
         along, up = x - 0.0475, y - 0.785 + 0.5 * waver
-        lines += head * 0.9 * np.exp(-(((up - tilt * along) / 0.00045) ** 2)) * step(0, 0.004, along) * step(0.020, 0.008, along) * step(0.03, 0, z)
+        lines += head * 0.5 * np.exp(-(((up - tilt * along) / 0.00045) ** 2)) * step(0, 0.004, along) * step(0.020, 0.008, along) * step(0.03, 0, z)
     for drop in (0.0125, 0.0165):
         sag = 0.7835 - drop + 0.35 * np.abs(x - 0.034) ** 1.5 * 6
-        lines += head * 0.6 * np.exp(-(((y + 0.4 * waver - sag) / 0.0006) ** 2)) * step(0.018, 0.008, np.abs(x - 0.034)) * step(0.01, -0.01, z)
+        lines += head * 0.35 * np.exp(-(((y + 0.4 * waver - sag) / 0.0006) ** 2)) * step(0.018, 0.008, np.abs(x - 0.034)) * step(0.01, -0.01, z)
     side = np.interp(y, [0.695, 0.715, 0.735, 0.748], [0.0350, 0.0315, 0.0245, 0.0180])
     lines += head * 0.35 * np.exp(-(((x + waver - side) / 0.0014) ** 2)) * step(0.692, 0.712, y) * step(0.750, 0.738, y) * step(-0.01, -0.03, z)
     lines = np.clip(lines, 0, 1.2)

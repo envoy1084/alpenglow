@@ -187,7 +187,7 @@ def lashes(place, eyes, rng):
         r = np.linalg.norm(q, axis=1)
         lid = (r > EYE * 0.99) & (r < EYE * 1.16) & (q[:, 2] < 0)
         q = q[lid]
-        for upper, count, size in ((True, 210, 0.0062), (False, 90, 0.0030)):
+        for upper, count, size in ((True, 130, 0.0050), (False, 60, 0.0026)):
             rim = []
             for x in np.linspace(-0.0125, 0.0125, count):
                 # The opening is the widest gap in the skin above one another.
@@ -202,7 +202,7 @@ def lashes(place, eyes, rng):
             flow = np.stack([out[:, 0] * 0.8, np.full(len(rim), 0.42 if upper else -0.5), np.zeros(len(rim))], 1)
             flow += rng.normal(0, 0.10, flow.shape)
             length = size * rng.uniform(0.75, 1.1, len(rim)) * (0.7 + 0.3 * np.sin(np.linspace(0.2, 2.9, len(rim))))
-            card = strands(eye + rim, normal, flow, length, np.full(len(rim), 0.0009), rng, curl=0.45, lift=2.6 if upper else 1.8, steps=4)
+            card = strands(eye + rim, normal, flow, length, np.full(len(rim), 0.0007), rng, curl=0.45, lift=2.6 if upper else 1.8, steps=4)
             pieces.append(card)
     return pieces
 

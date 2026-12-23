@@ -45,7 +45,7 @@ struct Face {
         // A little of the lid follows the eye down, and hard work or wind narrows it.
         shut = max(close * close, min(0.5, max(0, -gaze.y * 0.9)))
 
-        let open = effort * (0.045 + 0.035 * breath)
+        let open = effort * (0.014 + 0.012 * breath)
         jaw += (max(0, open) - jaw) * (1 - exp(-dt * 6))
     }
 }

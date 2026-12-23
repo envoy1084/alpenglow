@@ -54,7 +54,14 @@ def jaw_share(p, facing):
     return step(blend, -blend, above) * step(0.055, 0.0, z) * step(0.658, 0.682, y)
 
 
+def skull_share(p):
+    """The skull is stiff. Only the neck below the jaw and the nape bends."""
+    low = np.interp(p[:, 2], [-0.02, 0.08], [0.645, 0.705])
+    return step(low, low + 0.035, p[:, 1])
+
+
 def rig_skin(face, eyes):
+    hand_over(face.weights, sk.HEAD, skull_share(face.place))
     face.weights = widen(face.weights)
     for k, eye in enumerate(eyes):
         hand_over(face.weights, LID + k, lid_share(face.place - eye))
@@ -80,7 +87,7 @@ def rig_deck(deck):
 def teeth():
     """Two rows, seen only when the mouth opens."""
     rows = []
-    for bone, front, low, high, wide in ((sk.HEAD, -0.0425, 0.7045, 0.7130, 0.0078), (JAW, -0.0385, 0.6950, 0.7030, 0.0056)):
+    for bone, front, low, high, wide in ((sk.HEAD, -0.0445, 0.7030, 0.7130, 0.0078), (JAW, -0.0405, 0.6950, 0.7025, 0.0056)):
         turn = np.linspace(-1.25, 1.25, 121)
         height = np.linspace(0, 1, 7)
         arch = np.stack([0.0235 * np.sin(turn), 0 * turn, front + 0.024 * (1 - np.cos(turn))], 1)
@@ -90,8 +97,8 @@ def teeth():
         place = []
         for h in height:
             tip = abs(h - biting)
-            bulge = 0.0012 * np.sin(np.pi * np.clip(h * 0.8 + 0.1, 0, 1)) - 0.0012 * (1 - gap)
-            y = low + (high - low) * h + (0.0007 * (1 - gap) * (1 if biting == 0 else -1)) * (tip < 0.2)
+            bulge = 0.0012 * np.sin(np.pi * np.clip(h * 0.8 + 0.1, 0, 1)) - 0.0005 * (1 - gap)
+            y = low + (high - low) * h + (0.0003 * (1 - gap) * (1 if biting == 0 else -1)) * (tip < 0.2)
             place.append(arch + out * bulge[:, None] + np.stack([0 * turn, y, 0 * turn], 1))
         place = np.array(place)
         uv = np.stack(np.broadcast_arrays(turn * 0.03, height[:, None] * 0.009), -1)
