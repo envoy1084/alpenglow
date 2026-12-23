@@ -127,7 +127,9 @@ final class ForestRenderer {
     }
 
     /// List what each view of this frame shows. The shadow views come in the order of `ShadowMaps.widths`.
-    func find(_ command: MTLCommandBuffer, _ frame: Frame, mirror: Frame, shadows: [ShadowMaps.View]) throws {
+    func find(
+        _ command: MTLCommandBuffer, _ frame: Frame, mirror: Frame, shadows: [ShadowMaps.View]
+    ) throws {
         // Half the height of the view at one metre, against that of the lens the distances are meant for.
         let lens = frame.up.w * frame.size.y / 2 / tan(24 * .pi / 180)
         var sights = [
@@ -170,7 +172,10 @@ final class ForestRenderer {
 
     private func drawMeshes(_ encoder: MTLRenderCommandEncoder, _ finding: Finding) {
         encoder.setVertexBuffer(meshes.vertices, offset: 0, index: 1)
-        for index in meshes.parts.indices {
+        // Near trees first, so that they hide what stands behind them before it is painted.
+        for index in (0..<Forest.levels).flatMap({
+            stride(from: $0, to: meshes.parts.count, by: Forest.levels)
+        }) {
             encoder.drawIndexedPrimitives(
                 type: .triangle, indexType: .uint32, indexBuffer: meshes.indices, indexBufferOffset: 0,
                 indirectBuffer: finding.draws, indirectBufferOffset: index * Self.arguments)

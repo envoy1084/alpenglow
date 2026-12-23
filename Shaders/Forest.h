@@ -145,7 +145,7 @@ inline float3 lightFoliage(Foliage a, Plant p, float rise, float3 offset, float2
     float3 fill = mix(luminance(sky) * float3(.92, 1.08, .62), sky, saturate(open * 1.6));
     c = c * sun + fill * open * (a.albedo + through * .25);
     // The same wax gives shaded leaves the colour of the sky where they can see it.
-    c += skylight(reflect(-toEye, n), sh) * a.leafy * open * (.022 + .16 * pow(1. - nv, 4.));
+    c += skylight(reflect(-toEye, n), sh) * a.leafy * open * (.013 + .09 * pow(1. - nv, 4.));
     // Sunlit leaves all around throw some of their light into the shade.
     c +=
         a.albedo * float3(.082, .100, .050) * f.sunlight.rgb * saturate(f.sun.y) * far.x * (.35 + .65 * a.open);

@@ -294,7 +294,7 @@ def bark(folder, tone):
     color = np.asarray(fit("diffuse", "RGB")).astype(float) / 255
     linear = color**2.2
     grey = linear.mean(2, keepdims=True)
-    linear = (grey + (linear - grey) * 0.45) / linear.mean() * np.array(tone)
+    linear = (grey + (linear - grey) * 0.25) / linear.mean() * np.array(tone)
     color = np.dstack([np.clip(linear, 0, 1) ** (1 / 2.2), np.ones((SIZE, SIZE))])
     normal = np.asarray(fit("nor_gl", "RGB")).astype(float) / 255
     relief = np.dstack([normal[..., :2], np.zeros((SIZE, SIZE)), np.full((SIZE, SIZE), 0.9)])
@@ -342,7 +342,7 @@ def main():
     OUT.mkdir(parents=True, exist_ok=True)
     seeds = dict(zip(BROAD, [5, 8, 13, 17]))
     sprays = [spruce(3), *(broad(n, s) for n, s in seeds.items()), spruce(4, True), *(broad(n, s + 1, True) for n, s in seeds.items())]
-    layers = sprays + [bark("pine_bark", (0.105, 0.088, 0.072)), smooth_bark(6), bark("bark_brown_02", (0.13, 0.12, 0.10))]
+    layers = sprays + [bark("pine_bark", (0.098, 0.086, 0.076)), smooth_bark(6), bark("bark_brown_02", (0.13, 0.12, 0.10))]
     for index, name in enumerate(["Leaves.png", "LeavesRelief.png"]):
         strip = Image.new("RGBA", (SIZE, SIZE * len(layers)))
         for i, pair in enumerate(layers):

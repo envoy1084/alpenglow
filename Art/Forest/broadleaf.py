@@ -5,7 +5,7 @@ import numpy as np
 from foliage import TWIG, UP, Mesh, unit
 
 # At each level: share of the sprays kept and how much larger they are. The first is grown twig by twig.
-DETAIL = [(0.60, 1.25), (1.0, 1.0), (0.50, 1.38), (0.19, 2.10)]
+DETAIL = [(0.42, 1.25), (1.0, 1.0), (0.50, 1.38), (0.19, 2.10)]
 
 
 def clumps(rng, low, height, spread, size, lean, skirt):
@@ -108,7 +108,7 @@ def shoot(mesh, rng, nodes, place, aim, face, length, layer, bark, hue):
         spot = np.array([np.interp(t, s[:, 0], stem[:, c]) for c in range(3)])
         side = 1 if i % 2 else -1
         way = aim * rng.uniform(0.35, 0.9) + across * side + face * rng.normal(0.05, 0.30) - UP * 0.12
-        mesh.twig(spot, way, face + rng.normal(0, 0.32, 3), rng.uniform(0.75, 1.15), layer, rng.uniform(0.10, 0.45),
+        mesh.twig(spot, way, face + rng.normal(0, 0.32, 3), rng.uniform(0.85, 1.25), layer, rng.uniform(0.10, 0.45),
                   rng.uniform(0.1, 0.5), np.clip(hue + rng.normal(0, 0.16), 0, 1))
     mesh.twig(stem[-2], stem[-1] - stem[-2], face + rng.normal(0, 0.2, 3), 1.0, layer, 0.3, 0.3, hue)
 
