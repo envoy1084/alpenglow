@@ -146,7 +146,7 @@ fragment Shaded paintGround(GroundIn in [[stage_in]], constant Frame &f [[buffer
         float wet = smoothstep(reach + .05, reach - .02, world.y + (stones.relief.z - .5) * .05 - grain * .04);
         ground.color *= mix(1., .48, wet);
         ground.color = mix(ground.color, float3(.10, .10, .045), smoothstep(-.1, -1.2, world.y) * .5);
-        ground.roughness = mix(ground.roughness, .28, wet * step(0., world.y));
+        ground.roughness = mix(ground.roughness, mix(.28, .75, shaded), wet * step(0., world.y));
         s.albedo = mix(s.albedo, ground.color, near);
         s.roughness = mix(s.roughness, ground.roughness, near);
         float3 fine = bend(n, tangent, ground.relief.xy * float2(1., -1.) * .8, 1.);
