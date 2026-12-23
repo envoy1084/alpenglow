@@ -25,7 +25,7 @@ struct Vapours {
         let age, every, radius, cover: Float
         static let distant = Smoke(age: 75, every: 2.5, radius: 1.1, cover: 0.42)
         /// Close by, single puffs would show.
-        static let close = Smoke(age: 32, every: 0.3, radius: 0.75, cover: 0.12)
+        static let close = Smoke(age: 32, every: 0.15, radius: 0.8, cover: 0.065)
     }
 
     init(chimneys: [V3], hearths: [V3], lake: LakeSurvey) {
