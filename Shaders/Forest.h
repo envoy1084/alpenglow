@@ -1,0 +1,129 @@
+#pragma once
+#include "Light.h"
+#include "Normals.h"
+
+// Mirrors `RECORD` in Art/Forest/plant.py.
+struct Plant {
+    packed_float3 place;
+    float height;
+    uchar kind, heading, hue, light;
+    uchar closed, wide;
+    uchar2 spare;
+};
+
+struct TreeVertex {
+    packed_float3 place;
+    packed_short2 normal;
+    half2 uv;
+    uchar4 tag; // openness, layer, sway, hue
+};
+
+// One plant to draw. `share` is the part of its pixels it owns while two levels swap:
+// pixels below it when positive, pixels above it when negative.
+struct Seen {
+    uint plant;
+    float share;
+};
+
+inline bool notMine(float share, float noise) {
+    return share >= 0. ? noise >= share : noise < -share;
+}
+
+// Layers of the leaf map from here on are bark.
+constant uint firstBark = 5;
+
+// Cut-out that keeps the same share of a spray at every size: one row of `cover` per layer, one value per mip
+// level.
+inline float wholeLeaf(float alpha, float lod, uint layer, constant float *cover) {
+    float at = clamp(lod, 0., 10.);
+    int low = int(at);
+    return alpha * mix(cover[layer * 11 + low], cover[layer * 11 + min(low + 1, 10)], at - float(low));
+}
+
+struct Kind {
+    float height, radius;
+    float conifer, spare;
+};
+
+// Views of each kind around and above, side by side in one map.
+constant int turns = 16, tilts = 4;
+constant float tiltAngle[tilts] = {-.44, .0, .44, 1.05};
+
+struct Stance {
+    float s, c;            // heading
+    float2 scale;          // width, height
+    float3 offset;         // foot, from the eye
+    float3 out(float3 p) { // tree axes to the world
+        return float3(c * p.x + s * p.z, p.y, -s * p.x + c * p.z);
+    }
+    float3 in(float3 p) { return float3(c * p.x - s * p.z, p.y, s * p.x + c * p.z); }
+};
+
+inline Stance stand(Plant p, Kind k, constant Frame &f) {
+    Stance t;
+    float a = float(p.heading) / 255. * 2. * pi;
+    t.s = sin(a);
+    t.c = cos(a);
+    float tall = p.height / k.height;
+    // Broad crowns take what room they find. Spruces keep nearer to their shape.
+    float wide = float(p.wide) / 255.;
+    t.scale = float2(tall * mix(mix(.95, 1.60, wide), mix(.86, 1.26, wide), k.conifer), tall);
+    t.offset = float3(p.place) - f.eye.xyz;
+    // The Earth curves away.
+    t.offset.y -= dot(t.offset.xz, t.offset.xz) / 1.272e7;
+    return t;
+}
+
+// Trunks lean with the gusts, limbs swing and leaves flutter. `limb` is how freely a point moves.
+inline float3 sway(float3 p, float limb, Plant plant, Stance t, float time, constant Frame &f) {
+    float wind = min(f.wind.z, 14.), phase = float(plant.hue) * .11 + dot(plant.place.xz, float2(.031, .027));
+    float rise = p.y * t.scale.y, share = saturate(rise / plant.height);
+    float gust = .6 + .4 * sin(time * .53 - phase) + .25 * sin(time * 1.31 + phase * 2.7);
+    float3 along = float3(f.wind.x, 0., f.wind.y);
+    float3 move = along * (.00075 * wind * plant.height * share * share * gust);
+    float swing = sin(time * 1.9 + phase * 3. + dot(p, float3(.9, .5, .7)));
+    move += (along * .5 + float3(.3, .7, -.2)) * (.0045 * wind * limb * swing * gust);
+    float flutter = sin(time * 6.3 + dot(p, float3(7.1, 5.3, 6.7)));
+    move += float3(.4, .8, .5) * (.0016 * wind * limb * flutter);
+    return move;
+}
+
+// No two trees are the same green, nor two limbs of one tree.
+inline float3 leafTint(Plant p, Kind k, float limb) {
+    float h = float(p.hue) / 255. + (limb - .5) * .34, l = float(p.light) / 255.;
+    float3 broad = mix(float3(.45, .53, .50), float3(.78, .66, .46), h);
+    float3 dark = mix(float3(.60, .70, .82), float3(.92, .82, .60), h);
+    return mix(broad, dark, k.conifer) * mix(.68, 1.32, l);
+}
+
+struct Foliage {
+    float3 albedo;
+    float3 normal;
+    float open;
+    float leafy; // 0 on bark
+};
+
+// Light on a crown. `rise` is height over the height of the whole tree.
+inline float3 lightFoliage(Foliage a, Plant p, float rise, float3 offset, float2 pixel, constant Frame &f,
+                           device const float4 *sh, texture3d<float> air, texture2d<float> ridges,
+                           depth2d_array<float> shadow) {
+    // Neighbours close the lower crown in.
+    float shut = float(p.closed) / 255. * (1. - smoothstep(.30, 1., rise));
+    float3 n = a.normal, l = f.sun.xyz, toEye = normalize(-offset);
+    float open = a.open * .85 * (1. - .82 * shut);
+    // Light that comes through is yellower: leaves hold back blue and red.
+    float3 through = a.albedo * float3(1.05, .95, .30) * a.leafy;
+    float3 world = offset + f.eye.xyz;
+    float2 far = farShadow(world, ridges);
+    open *= far.y;
+    float3 lit = far.x * nearShadow(offset, n, pixel, f, shadow) * heightLight(world.y, f);
+    // Leaves too fine for the shadow maps still shade each other.
+    lit *= mix(1., smoothstep(.05, .80, a.open), .65) * (1. - .55 * shut);
+    float nl = dot(n, l), nv = max(.05, dot(n, toEye));
+    float3 h = normalize(l + toEye);
+    float3 c = saturate(nl) * a.albedo + (saturate(-nl) * .8 + .2 * saturate(dot(-toEye, l))) * through;
+    // Among leaves the sky's reflection is mostly that of other leaves, so only the sun's glint is kept.
+    c += saturate(nl) * a.leafy * .02 * pi * glint(.62, saturate(nl), nv, saturate(dot(n, h)));
+    c = c * lit * f.sunlight.rgb + skylight(n, sh) * open * (a.albedo + through * .5);
+    return throughAir(c / pi, offset, air);
+}
