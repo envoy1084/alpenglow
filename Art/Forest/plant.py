@@ -157,11 +157,11 @@ def understorey(rng, g):
 def bank(rng, g):
     """Shrubs crowd to the light at the water's edge and lean out over it."""
     wood = ndimage.uniform_filter((g.canopy > 3).astype(np.float32), 25) > 0.30
-    x, z = g.scatter(rng, wood & (g.shore > 0.3) & (g.shore < 2.6) & (g.ground > 0.02), 3.2)
+    x, z = g.scatter(rng, wood & (g.shore > 0.2) & (g.shore < 2.0), 2.2)
     slope = np.gradient(ndimage.gaussian_filter(np.minimum(g.shore, 12), 5))
     out = np.arctan2(g.at(slope[0], x, z), -g.at(slope[1], x, z)) + rng.normal(0, 0.35, len(x))
-    kind = pick(rng, len(x), {"Overhang": 5, "HazelA": 2, "HazelB": 3, "Thicket": 5})
-    height = rng.uniform(2.4, 5.6, len(x))
+    kind = pick(rng, len(x), {"Overhang": 7, "HazelA": 2, "HazelB": 2, "Thicket": 5})
+    height = rng.uniform(2.6, 6.4, len(x))
     height = np.where(kind == KIND["Thicket"], rng.uniform(0.8, 1.9, len(x)), height)
     print("bank", len(x), flush=True)
     return record(rng, x, g.at(g.ground, x, z) - 0.05, z, height, kind, np.full(len(x), 0.25), heading=out)

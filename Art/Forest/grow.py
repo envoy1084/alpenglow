@@ -16,7 +16,7 @@ SPRUCE, BEECH, MAPLE, HAZEL, ASH, SPRUCE_BARK, BEECH_BARK, MAPLE_BARK = range(8)
 UP = np.array([0.0, 1.0, 0.0])
 # At each level: share of the sprays kept, how much larger they are, and segments along each.
 BROAD_DETAIL = [(1.0, 1.0, 2), (0.55, 1.32, 1), (0.23, 2.0, 1)]
-SPRUCE_DETAIL = [(1.0, 1.0, 2), (0.78, 1.10, 1), (0.40, 1.5, 1)]
+SPRUCE_DETAIL = [(1.0, 1.0, 2), (0.78, 1.10, 1), (0.50, 1.3, 1)]
 
 
 def unit(v):
@@ -192,7 +192,7 @@ def broadleaf(seed, level, height, layer, bark, bole, spread, stems=1, spray=0.6
         lump = 1 + 0.20 * np.sin(turn * 3 + seed + p[1] * 2) + 0.15 * np.sin(p[1] * 6 + turn * 2 + seed * 2)
         if stems == 1 and np.sin(turn * 2 + p[1] * 5 + seed) + np.sin(p[1] * 8 - turn * 3 + seed) > 1.25:
             continue
-        points.append([p[0] * wide * lump + lean * t, low + t * (height - low), p[2] * wide * lump])
+        points.append([p[0] * wide * lump + lean * t ** 0.7, low + t * (height - low), p[2] * wide * lump])
     points = np.array(points)
     nodes, parent = [], []
     for k in range(stems):
@@ -295,7 +295,7 @@ KINDS = {
     "AshB": lambda l: broadleaf(52, l, 18, ASH, MAPLE_BARK, 0.14, 4.2, spray=0.82, dense=0.8),
     "HazelA": lambda l: broadleaf(41, l, 5.2, HAZEL, BEECH_BARK, 0.05, 2.3, stems=7, spray=0.50, step=0.30),
     "HazelB": lambda l: broadleaf(42, l, 3.6, HAZEL, BEECH_BARK, 0.03, 1.9, stems=6, spray=0.44, dense=0.7, step=0.26),
-    "Overhang": lambda l: broadleaf(43, l, 4.6, BEECH, BEECH_BARK, 0.05, 2.2, stems=5, spray=0.50, step=0.28, lean=3.4),
+    "Overhang": lambda l: broadleaf(43, l, 4.6, BEECH, BEECH_BARK, 0.05, 2.1, stems=5, spray=0.50, step=0.28, lean=4.2),
     "Thicket": lambda l: broadleaf(44, l, 1.7, HAZEL, BEECH_BARK, 0.02, 1.4, stems=8, spray=0.34, dense=0.7, step=0.20),
 }
 

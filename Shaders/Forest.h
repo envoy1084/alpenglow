@@ -81,7 +81,7 @@ inline float3 sway(float3 p, float limb, Plant plant, Stance t, float time, cons
 // No two trees are the same green, nor two limbs of one tree.
 inline float3 leafTint(Plant p, Kind k, float limb) {
     float h = float(p.hue) / 255. + (limb - .5) * .16, l = float(p.light) / 255.;
-    float3 broad = mix(float3(.46, .60, .62), float3(.86, .76, .46), h);
+    float3 broad = mix(float3(.52, .62, .52), float3(.86, .76, .46), h);
     float3 dark = mix(float3(.60, .70, .82), float3(.92, .82, .60), h);
     return mix(broad, dark, k.conifer) * mix(.68, 1.32, l);
 }
@@ -113,7 +113,7 @@ inline float3 lightFoliage(Foliage a, Plant p, float rise, float3 offset, float2
     float3 h = normalize(l + toEye);
     float3 c = saturate(nl) * a.albedo + (saturate(-nl) * .8 + .2 * saturate(dot(-toEye, l))) * through;
     // Among leaves the sky's reflection is mostly that of other leaves, so only the sun's glint is kept.
-    c += saturate(nl) * a.leafy * .035 * pi * glint(.52, saturate(nl), nv, saturate(dot(n, h)));
+    c += saturate(nl) * a.leafy * .02 * pi * glint(.62, saturate(nl), nv, saturate(dot(n, h)));
     c = c * lit * f.sunlight.rgb + skylight(n, sh) * open * (a.albedo + through * .5);
     return throughAir(c / pi, offset, air);
 }

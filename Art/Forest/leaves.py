@@ -232,13 +232,13 @@ def spruce(seed):
             spots.append(spots[-1] + np.array([np.cos(angle), np.sin(angle)]) * length / steps)
         shoots.append((spots, width, depth))
         if depth:
-            count = int(length / (150 if depth == 2 else 120))
+            count = int(length / (205 if depth == 2 else 175))
             for i in range(1, count + 1):
                 t = i / (count + 0.8)
                 spot = spots[int(t * steps)]
                 for side in (1, -1):
                     if rng.random() < 0.93:
-                        shoot(spot, angle + side * rng.uniform(0.72, 0.98), length * (1.02 - t) * rng.uniform(0.34, 0.5) + 60,
+                        shoot(spot, angle + side * rng.uniform(0.72, 0.98), length * (1.02 - t) * rng.uniform(0.40, 0.58) + 60,
                               width * 0.62, depth - 1)
 
     shoot([DRAW / 2, DRAW - 6], -np.pi / 2, DRAW * 0.93, 8, 2)
@@ -256,7 +256,7 @@ def spruce(seed):
                     side = rng.choice([-1, 1])
                     root = a + (b - a) * rng.random()
                     turn = way + side * rng.uniform(0.35, 1.15) * (0.7 if layer else 1)
-                    length = rng.uniform(38, 58) * (1 if fresh else 0.9)
+                    length = rng.uniform(34, 50) * (1 if fresh else 0.9)
                     tip = root + np.array([np.cos(turn), np.sin(turn)]) * length
                     tone = np.array([0.026, 0.060, 0.017]) * (0.55 if layer == 0 else rng.uniform(0.75, 1.35))
                     if fresh and i > len(spots) * 0.6:
