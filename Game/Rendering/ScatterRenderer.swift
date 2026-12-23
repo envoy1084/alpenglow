@@ -130,7 +130,7 @@ final class ScatterRenderer {
         stone = try library.pipeline("placeScatter", "paintStone") {
             $0.colorAttachments[1].pixelFormat = .rg16Float
         }
-        leaf = try library.pipeline("placeScatter", "paintLeaf") {
+        leaf = try library.pipeline("placeScatter", "paintHerb") {
             $0.colorAttachments[1].pixelFormat = .rg16Float
         }
         castStone = try library.pipeline("castScatter", nil)

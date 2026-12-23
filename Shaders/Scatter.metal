@@ -1,3 +1,4 @@
+#include "Normals.h"
 #include "Planted.h"
 
 // Mirrors `ModelVertex` in Models.metal: the baked model format.
@@ -5,10 +6,6 @@ struct ScanVertex {
     packed_float3 place;
     packed_short2 normal;
     packed_float2 uv;
-};
-
-struct ShadeView {
-    float4 right, up, sun, centre;
 };
 
 struct PlantPoint {
@@ -31,14 +28,6 @@ struct PlantIn {
     float up;
     float seed [[flat]];
 };
-
-inline float3 opened(short2 packed) {
-    float2 e = max(float2(packed) / 32767., -1.);
-    float3 n = float3(e, 1. - abs(e.x) - abs(e.y));
-    float t = max(-n.z, 0.);
-    n.xy += select(float2(t), float2(-t), n.xy >= 0.);
-    return normalize(n);
-}
 
 // How far the wind, or the slow water, carries a point `up` metres above the root.
 inline float3 swayed(float3 root, float up, float seed, Kind kind, float time, constant Frame &f) {
@@ -73,21 +62,12 @@ vertex PlantPoint placeScatter(uint id [[vertex_id]], uint one [[instance_id]], 
     out.offset = now + swayed(root, local.y, seed, kind, f.eye.w, f);
     out.clip = f.clip * float4(out.offset, 1.);
     out.before = f.previous * float4(now + swayed(root, local.y, seed, kind, f.eye.w - f.wake.w, f), 1.);
-    out.normal = spin(q, opened(short2(v.normal)));
+    out.normal = spin(q, unfold(short2(v.normal)));
     out.uv = v.uv;
     out.up = local.y;
     out.seed = seed;
     out.above[0] = f.air.z > 0. ? out.offset.y + f.eye.y + .01 : 1.;
     return out;
-}
-
-inline float3 bent(float3 n, float3 p, float2 uv, float2 slope) {
-    float3 dx = dfdx(p), dy = dfdy(p);
-    float2 ux = dfdx(uv), uy = dfdy(uv);
-    float3 a = cross(dy, n), b = cross(n, dx);
-    float3 t = a * ux.x + b * uy.x, s = a * ux.y + b * uy.y;
-    float scale = rsqrt(max(max(dot(t, t), dot(s, s)), 1e-20));
-    return normalize(t * scale * slope.x - s * scale * slope.y + n * sqrt(max(.04, 1. - dot(slope, slope))));
 }
 
 // Light on its way down through the lake, and the air between the eye and what stands above it.
@@ -111,7 +91,7 @@ fragment Shaded paintStone(PlantIn in [[stage_in]], constant Frame &f [[buffer(0
     float3 world = in.offset + f.eye.xyz, n = normalize(in.normal), broad = n;
     float range = length(in.offset);
     float4 map = surface.sample(tiled, in.uv);
-    n = bent(n, in.offset, in.uv, map.xy * 2. - 1.);
+    n = mapNormal(n, in.offset, in.uv, map.xy * 2. - 1.);
     bool isStone = kind.use.x == stone;
     float3 tone = isStone ? mix(float3(.80, .82, .84), float3(1.12, 1.06, .96), fract(in.seed * 7.)) : 1.;
     Surface s;
@@ -183,7 +163,7 @@ inline float leafShare(float alpha, float2 uv, float2 texels) {
     return alpha * (1. + level_ * .28);
 }
 
-fragment Shaded paintLeaf(PlantIn in [[stage_in]], bool front [[front_facing]], constant Frame &f [[buffer(0)]],
+fragment Shaded paintHerb(PlantIn in [[stage_in]], bool front [[front_facing]], constant Frame &f [[buffer(0)]],
                           constant Survey &survey [[buffer(2)]], device const float4 *sh [[buffer(3)]],
                           constant Kind &kind [[buffer(4)]], texture2d<float> cover [[texture(3)]],
                           texture2d<float> fallsCover [[texture(4)]], texture2d<float> sky [[texture(7)]],
@@ -197,7 +177,7 @@ fragment Shaded paintLeaf(PlantIn in [[stage_in]], bool front [[front_facing]], 
     float3 world = in.offset + f.eye.xyz, n = normalize(in.normal), toEye = normalize(-in.offset);
     if (dot(n, toEye) < 0.)
         n = -n;
-    n = bent(n, in.offset, in.uv, (map.xy * 2. - 1.) * .8);
+    n = mapNormal(n, in.offset, in.uv, (map.xy * 2. - 1.) * .8);
     // Thin blades scatter light among themselves, so a clump shades more like the ground it stands on.
     n = normalize(n + float3(0., .9, 0.));
     float2 here = standing(world.xz, survey, cover, fallsCover);
@@ -230,13 +210,11 @@ struct Cast {
 
 vertex Cast castScatter(uint id [[vertex_id]], uint one [[instance_id]], constant Frame &f [[buffer(0)]],
                         const device ScanVertex *points [[buffer(1)]], const device Planted *seen [[buffer(2)]],
-                        constant ShadeView &view [[buffer(4)]], constant Kind &kind [[buffer(5)]]) {
+                        constant ShadowView &view [[buffer(4)]], constant Kind &kind [[buffer(5)]]) {
     Planted p = seen[one];
     float3 local = spin(turnOf(p), float3(points[id].place)) * p.size, root = float3(p.place);
     float3 at = root - f.eye.xyz + local + swayed(root, local.y, float(p.seed) / 65535., kind, f.eye.w, f);
-    float3 q = at - view.centre.xyz;
-    float3 c = float3(dot(q, view.right.xyz), dot(q, view.up.xyz), dot(q, view.sun.xyz)) / view.centre.w;
-    return {float4(c.xy, c.z * view.right.w + .5, 1.), points[id].uv};
+    return {onShadow(at - view.centre.xyz, view), points[id].uv};
 }
 
 fragment void cutShade(Cast in [[stage_in]], texture2d<float> color [[texture(11)]]) {

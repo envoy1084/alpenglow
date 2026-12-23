@@ -16,7 +16,7 @@ final class TerrainRenderer {
     let basin, shore, falls: MTLTexture
     /// Shade of the mountains (height it reaches, openness) and of the clouds.
     let ridges: MTLTexture
-    let photo, cover, fallsCover, colors, reliefs: MTLTexture
+    let photo, cover, fallsCover, canopy, colors, reliefs: MTLTexture
     /// Heights and cover, in the order the shore's shaders take them.
     var land: [MTLTexture] { [basin, shore, falls, cover, fallsCover] }
     private let grid, coarse: IndexedMesh
@@ -39,6 +39,7 @@ final class TerrainRenderer {
         photo = try textures.load(lake.folder.appendingPathComponent("Basin.ktx"), color: true)
         cover = try textures.load(lake.folder.appendingPathComponent("Cover.png"), color: false)
         fallsCover = try textures.load(lake.folder.appendingPathComponent("FallsCover.png"), color: false)
+        canopy = try textures.load(assets.appendingPathComponent("Forest/Canopy.png"), color: false)
         let ground = assets.appendingPathComponent("Ground")
         colors = try textures.layers(ground.appendingPathComponent("Ground.png"), color: true, queue: queue)
         reliefs = try textures.layers(
@@ -74,6 +75,7 @@ final class TerrainRenderer {
         encoder.setFragmentTextures([
             basin, shore, photo, cover, colors, reliefs, sky.sky, sky.air, ridges, shadows.map,
             falls, fallsCover,
+            canopy,
         ])
         (mirror ? coarse : grid).draw(encoder)
     }

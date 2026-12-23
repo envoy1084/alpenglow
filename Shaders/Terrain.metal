@@ -88,9 +88,10 @@ struct Covering {
 };
 
 // What the bank is made of within a few hundred metres of the eye.
-inline Sample bank(float3 world, float3 n, float pick, float3 seen, thread Covering &on, texture2d_array<float> colors,
-                   texture2d_array<float> reliefs) {
-    // Each block of four pixels takes one of the three faces a slope could be painted from. The upscaler blends them.
+inline Sample bank(float3 world, float3 n, float pick, float3 seen, thread Covering &on,
+                   texture2d_array<float> colors, texture2d_array<float> reliefs) {
+    // Each block of four pixels takes one of the three faces a slope could be painted from. The upscaler blends
+    // them.
     float3 share = n * n * n * n;
     share /= share.x + share.y + share.z;
     float2 at = pick < share.y ? world.xz : pick < share.y + share.x ? world.zy : world.xy;
@@ -104,7 +105,7 @@ inline Sample bank(float3 world, float3 n, float pick, float3 seen, thread Cover
                        smoothstep(.16, .30, steep + (grain - .5) * .3) * .7);
         // Moss runs over the shaded floor in cushions.
         float cushion = smoothstep(.40, .58, brokenNoise(world.xz * .53 + 31.) * .7 + ground.relief.z * .3);
-        ground.color = mix(ground.color, float3(.040, .060, .012) * (.45 + ground.relief.z), cushion * .85);
+        ground.color = mix(ground.color * .7, float3(.022, .034, .009) * (.5 + ground.relief.z), cushion * .85);
     }
     if (on.wood < .98) {
         Sample open = matter(grass, at / 2.1, at, colors, reliefs);
@@ -120,12 +121,15 @@ inline Sample bank(float3 world, float3 n, float pick, float3 seen, thread Cover
     Sample stones = matter(shingle, at / .9, at, colors, reliefs);
     Sample coarse = matter(scree, at / 1.7, at, colors, reliefs);
     stones = blend(stones, coarse, smoothstep(.4, .6, broad));
+    // Where the wood comes down to the lake, moss and fallen leaves darken the stones.
+    stones.color *= mix(1., .55, on.wood);
     ground = blend(ground, stones, max(on.beach, on.wet * .8));
     if (on.cliff > 0.) {
         float2 side = at;
         Sample crag = matter(rock, side / 3.7, side, colors, reliefs);
         Sample split = matter(face, side / 5.1, side * 1.7, colors, reliefs);
         crag = blend(crag, split, smoothstep(.4, .6, brokenNoise(side * .21)));
+        crag.color *= float3(.66, .68, .70);
         // Water runs down in dark and chalky streaks. Moss sits on every ledge that holds soil.
         float along = dot(world.xz, float2(.83, -.56));
         float dark = smoothstep(.50, .72, brokenNoise(float2(along * .55, world.y * .035)));
@@ -150,7 +154,8 @@ fragment Shaded paintGround(GroundIn in [[stage_in]], constant Frame &f [[buffer
                             texture2d_array<float> reliefs [[texture(5)]], texture2d<float> sky [[texture(6)]],
                             texture3d<float> air [[texture(7)]], texture2d<float> ridges [[texture(8)]],
                             depth2d_array<float> shadow [[texture(9)]], texture2d<float> falls [[texture(10)]],
-                            texture2d<float> fallsCover [[texture(11)]]) {
+                            texture2d<float> fallsCover [[texture(11)]],
+                            texture2d<float> canopy [[texture(12)]]) {
     Land land{basin, shore, falls};
     float3 world = in.offset + f.eye.xyz;
     world.y = in.lift;
@@ -160,6 +165,10 @@ fragment Shaded paintGround(GroundIn in [[stage_in]], constant Frame &f [[buffer
     float3 n = groundNormal(at, footprint, survey, land), broad = n;
     float3 seen = photo.sample(tiled, at / (3. * 8192.) + .5).rgb;
     float2 here = standing(at, survey, cover, fallsCover);
+    // Woods too far for single trees: the lidar's canopy, dark where the photograph shows conifers.
+    here.x = max(here.x, smoothstep(3., 9., 40. * canopy.sample(smooth_, at / farSpan + .5).r));
+    float3 leaves =
+        mix(float3(.012, .026, .009), float3(.034, .060, .012), smoothstep(.03, .13, luminance(seen)));
     float grain = brokenNoise(at * .31);
     Covering on;
     on.cliff = cliffShare(n.y, grain);
@@ -168,7 +177,7 @@ fragment Shaded paintGround(GroundIn in [[stage_in]], constant Frame &f [[buffer
     on.beach =
         saturate(smoothstep(.95, .2, world.y + (grain - .5) * 1.1) * smoothstep(.55, .3, 1. - n.y) * 1.6);
     Surface s;
-    s.albedo = seen * .9;
+    s.albedo = mix(seen * .9, leaves, saturate(here.x));
     s.roughness = .92;
     s.metal = 0.;
     s.leaf = 0.;
@@ -186,7 +195,8 @@ fragment Shaded paintGround(GroundIn in [[stage_in]], constant Frame &f [[buffer
     s.normal = n;
     float near = smoothstep(1500., 500., range);
     if (near > 0.) {
-        Sample ground = bank(world, broad, dither(floor(in.clip.xy * .5), f.jitter.w), seen, on, colors, reliefs);
+        Sample ground =
+            bank(world, broad, dither(floor(in.clip.xy * .5), f.jitter.w), seen, on, colors, reliefs);
         // Stones darken and shine where the lake or a stream keeps them wet. Algae cover the bed below.
         float line = world.y + (grain - .5) * .12;
         float wet = max(smoothstep(.34, .06, line), max(on.wet, f.air.w * mix(1., .6, on.wood)) * .9);
