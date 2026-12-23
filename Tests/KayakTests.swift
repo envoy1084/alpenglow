@@ -6,6 +6,8 @@ import simd
 @main
 enum Trials {
     static var failures = 0
+    /// Loaded once for all trials.
+    private static var place: (lake: LakeSurvey, around: FreeSpace)?
 
     static func check(_ name: String, _ value: Float, _ range: ClosedRange<Float>, _ unit: String) {
         let good = range.contains(value)
@@ -17,8 +19,10 @@ enum Trials {
     }
 
     static func calm() throws -> Scene {
-        let scene = try Scene(
-            LakeSurvey(assets: URL(fileURLWithPath: "Assets")), assets: URL(fileURLWithPath: "Assets"))
+        let assets = URL(fileURLWithPath: "Assets")
+        let lake = try place?.lake ?? LakeSurvey(assets: assets)
+        let scene = try Scene(lake, assets: assets, around: place?.around)
+        place = (lake, scene.around)
         scene.weather.windSpeed = 0
         scene.weather.windSpeed = 0.0001
         return scene

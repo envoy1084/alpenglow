@@ -4,7 +4,7 @@ import ImageIO
 import Metal
 import UniformTypeIdentifiers
 
-/// Turns a finished frame into an image and writes PNG files.
+/// Turns a finished frame into an image and writes it as PNG, or as JPEG where the name asks for it.
 enum PictureFile {
     /// Reads the texture back. The GPU must be done with it.
     static func image(_ texture: MTLTexture) throws -> CGImage {
@@ -24,10 +24,11 @@ enum PictureFile {
     }
 
     static func write(_ image: CGImage, to url: URL) throws {
-        guard
-            let sink = CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil)
+        let kind: UTType = url.pathExtension == "jpg" ? .jpeg : .png
+        guard let sink = CGImageDestinationCreateWithURL(url as CFURL, kind.identifier as CFString, 1, nil)
         else { throw BuildError.resource("Could not write \(url.path).") }
-        CGImageDestinationAddImage(sink, image, nil)
+        let fine = [kCGImageDestinationLossyCompressionQuality: 0.88] as CFDictionary
+        CGImageDestinationAddImage(sink, image, fine)
         guard CGImageDestinationFinalize(sink) else { throw BuildError.resource("Could not write \(url.path).") }
     }
 
