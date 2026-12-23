@@ -19,7 +19,9 @@ final class Scene {
         }
     }
     let farShore: FarShoreLife
-    var warning = StormWarning.off
+    /// Set to hold the lamp ashore at one rate.
+    var calledWarning: StormWarning?
+    var warning: StormWarning { calledWarning ?? StormWarning(wind: weather.windSpeed) }
     private(set) var swell: Swell
     private(set) var time: Float = 0
     var lens = LensSettings()

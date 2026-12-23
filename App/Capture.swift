@@ -53,7 +53,7 @@ enum Capture {
         if let rain = value("rain").flatMap(Float.init) { scene.weather.rain = rain }
         if let haze = value("haze").flatMap(Float.init) { scene.weather.haze = haze }
         scene.days.pace = value("pace").flatMap(Float.init) ?? 0
-        if let rate = value("storm").flatMap(Float.init).flatMap(StormWarning.init) { scene.warning = rate }
+        if let rate = value("storm").flatMap(Float.init).flatMap(StormWarning.init) { scene.calledWarning = rate }
         if let eye = vector("eye") {
             scene.fixedEye = Eye(
                 position: eye, forward: vector("look") ?? [0, 0, -1], fov: value("fov").flatMap(Float.init) ?? 48)

@@ -79,6 +79,16 @@ final class Moorings {
     private var near: [Obstacle] = []
     private var tick = 0
 
+    /// The kayak running into something after half a second of open water.
+    struct Knock {
+        let count: Int
+        let place: V3
+        let speed: Float
+        let rock: Bool
+    }
+    private(set) var knock: Knock?
+    private var clearFor: Float = 1
+
     init(_ assets: URL) throws {
         standing = try Obstacle.standing(assets)
         rocks = try ShoreRocks(assets: assets)
@@ -247,9 +257,23 @@ final class Moorings {
         ]
     }
 
+    private func note(_ touch: Contact.Touch, _ kayak: Kayak) {
+        let place = kayak.point(touch.local)
+        let other = touch.body.map { bodies[$0].velocity } ?? .zero
+        knock = Knock(
+            count: (knock?.count ?? 0) + 1, place: place, speed: length(kayak.pointVelocity(touch.local) - other),
+            rock: touch.body == nil && !rocks.near(place, within: 0.4).isEmpty)
+    }
+
     /// Where the kayak presses on something now. What it presses on is pushed back.
     func touches(_ kayak: Kayak, for dt: Float) -> [Contact.Touch] {
         let touches = Contact.touches(kayak, near)
+        if let first = touches.first {
+            if clearFor > 0.5 { note(first, kayak) }
+            clearFor = 0
+        } else {
+            clearFor += dt
+        }
         for touch in touches {
             guard let index = touch.body else { continue }
             let local = bodies[index].attitude.inverse.act(kayak.point(touch.local) - bodies[index].position)

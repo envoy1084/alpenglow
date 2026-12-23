@@ -17,7 +17,6 @@ final class Valley {
     private var shown: Float = -1
     private var elapsed: Float = 0
     private var busy: Float = 0
-    private var nextSteamer: Float
     private var nextThunder: Float = 5
 
     init(_ board: SoundBoard, _ lake: LakeSurvey) throws {
@@ -26,19 +25,10 @@ final class Valley {
         bell = try board.library.all("ChurchBell")
         whistle = try board.library.all("Steamer")
         thunder = try board.library.all("Thunder")
-        nextSteamer = board.noise.between(150, 500)
     }
 
     func update(_ weather: Weather, listener: V3, storm: Float, _ dt: Float) {
         chime(weather, listener, dt)
-        nextSteamer -= dt
-        if nextSteamer <= 0 {
-            nextSteamer = board.noise.between(700, 1500)
-            // The boats run by day from April to October.
-            if (9...18.5).contains(weather.hour), (95...295).contains(weather.dayOfYear) {
-                sail(from: Self.landings.any(&board.noise), listener: listener)
-            }
-        }
         guard storm > 0.01 else { return }
         nextThunder -= dt
         if nextThunder <= 0 {
@@ -49,8 +39,6 @@ final class Valley {
         }
     }
 
-    /// Boats sound the whistle as they leave Giessbach, Iseltwald and Bönigen.
-    private static let landings = [V3(3330, 5, -2080), V3(-900, 5, 560), V3(-5850, 5, 3150), V3(600, 5, -1500)]
 
     func sail(from place: V3, listener: V3) {
         let long = whistle[0]
