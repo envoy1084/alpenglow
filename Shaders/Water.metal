@@ -250,10 +250,8 @@ fragment Shaded paintWater(WaterPoint in [[stage_in]], bool under [[front_facing
     // Light enters the side of a wave that faces the sun and leaves from the side that faces the eye.
     float through = saturate(.5 + world.y * 2.5) * pow(saturate(dot(-toEye.xz, f.sun.xz) * .5 + .5), 2.);
     float sideways = saturate(dot(n.xz, toEye.xz) * 2.2 + .15);
-    // The ripples gather sunlight in the milky water too, so it glows in a slow net.
-    float net = mix(1., gathered(at, 1.6, range, f, caustics), .3 * saturate(f.sun.y * 3.) * lit);
-    float3 body = waterGlow / pi * day * net * (1. - pass * exp(-waterLoss * depth * .8));
-    body *= .86 + .3 * sideways + .55 * through * sideways;
+    float3 body = waterGlow / pi * day * (1. - pass * exp(-waterLoss * depth * .8));
+    body *= .94 + .12 * sideways + .4 * through * sideways;
     // Air beaten into the water makes it milky before it turns white.
     body += day / pi * float3(.05, .12, .12) * smoothstep(0., .7, foam);
     float3 below = body + behind.sample(smooth_, land.xy, level(0)).rgb * pass;

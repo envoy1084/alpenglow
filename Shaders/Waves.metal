@@ -61,9 +61,10 @@ inline float2 rippleSeed(uint2 at, uint n, float width, float low, float high, f
     // Longer ripples run with the wind, short ones every way.
     float fan = smoothstep(3., 5.5, log(m)), ahead = saturate(c * .5 + .5);
     float spread = mix(pow(ahead, 7.) / 1.32, (.25 + ahead * ahead) / 3.93, fan);
-    // Most of the slope a lake breeze raises sits in wavelets a hand to a forearm long. Capillary waves die out
-    // below a few millimetres.
-    float share = .3 + 1.6 * exp(-pow(log(m / 26.) / .8, 2.) * .5);
+    // Most of the slope a light air raises sits in wavelets a hand long. A breeze makes them as long as an arm.
+    // Capillary waves die out below a few millimetres.
+    float peak = mix(62., 24., smoothstep(2., 8., speed));
+    float share = (.22 + 1.7 * exp(-pow(log(m / peak) / .72, 2.) * .5)) * smoothstep(peak * .12, peak * .5, m);
     float energy = level_ * share * spread / (m * m * m * m) * exp(-pow(m / 420., 2.));
     float cell = 2. * pi / width;
     return gauss(float2(at) + width) * sqrt(max(0., energy) * .5) * cell;
