@@ -1,0 +1,920 @@
+[
+ {
+  "model": "Dressing0",
+  "position": [
+   -1025.0,
+   0.0,
+   775.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Dressing1",
+  "position": [
+   -1025.0,
+   0.0,
+   825.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Dressing2",
+  "position": [
+   -975.0,
+   0.0,
+   675.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Dressing3",
+  "position": [
+   -975.0,
+   0.0,
+   725.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Dressing4",
+  "position": [
+   -975.0,
+   0.0,
+   775.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Dressing5",
+  "position": [
+   -975.0,
+   0.0,
+   825.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Dressing6",
+  "position": [
+   -925.0,
+   0.0,
+   525.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Dressing7",
+  "position": [
+   -925.0,
+   0.0,
+   575.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Dressing8",
+  "position": [
+   -925.0,
+   0.0,
+   625.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Dressing9",
+  "position": [
+   -925.0,
+   0.0,
+   675.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Dressing10",
+  "position": [
+   -925.0,
+   0.0,
+   725.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Dressing11",
+  "position": [
+   -925.0,
+   0.0,
+   775.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Dressing12",
+  "position": [
+   -925.0,
+   0.0,
+   825.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Dressing13",
+  "position": [
+   -875.0,
+   0.0,
+   525.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Dressing14",
+  "position": [
+   -875.0,
+   0.0,
+   575.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Dressing15",
+  "position": [
+   -875.0,
+   0.0,
+   625.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Dressing16",
+  "position": [
+   -875.0,
+   0.0,
+   675.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Dressing17",
+  "position": [
+   -875.0,
+   0.0,
+   725.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Dressing18",
+  "position": [
+   -825.0,
+   0.0,
+   475.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Dressing19",
+  "position": [
+   -825.0,
+   0.0,
+   525.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Dressing20",
+  "position": [
+   -825.0,
+   0.0,
+   575.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Dressing21",
+  "position": [
+   -825.0,
+   0.0,
+   625.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Dressing22",
+  "position": [
+   -825.0,
+   0.0,
+   675.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Dressing23",
+  "position": [
+   -825.0,
+   0.0,
+   725.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Dressing24",
+  "position": [
+   -825.0,
+   0.0,
+   775.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Dressing25",
+  "position": [
+   -825.0,
+   0.0,
+   825.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Dressing26",
+  "position": [
+   -775.0,
+   0.0,
+   425.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Dressing27",
+  "position": [
+   -775.0,
+   0.0,
+   475.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Dressing28",
+  "position": [
+   -775.0,
+   0.0,
+   525.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Dressing29",
+  "position": [
+   -775.0,
+   0.0,
+   575.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Dressing30",
+  "position": [
+   -775.0,
+   0.0,
+   625.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Dressing31",
+  "position": [
+   -775.0,
+   0.0,
+   675.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Dressing32",
+  "position": [
+   -775.0,
+   0.0,
+   725.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Dressing33",
+  "position": [
+   -775.0,
+   0.0,
+   775.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Dressing34",
+  "position": [
+   -775.0,
+   0.0,
+   825.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Dressing35",
+  "position": [
+   -725.0,
+   0.0,
+   425.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Dressing36",
+  "position": [
+   -725.0,
+   0.0,
+   475.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Dressing37",
+  "position": [
+   -725.0,
+   0.0,
+   525.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Dressing38",
+  "position": [
+   -725.0,
+   0.0,
+   575.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Dressing39",
+  "position": [
+   -725.0,
+   0.0,
+   625.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Dressing40",
+  "position": [
+   -725.0,
+   0.0,
+   675.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Dressing41",
+  "position": [
+   -725.0,
+   0.0,
+   775.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Dressing42",
+  "position": [
+   -725.0,
+   0.0,
+   825.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Dressing43",
+  "position": [
+   -675.0,
+   0.0,
+   425.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Dressing44",
+  "position": [
+   -675.0,
+   0.0,
+   475.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Dressing45",
+  "position": [
+   -675.0,
+   0.0,
+   625.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Dressing46",
+  "position": [
+   -675.0,
+   0.0,
+   675.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Dressing47",
+  "position": [
+   -675.0,
+   0.0,
+   725.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Dressing48",
+  "position": [
+   -675.0,
+   0.0,
+   775.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Dressing49",
+  "position": [
+   -675.0,
+   0.0,
+   825.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Dressing50",
+  "position": [
+   -625.0,
+   0.0,
+   625.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Dressing51",
+  "position": [
+   -625.0,
+   0.0,
+   675.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Dressing52",
+  "position": [
+   -625.0,
+   0.0,
+   725.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Dressing53",
+  "position": [
+   -625.0,
+   0.0,
+   775.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Dressing54",
+  "position": [
+   -625.0,
+   0.0,
+   825.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Dressing55",
+  "position": [
+   -575.0,
+   0.0,
+   625.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Dressing56",
+  "position": [
+   -575.0,
+   0.0,
+   675.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Dressing57",
+  "position": [
+   -575.0,
+   0.0,
+   775.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Dressing58",
+  "position": [
+   -525.0,
+   0.0,
+   525.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Dressing59",
+  "position": [
+   -525.0,
+   0.0,
+   575.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Dressing60",
+  "position": [
+   -525.0,
+   0.0,
+   625.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Dressing61",
+  "position": [
+   -525.0,
+   0.0,
+   675.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Dressing62",
+  "position": [
+   -525.0,
+   0.0,
+   725.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Dressing63",
+  "position": [
+   -525.0,
+   0.0,
+   775.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Dressing64",
+  "position": [
+   -475.0,
+   0.0,
+   475.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Dressing65",
+  "position": [
+   -475.0,
+   0.0,
+   525.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Dressing66",
+  "position": [
+   -475.0,
+   0.0,
+   575.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Dressing67",
+  "position": [
+   -475.0,
+   0.0,
+   625.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Dressing68",
+  "position": [
+   -475.0,
+   0.0,
+   675.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Dressing69",
+  "position": [
+   -475.0,
+   0.0,
+   725.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Dressing70",
+  "position": [
+   -475.0,
+   0.0,
+   825.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Dressing71",
+  "position": [
+   -425.0,
+   0.0,
+   475.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Dressing72",
+  "position": [
+   -425.0,
+   0.0,
+   525.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Dressing73",
+  "position": [
+   -425.0,
+   0.0,
+   575.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Dressing74",
+  "position": [
+   -425.0,
+   0.0,
+   625.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Dressing75",
+  "position": [
+   -425.0,
+   0.0,
+   675.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Dressing76",
+  "position": [
+   -375.0,
+   0.0,
+   475.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Dressing77",
+  "position": [
+   -375.0,
+   0.0,
+   525.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Dressing78",
+  "position": [
+   -375.0,
+   0.0,
+   575.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Dressing79",
+  "position": [
+   -375.0,
+   0.0,
+   625.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Dressing80",
+  "position": [
+   -325.0,
+   0.0,
+   475.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Dressing81",
+  "position": [
+   -325.0,
+   0.0,
+   525.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Dressing82",
+  "position": [
+   -325.0,
+   0.0,
+   575.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Dressing83",
+  "position": [
+   -325.0,
+   0.0,
+   625.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Dressing84",
+  "position": [
+   -325.0,
+   0.0,
+   825.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Dressing85",
+  "position": [
+   -275.0,
+   0.0,
+   425.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Dressing86",
+  "position": [
+   -275.0,
+   0.0,
+   475.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Dressing87",
+  "position": [
+   -275.0,
+   0.0,
+   525.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Dressing88",
+  "position": [
+   -275.0,
+   0.0,
+   575.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Dressing89",
+  "position": [
+   -275.0,
+   0.0,
+   625.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Dressing90",
+  "position": [
+   -275.0,
+   0.0,
+   825.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Dressing91",
+  "position": [
+   -225.0,
+   0.0,
+   425.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Dressing92",
+  "position": [
+   -225.0,
+   0.0,
+   475.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Dressing93",
+  "position": [
+   -225.0,
+   0.0,
+   575.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Dressing94",
+  "position": [
+   -225.0,
+   0.0,
+   725.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Dressing95",
+  "position": [
+   -225.0,
+   0.0,
+   775.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Dressing96",
+  "position": [
+   -175.0,
+   0.0,
+   425.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Dressing97",
+  "position": [
+   -175.0,
+   0.0,
+   525.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Dressing98",
+  "position": [
+   -175.0,
+   0.0,
+   675.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Dressing99",
+  "position": [
+   -175.0,
+   0.0,
+   725.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Dressing100",
+  "position": [
+   -175.0,
+   0.0,
+   775.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "HotelTerrace",
+  "position": [
+   -907.5,
+   0.0,
+   538.0
+  ],
+  "heading": 0
+ }
+]

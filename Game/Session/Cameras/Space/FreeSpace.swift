@@ -4,7 +4,7 @@ import simd
 
 /// Everything a camera must stay out of: ground, trees, rocks, buildings, moored boats and the steamer.
 /// Asks how far away the nearest of them is, some hundred times a frame at most.
-final class Surroundings {
+final class FreeSpace {
     private struct Tree {
         let foot: V3
         let kind: Int

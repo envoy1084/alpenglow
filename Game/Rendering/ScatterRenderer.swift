@@ -156,7 +156,7 @@ final class ScatterRenderer {
             let group = MTLSize(width: 64, height: 1, depth: 1)
             encoder.dispatchThreads(MTLSize(width: count, height: 1, depth: 1), threadsPerThreadgroup: group)
             encoder.set(terrain.survey, at: 6)
-            encoder.setTextures(terrain.land + [terrain.photo])
+            encoder.setTextures(terrain.land + [terrain.photo, terrain.reliefs])
             encoder.setComputePipelineState(grow)
             for field in Self.fields {
                 encoder.set(field, at: 7)

@@ -84,15 +84,21 @@ enum Name {
     daisies,
     buttercups,
     bells,
-    meadow
+    meadow,
+    seedling,
+    turf,
+    rootlets,
+    wall,
+    malefern
 };
 
 struct Site {
     float2 at;
     float height;
     float3 normal;
-    float wood, wet, green;
+    float wood, wet, green, mist;
     float luck, second, size;
+    float edge; // 1 where a bank breaks off just downhill
 };
 
 struct Choice {
@@ -100,9 +106,10 @@ struct Choice {
     float size;
     float follow; // how far it leans with the ground
     float bury;   // metres
+    bool out;     // turned to look down the slope
 };
 
-constant Choice nothing = {-1, 0., 0., 0.};
+constant Choice nothing = {-1, 0., 0., 0., false};
 
 inline Choice pebbles(Site s) {
     if (s.height > .5 || s.height < -3.5 || s.normal.y < .72)
@@ -129,7 +136,7 @@ inline Choice stones(Site s) {
 inline Choice carpet(Site s) {
     if (s.height < .35 || s.normal.y < .62 || s.wet > .42)
         return nothing;
-    if (s.wood < .3 && s.green > .012) {
+    if (s.wood < .3 && (s.green > .012 || (s.height < 5. && brokenNoise(s.at * .31 + 90.) > .38))) {
         float patch = brokenNoise(s.at * .19 + 60.);
         if (s.second < .10 && patch > .5)
             return {patch > .62 ? daisies : patch > .55 ? buttercups : bells, .8 + .5 * s.size, .3, 0.};
@@ -148,12 +155,18 @@ inline Choice undergrowth(Site s) {
     if (s.height < .16 || s.wet > .42)
         return nothing;
     // Spray keeps the banks of a fall as green as the edge of the lake.
-    float edge = max(smoothstep(3.5, .5, s.height), smoothstep(.04, .2, s.wet));
-    if (steep > .34) {
-        if (s.luck < .75 * smoothstep(.36, .56, clump))
-            return {ivy, .8 + .9 * s.size, 1., 0.};
-        if (s.luck > (s.wet > .05 ? .76 : .9) && steep < .62)
-            return {s.second < .35 && s.wet < .05 ? alpenrose : fernB, .6 + .6 * s.size, .4, .02};
+    float edge = max(smoothstep(3.5, .5, s.height), s.mist);
+    if (s.edge > 0. && s.wet < .3 && s.luck < .85)
+        return s.second < .72 ? Choice{turf, .75 + .5 * s.size, .25, .03, true}
+                              : Choice{rootlets, .7 + .7 * s.size, .4, .05, true};
+    if (steep > .30) {
+        if (s.luck < .8 * smoothstep(.44, .56, brokenNoise(s.at * .23 + 11.)))
+            return {ivy, .7 + 1.1 * s.size * s.size, 1., 0., true};
+        if (s.luck > (s.mist > .3 ? .45 : .88) && steep < .62)
+            return {s.second < .35 && s.mist < .3 ? alpenrose
+                    : s.second < .85              ? malefern
+                                                  : fernB,
+                    .5 + .7 * s.size, .4, .02};
         return nothing;
     }
     if (s.height < .8 && s.luck < .5 * smoothstep(.38, .6, clump))
@@ -161,8 +174,8 @@ inline Choice undergrowth(Site s) {
     if (s.wood < .3 && s.green < .012 && s.wet < .05)
         return nothing;
     float shade = max(s.wood, edge);
-    if (s.luck < .5 * shade * smoothstep(.36, .52, clump))
-        return {s.second < .5 ? fernA : fernB, .6 + .8 * s.size, .4, .01};
+    if (s.luck < .5 * shade * smoothstep(.36, .52, clump + .1 * s.mist))
+        return {s.second < .84 ? malefern : s.second < .92 ? fernA : fernB, .6 + .8 * s.size, .4, .01};
     float rest = s.luck - .5;
     if (rest > 0. && rest < .16 * edge + .06 * s.wood)
         return {shrub, .6 + .7 * s.size, .15, .02};
@@ -170,6 +183,8 @@ inline Choice undergrowth(Site s) {
         return {creeper, .7 + .8 * s.size, .4, .02};
     if (rest > .37 && rest < .44 && s.wood > .3)
         return {weedPlant, .8 + .7 * s.size, .6, 0.};
+    if (rest > .30 && rest < .37 && s.wood > .3)
+        return {seedling, .5 + 1. * s.size, .1, .01};
     if (rest > .45 && rest < .47 && steep > .12)
         return {alpenrose, .7 + .6 * s.size, .3, .02};
     return nothing;
@@ -190,7 +205,7 @@ kernel void growScatter(constant Frame &f [[buffer(0)]], constant Kind *kinds [[
                         texture2d<float> basin [[texture(0)]], texture2d<float> shore [[texture(1)]],
                         texture2d<float> falls [[texture(2)]], texture2d<float> cover [[texture(3)]],
                         texture2d<float> fallsCover [[texture(4)]], texture2d<float> photo [[texture(5)]],
-                        uint2 id [[thread_position_in_grid]]) {
+                        texture2d_array<float> reliefs [[texture(6)]], uint2 id [[thread_position_in_grid]]) {
     float2 cell = floor(f.eye.xz / field.spacing) - float(field.cells / 2) + float2(id);
     float2 key = cell + float(field.group) * 17.;
     Site s;
@@ -203,15 +218,21 @@ kernel void growScatter(constant Frame &f [[buffer(0)]], constant Kind *kinds [[
     if (s.height < -7. || s.height > 420.)
         return;
     s.normal = groundNormal(s.at, .5, survey, land);
-    float2 here = standing(s.at, survey, cover, fallsCover);
+    float3 here = standing(s.at, survey, cover, fallsCover);
     float3 seen_ = photo.sample(smooth_, s.at / (3. * 8192.) + .5, level(0)).rgb;
-    s.wood = here.x;
+    s.mist = misted(s.at, survey, fallsCover);
+    s.wood = max(max(here.x, here.z), s.mist);
     s.wet = here.y;
     s.green = seen_.g - max(seen_.r, seen_.b * 1.08);
     float2 a = hash2(key + 71.3), b = hash2(key + 133.7);
     s.luck = a.x;
     s.second = a.y;
     s.size = b.x;
+    s.edge = 0.;
+    if (field.group == 3 && s.height > .7 && s.height < 9. && s.normal.y > .8 && s.normal.y < .995) {
+        float2 down = normalize(s.normal.xz + 1e-5);
+        s.edge = float(groundHeight(s.at + down * 1.3, .5, survey, land) < s.height - .75);
+    }
     Choice c = field.group == 0   ? pebbles(s)
                : field.group == 1 ? stones(s)
                : field.group == 2 ? carpet(s)
@@ -225,13 +246,13 @@ kernel void growScatter(constant Frame &f [[buffer(0)]], constant Kind *kinds [[
         return;
     float3 up = normalize(mix(float3(0., 1., 0.), s.normal, c.follow) +
                           float3(b.y - .5, 0., a.y - .5) * (field.group < 2 ? .7 : .12));
-    float turn = b.y * 2. * pi;
+    float turn = c.out ? atan2(s.normal.x, s.normal.z) + (b.y - .5) * .7 : b.y * 2. * pi;
     float4 lean = normalize(float4(up.z, 0., -up.x, 1. + up.y));
     float4 yaw = float4(0., sin(turn * .5), 0., cos(turn * .5));
     float4 q = float4(lean.w * yaw.xyz + yaw.w * lean.xyz + cross(lean.xyz, yaw.xyz),
                       lean.w * yaw.w - dot(lean.xyz, yaw.xyz));
     Planted p;
-    p.place = float3(s.at.x, s.height - c.bury, s.at.y);
+    p.place = raised(s.at, .1, range, s.height, s.wet, survey, land, reliefs) - up * c.bury;
     p.size = c.size * grown;
     p.turn = short4(q * 32767.);
     p.kind = ushort(c.kind);

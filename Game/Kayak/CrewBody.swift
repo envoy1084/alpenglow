@@ -18,7 +18,10 @@ struct CrewBody {
     /// 0 after a wet exit, when boat and gear float alone.
     var aboard: Float = 1
 
-    var lowerMass: Float { 31 + 25 * aboard }
+    /// Kilograms of water in the cockpit.
+    var bilge: Float = 0
+
+    var lowerMass: Float { 31 + 25 * aboard + bilge }
     var trunkMass: Float { max(0.5, 50 * aboard) }
     var mass: Float { lowerMass + trunkMass }
     /// Legs lie forward of the seat, which levels the boat under an upright trunk.

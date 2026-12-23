@@ -2,10 +2,10 @@
 
 import numpy as np
 
-from foliage import SPRUCE, SPRUCE_BARK, UP, Mesh, unit
+from foliage import SPRUCE, SPRUCE_BARK, TWIG, UP, Mesh, unit
 
-# At each level: share of the sprays kept and how much larger they are.
-DETAIL = [(1.0, 1.0), (0.58, 1.28), (0.24, 1.90)]
+# At each level: share of the sprays kept and how much larger they are. The first is made of single shoots.
+DETAIL = [(2.6, 0.62), (1.0, 1.0), (0.58, 1.28), (0.24, 1.90)]
 
 
 def spruce(seed, level, height=30.0, skirt=0.10, spread=3.9):
@@ -16,7 +16,7 @@ def spruce(seed, level, height=30.0, skirt=0.10, spread=3.9):
     trunk = np.stack([lean[0] * levels, levels, lean[1] * levels], 1)
     radius = 0.0098 * height * (1 - levels / height) ** 0.85 + 0.012
     radius[0] *= 1.35
-    mesh.tube(trunk, radius, [14, 8, 5][level], SPRUCE_BARK, turns=2)
+    mesh.tube(trunk, radius, [20, 14, 8, 5][level], SPRUCE_BARK, turns=2)
     keep, grow = DETAIL[level]
     small = min(1, height / 16) ** 0.5
     # Some sides of a crown are starved by neighbours.
@@ -32,10 +32,18 @@ def spruce(seed, level, height=30.0, skirt=0.10, spread=3.9):
         rise = np.tan(tilt) * s - sag * np.sin(np.pi * np.minimum(1, s * 1.1)) * 0.8 + 0.16 * s**4
         spots = root + out * (s * length)[:, None] + UP * (rise * length)[:, None]
         thick = 0.034 * length / 4 * (1.1 - s) + 0.006
-        if level == 0 or (level == 1 and length > 1.6):
-            mesh.tube(spots, thick, 5 if level == 0 else 3, SPRUCE_BARK, 0.4)
+        if level < 2 or (level == 2 and length > 1.6):
+            mesh.tube(spots, thick, [7, 5, 3][level], SPRUCE_BARK, 0.4)
         hue = shape.random()
         across = np.cross(UP, out)
+
+        def spray(root, aim, face, size, slim, droop):
+            if level == 0:
+                shoot = np.clip(hue + dress.normal(0, 0.14), 0, 1)
+                mesh.twig(root, aim, face + dress.normal(0, 0.22, 3), size / TWIG[SPRUCE][0], SPRUCE, droop + 0.1, 0.45, shoot)
+            else:
+                mesh.spray(root, aim, face, size, size * slim, SPRUCE, droop, hue)
+
         # The spray of a whole bough is a long leaf shape, widest near a third of its length.
         count = max(3, int(length / 0.105 * keep / small))
         for i in range(count):
@@ -48,13 +56,12 @@ def spruce(seed, level, height=30.0, skirt=0.10, spread=3.9):
             size *= dress.uniform(0.8, 1.2) * grow * min(1, 0.42 + length / 1.7)
             if dress.random() < 0.40 and y < height * 0.85:
                 shift = across * side * dress.uniform(0, 0.35) * size
-                mesh.spray(spot + shift, -UP + across * side * 0.35 + way * 0.30, way * 0.5 + across * side, size * 1.05,
-                           size * 0.70, SPRUCE, 0.0, hue)
+                spray(spot + shift, -UP + across * side * 0.35 + way * 0.30, way * 0.5 + across * side, size * 1.05, 0.67, 0.0)
             else:
                 aim = way * dress.uniform(0.6, 1.0) + across * side * dress.uniform(0.6, 1.0) - UP * 0.16
-                mesh.spray(spot, aim, UP + across * side * 0.2 - way * 0.1, size, size * 0.80, SPRUCE, 0.16, hue)
+                spray(spot, aim, UP + across * side * 0.2 - way * 0.1, size, 0.80, 0.16)
         tip = 0.60 * grow * small * min(1, 0.42 + length / 1.7)
-        mesh.spray(spots[-2], unit(spots[-1] - spots[-2]), UP, tip, tip * 0.8, SPRUCE, 0.05, hue)
+        spray(spots[-2], unit(spots[-1] - spots[-2]), UP, tip, 0.8, 0.05)
 
     while y < height - 0.5:
         t = (y / height - skirt) / (1 - skirt)

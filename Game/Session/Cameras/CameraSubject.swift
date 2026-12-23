@@ -7,7 +7,7 @@ struct CameraSubject {
     let kayak: Kayak
     let swell: Swell
     let lake: LakeSurvey
-    let around: Surroundings
+    let around: FreeSpace
     let steamer: Steamer
     /// Metres per second, blowing this way.
     let wind: SIMD2<Float>

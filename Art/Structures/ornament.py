@@ -44,8 +44,8 @@ def finial(mesh, tip, size=1.0, vane=False):
         mesh.prism("Built_Metal", flag, tip, np.array([0.8, 0, 0.6]), UP, 0.015, tint=gold)
 
 
-def dormers(house, piece, up, pitch, w, h, style, cap, margin=1.6):
-    """A row of small gabled windows standing on a slope, `up` metres above the eave."""
+def dormers(house, piece, up, pitch, w, h, style, cap, margin=1.6, clear=0):
+    """A row of small gabled windows standing on a slope, `up` metres above the eave, none within `clear` of its middle."""
     if piece.n[1] > 0.97 or piece.n[1] < 0.2:
         return
     west, south, east, north = piece.shape.bounds
@@ -53,6 +53,8 @@ def dormers(house, piece, up, pitch, w, h, style, cap, margin=1.6):
     deep = (h + 0.75) * piece.n[1] / np.hypot(piece.n[0], piece.n[2])
     for left in _spread(east - west - 2 * margin, pitch):
         spot = np.array([west + margin + left, south + up])
+        if abs(spot[0] - (west + east) / 2) < clear:
+            continue
         if not piece.shape.contains(shapely.box(spot[0] - w / 2 - 0.5, spot[1] - 0.2, spot[0] + w / 2 + 0.5, min(spot[1] + 1.2, north - 0.1))):
             continue
         front = piece.at(spot)
@@ -110,6 +112,20 @@ def lettering(mesh, wall, text, u, v, high, tint):
     size = high / (e - c)
     shape = shapely.transform(shape, lambda p: (p - [(a + b) / 2, c]) * size + [u, v])
     mesh.prism("Built_Paint", shape, wall.at(0, 0, 0.01), wall.u, getattr(wall, "v", UP), 0.05, back=False, tint=tint)
+
+
+def signboard(mesh, piece, text, high):
+    """A dark arched board standing on a roof slope, with the name in white."""
+    west, south, east, north = piece.shape.bounds
+    front = piece.at([(west + east) / 2, south + (north - south) * 0.3])
+    plane = Plane(unit(np.array([piece.n[0], 0, piece.n[2]])), front)
+    half, foot = high * len(text) * 0.36 + 0.5, front[1]
+    u = (front - plane.origin) @ plane.u
+    top = [(u + half * t, foot + high * 2.1 + high * 0.9 * (1 - t * t)) for t in np.linspace(1, -1, 13)]
+    plane.shape = shapely.Polygon([(u - half, foot - 0.6), (u + half, foot - 0.6), *top])
+    wall = Wall(mesh, plane, True)
+    mesh.prism("Built_Board", plane.shape, wall.at(0, 0, -1.6), wall.u, UP, 1.6, tint=(0.3, 0.25, 0.22), grime=0.3)
+    lettering(mesh, wall, text, u, foot + high * 0.8, high, (1.1, 1.08, 1.0))
 
 
 def railing(mesh, line, high=1.0, gap=0.13, tint=(0.05, 0.05, 0.055), near=True, skin="Built_Metal"):

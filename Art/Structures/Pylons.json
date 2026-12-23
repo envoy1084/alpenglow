@@ -1,0 +1,317 @@
+[
+ {
+  "model": "Pylon0",
+  "position": [
+   -3111.7,
+   19.281,
+   2521.6
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Pylon1",
+  "position": [
+   -2675.7,
+   154.657,
+   2350.4
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Pylon2",
+  "position": [
+   -2471.1,
+   198.731,
+   2236.3
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Pylon3",
+  "position": [
+   -2307.4,
+   219.937,
+   2143.5
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Pylon4",
+  "position": [
+   -2068.4,
+   179.553,
+   1969.4
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Pylon5",
+  "position": [
+   -1794.9,
+   166.277,
+   1804.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Pylon6",
+  "position": [
+   -1437.0,
+   199.99,
+   1600.4
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Pylon7",
+  "position": [
+   -1189.2,
+   224.086,
+   1508.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Pylon8",
+  "position": [
+   -1006.0,
+   268.665,
+   1476.3
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Pylon9",
+  "position": [
+   -696.5,
+   278.265,
+   1422.7
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Pylon10",
+  "position": [
+   -550.8,
+   285.836,
+   1301.7
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Pylon11",
+  "position": [
+   -373.8,
+   276.976,
+   1154.4
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Pylon12",
+  "position": [
+   -195.6,
+   281.358,
+   1028.3
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Pylon13",
+  "position": [
+   63.1,
+   266.815,
+   761.9
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Pylon14",
+  "position": [
+   244.1,
+   262.527,
+   575.1
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Pylon15",
+  "position": [
+   357.7,
+   264.444,
+   428.1
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Pylon16",
+  "position": [
+   564.8,
+   219.161,
+   156.9
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Pylon17",
+  "position": [
+   997.2,
+   179.849,
+   -116.4
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Pylon18",
+  "position": [
+   1357.9,
+   216.949,
+   -347.2
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Pylon19",
+  "position": [
+   1530.8,
+   208.654,
+   -503.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Pylon20",
+  "position": [
+   1780.3,
+   220.279,
+   -709.1
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Pylon21",
+  "position": [
+   1988.9,
+   238.208,
+   -804.8
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Pylon22",
+  "position": [
+   2226.3,
+   259.352,
+   -884.4
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Pylon23",
+  "position": [
+   2518.3,
+   341.349,
+   -939.2
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Pylon24",
+  "position": [
+   2867.0,
+   538.624,
+   -941.6
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Pylon25",
+  "position": [
+   3220.6,
+   523.848,
+   -1070.7
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Pylon26",
+  "position": [
+   3400.1,
+   533.607,
+   -1136.4
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Pylon27",
+  "position": [
+   3680.0,
+   521.15,
+   -1238.6
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Pylon28",
+  "position": [
+   4028.0,
+   500.52,
+   -1489.8
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Pylon29",
+  "position": [
+   4270.1,
+   435.309,
+   -1670.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Pylon30",
+  "position": [
+   4548.6,
+   340.824,
+   -1840.7
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Pylon31",
+  "position": [
+   4704.3,
+   294.061,
+   -1938.5
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Pylon32",
+  "position": [
+   4950.0,
+   244.877,
+   -2083.5
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Pylon33",
+  "position": [
+   5158.9,
+   163.84,
+   -2225.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Pylon34",
+  "position": [
+   5311.2,
+   116.429,
+   -2332.3
+  ],
+  "heading": 0
+ }
+]
