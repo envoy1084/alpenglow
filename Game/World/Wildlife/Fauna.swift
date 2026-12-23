@@ -47,7 +47,7 @@ final class Fauna {
             kayak: kayak.position,
             kayakAhead: normalize(SIMD2(ahead.x, ahead.z) + SIMD2(0, 1e-5)),
             kayakVelocity: SIMD2(motion.x, motion.z),
-            boats: scene.crowd.boats.map { ($0.spot, SIMD2(sin($0.heading), -cos($0.heading))) },
+            boats: scene.crowd.afloat.map { (scene.crowd.boats[$0].spot, scene.crowd.boats[$0].ahead) },
             splashes: splashes(kayak))
         creatures.removeAll(keepingCapacity: true)
         swarms.removeAll(keepingCapacity: true)

@@ -114,14 +114,16 @@ def jacket_piece(raw, trunk, body, joints):
     place = raw["place"]
     weights = spread(raw["weights"], quads, len(place))
     arms = weights[:, [i for i in range(7, 19)]].sum(1)
-    ease = np.clip(1 - arms * 2.5, 0, 1)[:, None]
+    limbs = weights[:, [i for i in range(8, 19) if i != 13]].sum(1)
+    # The front panels reach up to the shoulders, where the cloth comes free again. Under them it stays with the trunk.
+    pressed = np.clip((0.580 - place[:, 1]) / 0.040, 0, 1) * np.clip((0.45 - limbs) / 0.15, 0, 1)
+    ease = np.maximum(np.clip(1 - arms * 2.5, 0, 1), pressed)[:, None]
     weights = weights * (1 - ease) + trunk_weights(place) * ease
     # Foam presses the jacket flat, so nothing shows through it.
     x, z = place[:, 0], place[:, 2] - np.polyval(trunk.line, place[:, 1])
     away, angle = np.hypot(x, z), np.arctan2(x, -z)
-    limit = trunk.radius(angle, place[:, 1]) - 0.004
-    pressed = (arms < 0.35) & (place[:, 1] < 0.50) & (away > limit)
-    squeeze = np.where(pressed, limit / away, 1)
+    limit = trunk.radius(angle, place[:, 1]) - 0.004 - 0.008 * np.clip((place[:, 1] - 0.46) / 0.03, 0, 1)
+    squeeze = 1 - pressed * (1 - np.minimum(limit / away, 1))
     place = np.stack([x * squeeze, place[:, 1], np.polyval(trunk.line, place[:, 1]) + z * squeeze], 1)
     # Panels: a dark yoke and dark forearms, cut in the standing pose so the seams run level.
     flat = spread(raw["standing"], quads, len(place))
@@ -292,6 +294,19 @@ def pack(piece, open_, thin):
     return table
 
 
+def settled(values, piece, rounds):
+    """Values evened out over neighbours, also across the cuts of the atlas."""
+    _, spot = np.unique(np.round(piece.place, 5), axis=0, return_inverse=True)
+    spot = spot.ravel()
+    ends = spot[piece.triangles[:, [0, 1, 1, 2, 2, 0]].reshape(-1, 2)]
+    ends = np.vstack([ends, ends[:, ::-1]])
+    count = np.bincount(ends[:, 0], minlength=spot.max() + 1)
+    whole = np.bincount(spot, values) / np.bincount(spot)
+    for _ in range(rounds):
+        whole = 0.5 * whole + 0.5 * np.bincount(ends[:, 0], whole[ends[:, 1]], len(whole)) / np.maximum(count, 1)
+    return whole[spot]
+
+
 def main(folder):
     pieces, joints, eyes = dress(folder)
     by_look = {}
@@ -320,7 +335,18 @@ def main(folder):
     vertices, indices, parts, start = [], [], [], 0
     for i, (look, piece, normal) in enumerate(looks):
         piece.tags["normals"] = normal
-        vertices.append(pack(piece, np.maximum(open_[base[i] : base[i + 1]], 0.38 if look == "Jacket" else 0), thin[base[i] : base[i + 1]]))
+        light = open_[base[i] : base[i + 1]]
+        if look == "Jacket":
+            light = np.maximum(light, 0.38)
+        elif look in ("Face", "Hands"):
+            # One point under the collar or behind a lid must not darken a whole triangle.
+            light = settled(light, piece, 10)
+        elif look == "Eye":
+            # The ball turns behind the lids, so shade cannot be baked into it.
+            light = np.ones_like(light)
+        elif look == "Teeth":
+            light = np.maximum(light, 0.15)
+        vertices.append(pack(piece, light, thin[base[i] : base[i + 1]]))
         indices.append((piece.triangles + base[i]).astype("<u4"))
         parts.append(dict(look=look, start=start, count=piece.triangles.size))
         start += piece.triangles.size

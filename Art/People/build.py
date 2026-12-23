@@ -17,6 +17,7 @@ from anatomy import COUNT, Person, normals_of, unit
 from embreex.mesh_construction import TriangleMesh
 from embreex.rtcore_scene import EmbreeScene
 from scipy.spatial import cKDTree
+from afloat import spray_deck, vest
 from wardrobe import BOTTOM, EYE, HAT, SHOE, TRIM, Dresser, grid, rigid, sheet
 
 OUT = Path(__file__).resolve().parents[2] / "Assets/Models/People.crowd"
@@ -34,7 +35,7 @@ CAST = {
     "angler": ("man", dict(height=0.97, girth=1.04, belly=0.5, curl=0.9), lambda d: [
         *d.shoes(), d.top(sleeve=0.93, neck=0.068), d.legs(end=0.10, straight=0.082), *d.hair("short"), *d.hat("sun")]),
     "paddler": ("man", dict(height=1.01, curl=1.0), lambda d: [
-        *d.shoes(), d.top(sleeve=0.45), d.legs(end=0.55, straight=0.088), *d.hair("medium"), d.vest()]),
+        *d.shoes(), d.top(sleeve=0.45), d.legs(end=0.55, straight=0.088), *d.hair("medium"), *vest(d)]),
     "walker": ("woman", dict(), lambda d: [*d.shoes(), d.top(sleeve=0.30, low=0.02), d.legs(end=0.62, straight=0.085), *d.hair("tail")]),
     "dress": ("woman", dict(height=1.02, girth=0.97), lambda d: [
         *d.shoes(), d.top(sleeve=0.0, hem=0.02, low=0.025), d.skirt(), *d.hair("long"), *d.hat("sun")]),
@@ -42,29 +43,12 @@ CAST = {
     "elder": ("woman", dict(height=0.97, girth=1.10, belly=0.6), lambda d: [
         *d.shoes(), d.top(sleeve=0.60, hem=-0.13, ease=0.018), d.legs(end=0.12, straight=0.078), *d.hair("bob")]),
     "rower": ("woman", dict(height=1.03, curl=1.0), lambda d: [
-        *d.shoes(), d.top(sleeve=0.32), d.legs(end=0.60, straight=0.08), *d.hair("tail"), d.vest(), *d.hat("cap")]),
+        *d.shoes(), d.top(sleeve=0.32), d.legs(end=0.60, straight=0.08), *d.hair("tail"), *vest(d), *d.hat("cap")]),
     "boy": ("man", dict(height=0.80, girth=0.92, legs=0.90, head=1.24, face=1.04, chest=0.86), lambda d: [
         *d.shoes(), d.top(ease=0.018), d.legs(end=0.52, straight=0.085), *d.hair("medium")]),
     "girl": ("woman", dict(height=0.78, girth=0.92, legs=0.90, head=1.18, face=1.04, chest=0.90), lambda d: [
         *d.shoes(), d.top(sleeve=0.22, hem=0.02), d.skirt(end=0.60, flare=0.18), *d.hair("tail")]),
 }
-
-
-def vest(self):
-    """A buoyancy vest over the shirt."""
-    p = self.p
-    y, x = p.place[:, 1], np.abs(p.place[:, 0])
-    shoulder = p.joints[6, 1]
-    mask = ~self.limb & (y > self.height(0.06)) & (y < p.joints[3, 1] + 0.02)
-    mask &= (x < 0.160 * self.unit) | (y < shoulder - 0.12 * self.unit)
-    mask &= (np.hypot(x, p.place[:, 2] - p.joints[3, 2]) > 0.074 * self.unit) | (y < shoulder - 0.01)
-    kept = self.hidden.copy()
-    out = self.garment(TRIM, mask, 0.044, 0.0012, 21, calm=6)
-    self.hidden = kept
-    return out
-
-
-Dresser.vest = vest
 
 
 def dress(folder, sex, body, wear):
@@ -73,7 +57,7 @@ def dress(folder, sex, body, wear):
     pieces = wear(d)
     pieces += d.eyes()
     pieces += d.skin()
-    return person, [p for p in pieces if len(p.triangles)]
+    return d, [p for p in pieces if len(p.triangles)]
 
 
 def openness(place, normal, triangles):
@@ -141,8 +125,8 @@ def tube(path, radius, squash=1.0, sides=10):
     return ring.reshape(-1, 3), grid(len(path), sides, True)
 
 
-def props():
-    """What people hold or stand on. Each has one bone at its own origin."""
+def props(decks):
+    """What people hold, wear or stand on. Each has one bone at its own origin, the spray decks a second in the waist."""
     rod = [sheet(SHOE, *tube([[0, 0, 0.35 - 2.6 * t] for t in np.linspace(0, 1, 14)], np.interp(np.linspace(0, 1, 14), [0, 0.12, 0.14, 1], [0.014, 0.014, 0.006, 0.0015])), rigid(140, 0))]
     # The board: 3.3 m, its deck 0.09 m above the water.
     z = np.linspace(-1.65, 1.65, 41)
@@ -161,14 +145,17 @@ def props():
     blade = tube(np.stack([0 * y, y, -0.25 * (-1.5 - y) ** 1.5], 1), 0.012 + 0.0 * y, np.interp(y, [-1.98, -1.9, -1.7, -1.5], [5, 7.5, 7, 1.2])[:, None])
     cross = tube([[-0.055, 0, 0], [0, 0.006, 0], [0.055, 0, 0]], [0.012, 0.015, 0.012])
     oar = [sheet(SHOE, *shaft, rigid(60, 0)), sheet(TRIM, *blade, rigid(120, 0)), sheet(SHOE, *cross, rigid(30, 0))]
-    return {"rod": rod, "board": board, "oar": oar}
+    return {"rod": rod, "board": board, "oar": oar, **decks}
 
 
 def main(folder):
     blocks, figures, start, first = [], [], 0, 0
-    index_blocks = []
+    index_blocks, decks = [], {}
     for name, (sex, body, wear) in CAST.items():
-        person, pieces = dress(folder, sex, body, wear)
+        dresser, pieces = dress(folder, sex, body, wear)
+        person = dresser.p
+        if dresser.waist:
+            decks[f"{name}-deck"] = spray_deck(folder.parent / "paddler", person, dresser.waist)
         base = np.cumsum([0] + [len(p.place) for p in pieces])
         place = np.vstack([p.place for p in pieces])
         triangles = np.vstack([p.triangles + b for p, b in zip(pieces, base)])
@@ -184,16 +171,16 @@ def main(folder):
             start += faces.size
             first += len(table)
         figures.append(dict(name=name, joints=np.round(person.joints, 4).tolist(),
-                            eyes=np.round(person.eyes.mean(0), 4).tolist(), levels=levels))
+                            eyes=np.round(person.eyes.mean(0), 4).tolist(), hands=np.round(person.hands, 4).tolist(), levels=levels))
         print("FIGURE", name, [v["count"] // 3 for v in levels], "of", len(triangles), "height", person.place[:, 1].max().round(2))
         np.savez(folder / f"{name}.npz", place=place, triangles=triangles, kind=np.concatenate([np.full(len(p.place), p.kind) for p in pieces]), open=open_)
-    for name, pieces in props().items():
+    for name, pieces in props(decks).items():
         place = np.vstack([p.place for p in pieces])
         opens = [(np.ones(len(p.place)), normals_of(p.place, p.triangles)) for p in pieces]
         table, faces = pack(level(pieces, 1), opens)
         blocks.append(table)
         index_blocks.append((faces + first).astype("<u4"))
-        figures.append(dict(name=name, joints=np.zeros((COUNT, 3)).tolist(), eyes=[0, 0, 0], levels=[dict(start=start, count=faces.size)] * 3))
+        figures.append(dict(name=name, joints=np.zeros((COUNT, 3)).tolist(), eyes=[0, 0, 0], hands=[], levels=[dict(start=start, count=faces.size)] * 3))
         start += faces.size
         first += len(table)
     header = json.dumps(dict(vertices=first, indices=start, figures=figures)).encode()

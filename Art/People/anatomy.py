@@ -170,6 +170,7 @@ class Person:
 
     def close_hands(self, curl):
         p = self.place.copy()
+        self.hands = []
         for side, s in ((0, -1), (1, 1)):
             wrist, elbow = self.joints[side_bone(side, HAND)], self.joints[side_bone(side, FOREARM)]
             mine = self.part[:, 2] & ~self.torso & (p[:, 0] * s > 0)
@@ -190,4 +191,6 @@ class Person:
             bent = np.where(along > 0, 1.0, 0.0)[:, None]
             q = q + bent * ((new_a - a)[:, None] * ahead + (new_d - d)[:, None] * palm)
             p[mine] = wrist + q
+            # Where the fingers point, the way across the knuckles, and the way the palm faces.
+            self.hands.append([ahead, np.cross(palm, ahead), palm])
         self.place = p

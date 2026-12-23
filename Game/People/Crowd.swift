@@ -21,6 +21,8 @@ final class Crowd {
         let heading: Float
         let on: String
         let shy: Float
+        let hours: [Float]
+        let lamp: V3?
     }
 
     struct Member {
@@ -32,6 +34,10 @@ final class Crowd {
         let heading: Float
         /// 0 comes out in any weather, 1 only on the best of days.
         let shy: Float
+        /// Between which hours of the day they are here.
+        let hours: ClosedRange<Float>
+        /// The lamp that lights them after dark, in the same axes as `spot`.
+        let lamp: V3?
         let colors: [V4]
         let size: Float
         let phase: Float
@@ -43,12 +49,21 @@ final class Crowd {
         var place = identity
         var bones: [Matrix] = []
         /// Things held or stood on: figure, and where in the person's own frame.
-        var props: [(figure: Int, place: Matrix)] = []
+        var props: [Prop] = []
+    }
+
+    /// Held, worn or stood on. The second bone of a spray deck goes with the waist.
+    struct Prop {
+        let figure: Int
+        let place: Matrix
+        var waist: Matrix?
     }
 
     let file: CrowdFile
     private(set) var members: [Member] = []
     private(set) var boats: [SmallBoat] = SmallBoat.all
+    /// Which of the boats are out today.
+    private(set) var afloat: [Int] = []
     private let moorings: [String]
     private var time: Float = 0
     private var fresh = true
@@ -74,37 +89,37 @@ final class Crowd {
             let (x, z) = (entry.at[0] ?? 0, entry.at[2] ?? 0)
             add(
                 entry.who, entry.pose, mount, V3(x, entry.at[1] ?? lake.height(x, z), z), entry.heading, entry.shy,
-                &seed)
+                entry.hours[0]...entry.hours[1], entry.lamp, &seed)
         }
         for (i, boat) in boats.enumerated() {
-            add(boat.who, boat.stands ? .sup : .paddle, .boat(i), .zero, 0, boat.shy, &seed)
+            add(boat.who, boat.stands ? .sup : .paddle, .boat(i), .zero, 0, boat.shy, boat.hours, nil, &seed)
         }
     }
 
     private func add(
-        _ who: String, _ pose: Pose, _ mount: Mount, _ spot: V3, _ heading: Float, _ shy: Float, _ seed: inout Seed
+        _ who: String, _ pose: Pose, _ mount: Mount, _ spot: V3, _ heading: Float, _ shy: Float,
+        _ hours: ClosedRange<Float>, _ lamp: V3?, _ seed: inout Seed
     ) {
         guard let figure = file.head.figures.firstIndex(where: { $0.name == who }) else { return }
         members.append(
             Member(
                 figure: figure, pose: pose, mount: mount, spot: spot, heading: heading * .pi / 180, shy: shy,
-                colors: Wardrobe.colors(who, &seed), size: 0.96 + seed.next() * 0.08, phase: seed.next() * 100,
+                hours: hours, lamp: lamp,
+                colors: Wardrobe.colors(who, &seed), size: pose == .paddle ? 1 : 0.96 + seed.next() * 0.08,
+                phase: seed.next() * 100,
                 untilWave: seed.next() * 6))
     }
 
     func update(_ dt: Float, scene: Scene) {
         time += dt
-        for i in boats.indices { boats[i].update(dt, scene: scene, others: boats) }
         let weather = scene.weather
-        // Few stay out in the rain, the wind or the dark.
-        let fair =
-            (1 - min(1, weather.rain * 1.6)) * (1 - 0.92 * weather.night)
-            * (1 - 0.6 * ease((weather.windSpeed - 7) / 8))
+        // Few stay out in the rain or the wind.
+        let fair = max(0.14, 1 - weather.rain * 1.6) * (1 - 0.6 * ease((weather.windSpeed - 7) / 8))
         for i in members.indices {
             members[i].place = place(members[i], scene) * scaling(members[i].size)
             let there = simd_make_float3(members[i].place.columns.3)
             let away = distance(there, scene.eye.position)
-            let wanted = members[i].shy <= fair + 0.02
+            let wanted = members[i].shy <= fair + 0.02 && members[i].hours.contains(weather.hour)
             // Nobody appears or vanishes in plain sight.
             if fresh || away > 300 { members[i].shown = wanted }
             guard members[i].shown, away < Self.range else { continue }
@@ -114,6 +129,22 @@ final class Crowd {
             strike(&members[i])
         }
         fresh = false
+        afloat = members.compactMap { member in
+            guard member.shown, case .boat(let i) = member.mount else { return nil }
+            return i
+        }
+    }
+
+    /// Called at the kayak's rate, so that hulls meet without jumps.
+    func sail(_ dt: Float, scene: Scene) {
+        for knock in scene.moorings.takeShoves() { boats[knock.boat].shove(knock.impulse, at: knock.place) }
+        for i in boats.indices { boats[i].update(dt, scene: scene, others: boats) }
+    }
+
+    /// The other boats' part in the waves around the player.
+    func pushes(near place: V3) -> [WakeField.Push] {
+        afloat.filter { distance(boats[$0].spot, SIMD2(place.x, place.z)) < WakeField.width / 2 }
+            .flatMap { boats[$0].pushes }
     }
 
     private func place(_ member: Member, _ scene: Scene) -> Matrix {
@@ -217,14 +248,28 @@ final class Crowd {
             }
             if member.pose == .angle {
                 let tip = 0.38 + 0.02 * sin(clock * 0.7)
-                member.props = [(prop("rod"), translation(V3(0.04, 0.29, -0.42) * s) * rotation(tip, [1, 0, 0]))]
+                member.props = [
+                    Prop(
+                        figure: prop("rod"),
+                        place: translation(V3(0.04, 0.29, -0.42) * s) * rotation(tip, [1, 0, 0]))
+                ]
             }
         case .swim: stance = swim(figure, clock, gaze)
-        case .paddle: stance = paddle(figure, member, gaze)
+        case .paddle:
+            stance = paddle(figure, member, gaze)
+            // The deck was made round a waist that faces ahead.
+            let straight = seat(figure, twist: 0, gaze).bones[Figure.Trunk.spine.rawValue]
+            member.props = [
+                Prop(
+                    figure: prop(figure.name + "-deck"), place: identity,
+                    waist: stance.bones[Figure.Trunk.spine.rawValue] * straight.inverse)
+            ]
         case .sup:
             stance = standUp(figure, member, gaze)
-            member.props = [(prop("board"), identity)]
-            if case .boat(let i) = member.mount { member.props.append((prop("oar"), boats[i].oar)) }
+            member.props = [Prop(figure: prop("board"), place: identity)]
+            if case .boat(let i) = member.mount {
+                member.props.append(Prop(figure: prop("oar"), place: boats[i].oar))
+            }
         }
         if member.wave > 0.02 {
             let shoulder = stance.shoulder(.right)
@@ -261,19 +306,24 @@ final class Crowd {
         return stance
     }
 
+    /// Sitting in a kayak. The numbers match Art/People/afloat.py.
+    private func seat(_ figure: Figure, twist: Float, _ gaze: SIMD2<Float>) -> Stance {
+        Stance(
+            figure, pelvis: [0, 0.07, 0.13], base: simd_quatf(ix: 0, iy: 0, iz: 0, r: 1),
+            trunk: .init(bow: 0.10, twist: twist), gaze: gaze)
+    }
+
     private func paddle(_ figure: Figure, _ member: Member, _ gaze: SIMD2<Float>) -> Stance {
         guard case .boat(let i) = member.mount else { return swim(figure, 0, gaze) }
         let boat = boats[i]
-        var stance = Stance(
-            figure, pelvis: [0, 0.07, 0.13], base: simd_quatf(ix: 0, iy: 0, iz: 0, r: 1),
-            trunk: .init(bow: 0.10, twist: boat.twist * .pi / 180), gaze: gaze)
+        var stance = seat(figure, twist: boat.twist * .pi / 180, gaze)
         for side in Side.allCases {
             stance.plant(
                 side, [side.sign * 0.075, 0.03, -0.70], knee: [side.sign * 0.9, 0.6, 0],
                 flat: simd_quatf(angle: 1.2, axis: [1, 0, 0]))
-            let grip = boat.stroke.grip(side)
-            let back = normalize(stance.shoulder(side) - grip) * 0.085
-            stance.reach(side, grip + back, elbow: [side.sign * 0.7, -1, 0.3])
+            stance.grip(
+                side, boat.stroke.grip(side), along: boat.stroke.axis, palm: [0, -1, 0],
+                elbow: [side.sign * 0.7, -1, 0.3])
         }
         return stance
     }
@@ -294,8 +344,11 @@ final class Crowd {
                 flat: simd_quatf(ix: 0, iy: 0, iz: 0, r: 1))
             let share: Float = side == boat.workSide ? 0.56 : 0.0
             let hand = simd_make_float3(boat.oar * V4(0, -share, 0, 1))
-            let back = normalize(stance.shoulder(side) - hand) * 0.08
-            stance.reach(side, hand + back, elbow: [side.sign, -0.6, 0.3])
+            let shaft = simd_make_float3(boat.oar.columns.1)
+            let handle = simd_make_float3(boat.oar.columns.0)
+            stance.grip(
+                side, hand, along: share > 0 ? shaft : handle,
+                palm: share > 0 ? [-side.sign, 0, -0.5] : [0, -1, 0], elbow: [side.sign, -0.6, 0.3])
         }
         return stance
     }

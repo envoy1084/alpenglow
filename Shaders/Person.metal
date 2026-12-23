@@ -96,13 +96,13 @@ inline float3 eyeColor(float2 spot, float2 slant, thread float &rough) {
     float2 q = spot - slant * .13 * smoothstep(.50, .30, r);
     float d = length(q), turn = atan2(q.y, q.x);
     float fibre = brokenNoise(float2(turn * 9., d * 5.)) * .6 + valueNoise(float2(turn * 34., d * 9.)) * .4;
-    float3 iris = mix(float3(.055, .085, .085), float3(.20, .25, .22), fibre);
+    float3 iris = mix(float3(.060, .048, .034), float3(.19, .155, .105), fibre);
     iris = mix(float3(.17, .10, .035), iris, smoothstep(.17, .30, d + fibre * .06));
     iris *= mix(1., .16, smoothstep(.38, .465, d));
     iris *= smoothstep(.155, .185, d);
     float veins = smoothstep(.62, .80, brokenNoise(spot * 9. + 3.)) * smoothstep(.6, 1.2, r);
-    float3 white = mix(float3(.60, .545, .50), float3(.52, .27, .22),
-                       saturate(veins * .6 + smoothstep(.75, 1.5, r) * .45));
+    float3 white =
+        mix(float3(.52, .44, .40), float3(.46, .24, .20), saturate(veins * .6 + smoothstep(.75, 1.5, r) * .45));
     rough = .06;
     return mix(iris, white, smoothstep(.445, .50, r));
 }
@@ -183,7 +183,8 @@ fragment Shaded paintPerson(PersonIn in [[stage_in]], constant Frame &f [[buffer
         float2 slant = float2(dot(toEye, t.u), dot(toEye, t.v));
         s.albedo = eyeColor(in.uv, slant, s.roughness);
         s.coat = 1.;
-        s.open *= s.open;
+        // The upper lid and its lashes shade the top of the ball.
+        s.open = mix(.72, .30, smoothstep(.0, .45, smoothNormal.y));
     } else if (kind == hairKind) {
         float4 m = map.sample(smooth_, in.uv);
         if (m.w < dither(in.clip.xy, f.jitter.w) * .9 + .05)
@@ -253,6 +254,9 @@ fragment Shaded paintPerson(PersonIn in [[stage_in]], constant Frame &f [[buffer
     float3 outside =
         in.offset + (kind == skinKind ? smoothNormal * .004 + f.sun.xyz * .006 : smoothNormal * .0015);
     float cast = farShadow(world, ridges).x * nearShadow(outside, smoothNormal, in.clip.xy, f, shadow);
+    // Where the sun only grazes skin, the shadow map breaks up into patches. Fade the sun out before that.
+    if (kind == skinKind)
+        cast *= smoothstep(-.06, .20, dot(smoothNormal, f.sun.xyz));
     float3 l = f.sun.xyz, h = normalize(l + toEye), sun = f.sunlight.rgb;
     float nl = saturate(dot(s.normal, l)), nv = max(.03, dot(s.normal, toEye));
     float3 c;
@@ -277,7 +281,7 @@ fragment Shaded paintPerson(PersonIn in [[stage_in]], constant Frame &f [[buffer
         c += sun * s.albedo * .96 / pi * (spread - nl) * cast;
         // Ears and fingertips glow with the sun behind them.
         float behind = saturate(dot(-smoothNormal, l) * .7 + .3) * saturate(dot(-toEye, l) * .6 + .4);
-        c += sun * float3(.42, .075, .028) * in.more.z * behind * farShadow(world, ridges).x * .35;
+        c += sun * float3(.42, .075, .028) * in.more.z * behind * farShadow(world, ridges).x * .20;
         c += skylight(-smoothNormal, sh) * float3(.05, .009, .004) * in.more.z;
         // Hollows of a face are lit by the skin around them.
         c += skylight(smoothNormal, sh) * (1. - s.open) * s.albedo * s.albedo * .35 / pi;

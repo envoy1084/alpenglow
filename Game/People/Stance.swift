@@ -56,11 +56,27 @@ struct Stance {
         // The shoulder blade rises with a high hand.
         let rise = max(0, goal.y - places[root].y) * 0.5
         let blade = root - 1
-        turns[blade] = turns[blade] * simd_quatf(angle: side.sign * min(0.45, rise), axis: [0, 0, 1])
+        turns[blade] = turns[2] * simd_quatf(angle: side.sign * min(0.45, rise), axis: [0, 0, 1])
         follow(root, blade)
         bend(root, goal, pole, built: [0, 0, 1])
         turns[root + 2] = turns[root + 1]
         follow(root + 2, root + 1)
+    }
+
+    /// Closes the hand round a bar through `bar` that runs along `axis`, with the palm towards `palm`.
+    mutating func grip(_ side: Side, _ bar: V3, along axis: V3, palm: V3, elbow pole: V3) {
+        let hand = Figure.index(side, .hand)
+        let built = figure.hands[side.rawValue]
+        var forearm = bar - places[hand - 2]
+        for _ in 0..<3 {
+            let ahead = normalize(forearm - axis * dot(forearm, axis))
+            let across = dot(cross(axis, ahead), palm) < 0 ? axis : -axis
+            let turn = Self.align(built[0], built[1], ahead, across)
+            // The bar lies in the bend of the fingers.
+            reach(side, bar - turn.act(built[0] * 0.088 + built[2] * 0.030) * figure.scale, elbow: pole)
+            turns[hand] = turn
+            forearm = places[hand] - places[hand - 1]
+        }
     }
 
     /// Puts the ankle at `goal`. The foot keeps `flat`.

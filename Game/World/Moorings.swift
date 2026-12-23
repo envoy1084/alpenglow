@@ -89,6 +89,18 @@ final class Moorings {
     private(set) var knock: Knock?
     private var clearFor: Float = 1
 
+    /// What the kayak did to another small boat. They sail on their own, so this only carries the push there.
+    struct Shove {
+        let boat: Int
+        let impulse, place: V3
+    }
+    private var shoves: [Shove] = []
+
+    func takeShoves() -> [Shove] {
+        defer { shoves.removeAll(keepingCapacity: true) }
+        return shoves
+    }
+
     init(_ assets: URL) throws {
         standing = try Obstacle.standing(assets)
         rocks = try ShoreRocks(assets: assets)
@@ -137,7 +149,9 @@ final class Moorings {
     }
 
     /// Called at the kayak's rate. Boats are slower, so they move on every fourth step.
-    func update(_ dt: Float, swell: Swell, weather: Weather, steamer: Steamer, kayak: V3) {
+    func update(
+        _ dt: Float, swell: Swell, weather: Weather, steamer: Steamer, crowd: Crowd, kayak: V3
+    ) {
         tick += 1
         guard tick % 4 == 0 else { return }
         let step = dt * 4
@@ -145,7 +159,8 @@ final class Moorings {
         for line in lines { pull(line, step) }
         for index in bodies.indices { bodies[index].move(step) }
         let here = SIMD2(kayak.x, kayak.z)
-        near = (standing + steamer.obstacles + bodies.indices.flatMap(boxes)).filter {
+        let others = crowd.afloat.flatMap { crowd.boats[$0].obstacles(body: bodies.count + $0) }
+        near = (standing + steamer.obstacles + bodies.indices.flatMap(boxes) + others).filter {
             distance(SIMD2($0.position.x, $0.position.z), here) < $0.reach + 3.2
         }
         near += rocks.obstacles(near: kayak, within: 3.2)
@@ -268,7 +283,7 @@ final class Moorings {
 
     private func note(_ touch: Contact.Touch, _ kayak: Kayak) {
         let place = kayak.point(touch.local)
-        let other = touch.body.map { bodies[$0].velocity } ?? .zero
+        let other = near.first { $0.body != nil && $0.body == touch.body }?.velocity ?? .zero
         knock = Knock(
             count: (knock?.count ?? 0) + 1, place: place, speed: length(kayak.pointVelocity(touch.local) - other),
             rock: touch.body == nil && !rocks.near(place, within: 0.4).isEmpty)
@@ -285,6 +300,11 @@ final class Moorings {
         }
         for touch in touches {
             guard let index = touch.body else { continue }
+            guard index < bodies.count else {
+                shoves.append(
+                    Shove(boat: index - bodies.count, impulse: -touch.force * dt, place: kayak.point(touch.local)))
+                continue
+            }
             let local = bodies[index].attitude.inverse.act(kayak.point(touch.local) - bodies[index].position)
             bodies[index].push(-touch.force, at: local, for: dt)
         }

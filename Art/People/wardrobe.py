@@ -8,11 +8,13 @@ import numpy as np
 
 from anatomy import FOREARM, HAND, HEAD, NECK, PELVIS, SHIN, THIGH, UPPER, links, normals_of, side_bone, step, unit
 
+from drape import Girth, trunk_share  # noqa: E402
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "Paddler"))
 from shapes import noise  # noqa: E402
 
 # The game colours each of these per person. Same order as `Figure.Kind` in Swift.
-SKIN, BROW, EYE, HAIR, TOP, BOTTOM, SHOE, SOLE, HAT, TRIM = range(10)
+SKIN, BROW, EYE, HAIR, TOP, BOTTOM, SHOE, SOLE, HAT, TRIM, WEBBING = range(11)
 
 
 @dataclass
@@ -59,6 +61,8 @@ class Dresser:
             calm = unit(0.4 * calm + 0.6 * (person.link @ calm))
         self.calm = calm
         self.hidden = np.zeros(len(person.place), bool)
+        # Girth of the shirt under a vest, for the spray deck's tunnel.
+        self.waist = None
         j, s = person.joints, person.grown
         self.unit = person.joints[NECK, 1] / 1.515
         # Places on the head as the paddler's own head has them, so its hairline and lips can be drawn the same way.
@@ -74,8 +78,8 @@ class Dresser:
             self.limb |= mine
         self.bust = person.place[:, 1]
 
-    def garment(self, kind, mask, ease, folds=0.004, seed=1, calm=5, straight=0.0, bridge=0.0):
-        """The skin inside `mask`, blown up by `ease`, with folds."""
+    def garment(self, kind, mask, ease, folds=0.004, seed=1, calm=5, straight=0.0, taper=None):
+        """The skin inside `mask`, blown up by `ease`, with folds. With a `taper` it hangs loose round the trunk."""
         p = self.p
         quads = p.quads[mask[p.quads].all(1)]
         inside = mask.copy()
@@ -110,14 +114,22 @@ class Dresser:
             # Cloth never dives into the body, and it spans the hollows.
             low = ((place - p.place) * self.calm).sum(1)
             place += self.calm * np.maximum(0, ease * self.unit * 0.8 - low)[:, None]
+        loose = np.zeros(len(place))
+        if taper is not None:
+            arms = p.weights[:, [side_bone(side, UPPER) for side in (0, 1)]].sum(1)
+            share = trunk_share(arms, p.place[:, 1], p.joints[side_bone(0, UPPER), 1])
+            trunk = rim | inside
+            self.girth = Girth(place[trunk & ~self.limb & (share > 0.05)], p.joints[2, 2] - 0.02, taper)
+            hung = self.girth.fill(place, share)
+            loose = np.linalg.norm(hung - place, axis=1) / self.unit
+            place = hung
         n = noise(np.c_[place[:, 0] * 2.2, place[:, 1] * 0.8, place[:, 2] * 2.2], 0.075, seed)
         m = noise(place, 0.045, seed + 1)
         ridge = 1 - 2 * np.abs(n)
-        amount = folds * self.unit * (0.55 + 0.45 * m)
+        amount = folds * self.unit * (0.55 + 0.45 * m) * (1 + np.minimum(loose * 40, 1.0))
         place += self.calm * (ridge * amount)[:, None]
-        inner = place + 0
-        out = sheet(kind, inner, quads, p.weights, self.cloth_uv(p.place), 0.5 + 0.10 * ridge)
-        return out
+        self.laid = place, quads, rim
+        return sheet(kind, place, quads, p.weights, self.cloth_uv(p.place), 0.5 + 0.10 * ridge)
 
     def cloth_uv(self, place):
         return np.stack([np.arctan2(place[:, 0], -place[:, 2]) * 0.15, place[:, 1]], 1)
@@ -135,7 +147,7 @@ class Dresser:
         opening = (away < neck * self.unit) & (y > collar[1] - (0.05 + low) * self.unit + 0.35 * (z - collar[2])) | (y > collar[1] + 0.02 * self.unit)
         mask = body & ~opening & (p.weights[:, HEAD] < 0.3)
         mask |= self.limb & (self.arm < sleeve)
-        return self.garment(kind, mask, ease, 0.0042, seed)
+        return self.garment(kind, mask, ease, 0.0042, seed, taper=0.10)
 
     def legs(self, kind=BOTTOM, end=0.45, ease=0.008, straight=0.075, seed=5, waist=0.0, folds=0.004):
         """`end` is the hem's height as a share of the hip's."""
@@ -219,14 +231,14 @@ class Dresser:
         x, y, z = np.abs(q[:, 0]), q[:, 1], q[:, 2]
         down = {"bald": 0.0, "short": 0.0, "medium": 0.0}.get(style, 0.012)
         line = np.interp(z, [-0.06, -0.03, 0.005, 0.032, 0.060, 0.085, 0.13], [0.846, 0.843, 0.815, 0.785, 0.772, 0.735, 0.725 - down])
-        line = line + 0.004 * noise(q, 0.014, seed)
+        line = line + 0.004 * noise(q, 0.014, seed) + 0.007 * noise(q * [1, 0.4, 1], 0.022, seed + 5) * step(0.07, 0.03, z)
         ear = (x > 0.070) & (abs(z - 0.062) < 0.028) & (y < 0.802)
         mask = (y > line) & ~ear & (p.weights[:, HEAD] > 0.5) & p.part[:, 0]
         if style == "bald":
             mask &= (y < 0.835) | (z > 0.12) & (y < 0.85)
         quads = p.quads[mask[p.quads].all(1)]
-        thick = {"bald": 0.004, "short": 0.010, "medium": 0.019, "bun": 0.009, "tail": 0.010, "bob": 0.017, "long": 0.017}[style]
-        lift = thick * step(0, 0.022, y - line) * (1 + 0.22 * noise(q * [1, 0.35, 0.6], 0.012, seed)) + 0.0015
+        thick = {"bald": 0.004, "short": 0.010, "medium": 0.017, "bun": 0.009, "tail": 0.010, "bob": 0.017, "long": 0.017}[style]
+        lift = thick * step(0, 0.022, y - line) * (0.85 + 0.30 * noise(q * [1, 0.35, 0.6], 0.012, seed) + 0.40 * noise(q * [1, 0.3, 0.45], 0.026, seed + 7)) + 0.0015
         lift += thick * 0.5 * step(0.86, 0.90, y) * (style in ("medium", "short"))
         place = p.place + self.calm * (lift * p.grown)[:, None]
         uv = np.stack([np.arctan2(q[:, 0], -q[:, 2]) * 0.1, y], 1)

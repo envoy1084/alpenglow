@@ -8,16 +8,18 @@ struct Figure: Decodable {
     enum Trunk: Int { case pelvis = 0, spine, chest, neck, head }
     enum Limb: Int { case clavicle = 0, upper, forearm, hand, thigh, shin, foot }
     /// What a point wears. Each person has a colour for each.
-    enum Kind: Int { case skin = 0, brow, eye, hair, top, bottom, shoe, sole, hat, trim }
+    enum Kind: Int { case skin = 0, brow, eye, hair, top, bottom, shoe, sole, hat, trim, webbing }
 
     struct Level: Decodable { let start, count: Int }
 
     static let bones = 19
-    static let kinds = 10
+    static let kinds = 11
 
     let name: String
     let joints: [V3]
     let eyes: V3
+    /// For each hand as built: where the fingers point, the way across the knuckles, the way the palm faces.
+    let hands: [[V3]]
     let levels: [Level]
 
     static func index(_ side: Side, _ limb: Limb) -> Int { 5 + 7 * side.rawValue + limb.rawValue }

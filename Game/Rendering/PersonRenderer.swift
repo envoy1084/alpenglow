@@ -103,7 +103,7 @@ final class PersonRenderer {
         }
         switch name {
         case "Face", "Hands": return plain(.skin, 0xFFFFFF, 0.46, "Skin")
-        case "Jacket": return cloth(0x3E6C86, 0x25323D, "Ripstop", repeats: 9, roughness: 0.7, weave: 0.22)
+        case "Jacket": return cloth(0x3E6C86, 0x25323D, "Ripstop", repeats: 9, roughness: 0.86, fuzz: 0.05, weave: 0.22)
         case "Vest": return cloth(0xD99A22, 0xD99A22, "Cordura", repeats: 16, roughness: 0.78)
         case "VestSide": return cloth(0x33373C, 0x33373C, "Cordura", repeats: 16, roughness: 0.8)
         case "Piping", "Webbing", "Zip": return cloth(0x1F2124, 0x1F2124, "Webbing", repeats: 40, roughness: 0.66)
@@ -117,10 +117,10 @@ final class PersonRenderer {
         case "Cap": return cloth(0xB9AE97, 0xB9AE97, "Twill", repeats: 26, roughness: 0.88, fuzz: 0.16)
         case "Peak": return cloth(0x3B4B5A, 0x3B4B5A, "Twill", repeats: 26, roughness: 0.88, fuzz: 0.16)
         case "Hair": return plain(.hair, 0x3A2C22, 0.42, "Hair")
-        case "Brows": return plain(.hair, 0x3A2B20, 0.5, "Hair")
+        case "Brows": return plain(.hair, 0x54402F, 0.5, "Hair")
         case "Eye": return plain(.eye, 0xFFFFFF, 0.08, "Skin")
         case "Steel": return plain(.steel, 0xB8BABD, 0.32, "Jersey")
-        case "Teeth": return plain(.hard, 0xCFC4B0, 0.3, "Jersey")
+        case "Teeth": return plain(.hard, 0xDDD6C8, 0.3, "Jersey")
         default: return plain(.hard, 0x1C1E21, name == "Rubber" ? 0.5 : 0.42, "Jersey")
         }
     }

@@ -192,7 +192,7 @@ paddler:
 	$(PYTHON) Art/Paddler/cloth_maps.py
 	$(PYTHON) Art/Paddler/skin_maps.py $(PADDLER)
 
-# The people around the lake, and where they stand. Reads the waterfront.
+# The people around the lake, and where they stand. Reads the waterfront and the kayak that `paddler` extracts.
 people:
 	mkdir -p $(PEOPLE) Assets/Models Assets/People
 	$(BLENDER) $(BODY_MESHES) --python Art/People/extract.py -- $(PEOPLE)

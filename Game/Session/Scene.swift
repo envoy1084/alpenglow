@@ -100,8 +100,10 @@ final class Scene {
                 steamer.advance(to: Float(ticks) * clock.seconds)
                 swell.wash = steamer.wash
                 moorings.update(
-                    clock.seconds, swell: swell, weather: weather, steamer: steamer, kayak: kayak.position)
+                    clock.seconds, swell: swell, weather: weather, steamer: steamer, crowd: crowd,
+                    kayak: kayak.position)
                 kayak.update(clock.seconds, controls, scene: self)
+                crowd.sail(clock.seconds, scene: self)
             }
             time += dt
             wildlife.update(dt, scene: self)

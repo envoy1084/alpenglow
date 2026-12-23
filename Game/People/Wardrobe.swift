@@ -28,9 +28,9 @@ enum Wardrobe {
         let dark = skin.x < 0.35
         var hair = who == "elder" || who == "stout" ? pick(grey) : pick(hairs)
         if dark { hair = linear(0x1A1514) }
-        var top = V4(pick(tops), 0.85)
+        var top = V4(pick(tops), 0.95)
         if seed.next() < 0.25 { top.w += 1 }
-        var bottom = V4(pick(bottoms), 0.85)
+        var bottom = V4(pick(bottoms), 1)
         var hat = V4(pick([0xD9C79A, 0xE8E2D2, 0x34506B, 0x8B3A34]), 0.8)
         var trim = V4(pick([0x2B2D31, 0x7A3A2E, 0x2F4A5C]), 0.7)
         switch who {
@@ -47,6 +47,7 @@ enum Wardrobe {
             V4(skin, 0.60), V4(hair * 0.7, 0.6), V4(pick([0x4A6B7A, 0x5B3D28, 0x3B2A1E, 0x5F7355]), 0.1),
             V4(hair, 0.72),
             top, bottom, V4(pick(shoes), 0.7), V4(linear(0xD8D5CC), 0.8), hat, trim,
+            V4(linear(0x26282B), 0.75),
         ]
     }
 }
