@@ -5,7 +5,7 @@ import numpy as np
 from foliage import TWIG, UP, Mesh, unit
 
 # At each level: share of the sprays kept and how much larger they are. The first is grown twig by twig.
-DETAIL = [(0.42, 1.25), (1.0, 1.0), (0.50, 1.38), (0.19, 2.10)]
+DETAIL = [(0.36, 1.25), (1.0, 1.0), (0.50, 1.38), (0.19, 2.10)]
 
 
 def clumps(rng, low, height, spread, size, lean, skirt):
@@ -94,12 +94,12 @@ def shoot(mesh, rng, nodes, place, aim, face, length, layer, bark, hue):
     """A thin branchlet that leaves the nearest limb and carries single twigs left and right."""
     root = place - aim * length * 0.5
     limb = nodes[np.linalg.norm(nodes - root, axis=1).argmin()]
-    s = np.linspace(0, 1, 4)[:, None]
-    stem = root + aim * length * s - UP * 0.16 * length * s * s + rng.normal(0, 0.012, (4, 3)) * (s > 0)
+    s = np.linspace(0, 1, 3)[:, None]
+    stem = root + aim * length * s - UP * 0.16 * length * s * s + rng.normal(0, 0.012, (3, 3)) * (s > 0)
     if np.linalg.norm(root - limb) < 1.2:
         stem = np.concatenate([[limb], stem])
     mesh.tube(stem, np.linspace(0.0050, 0.0022, len(stem)), 3, bark, 0.8)
-    stem = stem[-4:]
+    stem = stem[-3:]
     across = unit(np.cross(aim, face))
     gap = TWIG[layer][0] * 0.36
     count = max(2, round(length / gap))
@@ -127,7 +127,9 @@ def broadleaf(seed, level, height, layer, bark, bole, spread, stems=1, spray=0.5
     for spot, r in tufts:
         hue = shape.random()
         out = unit((spot - middle) * [1, 0.7, 1])
-        count = dense * 30 * (r / spray) ** 2 * 0.62 * keep
+        # A single twig is nearly as large as a whole spray of a shrub.
+        share = keep * (0.6 if level == 0 and spray < 0.45 else 1.0)
+        count = dense * 30 * (r / spray) ** 2 * 0.62 * share
         for _ in range(int(count) + (dress.random() < count % 1)):
             # Leaves spread over the outer and upper skin of a clump, in loose layers.
             skin = unit(dress.normal(size=3) + out * 0.65 + UP * 0.30)

@@ -20,6 +20,8 @@ SPRUCE_BARK, BEECH_BARK, MAPLE_BARK = range(10, 13)
 TWIG = {SPRUCE: (0.42, 0.06, 0.94), BEECH: (0.30, 0.18, 0.86), MAPLE: (0.40, 0.18, 0.86), HAZEL: (0.33, 0.20, 0.84),
         ASH: (0.46, 0.02, 1.0)}
 UP = np.array([0.0, 1.0, 0.0])
+# Crowns are cut into this many slices and wedges, the same at every level, so that parts out of view can be left out.
+SLICES, WEDGES = 4, 6
 RECORD = [("p", "<f4", 3), ("n", "<i2", 2), ("t", "<f2", 2), ("g", "u1", 4), ("s", "u1", 4)]
 
 
@@ -134,7 +136,7 @@ class Mesh:
         way = unit(way)
         across = unit(np.cross(way, flat))
         flat = unit(np.cross(across, way))
-        t = np.array([0.0, 0.5, 1.0])
+        t = np.array([0.0, 1.0])
         stem = root + np.outer(t, way) * span + np.outer(t * t, flat * -0.35 - UP * 0.65) * droop * span
         face = flat + np.outer(t * droop, way) * 1.4
         place, normal, uv = [], [], []
@@ -142,14 +144,24 @@ class Mesh:
             s = u - 0.5
             place.append(stem + (across * s - flat * abs(s) * fold) * span)
             normal.append(face + across * np.sign(s) * fold)
-            uv.append(np.stack([np.full(3, u), 1 - t], 1))
-        faces = [[c * 3 + r + a, c * 3 + r + b, c * 3 + r + d]
-                 for c in range(2) for r in range(2) for a, b, d in ((0, 3, 1), (3, 4, 1))]
+            uv.append(np.stack([np.full(2, u), 1 - t], 1))
+        faces = [[c * 2 + a, c * 2 + b, c * 2 + d] for c in range(2) for a, b, d in ((0, 2, 1), (2, 3, 1))]
         normal = np.concatenate(normal)
-        self.middles.append(stem[1])
+        self.middles.append(stem.mean(0))
         self.areas.append(span * span * (right - left) * 0.3)
         self.add(np.concatenate(place), normal / np.linalg.norm(normal, axis=1, keepdims=True), np.concatenate(uv),
-                 np.tile([0, layer + CLOSE, 1.0, hue], (9, 1)), faces)
+                 np.tile([0, layer + CLOSE, 1.0, hue], (6, 1)), faces)
+
+    def parts(self, height):
+        """Which part each piece belongs to: 0 for long wood, then slice by slice, wedge by wedge."""
+        found = []
+        for place, faces in zip(self.place, self.faces):
+            middle = place.mean(0)
+            level = int(np.clip(middle[1] / height * SLICES, 0, SLICES - 1))
+            wedge = int((np.arctan2(middle[2], middle[0]) / (2 * np.pi) % 1) * WEDGES) % WEDGES
+            long = np.ptp(place, axis=0).max() > 3.0
+            found.append(np.full(len(faces), 0 if long else 1 + level * WEDGES + wedge))
+        return np.concatenate(found)
 
     def finish(self, name, height, clump, bright=None, own=0.55):
         """`clump` is the radius of the leaf clumps in metres. `bright` holds a level to how open
@@ -172,8 +184,17 @@ class Mesh:
         table["p"], table["n"], table["t"] = place, np.round(flat * 32767), uv
         table["g"] = np.stack([byte(mean + slope[:, 1] * 0.6), tag[:, 1], byte(tag[:, 2]), byte(tag[:, 3])], 1)
         table["s"] = np.concatenate([byte(slope * 0.25 + 0.5), byte(mean)[:, None]], 1)
-        faces = np.concatenate(self.faces).astype("<u4")
-        head = json.dumps(dict(vertices=len(table), indices=faces.size, height=height,
+        faces, part = np.concatenate(self.faces).astype("<u4"), self.parts(height)
+        faces = faces[np.argsort(part, kind="stable")]
+        counts = np.bincount(part, minlength=1 + SLICES * WEDGES)
+        parts, start = [], 0
+        for count in counts:
+            spots = place[np.unique(faces[start : start + count])] if count else np.zeros((1, 3))
+            middle = (spots.min(0) + spots.max(0)) / 2
+            reach = np.linalg.norm(spots - middle, axis=1).max()
+            parts.append(dict(first=int(start) * 3, count=int(count) * 3, middle=middle.round(3).tolist(), reach=round(float(reach), 3)))
+            start += count
+        head = json.dumps(dict(vertices=len(table), indices=faces.size, height=height, parts=parts,
                                radius=float(np.hypot(place[:, 0], place[:, 2]).max()))).encode()
         head += b" " * (-(8 + len(head)) % 16)
         with (OUT / name).open("wb") as sink:

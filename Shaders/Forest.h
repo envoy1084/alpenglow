@@ -79,17 +79,24 @@ inline Stance stand(Plant p, Kind k, constant Frame &f) {
 }
 
 // Trunks lean with the gusts, limbs swing and leaves flutter. `limb` is how freely a point moves.
-inline float3 sway(float3 p, float limb, Plant plant, Stance t, float time, constant Frame &f) {
+// `past` receives the same a frame ago.
+inline float3 sway(float3 p, float limb, Plant plant, Stance t, constant Frame &f, thread float3 &past) {
+    float time = f.eye.w, dt = f.wake.w;
     float wind = min(f.wind.z, 14.), phase = float(plant.hue) * .11 + dot(plant.place.xz, float2(.031, .027));
     float rise = p.y * t.scale.y, share = saturate(rise / plant.height);
-    float gust = .2 + .85 * gustOver(plant.place.xz, time, f) + .22 * sin(time * 1.31 + phase * 2.7);
+    // Between two frames each wave moves on by a small step, so its slope gives where it was.
+    float3 turn = float3(time * 1.31 + phase * 2.7, time * 1.9 + phase * 3. + dot(p, float3(.9, .5, .7)),
+                         time * 6.3 + dot(p, float3(7.1, 5.3, 6.7)));
+    float3 slope, wave = sincos(turn, slope), old = wave - slope * float3(1.31, 1.9, 6.3) * dt;
+    // The patch of wind over a tree hardly moves within a frame.
+    float patch = .2 + .85 * gustOver(plant.place.xz, time, f);
+    float gust = patch + .22 * wave.x, oldGust = patch + .22 * old.x;
     float3 along = float3(f.wind.x, 0., f.wind.y);
-    float3 move = along * (.00075 * wind * plant.height * share * share * gust);
-    float swing = sin(time * 1.9 + phase * 3. + dot(p, float3(.9, .5, .7)));
-    move += (along * .5 + float3(.3, .7, -.2)) * (.0045 * wind * limb * swing * gust);
-    float flutter = sin(time * 6.3 + dot(p, float3(7.1, 5.3, 6.7)));
-    move += float3(.4, .8, .5) * (.0016 * wind * limb * flutter);
-    return move;
+    float3 lean = along * (.00075 * wind * plant.height * share * share);
+    float3 swing = (along * .5 + float3(.3, .7, -.2)) * (.0045 * wind * limb);
+    float3 flutter = float3(.4, .8, .5) * (.0016 * wind * limb);
+    past = lean * oldGust + swing * old.y * oldGust + flutter * old.z;
+    return lean * gust + swing * wave.y * gust + flutter * wave.z;
 }
 
 // No two trees are the same green, nor two limbs of one tree. Ash and young beech stand out light and yellow
