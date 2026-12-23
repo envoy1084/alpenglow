@@ -20,9 +20,12 @@ final class TerrainRenderer {
     let photo, cover, fallsCover, woods, colors, reliefs: MTLTexture
     /// Heights and cover, in the order the shore's shaders take them.
     var land: [MTLTexture] { [basin, shore, falls, cover, fallsCover] }
-    private let grid, coarse: IndexedMesh
+    private let grid, coarse: TerrainClipmap
+    let bounds: HeightBounds
     private let paint, paintMountains: MTLRenderPipelineState
     private let cast: MTLComputePipelineState
+    /// Metres of lake that let nothing of the bed through.
+    private static let darkness: Float = 60
     private var sun: V3?
     /// The mountain shade was traced again this frame, without its clouds.
     private(set) var shadeIsNew = false
@@ -47,8 +50,9 @@ final class TerrainRenderer {
         reliefs = try textures.layers(
             ground.appendingPathComponent("GroundRelief"), color: false, queue: queue)
         ridges = try device.computeTarget(.rgba16Float, 1024, 1024, label: "Mountain shade")
-        grid = try .terrainClipmap(device: device, halfCells: 128, spacing: 0.1, levels: 10)
-        coarse = try .terrainClipmap(device: device, halfCells: 64, spacing: 0.4, levels: 9)
+        grid = try TerrainClipmap(device: device, halfCells: 128, spacing: 0.1, levels: 10)
+        coarse = try TerrainClipmap(device: device, halfCells: 64, spacing: 0.4, levels: 9)
+        bounds = HeightBounds(lake)
         func painted(_ vertex: String) throws -> MTLRenderPipelineState {
             try library.pipeline(vertex, "paintGround") { $0.colorAttachments[1].pixelFormat = .rg16Float }
         }
@@ -87,7 +91,19 @@ final class TerrainRenderer {
             falls, fallsCover, woods, mountains.photo, mountains.normals, mountains.shade,
             sky.clouds.older, sky.clouds.newer,
         ])
-        (mirror ? coarse : grid).draw(encoder)
+        let eye = simd_make_float3(frame.eye)
+        let sides = ViewSides(frame.clip)
+        (mirror ? coarse : grid).draw(encoder, around: [eye.x, eye.z]) { low, high, spacing in
+            // Heights are averaged over a cell, rocks stand out by a pace or two, woods add up to forty metres,
+            // and the Earth curves away.
+            guard let ground = bounds(low - 2 * spacing - 4, high + 2 * spacing + 4) else { return true }
+            guard ground.y > (mirror ? -3 : -Self.darkness) else { return false }
+            let far = max(abs(low - [eye.x, eye.z]), abs(high - [eye.x, eye.z]))
+            let drop = length_squared(far) / 1.272e7
+            return sides.sees(
+                low: V3(low.x - 4, ground.x - 4 - drop, low.y - 4) - eye,
+                high: V3(high.x + 4, ground.y + 4 + (length(far) > 900 ? 40 : 0), high.y + 4) - eye)
+        }
         encoder.setRenderPipelineState(paintMountains)
         mountains.draw(encoder, frame)
     }

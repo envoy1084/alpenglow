@@ -277,8 +277,8 @@ final class Renderer {
                 encoder.setDepthStencilState(solid)
                 encoder.set(frame, at: 0)
                 water.draw(
-                    encoder, sky: sky, shadows: shadows, terrain: terrain, mirror: mirror, mirrorDepth: mirrorDepth
-                )
+                    encoder, frame, sky: sky, shadows: shadows, terrain: terrain, mirror: mirror,
+                    mirrorDepth: mirrorDepth)
                 lantern.drawHalo(encoder)
             }
             try streams.drawSpray(
