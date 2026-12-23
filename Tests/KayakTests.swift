@@ -53,6 +53,7 @@ enum Trials {
     static func main() throws {
         try input()
         try tour()
+        try cameras()
         let scene = try calm()
         let boat = scene.kayak
         run(scene, 6)
