@@ -73,6 +73,8 @@ struct Paddler {
     /// No two strokes land in quite the same place or take quite the same time.
     private var wander = V3.zero
     private var tempo: Float = 1
+    /// Share of the stroke done a second.
+    private var speed: Float = 0.7
 
     /// Steady pull of a fit touring paddler, and a hard sprint, in newtons at the blade.
     private static let strength: ClosedRange<Float> = 95...215
@@ -205,7 +207,9 @@ struct Paddler {
             if wet, resistance > limit { pace *= max(0.12, (limit / resistance).squareRoot()) }
             // A paddle still crossing the boat is not yet at the start of its stroke.
             pace *= transition.pace
-            phase += dt * pace
+            // Arms and paddle have mass, so the hands neither start nor stop at once.
+            speed += (pace - speed) * min(1, dt * 28)
+            phase += dt * speed
             let released = phase > path.wet.upperBound + 0.12
             // Stopping, steering and bracing cannot wait for the stroke to end. The blade slices out of it.
             let urgent =
@@ -324,11 +328,16 @@ struct Paddler {
         let share: Float = stroke == .capsized || stroke == .swim ? 0 : 1
         let rise = (path(stroke) == nil && stroke == .rest ? (water.x + water.y) * 0.5 : water[side.rawValue])
         lift += (rise * share - lift) * min(1, dt * 14)
-        pose = Deck.over(plan.paddle.moved([0, lift, 0]).rolled(level.value))
         trunk = plan.trunk
+        let free = plan.paddle.moved([0, lift, 0]).rolled(level.value)
+        let held = Reach.within(free, turn: trunk, lean: lean, layback: layback)
+        drawnIn += (held.centre - free.centre - drawnIn) * min(1, dt * 16)
+        pose = Deck.over(free.moved(drawnIn))
     }
 
     private var lift: Float = 0
+    /// How far the paddle is kept from where the plan wanted it, so that both hands reach it.
+    private var drawnIn = V3.zero
     private var rollCare: Float = 1
 
     /// Hip torque on the trunk, positive towards the left. `load` is what the trunk already carries.
