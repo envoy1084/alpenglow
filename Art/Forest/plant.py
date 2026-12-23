@@ -23,7 +23,7 @@ import grow  # noqa: E402
 OUT = grow.OUT
 KIND = {name: i for i, name in enumerate(grow.KINDS)}
 # Crown radius over height, as grown.
-WIDE = {"Spruce": 0.125, "Beech": 0.20, "Maple": 0.24, "Ash": 0.20}
+WIDE = {"Spruce": 0.16, "Beech": 0.24, "Maple": 0.27, "Ash": 0.23}
 # Past the grove the canopy is part of the ground. Separate trees stand in it out to here.
 REACH = 4600.0
 SPACING = 0.5
