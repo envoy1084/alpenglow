@@ -18,6 +18,7 @@ vertex WaterPoint raiseWater(uint id [[vertex_id]], constant Frame &f [[buffer(0
     float fold = smoothstep(.72 * g.w, .94 * g.w, max(away.x, away.y));
     at = mix(at, floor(at / (2. * step) + .5) * 2. * step, fold);
     float range = distance(at, f.eye.xz);
+    step *= 1. + fold;
     float detail = saturate(1.4 - step / 1.2);
     float3 move = swell.sample(tiled, at / swellSpan, level(max(0., log2(step / .25)))).xyz * detail;
     move.y += wakeAt(at, f, wake).x * saturate(1.5 - step * 2.);
@@ -41,15 +42,26 @@ inline float2 screenPlace(float4 clip, constant Frame &f) {
 inline float mirrorReach(float3 offset, float3 ray, constant Frame &f, depth2d<float> depths) {
     float4 from = f.clip * float4(offset.x, -(offset.y + f.eye.y) - f.eye.y, offset.z, 1.),
            way = f.clip * float4(ray.x, -ray.y, ray.z, 0.);
-    float reach = 4.;
-    for (int i = 0; i < 4; ++i) {
-        float2 uv = screenPlace(from + way * reach, f);
-        if (any(uv < 0.) || any(uv > 1.) || way.w < .02)
-            return max(reach, 30.);
-        float z = .05 / max(depths.sample(smooth_, uv), 1e-6);
-        reach = mix(reach, clamp((z - from.w) / way.w, .02, 4000.), i < 3 ? .8 : 1.);
+    float last = 0., reach = .06;
+    for (int i = 0; i < 16; ++i, last = reach, reach *= 1.75) {
+        float4 p = from + way * reach;
+        float2 uv = screenPlace(p, f);
+        if (p.w < .05 || any(uv < 0.) || any(uv > 1.))
+            break;
+        float past = p.w - .05 / max(depths.sample(smooth_, uv), 1e-6);
+        // Something thin, like a paddle, only counts while the ray is close behind it.
+        if (past > 0. && past < (reach - last) * abs(way.w) + .4) {
+            for (int k = 0; k < 4; ++k) {
+                float half_ = .5 * (last + reach);
+                float4 q = from + way * half_;
+                bool behind = q.w * depths.sample(smooth_, screenPlace(q, f)) > .05;
+                last = behind ? last : half_;
+                reach = behind ? half_ : reach;
+            }
+            return reach;
+        }
     }
-    return reach;
+    return max(reach, 400.);
 }
 
 inline float3 mirrored(float3 offset, float3 ray, float reach, constant Frame &f, texture2d<float> mirror,
@@ -94,10 +106,12 @@ inline float3 refracted(float3 offset, float3 toEye, float3 n, float2 uv, consta
     return best;
 }
 
-inline float3 foamed(float3 c, float foam, float2 at, float3 day) {
+inline float3 foamed(float3 c, float foam, float2 at, float seen, float3 day) {
     if (foam < .01)
         return c;
-    float cells = brokenNoise(at * 31.) * .55 + valueNoise(at * 118.) * .45;
+    // Bubbles too small to see leave their average.
+    float cells = mix(.47, brokenNoise(at * 31.), smoothstep(.05, .012, seen)) * .55 +
+                  mix(.5, valueNoise(at * 118.), smoothstep(.012, .003, seen)) * .45;
     float cover = smoothstep(1. - foam, 1.3 - foam * .55, cells + .12);
     // Thin foam is a film of bubbles you can look through. Thick foam is white.
     return mix(c, day * mix(.42, .8, foam) / pi, cover * mix(.55, .96, foam));
@@ -134,9 +148,10 @@ fragment Shaded paintWater(WaterPoint in [[stage_in]], bool under [[front_facing
                            texture2d<float> trail [[texture(11)]], texture2d<float> basin [[texture(12)]],
                            texture2d<float> shore [[texture(13)]], texture2d<float> shape [[texture(14)]],
                            depth2d<float> mirrorDepth [[texture(15)]]) {
-    // The lake stays out of the cockpit.
+    // The lake stays out of the hull.
     float3 aboard = (f.boat * float4(in.offset, 1.)).xyz;
-    if (abs(aboard.y) < .4 && length(float2(aboard.x / .235, (aboard.z + .06) / .98)) < 1.)
+    float end = aboard.z / 2.02;
+    if (abs(aboard.y) < .4 && abs(aboard.x) < .27 * powr(saturate(1. - end * end), .62))
         discard_fragment();
     float2 uv = in.clip.xy * f.size.zw;
     // A lens half under water sees each side of the surface only from its own side.
@@ -173,7 +188,9 @@ fragment Shaded paintWater(WaterPoint in [[stage_in]], bool under [[front_facing
     Shaded out;
     out.motion = screenMotion(f.clip * float4(in.offset, 1.), in.before, f);
     if (under) {
-        out.color = float4(foamed(fromBelow(in.offset, toEye, n, day, f, behind, sky), foam, at, day * .5), 1.);
+        out.color = float4(
+            foamed(fromBelow(in.offset, toEye, n, day, f, behind, sky), foam, at, range * f.up.w, day * .5),
+            1.);
         return out;
     }
 
@@ -223,7 +240,7 @@ fragment Shaded paintWater(WaterPoint in [[stage_in]], bool under [[front_facing
     float3 below = body + behind.sample(smooth_, land.xy, level(0)).rgb * pass;
 
     float3 c = mix(below, image, fresnel) + min(glitter, 4000.);
-    c = foamed(c, foam, at, day);
+    c = foamed(c, foam, at, range * f.up.w, day);
     // The film of water thins to nothing where it meets stones and the hull.
     float straight = .05 / max(bed.sample(smooth_, uv), 1e-7) - dot(in.offset, normalize(f.forward.xyz));
     c = mix(behind.sample(smooth_, uv, level(0)).rgb, c, saturate(straight * 40.));

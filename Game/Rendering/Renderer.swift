@@ -153,7 +153,10 @@ final class Renderer {
             try depths.draw(
                 command, frame, color: color, depth: depth, water: water, sky: sky, shadows: shadows,
                 ridges: terrain.ridges)
-            temporal.resolve(command, color: color, depth: depth, motion: motion, fresh: frame.forward.w == 0)
+            try water.markSurface(command, depth: depth)
+            temporal.resolve(
+                command, color: color, depth: depth, motion: motion, restless: water.restless,
+                fresh: frame.forward.w == 0)
             guard let resolved = temporal.resolved else { throw MetalFailure.encoding("temporal upscaler") }
             try lens.measure(command, frame, scene: resolved)
             try lens.develop(command, frame, scene: resolved, motion: motion, output: output)

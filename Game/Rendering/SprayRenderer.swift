@@ -40,7 +40,7 @@ final class SprayRenderer {
             let distance = length(away)
             guard distance < 1.5, distance > 0.01 else { return 0 }
             let towards = max(0, dot(away / distance, simd_make_float3(speed)))
-            return start.w * towards * 0.002 / (0.2 + distance * distance)
+            return start.w * towards * 0.0004 / (0.2 + distance * distance)
         }
     }
 

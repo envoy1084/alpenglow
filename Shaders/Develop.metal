@@ -95,3 +95,10 @@ fragment float4 develop(Screen in [[stage_in]], constant Frame &f [[buffer(0)]],
     c += (hash(in.clip.xy + fmod(f.jitter.w, 97.)) - .5) / 255.;
     return float4(c, 1.);
 }
+
+// Waves change faster than any motion vector can follow, so the rebuild should trust the new frame there.
+kernel void markWater(depth2d<float> before [[texture(0)]], depth2d<float> after [[texture(1)]],
+                      texture2d<float, access::write> mask [[texture(2)]],
+                      uint2 at [[thread_position_in_grid]]) {
+    mask.write(before.read(at) == after.read(at) ? 0. : .45, at);
+}

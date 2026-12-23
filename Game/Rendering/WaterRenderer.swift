@@ -18,6 +18,9 @@ final class WaterRenderer {
     let spray: SprayRenderer
     private(set) var behind: MTLTexture?
     private(set) var bed: MTLTexture?
+    /// Where the picture is lake, for the temporal rebuild.
+    private(set) var restless: MTLTexture?
+    private let mark: MTLComputePipelineState
 
     init(_ device: MTLDevice, _ library: MTLLibrary) throws {
         let n = Self.ripplePoints
@@ -26,6 +29,7 @@ final class WaterRenderer {
         rows = try library.waves(n, columns: false, inverse: true)
         columns = try library.waves(n, columns: true, inverse: true)
         store = try library.kernel("storeRipples")
+        mark = try library.kernel("markWater")
         paint = try library.pipeline("raiseWater", "paintWater") {
             $0.colorAttachments[1].pixelFormat = .rg16Float
         }
@@ -71,6 +75,7 @@ final class WaterRenderer {
                 color.pixelFormat, color.width, color.height, label: "Under water")
             bed = try color.device.renderTarget(
                 depth.pixelFormat, depth.width, depth.height, label: "Under water depth")
+            restless = try color.device.computeTarget(.r8Unorm, color.width, color.height, label: "Restless")
         }
         guard let blit = command.makeBlitCommandEncoder(), let behind, let bed else {
             throw MetalFailure.encoding("water copy")
@@ -78,6 +83,14 @@ final class WaterRenderer {
         blit.copy(from: color, to: behind)
         blit.copy(from: depth, to: bed)
         blit.endEncoding()
+    }
+
+    func markSurface(_ command: MTLCommandBuffer, depth: MTLTexture) throws {
+        guard let restless else { return }
+        try command.compute("Restless") { encoder in
+            encoder.setTextures([bed, depth, restless])
+            encoder.run(mark, over: restless)
+        }
     }
 
     func draw(
