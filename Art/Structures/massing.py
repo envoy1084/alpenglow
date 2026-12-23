@@ -11,6 +11,10 @@ PANE = [[0.3, 0], [0.7, 0], [0.7, 1], [0.3, 1]]
 
 
 class Massing(House):
+    """Without `trim` it keeps only walls, roof and glass, for villages kilometres away."""
+
+    trim = True
+
     def build(self):
         gables = self.gables()
         for plane in self.building.walls:
@@ -18,11 +22,15 @@ class Massing(House):
         look = self.style.roof
         for piece in self.building.roofs:
             shape = piece.shape.simplify(0.15)
-            if piece.n[1] > 0.05 and shape.area > 1:
+            if piece.n[1] < 0.05 or shape.area < 1:
+                continue
+            if self.trim:
                 self.mesh.prism(look.skin, shape, piece.at([0, 0]) - 0.12 * piece.n, piece.u, piece.v, 0.18, tint=look.tint, moss=look.moss)
+            else:
+                self.mesh.sheet(look.skin, shape, piece.at([0, 0]), piece.u, piece.v, 0, tint=look.tint, moss=look.moss)
         if not self.building.walls:
             self.posts()
-        if self.style.chimneys and len(self.building.roofs) > 1:
+        if self.trim and self.style.chimneys and len(self.building.roofs) > 1:
             self.chimney(0)
         return self.mesh
 
@@ -39,12 +47,13 @@ class Massing(House):
                 if not wall.room_for(u, sill, wide, high) or self.ground(p[0], p[2]) > sill - 0.15:
                     continue
                 wall.holes.clear()
-                wall.face("Built_Paint", (u - 0.09, u + wide + 0.09), (sill - 0.09, sill + high + 0.09), 0.03, tint=CREAM)
+                if self.trim:
+                    wall.face("Built_Paint", (u - 0.09, u + wide + 0.09), (sill - 0.09, sill + high + 0.09), 0.03, tint=CREAM)
                 corners = [wall.at(x, y, 0.045) for x, y in ((u, sill), (u + wide, sill), (u + wide, sill + high), (u, sill + high))]
                 self.mesh.quads("Built_Window", [corners], [PANE])
-                for x in (u - 0.52, u + wide + 0.1) if style.shutter else ():
+                for x in (u - 0.52, u + wide + 0.1) if style.shutter and self.trim else ():
                     wall.face("Built_Paint", (x, x + 0.42), (sill, sill + high), 0.05, tint=style.shutter)
-            if show and style.balconies and k > 0 and b - a > 4:
+            if self.trim and show and style.balconies and k > 0 and b - a > 4:
                 line = wall.shape.intersection(shapely.box(a, floor + 1.7, b, floor + 1.9)).bounds
                 if len(line) == 4 and line[2] - line[0] > 2.6:
                     wall.box("Built_Beam", (line[0] + 0.1, line[2] - 0.1), (floor - 0.12, floor + 0.85), (0, 1.0), tint=style.balcony)
@@ -71,3 +80,7 @@ class Massing(House):
             foot = float(self.ground(x, z)) - 0.5
             if top > foot:
                 self.mesh.box("Built_Beam", (x, 0, z), np.eye(3), (-0.09, foot, -0.09), (0.09, top, 0.09), tint=self.style.trim)
+
+
+class Speck(Massing):
+    trim = False

@@ -6,8 +6,7 @@
    0.0,
    2100.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet1",
@@ -16,8 +15,7 @@
    0.0,
    2700.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet2",
@@ -26,8 +24,7 @@
    0.0,
    2900.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet3",
@@ -36,8 +33,7 @@
    0.0,
    3100.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet4",
@@ -46,8 +42,7 @@
    0.0,
    3300.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet5",
@@ -56,8 +51,7 @@
    0.0,
    3500.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet6",
@@ -66,8 +60,7 @@
    0.0,
    3700.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet7",
@@ -76,8 +69,7 @@
    0.0,
    3900.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet8",
@@ -86,8 +78,7 @@
    0.0,
    2100.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet9",
@@ -96,8 +87,7 @@
    0.0,
    2300.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet10",
@@ -106,8 +96,7 @@
    0.0,
    2500.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet11",
@@ -116,8 +105,7 @@
    0.0,
    2700.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet12",
@@ -126,8 +114,7 @@
    0.0,
    2900.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet13",
@@ -136,8 +123,7 @@
    0.0,
    3100.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet14",
@@ -146,8 +132,7 @@
    0.0,
    3300.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet15",
@@ -156,8 +141,7 @@
    0.0,
    3500.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet16",
@@ -166,8 +150,7 @@
    0.0,
    3700.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet17",
@@ -176,8 +159,7 @@
    0.0,
    3900.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet18",
@@ -186,8 +168,7 @@
    0.0,
    1900.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet19",
@@ -196,8 +177,7 @@
    0.0,
    2100.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet20",
@@ -206,8 +186,7 @@
    0.0,
    2300.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet21",
@@ -216,8 +195,7 @@
    0.0,
    2500.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet22",
@@ -226,8 +204,7 @@
    0.0,
    2700.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet23",
@@ -236,8 +213,7 @@
    0.0,
    2900.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet24",
@@ -246,8 +222,7 @@
    0.0,
    3100.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet25",
@@ -256,8 +231,7 @@
    0.0,
    3300.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet26",
@@ -266,8 +240,7 @@
    0.0,
    3500.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet27",
@@ -276,8 +249,7 @@
    0.0,
    3700.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet28",
@@ -286,8 +258,7 @@
    0.0,
    3900.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet29",
@@ -296,8 +267,7 @@
    0.0,
    1900.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet30",
@@ -306,8 +276,7 @@
    0.0,
    2100.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet31",
@@ -316,8 +285,7 @@
    0.0,
    2300.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet32",
@@ -326,8 +294,7 @@
    0.0,
    2500.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet33",
@@ -336,8 +303,7 @@
    0.0,
    2700.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet34",
@@ -346,8 +312,7 @@
    0.0,
    3100.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet35",
@@ -356,8 +321,7 @@
    0.0,
    3300.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet36",
@@ -366,8 +330,7 @@
    0.0,
    3700.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet37",
@@ -376,8 +339,7 @@
    0.0,
    1900.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet38",
@@ -386,8 +348,7 @@
    0.0,
    2100.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet39",
@@ -396,8 +357,7 @@
    0.0,
    2300.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet40",
@@ -406,8 +366,7 @@
    0.0,
    2500.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet41",
@@ -416,8 +375,7 @@
    0.0,
    2700.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet42",
@@ -426,8 +384,7 @@
    0.0,
    2900.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet43",
@@ -436,8 +393,7 @@
    0.0,
    3100.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet44",
@@ -446,8 +402,7 @@
    0.0,
    3300.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet45",
@@ -456,8 +411,7 @@
    0.0,
    3500.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet46",
@@ -466,8 +420,7 @@
    0.0,
    1700.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet47",
@@ -476,8 +429,7 @@
    0.0,
    1900.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet48",
@@ -486,8 +438,7 @@
    0.0,
    2100.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet49",
@@ -496,8 +447,7 @@
    0.0,
    2300.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet50",
@@ -506,8 +456,7 @@
    0.0,
    2500.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet51",
@@ -516,8 +465,7 @@
    0.0,
    2700.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet52",
@@ -526,8 +474,7 @@
    0.0,
    2900.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet53",
@@ -536,8 +483,7 @@
    0.0,
    3100.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet54",
@@ -546,8 +492,7 @@
    0.0,
    3300.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet55",
@@ -556,8 +501,7 @@
    0.0,
    3500.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet56",
@@ -566,8 +510,7 @@
    0.0,
    1700.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet57",
@@ -576,8 +519,7 @@
    0.0,
    1900.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet58",
@@ -586,8 +528,7 @@
    0.0,
    2100.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet59",
@@ -596,8 +537,7 @@
    0.0,
    2500.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet60",
@@ -606,8 +546,7 @@
    0.0,
    3100.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet61",
@@ -616,8 +555,7 @@
    0.0,
    3300.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet62",
@@ -626,8 +564,7 @@
    0.0,
    3700.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet63",
@@ -636,8 +573,7 @@
    0.0,
    1300.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet64",
@@ -646,8 +582,7 @@
    0.0,
    1500.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet65",
@@ -656,8 +591,7 @@
    0.0,
    1700.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet66",
@@ -666,8 +600,7 @@
    0.0,
    1900.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet67",
@@ -676,8 +609,7 @@
    0.0,
    2100.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet68",
@@ -686,8 +618,7 @@
    0.0,
    2300.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet69",
@@ -696,8 +627,7 @@
    0.0,
    2900.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet70",
@@ -706,8 +636,7 @@
    0.0,
    3100.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet71",
@@ -716,8 +645,7 @@
    0.0,
    3300.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet72",
@@ -726,8 +654,7 @@
    0.0,
    3500.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet73",
@@ -736,8 +663,7 @@
    0.0,
    3700.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet74",
@@ -746,8 +672,7 @@
    0.0,
    1100.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet75",
@@ -756,8 +681,7 @@
    0.0,
    1300.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet76",
@@ -766,8 +690,7 @@
    0.0,
    1500.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet77",
@@ -776,8 +699,7 @@
    0.0,
    1700.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet78",
@@ -786,8 +708,7 @@
    0.0,
    1900.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet79",
@@ -796,8 +717,7 @@
    0.0,
    2100.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet80",
@@ -806,8 +726,7 @@
    0.0,
    2300.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet81",
@@ -816,8 +735,7 @@
    0.0,
    2900.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet82",
@@ -826,8 +744,7 @@
    0.0,
    3100.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet83",
@@ -836,8 +753,7 @@
    0.0,
    3300.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet84",
@@ -846,8 +762,7 @@
    0.0,
    3500.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet85",
@@ -856,8 +771,7 @@
    0.0,
    3700.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet86",
@@ -866,8 +780,7 @@
    0.0,
    900.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet87",
@@ -876,8 +789,7 @@
    0.0,
    1100.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet88",
@@ -886,8 +798,7 @@
    0.0,
    1300.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet89",
@@ -896,8 +807,7 @@
    0.0,
    1500.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet90",
@@ -906,8 +816,7 @@
    0.0,
    1700.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet91",
@@ -916,8 +825,7 @@
    0.0,
    1900.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet92",
@@ -926,8 +834,7 @@
    0.0,
    2100.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet93",
@@ -936,8 +843,7 @@
    0.0,
    2900.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet94",
@@ -946,8 +852,7 @@
    0.0,
    3100.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet95",
@@ -956,8 +861,7 @@
    0.0,
    3300.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet96",
@@ -966,8 +870,7 @@
    0.0,
    3500.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet97",
@@ -976,8 +879,7 @@
    0.0,
    3700.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet98",
@@ -986,8 +888,7 @@
    0.0,
    3900.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet99",
@@ -996,8 +897,7 @@
    0.0,
    900.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet100",
@@ -1006,8 +906,7 @@
    0.0,
    1100.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet101",
@@ -1016,8 +915,7 @@
    0.0,
    1300.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet102",
@@ -1026,8 +924,7 @@
    0.0,
    1500.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet103",
@@ -1036,8 +933,7 @@
    0.0,
    1700.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet104",
@@ -1046,8 +942,7 @@
    0.0,
    1900.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet105",
@@ -1056,8 +951,7 @@
    0.0,
    3100.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet106",
@@ -1066,8 +960,7 @@
    0.0,
    3300.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet107",
@@ -1076,8 +969,7 @@
    0.0,
    3500.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet108",
@@ -1086,8 +978,7 @@
    0.0,
    3700.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet109",
@@ -1096,8 +987,7 @@
    0.0,
    3900.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet110",
@@ -1106,8 +996,7 @@
    0.0,
    900.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet111",
@@ -1116,8 +1005,7 @@
    0.0,
    1100.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet112",
@@ -1126,8 +1014,7 @@
    0.0,
    1300.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet113",
@@ -1136,8 +1023,7 @@
    0.0,
    1500.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet114",
@@ -1146,8 +1032,7 @@
    0.0,
    1700.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet115",
@@ -1156,8 +1041,7 @@
    0.0,
    3300.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet116",
@@ -1166,8 +1050,7 @@
    0.0,
    3500.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet117",
@@ -1176,8 +1059,7 @@
    0.0,
    3700.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet118",
@@ -1186,8 +1068,7 @@
    0.0,
    3900.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet119",
@@ -1196,8 +1077,7 @@
    0.0,
    700.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet120",
@@ -1206,8 +1086,7 @@
    0.0,
    900.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet121",
@@ -1216,8 +1095,7 @@
    0.0,
    1100.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet122",
@@ -1226,8 +1104,7 @@
    0.0,
    1300.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet123",
@@ -1236,8 +1113,7 @@
    0.0,
    1500.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet124",
@@ -1246,8 +1122,7 @@
    0.0,
    3100.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet125",
@@ -1256,8 +1131,7 @@
    0.0,
    3300.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet126",
@@ -1266,8 +1140,7 @@
    0.0,
    3500.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet127",
@@ -1276,8 +1149,7 @@
    0.0,
    3700.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet128",
@@ -1286,8 +1158,7 @@
    0.0,
    3900.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet129",
@@ -1296,8 +1167,7 @@
    0.0,
    700.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet130",
@@ -1306,8 +1176,7 @@
    0.0,
    900.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet131",
@@ -1316,8 +1185,7 @@
    0.0,
    1100.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet132",
@@ -1326,8 +1194,7 @@
    0.0,
    1300.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet133",
@@ -1336,8 +1203,7 @@
    0.0,
    3100.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet134",
@@ -1346,8 +1212,7 @@
    0.0,
    3300.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet135",
@@ -1356,8 +1221,7 @@
    0.0,
    3500.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet136",
@@ -1366,8 +1230,7 @@
    0.0,
    3700.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet137",
@@ -1376,8 +1239,7 @@
    0.0,
    3900.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet138",
@@ -1386,8 +1248,7 @@
    0.0,
    500.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet139",
@@ -1396,8 +1257,7 @@
    0.0,
    700.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet140",
@@ -1406,8 +1266,7 @@
    0.0,
    900.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet141",
@@ -1416,8 +1275,7 @@
    0.0,
    1100.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet142",
@@ -1426,8 +1284,7 @@
    0.0,
    1300.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet143",
@@ -1436,8 +1293,7 @@
    0.0,
    3100.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet144",
@@ -1446,8 +1302,7 @@
    0.0,
    3300.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet145",
@@ -1456,8 +1311,7 @@
    0.0,
    3500.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet146",
@@ -1466,8 +1320,7 @@
    0.0,
    3700.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet147",
@@ -1476,8 +1329,7 @@
    0.0,
    500.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet148",
@@ -1486,8 +1338,7 @@
    0.0,
    700.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet149",
@@ -1496,8 +1347,7 @@
    0.0,
    900.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet150",
@@ -1506,8 +1356,7 @@
    0.0,
    1100.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet151",
@@ -1516,8 +1365,7 @@
    0.0,
    1300.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet152",
@@ -1526,8 +1374,7 @@
    0.0,
    3100.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet153",
@@ -1536,8 +1383,7 @@
    0.0,
    3300.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet154",
@@ -1546,8 +1392,7 @@
    0.0,
    3500.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet155",
@@ -1556,8 +1401,7 @@
    0.0,
    3700.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet156",
@@ -1566,8 +1410,7 @@
    0.0,
    100.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet157",
@@ -1576,8 +1419,7 @@
    0.0,
    300.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet158",
@@ -1586,8 +1428,7 @@
    0.0,
    500.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet159",
@@ -1596,8 +1437,7 @@
    0.0,
    700.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet160",
@@ -1606,8 +1446,7 @@
    0.0,
    900.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet161",
@@ -1616,8 +1455,7 @@
    0.0,
    1100.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet162",
@@ -1626,8 +1464,7 @@
    0.0,
    3300.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet163",
@@ -1636,8 +1473,7 @@
    0.0,
    100.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet164",
@@ -1646,8 +1482,7 @@
    0.0,
    300.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet165",
@@ -1656,8 +1491,7 @@
    0.0,
    500.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet166",
@@ -1666,8 +1500,7 @@
    0.0,
    700.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet167",
@@ -1676,8 +1509,7 @@
    0.0,
    900.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet168",
@@ -1686,8 +1518,7 @@
    0.0,
    3300.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet169",
@@ -1696,8 +1527,7 @@
    0.0,
    -100.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet170",
@@ -1706,8 +1536,7 @@
    0.0,
    300.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet171",
@@ -1716,8 +1545,7 @@
    0.0,
    500.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet172",
@@ -1726,8 +1554,7 @@
    0.0,
    700.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet173",
@@ -1736,8 +1563,7 @@
    0.0,
    3300.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet174",
@@ -1746,8 +1572,7 @@
    0.0,
    -300.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet175",
@@ -1756,8 +1581,7 @@
    0.0,
    -100.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet176",
@@ -1766,8 +1590,7 @@
    0.0,
    100.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet177",
@@ -1776,8 +1599,7 @@
    0.0,
    300.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet178",
@@ -1786,8 +1608,7 @@
    0.0,
    500.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet179",
@@ -1796,8 +1617,7 @@
    0.0,
    2900.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet180",
@@ -1806,8 +1626,7 @@
    0.0,
    -100.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet181",
@@ -1816,8 +1635,7 @@
    0.0,
    100.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet182",
@@ -1826,8 +1644,7 @@
    0.0,
    300.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet183",
@@ -1836,8 +1653,7 @@
    0.0,
    2900.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet184",
@@ -1846,8 +1662,7 @@
    0.0,
    3100.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet185",
@@ -1856,8 +1671,7 @@
    0.0,
    -100.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet186",
@@ -1866,8 +1680,7 @@
    0.0,
    100.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet187",
@@ -1876,8 +1689,7 @@
    0.0,
    300.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet188",
@@ -1886,8 +1698,7 @@
    0.0,
    2700.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet189",
@@ -1896,8 +1707,7 @@
    0.0,
    2900.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet190",
@@ -1906,8 +1716,7 @@
    0.0,
    -500.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet191",
@@ -1916,8 +1725,7 @@
    0.0,
    -300.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet192",
@@ -1926,8 +1734,7 @@
    0.0,
    -100.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet193",
@@ -1936,8 +1743,7 @@
    0.0,
    100.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet194",
@@ -1946,8 +1752,7 @@
    0.0,
    2700.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet195",
@@ -1956,8 +1761,7 @@
    0.0,
    2900.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet196",
@@ -1966,8 +1770,7 @@
    0.0,
    -500.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet197",
@@ -1976,8 +1779,7 @@
    0.0,
    -300.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet198",
@@ -1986,8 +1788,7 @@
    0.0,
    -100.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet199",
@@ -1996,8 +1797,7 @@
    0.0,
    100.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet200",
@@ -2006,8 +1806,7 @@
    0.0,
    -700.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet201",
@@ -2016,8 +1815,7 @@
    0.0,
    -500.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet202",
@@ -2026,8 +1824,7 @@
    0.0,
    -300.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet203",
@@ -2036,8 +1833,7 @@
    0.0,
    -100.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet204",
@@ -2046,8 +1842,7 @@
    0.0,
    -1100.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet205",
@@ -2056,8 +1851,7 @@
    0.0,
    -900.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet206",
@@ -2066,8 +1860,7 @@
    0.0,
    -700.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet207",
@@ -2076,8 +1869,7 @@
    0.0,
    -500.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet208",
@@ -2086,8 +1878,7 @@
    0.0,
    2300.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet209",
@@ -2096,8 +1887,7 @@
    0.0,
    3100.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet210",
@@ -2106,8 +1896,7 @@
    0.0,
    -1300.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet211",
@@ -2116,8 +1905,7 @@
    0.0,
    -1100.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet212",
@@ -2126,8 +1914,7 @@
    0.0,
    -900.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet213",
@@ -2136,8 +1923,7 @@
    0.0,
    -700.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet214",
@@ -2146,8 +1932,7 @@
    0.0,
    -1300.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet215",
@@ -2156,8 +1941,7 @@
    0.0,
    -1100.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet216",
@@ -2166,8 +1950,7 @@
    0.0,
    -900.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet217",
@@ -2176,8 +1959,7 @@
    0.0,
    2700.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet218",
@@ -2186,8 +1968,7 @@
    0.0,
    2900.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet219",
@@ -2196,8 +1977,7 @@
    0.0,
    -1500.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet220",
@@ -2206,8 +1986,7 @@
    0.0,
    -1300.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet221",
@@ -2216,8 +1995,7 @@
    0.0,
    -1100.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet222",
@@ -2226,8 +2004,7 @@
    0.0,
    1700.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet223",
@@ -2236,8 +2013,7 @@
    0.0,
    1900.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet224",
@@ -2246,8 +2022,7 @@
    0.0,
    2100.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet225",
@@ -2256,8 +2031,7 @@
    0.0,
    -1500.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet226",
@@ -2266,8 +2040,7 @@
    0.0,
    -1300.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet227",
@@ -2276,8 +2049,7 @@
    0.0,
    -1100.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet228",
@@ -2286,8 +2058,7 @@
    0.0,
    1500.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet229",
@@ -2296,8 +2067,7 @@
    0.0,
    1700.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet230",
@@ -2306,8 +2076,7 @@
    0.0,
    1900.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet231",
@@ -2316,8 +2085,7 @@
    0.0,
    2100.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet232",
@@ -2326,8 +2094,7 @@
    0.0,
    -1700.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet233",
@@ -2336,8 +2103,7 @@
    0.0,
    -1500.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet234",
@@ -2346,8 +2112,7 @@
    0.0,
    -1300.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet235",
@@ -2356,8 +2121,7 @@
    0.0,
    1300.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet236",
@@ -2366,8 +2130,7 @@
    0.0,
    1500.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet237",
@@ -2376,8 +2139,7 @@
    0.0,
    1700.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet238",
@@ -2386,8 +2148,7 @@
    0.0,
    1900.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet239",
@@ -2396,8 +2157,7 @@
    0.0,
    -2100.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet240",
@@ -2406,8 +2166,7 @@
    0.0,
    -1900.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet241",
@@ -2416,8 +2175,7 @@
    0.0,
    -1700.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet242",
@@ -2426,8 +2184,7 @@
    0.0,
    -1500.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet243",
@@ -2436,8 +2193,7 @@
    0.0,
    1100.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet244",
@@ -2446,8 +2202,7 @@
    0.0,
    1300.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet245",
@@ -2456,8 +2211,7 @@
    0.0,
    1500.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet246",
@@ -2466,8 +2220,7 @@
    0.0,
    1700.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet247",
@@ -2476,8 +2229,7 @@
    0.0,
    1900.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet248",
@@ -2486,8 +2238,7 @@
    0.0,
    -2300.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet249",
@@ -2496,8 +2247,7 @@
    0.0,
    -2100.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet250",
@@ -2506,8 +2256,7 @@
    0.0,
    -1900.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet251",
@@ -2516,8 +2265,7 @@
    0.0,
    -1700.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet252",
@@ -2526,8 +2274,7 @@
    0.0,
    1100.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet253",
@@ -2536,8 +2283,7 @@
    0.0,
    1300.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet254",
@@ -2546,8 +2292,7 @@
    0.0,
    1500.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet255",
@@ -2556,8 +2301,7 @@
    0.0,
    -2500.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet256",
@@ -2566,8 +2310,7 @@
    0.0,
    -2300.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet257",
@@ -2576,8 +2319,7 @@
    0.0,
    -2100.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet258",
@@ -2586,8 +2328,7 @@
    0.0,
    -1900.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet259",
@@ -2596,8 +2337,7 @@
    0.0,
    -1700.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet260",
@@ -2606,8 +2346,7 @@
    0.0,
    900.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet261",
@@ -2616,8 +2355,7 @@
    0.0,
    1100.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet262",
@@ -2626,8 +2364,7 @@
    0.0,
    1300.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet263",
@@ -2636,8 +2373,7 @@
    0.0,
    1500.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet264",
@@ -2646,8 +2382,7 @@
    0.0,
    -2500.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet265",
@@ -2656,8 +2391,7 @@
    0.0,
    -2300.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet266",
@@ -2666,8 +2400,7 @@
    0.0,
    -2100.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet267",
@@ -2763,8 +2496,7 @@
    0.0,
    1100.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet270",
@@ -2773,8 +2505,7 @@
    0.0,
    1300.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet271",
@@ -2783,8 +2514,7 @@
    0.0,
    -2900.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet272",
@@ -2793,8 +2523,7 @@
    0.0,
    -2700.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet273",
@@ -2803,8 +2532,7 @@
    0.0,
    -2500.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet274",
@@ -2813,8 +2541,7 @@
    0.0,
    -2300.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet275",
@@ -2823,8 +2550,7 @@
    0.0,
    -2100.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet276",
@@ -3453,8 +3179,7 @@
    0.0,
    1100.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet280",
@@ -3463,8 +3188,7 @@
    0.0,
    1300.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet281",
@@ -3473,8 +3197,7 @@
    0.0,
    1500.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet282",
@@ -3483,8 +3206,7 @@
    0.0,
    1700.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet283",
@@ -3493,8 +3215,7 @@
    0.0,
    -2900.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet284",
@@ -3503,8 +3224,7 @@
    0.0,
    -2700.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet285",
@@ -3513,8 +3233,7 @@
    0.0,
    -2500.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet286",
@@ -3523,8 +3242,7 @@
    0.0,
    -2300.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet287",
@@ -4087,8 +3805,7 @@
    0.0,
    900.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet290",
@@ -4097,8 +3814,7 @@
    0.0,
    1100.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet291",
@@ -4107,8 +3823,7 @@
    0.0,
    1300.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet292",
@@ -4117,8 +3832,7 @@
    0.0,
    1500.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet293",
@@ -4127,8 +3841,7 @@
    0.0,
    -2900.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet294",
@@ -4137,8 +3850,7 @@
    0.0,
    -2700.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet295",
@@ -4147,8 +3859,7 @@
    0.0,
    -2500.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet296",
@@ -4157,8 +3868,7 @@
    0.0,
    -2300.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet297",
@@ -4397,8 +4107,7 @@
    0.0,
    900.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet300",
@@ -4407,8 +4116,7 @@
    0.0,
    1100.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet301",
@@ -4417,8 +4125,7 @@
    0.0,
    1300.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet302",
@@ -4427,8 +4134,7 @@
    0.0,
    -3100.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet303",
@@ -4437,8 +4143,7 @@
    0.0,
    -2900.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet304",
@@ -4447,8 +4152,7 @@
    0.0,
    -2700.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet305",
@@ -4457,8 +4161,7 @@
    0.0,
    -2500.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet306",
@@ -4586,8 +4289,7 @@
    0.0,
    900.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet308",
@@ -4596,8 +4298,7 @@
    0.0,
    1100.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet309",
@@ -4606,8 +4307,7 @@
    0.0,
    -3500.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet310",
@@ -4616,8 +4316,7 @@
    0.0,
    -3300.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet311",
@@ -4626,8 +4325,7 @@
    0.0,
    -3100.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet312",
@@ -4656,8 +4354,7 @@
    0.0,
    700.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet314",
@@ -4666,8 +4363,7 @@
    0.0,
    900.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet315",
@@ -4676,8 +4372,7 @@
    0.0,
    1100.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet316",
@@ -4686,8 +4381,7 @@
    0.0,
    -3500.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet317",
@@ -4696,8 +4390,7 @@
    0.0,
    -3300.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet318",
@@ -4726,8 +4419,7 @@
    0.0,
    500.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet320",
@@ -4736,8 +4428,7 @@
    0.0,
    700.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet321",
@@ -4746,8 +4437,7 @@
    0.0,
    -3500.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet322",
@@ -4756,8 +4446,7 @@
    0.0,
    300.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet323",
@@ -4766,8 +4455,7 @@
    0.0,
    500.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet324",
@@ -4776,8 +4464,7 @@
    0.0,
    700.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet325",
@@ -4786,8 +4473,7 @@
    0.0,
    -3700.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet326",
@@ -4796,8 +4482,7 @@
    0.0,
    -3500.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet327",
@@ -4806,8 +4491,7 @@
    0.0,
    100.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet328",
@@ -4816,8 +4500,7 @@
    0.0,
    300.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet329",
@@ -4826,8 +4509,7 @@
    0.0,
    500.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet330",
@@ -4836,8 +4518,7 @@
    0.0,
    -4100.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet331",
@@ -4846,8 +4527,7 @@
    0.0,
    -3900.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet332",
@@ -4856,8 +4536,7 @@
    0.0,
    -3700.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet333",
@@ -4866,8 +4545,7 @@
    0.0,
    -100.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet334",
@@ -4876,8 +4554,7 @@
    0.0,
    100.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet335",
@@ -4886,8 +4563,7 @@
    0.0,
    300.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet336",
@@ -4896,8 +4572,7 @@
    0.0,
    500.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet337",
@@ -4906,8 +4581,7 @@
    0.0,
    -3900.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet338",
@@ -4916,8 +4590,7 @@
    0.0,
    -300.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet339",
@@ -4926,8 +4599,7 @@
    0.0,
    -100.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet340",
@@ -4936,8 +4608,7 @@
    0.0,
    100.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet341",
@@ -4946,8 +4617,7 @@
    0.0,
    300.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet342",
@@ -4956,8 +4626,7 @@
    0.0,
    -4100.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet343",
@@ -4966,8 +4635,7 @@
    0.0,
    -3900.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet344",
@@ -4976,8 +4644,7 @@
    0.0,
    -500.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet345",
@@ -4986,8 +4653,7 @@
    0.0,
    -300.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet346",
@@ -4996,8 +4662,7 @@
    0.0,
    -100.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet347",
@@ -5006,8 +4671,7 @@
    0.0,
    100.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet348",
@@ -5016,8 +4680,7 @@
    0.0,
    300.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet349",
@@ -5026,8 +4689,7 @@
    0.0,
    -4100.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet350",
@@ -5036,8 +4698,7 @@
    0.0,
    -500.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet351",
@@ -5046,8 +4707,7 @@
    0.0,
    -100.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet352",
@@ -5056,8 +4716,7 @@
    0.0,
    100.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet353",
@@ -5066,8 +4725,7 @@
    0.0,
    -4300.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet354",
@@ -5076,8 +4734,7 @@
    0.0,
    -4100.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet355",
@@ -5086,8 +4743,7 @@
    0.0,
    -500.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet356",
@@ -5096,8 +4752,7 @@
    0.0,
    -300.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet357",
@@ -5106,8 +4761,7 @@
    0.0,
    -100.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet358",
@@ -5116,8 +4770,7 @@
    0.0,
    -4300.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet359",
@@ -5126,8 +4779,7 @@
    0.0,
    -700.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet360",
@@ -5136,8 +4788,7 @@
    0.0,
    -500.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet361",
@@ -5146,8 +4797,7 @@
    0.0,
    -300.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet362",
@@ -5156,8 +4806,7 @@
    0.0,
    -4700.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet363",
@@ -5166,8 +4815,7 @@
    0.0,
    -4300.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet364",
@@ -5176,8 +4824,7 @@
    0.0,
    -900.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet365",
@@ -5186,8 +4833,7 @@
    0.0,
    -700.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet366",
@@ -5196,8 +4842,7 @@
    0.0,
    -500.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet367",
@@ -5206,8 +4851,7 @@
    0.0,
    -4700.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet368",
@@ -5216,8 +4860,7 @@
    0.0,
    -4500.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet369",
@@ -5226,8 +4869,7 @@
    0.0,
    -4300.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet370",
@@ -5236,8 +4878,7 @@
    0.0,
    -1100.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet371",
@@ -5246,8 +4887,7 @@
    0.0,
    -900.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet372",
@@ -5256,8 +4896,7 @@
    0.0,
    -700.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet373",
@@ -5266,8 +4905,7 @@
    0.0,
    -4900.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet374",
@@ -5276,8 +4914,7 @@
    0.0,
    -4700.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet375",
@@ -5286,8 +4923,7 @@
    0.0,
    -4300.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet376",
@@ -5296,8 +4932,7 @@
    0.0,
    -1300.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet377",
@@ -5306,8 +4941,7 @@
    0.0,
    -1100.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet378",
@@ -5316,8 +4950,7 @@
    0.0,
    -900.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet379",
@@ -5326,8 +4959,7 @@
    0.0,
    -4900.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet380",
@@ -5336,8 +4968,7 @@
    0.0,
    -4700.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet381",
@@ -5346,8 +4977,7 @@
    0.0,
    -4500.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet382",
@@ -5356,8 +4986,7 @@
    0.0,
    -4300.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet383",
@@ -5366,8 +4995,7 @@
    0.0,
    -1300.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet384",
@@ -5376,8 +5004,7 @@
    0.0,
    -1100.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet385",
@@ -5386,8 +5013,7 @@
    0.0,
    -900.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet386",
@@ -5396,8 +5022,7 @@
    0.0,
    -4700.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet387",
@@ -5406,8 +5031,7 @@
    0.0,
    -4500.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet388",
@@ -5416,8 +5040,7 @@
    0.0,
    -4900.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet389",
@@ -5426,8 +5049,7 @@
    0.0,
    -4700.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet390",
@@ -5436,8 +5058,7 @@
    0.0,
    -4500.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet391",
@@ -5446,8 +5067,7 @@
    0.0,
    -4700.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet392",
@@ -5456,8 +5076,7 @@
    0.0,
    -1100.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet393",
@@ -5466,8 +5085,7 @@
    0.0,
    -4900.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet394",
@@ -5476,8 +5094,7 @@
    0.0,
    -4700.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet395",
@@ -5486,8 +5103,7 @@
    0.0,
    -4500.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet396",
@@ -5496,8 +5112,7 @@
    0.0,
    -1100.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet397",
@@ -5506,8 +5121,7 @@
    0.0,
    -4900.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet398",
@@ -5516,8 +5130,7 @@
    0.0,
    -4700.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet399",
@@ -5526,8 +5139,7 @@
    0.0,
    -4500.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet400",
@@ -5536,8 +5148,7 @@
    0.0,
    -4300.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet401",
@@ -5546,8 +5157,7 @@
    0.0,
    -2100.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet402",
@@ -5556,8 +5166,7 @@
    0.0,
    -1500.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet403",
@@ -5566,8 +5175,7 @@
    0.0,
    -1300.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet404",
@@ -5576,8 +5184,7 @@
    0.0,
    -4900.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet405",
@@ -5586,8 +5193,7 @@
    0.0,
    -4700.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet406",
@@ -5596,8 +5202,7 @@
    0.0,
    -4500.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet407",
@@ -5606,8 +5211,7 @@
    0.0,
    -4300.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet408",
@@ -5616,8 +5220,7 @@
    0.0,
    -2100.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet409",
@@ -5626,8 +5229,7 @@
    0.0,
    -1900.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet410",
@@ -5636,8 +5238,7 @@
    0.0,
    -1700.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet411",
@@ -5646,8 +5247,7 @@
    0.0,
    -1500.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet412",
@@ -5656,8 +5256,7 @@
    0.0,
    -1300.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet413",
@@ -5666,8 +5265,7 @@
    0.0,
    -4900.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet414",
@@ -5676,8 +5274,7 @@
    0.0,
    -4700.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet415",
@@ -5686,8 +5283,7 @@
    0.0,
    -4500.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet416",
@@ -5696,8 +5292,7 @@
    0.0,
    -4300.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet417",
@@ -5706,8 +5301,7 @@
    0.0,
    -2100.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet418",
@@ -5716,8 +5310,7 @@
    0.0,
    -1900.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet419",
@@ -5726,8 +5319,7 @@
    0.0,
    -1500.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet420",
@@ -5736,8 +5328,7 @@
    0.0,
    -4900.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet421",
@@ -5746,8 +5337,7 @@
    0.0,
    -4700.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet422",
@@ -5756,8 +5346,7 @@
    0.0,
    -4500.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet423",
@@ -5766,8 +5355,7 @@
    0.0,
    -4300.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet424",
@@ -5776,8 +5364,7 @@
    0.0,
    -4100.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet425",
@@ -5786,8 +5373,7 @@
    0.0,
    -4900.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet426",
@@ -5796,8 +5382,7 @@
    0.0,
    -4700.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet427",
@@ -5806,8 +5391,7 @@
    0.0,
    -4500.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet428",
@@ -5816,8 +5400,7 @@
    0.0,
    -4300.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet429",
@@ -5826,8 +5409,7 @@
    0.0,
    -4100.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet430",
@@ -5836,8 +5418,7 @@
    0.0,
    -2300.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet431",
@@ -5846,8 +5427,7 @@
    0.0,
    -2100.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet432",
@@ -5856,8 +5436,7 @@
    0.0,
    -1700.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet433",
@@ -5866,8 +5445,7 @@
    0.0,
    -4700.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet434",
@@ -5876,8 +5454,7 @@
    0.0,
    -4500.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet435",
@@ -5886,8 +5463,7 @@
    0.0,
    -4300.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet436",
@@ -5896,8 +5472,7 @@
    0.0,
    -4100.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet437",
@@ -5906,8 +5481,7 @@
    0.0,
    -2500.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet438",
@@ -5916,8 +5490,7 @@
    0.0,
    -2300.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet439",
@@ -5926,8 +5499,7 @@
    0.0,
    -2100.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet440",
@@ -5936,8 +5508,7 @@
    0.0,
    -1900.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet441",
@@ -5946,8 +5517,7 @@
    0.0,
    -1700.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet442",
@@ -5956,8 +5526,7 @@
    0.0,
    -4900.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet443",
@@ -5966,8 +5535,7 @@
    0.0,
    -4700.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet444",
@@ -5976,8 +5544,7 @@
    0.0,
    -4500.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet445",
@@ -5986,8 +5553,7 @@
    0.0,
    -4300.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet446",
@@ -5996,8 +5562,7 @@
    0.0,
    -4100.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet447",
@@ -6006,8 +5571,7 @@
    0.0,
    -2500.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet448",
@@ -6016,8 +5580,7 @@
    0.0,
    -2300.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet449",
@@ -6026,8 +5589,7 @@
    0.0,
    -2100.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet450",
@@ -6036,8 +5598,7 @@
    0.0,
    -4900.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet451",
@@ -6046,8 +5607,7 @@
    0.0,
    -4700.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet452",
@@ -6056,8 +5616,7 @@
    0.0,
    -4500.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet453",
@@ -6066,8 +5625,7 @@
    0.0,
    -4300.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet454",
@@ -6076,8 +5634,7 @@
    0.0,
    -4100.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet455",
@@ -6086,8 +5643,7 @@
    0.0,
    -2700.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet456",
@@ -6096,8 +5652,7 @@
    0.0,
    -2500.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet457",
@@ -6106,8 +5661,7 @@
    0.0,
    -2300.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet458",
@@ -6116,8 +5670,7 @@
    0.0,
    -1900.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet459",
@@ -6126,8 +5679,7 @@
    0.0,
    -4900.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet460",
@@ -6136,8 +5688,7 @@
    0.0,
    -4700.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet461",
@@ -6146,8 +5697,7 @@
    0.0,
    -4500.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet462",
@@ -6156,8 +5706,7 @@
    0.0,
    -4300.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet463",
@@ -6166,8 +5715,7 @@
    0.0,
    -2500.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet464",
@@ -6176,8 +5724,7 @@
    0.0,
    -2300.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet465",
@@ -6186,8 +5733,7 @@
    0.0,
    -2100.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet466",
@@ -6196,8 +5742,7 @@
    0.0,
    -4900.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet467",
@@ -6206,8 +5751,7 @@
    0.0,
    -4700.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet468",
@@ -6216,8 +5760,7 @@
    0.0,
    -4300.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  },
  {
   "model": "Hamlet469",
@@ -6226,7 +5769,6 @@
    0.0,
    -4100.0
   ],
-  "heading": 0,
-  "farOnly": true
+  "heading": 0
  }
 ]

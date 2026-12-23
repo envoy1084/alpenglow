@@ -74,36 +74,27 @@
  {
   "model": "RoadWall1",
   "position": [
-   -504.0,
+   -425.0,
    -0.0,
-   552.4
+   461.2
   ],
   "heading": 0
  },
  {
   "model": "RoadWall2",
   "position": [
-   -453.0,
+   -383.0,
    -0.0,
-   483.7
+   471.3
   ],
   "heading": 0
  },
  {
   "model": "RoadWall3",
   "position": [
-   -402.0,
+   -341.0,
    -0.0,
-   464.7
-  ],
-  "heading": 0
- },
- {
-  "model": "RoadWall4",
-  "position": [
-   -348.0,
-   -0.0,
-   463.0
+   462.4
   ],
   "heading": 0
  },

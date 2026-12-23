@@ -19,7 +19,7 @@ import landmarks
 import surveyed
 import works
 from house import House, style_of
-from massing import Massing
+from massing import Massing, Speck
 from mesh import Mesh
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -98,22 +98,23 @@ def start():
 
 
 def ordinary(building, water):
-    """One house at the detail its distance from the water deserves. Returns its far mesh and whether it has models of its own."""
+    """One house at the detail its distance from the water deserves. Returns its far mesh, whether it has models of its own, and a mesh for kilometres away."""
     ground = GROUND
     spots = np.concatenate([r.at(np.array(r.shape.representative_point().coords)) for r in building.roofs]) + building.centre
     style = style_of(building, np.median(ground.colour(spots[:, 0], spots[:, 2]).reshape(-1, 3), 0))
     if building.kind in PLAIN:
         style = replace(style, windows=False, balconies=False, chimneys=0, lower=("Built_Plaster", (1.3, 1.3, 1.3)), lower_floors=9)
+    speck = Speck(building, ground, style, False).build()
     home = max(abs(building.centre[0]), abs(building.centre[2])) < 1024
     if not building.walls or building.kind in PLAIN or water > (JOINED if home else DETAILED):
-        return building, Massing(building, ground, style, False).build(), False
+        return building, Massing(building, ground, style, False).build(), False, speck
     if home:
         style.roof.fine = water < TILED
         save(shaded(House(building, ground, style, True)), f"House{building.number}")
     far = shaded(House(building, ground, style, False))
     if home:
         save(far, f"House{building.number}Far")
-    return building, far, home
+    return building, far, home, speck
 
 
 def build_villages(found, ground):
@@ -140,16 +141,22 @@ def build_villages(found, ground):
     places = []
     for k, ((i, j), houses) in enumerate(sorted(cells.items())):
         middle = np.array([(i + 0.5) * CELL, 0, (j + 0.5) * CELL])
-        whole, rest = Mesh(), Mesh()
-        for building, mesh, own in houses:
+        whole, rest, specks = Mesh(), Mesh(), Mesh()
+        for building, mesh, own, speck in houses:
+            specks.join(speck, building.centre - middle)
             for target in (whole,) if own else (whole, rest):
                 target.join(mesh, building.centre - middle)
-        save(whole, f"Hamlet{k}Far")
-        members = [place(f"House{b.number}", b.centre) for b, _, own in houses if own]
+        members = [place(f"House{b.number}", b.centre) for b, _, own, _ in houses if own]
         if members and rest.blocks:
             save(rest, f"Hamlet{k}RestFar")
             members.append(place(f"Hamlet{k}Rest", middle, farOnly=True))
-        places.append(place(f"Hamlet{k}", middle, **(dict(members=members) if members else dict(farOnly=True))))
+        if members:
+            save(whole, f"Hamlet{k}Far")
+            places.append(place(f"Hamlet{k}", middle, members=members))
+        else:
+            save(whole, f"Hamlet{k}")
+            save(specks, f"Hamlet{k}Far")
+            places.append(place(f"Hamlet{k}", middle))
     publish("Villages", places)
 
 

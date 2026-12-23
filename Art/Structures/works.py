@@ -207,9 +207,9 @@ def footbridge(ground, near):
     yield mesh, middle
 
 
-def road_wall(ground, near, pieces=4):
-    """The lakeside road east of the village stands on a stone wall in the water, with a coping and an iron rail."""
-    xs = np.arange(-528.0, -318.0, 3.0)
+def road_wall(ground, near, pieces=3):
+    """East of the village quay the lakeside road stands on a stone wall in the water, with a coping and an iron rail."""
+    xs = np.arange(-446.0, -318.0, 3.0)
     zs = []
     for x in xs:
         z = np.arange(380, 640, 0.5)
