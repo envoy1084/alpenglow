@@ -86,7 +86,7 @@ enum Capture {
         let scene = try scene(lake, resources: resources)
         ride(scene)
         let renderer = try Renderer(
-            device, resources: resources, lake: lake, output: .bgra8Unorm,
+            device, resources: resources, lake: lake, farShore: scene.farShore, output: .bgra8Unorm,
             scale: value("scale").flatMap(Float.init) ?? 0.5)
         let spec = MTLTextureDescriptor.texture2DDescriptor(
             pixelFormat: .bgra8Unorm, width: size[0], height: size[1], mipmapped: false)

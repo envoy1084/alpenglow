@@ -18,6 +18,7 @@ final class Scene {
             }
         }
     }
+    let farShore: FarShoreLife
     var warning = StormWarning.off
     private(set) var swell: Swell
     private(set) var time: Float = 0
@@ -38,6 +39,7 @@ final class Scene {
 
     init(_ lake: LakeSurvey, assets: URL) throws {
         self.lake = lake
+        farShore = try FarShoreLife(assets: assets, lake: lake)
         moorings = try Moorings(assets)
         kayak = Kayak(
             try HullShape(assets.appendingPathComponent("Models/Kayak.hull")), at: Start.all[0].place,
@@ -70,6 +72,7 @@ final class Scene {
             time += dt
             airPath += weather.windDirection * weather.windSpeed * 0.6 * dt
             days.advance(dt, &weather)
+            farShore.update(dt, weather)
         }
         eye = fixedEye ?? camera.update(dt, kayak: kayak, swell: swell, lake: lake)
     }

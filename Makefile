@@ -90,6 +90,9 @@ EXPORT := --python Art/Models/export_model.py --
 assets:
 	mkdir -p Assets/Models
 	$(PYTHON) Art/Lake/fetch.py
+	$(PYTHON) Art/FarShore/fetch.py
+	$(PYTHON) Art/FarShore/houses.py
+	$(PYTHON) Art/FarShore/bake.py
 	$(PYTHON) Art/Lake/bake.py
 	$(PYTHON) Art/Lake/falls.py
 	xcrun TextureConverter --compression_format=ASTC6x6 --compression_quality=Normal --compressor=ISPC \
