@@ -26,7 +26,8 @@ kernel void meterLight(constant Frame &f [[buffer(0)]], device float4 &reading [
         held += logs[k] * w;
         share += w;
     }
-    float target = log2(.165) - held / max(share, 1e-3) + f.right.w;
+    // A dark subject stays darker than a bright one, as it does to the eye.
+    float target = log2(.165) - mix(-3.4, held / max(share, 1e-3), .62) + f.right.w;
     bool fresh = f.forward.w == 0. || !isfinite(reading.x);
     reading.x = fresh ? target : mix(reading.x, target, 1. - exp(-f.wake.w * 1.6));
 }

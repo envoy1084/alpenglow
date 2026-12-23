@@ -19,10 +19,10 @@ def clumps(rng, low, height, spread, size, lean, skirt):
         dome = 1 + 0.20 * np.sin(2 * a + turns[0]) * (0.4 + t) + 0.16 * np.sin(3 * a + turns[1] + 5 * t) \
             + 0.12 * np.sin(5 * a + turns[2] - 7 * t)
         out = rng.uniform(0.25, 1.0) ** 0.5
-        r = size * rng.uniform(0.70, 1.35) * (0.75 + 0.25 * out)
+        r = size * rng.choice([0.55, 0.8, 1.05, 1.4], p=[0.3, 0.3, 0.25, 0.15]) * rng.uniform(0.9, 1.1) * (0.75 + 0.25 * out)
         reach = max(0, spread * wide * dome * out - r * 0.6)
         spot = np.array([np.cos(a) * reach + lean * t**0.7, low + t * (height - low - r * 0.7) + r * 0.2, np.sin(a) * reach])
-        if all(np.linalg.norm((spot - q) * [1, 1.25, 1]) > (r + s) * 0.80 for q, s in found):
+        if all(np.linalg.norm((spot - q) * [1, 1.0, 1]) > (r + s) * 0.78 for q, s in found):
             found.append((spot, r))
     return found
 
@@ -107,10 +107,10 @@ def broadleaf(seed, level, height, layer, bark, bole, spread, stems=1, spray=0.5
         count = dense * 30 * (r / spray) ** 2 * 0.62 * keep
         for _ in range(int(count) + (dress.random() < count % 1)):
             # Leaves spread over the outer and upper skin of a clump, in loose layers.
-            skin = unit(dress.normal(size=3) + out * 0.55 + UP * 0.45)
-            place = spot + skin * r * [1, 0.72, 1] * dress.uniform(0.55, 1.06)
+            skin = unit(dress.normal(size=3) + out * 0.65 + UP * 0.30)
+            place = spot + skin * r * [1, 0.95, 1] * dress.uniform(0.45, 1.15)
             aim = unit(skin * [1, 0.4, 1] + dress.normal(0, 0.45, 3) - UP * 0.10)
-            face = unit(UP * 0.75 + skin * 0.65 + dress.normal(0, 0.28, 3))
+            face = unit(UP * 0.50 + skin * 0.75 + dress.normal(0, 0.42, 3))
             long = spray * dress.uniform(0.75, 1.25) * grow
             mesh.spray(place - aim * long * 0.5, aim, face, long, long, layer, 0.18, np.clip(hue + dress.normal(0, 0.10), 0, 1))
     return mesh, height, size

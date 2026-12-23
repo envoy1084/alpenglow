@@ -131,7 +131,9 @@ fragment Shaded paintLeaf(LeafIn in [[stage_in]], constant Frame &f [[buffer(0)]
     bool leaf = in.layer < firstBark;
     float4 color = colors.sample(tiled, in.uv, in.layer, bias(finer));
     float lod = colors.calculate_unclamped_lod(tiled, in.uv) + finer;
-    if (notMine(in.share, noise) || (leaf && cutLeaf(color.a, lod, in.layer, fract(noise * 7.13), cover)))
+    // Asked of every pixel: the cut compares neighbours, and they must all have an answer.
+    bool cut = cutLeaf(color.a, lod, in.layer, fract(noise * 7.13), cover);
+    if (notMine(in.share, noise) || (leaf && cut))
         discard_fragment();
     float4 relief = reliefs.sample(tiled, in.uv, in.layer, bias(finer));
     Foliage a;

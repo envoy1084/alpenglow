@@ -134,6 +134,9 @@ inline float3 lightFoliage(Foliage a, Plant p, float rise, float3 offset, float2
     float3 c = saturate(nl) * a.albedo + (saturate(-nl) * .45 + .12 * saturate(dot(-toEye, l))) * through;
     // Among leaves the sky's reflection is mostly that of other leaves, so only the sun's glint is kept.
     c += saturate(nl) * a.leafy * .02 * pi * glint(.62, saturate(nl), nv, saturate(dot(n, h)));
-    c = c * sun + skylight(n, sh) * open * (a.albedo + through * .25);
+    // Deep in the crown the light has met other leaves on its way and comes in green.
+    float3 sky = skylight(n, sh);
+    float3 fill = mix(luminance(sky) * float3(.75, 1.15, .45), sky, saturate(open * 1.6));
+    c = c * sun + fill * open * (a.albedo + through * .25);
     return throughAir(c / pi, offset, air);
 }
