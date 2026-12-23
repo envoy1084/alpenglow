@@ -17,6 +17,8 @@ final class Herd: Band {
         var ringing = false
         var glance: Float = 0
         let scale: Float
+        /// Keeps its small movements out of step with the others.
+        let phase: Float
     }
 
     private let kind: AnimalKind
@@ -47,7 +49,8 @@ final class Herd: Band {
             beasts.append(
                 Beast(
                     model: models[self.seed.pick(0...(models.count - 1))], place: p, yaw: self.seed.next() * 6.28,
-                    goal: p, clock: self.seed.between(0, 12), scale: self.seed.between(0.92, 1.05)))
+                    goal: p, clock: self.seed.between(0, 12), scale: self.seed.between(0.92, 1.05),
+                    phase: self.seed.next() * 60))
         }
     }
 
@@ -85,7 +88,7 @@ final class Herd: Band {
                 beast.yaw += min(0.5, max(-0.5, turn)) * dt
                 beast.place += ahead(beast.yaw) * speed * dt
             }
-            let t = around.time + Float(beast.id) * 1.7
+            let t = around.time + beast.phase
             beast.pose.tail = 0.35 * sin(t * 1.9) * max(0, sin(t * 0.37))
             beast.pose.chew = grazing || sin(t * 0.21) > 0 ? 0.06 + 0.06 * sin(t * 7) : 0
             // The bell swings with the head.
