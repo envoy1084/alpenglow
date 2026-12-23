@@ -204,6 +204,7 @@ fragment Shaded paintCard(CardIn in [[stage_in]], constant Frame &f [[buffer(0)]
     leaf.open = a.relief.b;
     leaf.sunny = seeOut(views.sample(smooth, a.at, p.kind, gradient2d(a.dx, a.dy)), t.in(f.sun.xyz));
     leaf.leafy = .8;
+    leaf.rough = .62;
     float3 q = in.local + in.toEye * a.depth;
     float3 offset = in.offset + t.out((q - in.local) * t.scale.xyx);
     Shaded out;

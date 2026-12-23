@@ -22,8 +22,8 @@ final class Settlement {
     }
 
     private struct Standing {
-        /// Missing for hamlets and for what is only seen from afar.
-        let near: Model?
+        /// Name of its close-up model. Missing for hamlets and for what is only seen from afar.
+        let near: String?
         let far: Model
         let place: Matrix
         let middle: V3
@@ -31,14 +31,23 @@ final class Settlement {
         let members: [Standing]
 
         var reach: Float { far.reach }
+        /// Its close-up model shows within this distance of its middle.
+        var closeUp: Float { reach * 14 + 12 }
     }
 
     /// A hamlet breaks up into its houses when the eye comes this near to its edge.
     private static let mergeBeyond: Float = 170
 
+    /// Close-up models are fetched this much further out than they show, and kept a little beyond that.
+    private static let ahead: Float = 1.35
+    private static let behind: Float = 1.6
+
     private var standing: [Standing] = []
+    private let shelf: ModelShelf
+    private var lastEye: V3?
 
     init(_ models: ModelRenderer, assets: URL) throws {
+        shelf = ModelShelf(models)
         let folder = assets.appendingPathComponent("Structures")
         let lists =
             (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
@@ -56,7 +65,7 @@ final class Settlement {
                 * rotation(-place.heading * .pi / 180, [0, 1, 0])
                 * rotation((place.pitch ?? 0) * .pi / 180, [1, 0, 0])
             return Standing(
-                near: place.members == nil && place.farOnly != true ? try model(place.model) : nil, far: far,
+                near: place.members == nil && place.farOnly != true ? place.model : nil, far: far,
                 place: matrix,
                 middle: simd_make_float3(matrix * V4(far.middle, 1)), wetLine: place.wetLine ?? -10,
                 members: try (place.members ?? []).map(stand))
@@ -67,23 +76,32 @@ final class Settlement {
     }
 
     /// What is large enough to see from the eye, far models once their detail is under a pixel or two.
-    func objects(eye: V3, lamp: Float) -> [ModelRenderer.Placed] {
-        standing.flatMap { item -> [ModelRenderer.Placed] in
+    func objects(eye: V3, lamp: Float) throws -> [ModelRenderer.Placed] {
+        // After a jump the picture waits for its models. While paddling they arrive before they are due.
+        let jumped = lastEye.map { distance($0, eye) > 60 } ?? true
+        lastEye = eye
+        var wanted: Set<String> = []
+        var result: [ModelRenderer.Placed] = []
+        for item in standing {
             let close = distance(item.middle, eye) - item.reach < Self.mergeBeyond
-            guard close, !item.members.isEmpty else {
-                return [Self.placed(item, eye: eye, lamp: lamp)].compactMap { $0 }
+            for shown in close && !item.members.isEmpty ? item.members : [item] {
+                let range = distance(shown.middle, eye)
+                guard shown.reach / max(range, 1) > 0.0012 else { continue }
+                var near: Model?
+                if let name = shown.near, range < shown.closeUp * Self.behind {
+                    wanted.insert(name)
+                    if range < shown.closeUp * Self.ahead {
+                        near = try shelf.model(name, waiting: jumped && range < shown.closeUp)
+                    }
+                }
+                let now = translation(-eye) * shown.place
+                result.append(
+                    ModelRenderer.Placed(
+                        model: range < shown.closeUp ? near ?? shown.far : shown.far, far: shown.far, now: now,
+                        before: now, lamp: lamp, wetLine: shown.wetLine))
             }
-            return item.members.compactMap { Self.placed($0, eye: eye, lamp: lamp) }
         }
-    }
-
-    private static func placed(_ item: Standing, eye: V3, lamp: Float) -> ModelRenderer.Placed? {
-        let range = distance(item.middle, eye)
-        guard item.reach / max(range, 1) > 0.0012 else { return nil }
-        let now = translation(-eye) * item.place
-        let near = range > item.reach * 14 + 12 ? nil : item.near
-        return ModelRenderer.Placed(
-            model: near ?? item.far, far: item.far, now: now, before: now, lamp: lamp,
-            wetLine: item.wetLine)
+        try shelf.turn(keeping: wanted)
+        return result
     }
 }

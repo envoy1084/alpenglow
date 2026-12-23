@@ -1,0 +1,27 @@
+import EngineCore
+import Foundation
+import simd
+
+/// Lake water inside the cockpit after a wet exit. It weighs the boat down and runs to the low side.
+struct Bilge {
+    /// Left in a sea kayak with bulkheads once it is turned back up. Full cockpits hold 40 to 60 litres.
+    private static let flooded: Float = 45
+    /// A hand pump at a steady pace: 30 litres a minute.
+    private static let pumping: Float = 0.5
+
+    private(set) var litres: Float = 0
+    private(set) var isPumping = false
+
+    var weight: Float { litres * HullShape.gravity }
+
+    mutating func flood() { litres = Self.flooded }
+
+    /// The pump takes both hands, so it only runs while the paddle rests.
+    mutating func update(_ dt: Float, handsFree: Bool) {
+        isPumping = handsFree && litres > 0
+        if isPumping { litres = max(0, litres - Self.pumping * dt) }
+    }
+
+    /// Middle of the water in kayak axes: 0.2 m sideways per radian of heel, until it lies along one side.
+    func centre(heel: Float) -> V3 { V3(min(0.15, max(-0.15, 0.2 * heel)), -0.02, 0) }
+}

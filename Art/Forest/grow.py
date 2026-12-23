@@ -1,4 +1,4 @@
-"""Grow the trees of the shore as game meshes, at three levels of detail each.
+"""Grow the trees of the shore as game meshes, at four levels of detail each.
 
 Trees stand on Y = 0 at their true size and are scaled to the measured height of each real tree.
 """
@@ -34,9 +34,11 @@ KINDS = {
 
 def grow(name):
     bright = None
-    for level in range(3):
+    # The level of whole sprays sets how light the crown is, and the others follow it.
+    for level in (1, 0, 2, 3):
         mesh, height, clump = KINDS[name](level)
-        bright = mesh.finish(f"{name}{level}.tree", height, clump, bright)
+        share = mesh.finish(f"{name}{level}.tree", height, clump, bright, 0.8 if level == 0 else 0.55)
+        bright = bright or share
 
 
 if __name__ == "__main__":

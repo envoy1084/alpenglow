@@ -1,4 +1,5 @@
 #include "Water.h"
+#include "Whirl.h"
 
 // Waves made by the boat and the blades, on a square that follows them. Height and velocity
 // potential share one complex number, so one transform moves both by the exact deep water law.
@@ -7,16 +8,15 @@ struct Push {
     float4 force; // rate of rise in m/s, dipole along XZ, foam
 };
 
-// A whirl left by a blade. Mirrors `WakeField.Swirl`.
-struct Swirl {
-    float4 place; // XZ, core radius, circulation in m2/s
-};
-
 struct Hull {
     float4 place;  // centre and heading
     float4 shape;  // half length, half beam, draft, weight on the water (0 to 1)
     float4 motion; // speed ahead
 };
+
+inline float swellHeight(float2 p, texture2d<float> swell) {
+    return swell.sample(tiled, p / swellSpan, level(0)).y;
+}
 
 inline float2 cellPlace(uint2 at, float n, constant Frame &f) {
     float cell = f.wake.z / n;
@@ -45,7 +45,8 @@ kernel void disturbWater(constant Frame &f [[buffer(0)]], constant Hull &hull [[
                          constant Survey &survey [[buffer(4)]], device int *splashes [[buffer(5)]],
                          texture2d<float, access::read_write> grid [[texture(0)]],
                          texture2d<float> basin [[texture(1)]], texture2d<float> shore [[texture(2)]],
-                         texture2d<float> falls [[texture(3)]], uint2 at [[thread_position_in_grid]]) {
+                         texture2d<float> falls [[texture(3)]], texture2d<float> swell [[texture(4)]],
+                         uint2 at [[thread_position_in_grid]]) {
     uint n = grid.get_width();
     float2 p = cellPlace(at, float(n), f);
     float4 v = grid.read(at);
@@ -64,11 +65,51 @@ kernel void disturbWater(constant Frame &f [[buffer(0)]], constant Hull &hull [[
     splashes[cell] = 0;
     // Water has no height over dry land. A steep bank sends waves back, a flat beach eats them.
     float ground = groundHeight(p, .5, survey, Land{basin, shore, falls});
-    v.xy *= 1. - smoothstep(-.12, .05, ground) * min(1., dt * 40.);
+    float dry = smoothstep(-.12, .05, ground) * min(1., dt * 40.);
+    if (dry > 0.)
+        v.xy = mix(v.xy, float2(-swellHeight(p, swell), 0.), dry);
     // Waves leave through a soft border instead of coming back from the far side.
     float2 rim = abs(p - f.wake.xy) / (f.wake.z * .5);
     v.xy *= 1. - smoothstep(.8, 1., max(rim.x, rim.y)) * min(1., dt * 9.);
     grid.write(v, at);
+}
+
+// Something that stands or floats in the lake. Mirrors `WakeField.Solid`.
+struct Solid {
+    float4 place; // middle on XZ, half width, half length
+    float4 turn;  // unit vector of its X side, first cell on X and Z
+};
+
+// Water cannot rise and fall inside a solid. Holding it still there throws the swell and the wake back.
+kernel void holdStill(constant Frame &f [[buffer(0)]], constant Solid &solid [[buffer(1)]],
+                      texture2d<float, access::read_write> grid [[texture(0)]],
+                      texture2d<float> swell [[texture(4)]], uint2 id [[thread_position_in_grid]]) {
+    int n = int(grid.get_width());
+    float cell = f.wake.z / float(n);
+    int2 at = int2(solid.turn.zw) + int2(id);
+    float2 p = (float2(at) + .5) * cell, d = p - solid.place.xy, x = solid.turn.xy;
+    float2 q = abs(float2(dot(d, x), dot(d, float2(-x.y, x.x)))) - solid.place.zw;
+    float inside = smoothstep(cell, -cell, length(max(q, 0.)) + min(max(q.x, q.y), 0.)) * insideWake(p, f);
+    if (inside <= 0.)
+        return;
+    uint2 slot = uint2((at % n + n) % n);
+    float4 v = grid.read(slot);
+    v.xy = mix(v.xy, float2(-swellHeight(p, swell), 0.), inside * min(1., f.wake.w * 40.));
+    grid.write(v, slot);
+}
+
+// Heights along the hull, for the physics. Mirrors `Echo`.
+kernel void hearWake(constant Frame &f [[buffer(0)]], constant Hull &hull [[buffer(1)]],
+                     constant float2 &spacing [[buffer(2)]], device float *heights [[buffer(3)]],
+                     texture2d<float> wake [[texture(0)]], uint2 at [[thread_position_in_grid]],
+                     uint2 count [[threads_per_grid]]) {
+    float2 q = (float2(at) - float2(count - 1) * .5) * spacing, axis = hull.place.zw;
+    float2 p = hull.place.xy + axis * q.x + float2(-axis.y, axis.x) * q.y;
+    // Waves shorter than the points are apart cannot lift the hull, so they are averaged out.
+    float sum = 0.;
+    for (int i = 0; i < 9; ++i)
+        sum += wakeAt(p + (float2(i % 3, i / 3) - 1.) * spacing * .33, f, wake).x;
+    heights[at.y * count.x + at.x] = sum / 9.;
 }
 
 kernel void moveWake(constant Frame &f [[buffer(0)]], texture2d<float, access::read> from [[texture(0)]],
@@ -89,11 +130,6 @@ kernel void moveWake(constant Frame &f [[buffer(0)]], texture2d<float, access::r
         h = a;
     }
     to.write(float4(h.x - q.y, h.y + q.x, 0., 0.), at);
-}
-
-inline float2 swirlFlow(float2 r, float core, float circulation) {
-    float d2 = max(dot(r, r), 1e-6);
-    return float2(-r.y, r.x) * circulation / (2. * pi * d2) * (1. - exp(-d2 / (core * core)));
 }
 
 // Foam (x) and water smoothed by the boat (y), carried by the whirls, with that flow in zw.
@@ -134,7 +170,6 @@ kernel void carryFoam(constant Frame &f [[buffer(0)]], constant Hull &hull [[buf
 }
 
 kernel void storeWake(constant Frame &f [[buffer(0)]], constant Hull &hull [[buffer(1)]],
-                      constant Swirl *swirls [[buffer(6)]], constant int &whirls [[buffer(7)]],
                       texture2d<float, access::write> grid [[texture(0)]],
                       texture2d<float, access::read> moved [[texture(1)]],
                       texture2d<float, access::write> shape [[texture(2)]],
@@ -148,22 +183,6 @@ kernel void storeWake(constant Frame &f [[buffer(0)]], constant Hull &hull [[buf
     };
     float2 slope = float2(h(int2(1, 0)) - h(int2(-1, 0)), h(int2(0, 1)) - h(int2(0, -1))) / (2. * cell);
     float height = h(0);
-    float2 p = cellPlace(at, float(n), f);
-    for (int i = 0; i < whirls; ++i) {
-        // Spinning water sinks in the middle: a dimple as deep as the speed around it lifts, with arms.
-        float2 r = p - swirls[i].place.xy;
-        float core = swirls[i].place.z, spin = abs(swirls[i].place.w), d = length(r);
-        if (d > core * 7.)
-            continue;
-        float around = spin / (2. * pi * core), deep = min(.05, around * around / 9.81),
-              width = core * core * 1.7, bell = exp(-d * d / width);
-        height -= deep * bell;
-        slope += 2. * deep * bell / width * r;
-        float arms = sin(2. * atan2(r.y, r.x) + sign(swirls[i].place.w) * (log(max(d / core, .1)) * 3.) -
-                         f.eye.w * swirls[i].place.w / (core * core) * .08);
-        slope += r / max(d, .01) * arms * deep / core * .5 * smoothstep(7., 2., d / core) *
-                 smoothstep(.2, 1., d / core);
-    }
     grid.write(float4(moved.read(at).xy, 0., 0.), at);
     shape.write(float4(height, slope, 0.), at);
 }

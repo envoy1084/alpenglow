@@ -23,6 +23,7 @@ final class Kayak {
     /// Newtons that the paddle puts on each hand in world axes, left then right.
     private(set) var handForce = [V3.zero, V3.zero]
     private(set) var grounding = Grounding()
+    private(set) var bilge = Bilge()
     private(set) var wetted: Float = 0
     /// Leaves the person and the paddle out of the picture.
     var unmanned = false
@@ -65,6 +66,7 @@ final class Kayak {
         paddler = Paddler()
         blades = [Blade(), Blade()]
         grounding = Grounding()
+        bilge = Bilge()
         crew = .aboard
         hipLoad = 0
     }
@@ -75,6 +77,8 @@ final class Kayak {
         let senses = senses(scene.swell)
         paddler.update(dt, controls, senses, aboard: crew == .aboard)
         updateCrew(dt, controls)
+        bilge.update(dt, handsFree: crew == .aboard && paddler.stroke == .rest)
+        body.bilge = bilge.litres
 
         let basis = simd_float3x3(attitude)
         var sum = LinkedMotion.Forces()
@@ -94,7 +98,8 @@ final class Kayak {
         wetted = lift.wetted
         sum.force += basis.transpose * lift.force
         sum.moment += basis.transpose * lift.moment
-        push([0, -body.lowerMass * HullShape.gravity, 0], at: body.lowerCentre)
+        push([0, bilge.weight - body.lowerMass * HullShape.gravity, 0], at: body.lowerCentre)
+        push([0, -bilge.weight, 0], at: bilge.centre(heel: heel))
         pushTrunk([0, -body.trunkMass * HullShape.gravity, 0], at: body.trunkCentre)
         let weight = sum.hinge
         under = body.immerse(kayak: self, water: water, pushTrunk)
@@ -166,6 +171,7 @@ final class Kayak {
         case .aboard:
             guard capsized, under > 0.5, controls.exit || paddler.endurance.breath <= 0 else { return }
             crew = .swimming
+            bilge.flood()
             body.aboard = 0
             crewClock = 0
         case .swimming:
