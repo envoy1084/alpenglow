@@ -14,6 +14,7 @@ final class TerrainRenderer {
 
     let survey: Survey
     let basin, shore, falls: MTLTexture
+    /// Shade of the mountains (height it reaches, openness) and of the clouds.
     let ridges: MTLTexture
     let cover, fallsCover, colors, reliefs: MTLTexture
     private let photo: MTLTexture
@@ -21,6 +22,8 @@ final class TerrainRenderer {
     private let paint: MTLRenderPipelineState
     private let cast: MTLComputePipelineState
     private var sun: V3?
+    /// The mountain shade was traced again this frame, without its clouds.
+    private(set) var shadeIsNew = false
 
     init(_ device: MTLDevice, _ library: MTLLibrary, lake: LakeSurvey, assets: URL, queue: MTLCommandQueue) throws
     {
@@ -50,7 +53,8 @@ final class TerrainRenderer {
 
     func update(_ command: MTLCommandBuffer, _ frame: Frame) throws {
         let towards = simd_make_float3(frame.sun)
-        guard sun.map({ distance($0, towards) > 0.004 }) ?? true else { return }
+        shadeIsNew = sun.map { distance($0, towards) > 0.004 } ?? true
+        guard shadeIsNew else { return }
         sun = towards
         try command.compute("Mountain shade") { encoder in
             encoder.set(frame, at: 0)

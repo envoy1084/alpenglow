@@ -22,6 +22,7 @@ final class Scene {
     let kayak: Kayak
     var controls = Controls()
     var camera = CameraRig()
+    var days = DayCycle()
     var weather = Weather() {
         didSet {
             if weather.windSpeed != oldValue.windSpeed || weather.windFrom != oldValue.windFrom {
@@ -56,6 +57,7 @@ final class Scene {
             kayak.update(clock.seconds, controls, scene: self)
         }
         time += dt
+        days.advance(dt, &weather)
         eye = fixedEye ?? camera.update(dt, kayak: kayak, swell: swell)
     }
 }

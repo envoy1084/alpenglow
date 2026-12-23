@@ -181,7 +181,7 @@ fragment Shaded paintGround(GroundIn in [[stage_in]], constant Frame &f [[buffer
         Sample ground = bank(world, n, seen, on, colors, reliefs);
         // Stones darken and shine where the lake or a stream keeps them wet. Algae cover the bed below.
         float line = world.y + (grain - .5) * .12;
-        float wet = max(smoothstep(.20, .03, line), on.wet * .9);
+        float wet = max(smoothstep(.20, .03, line), max(on.wet, f.air.w * mix(1., .6, on.wood)) * .9);
         ground.color *= mix(1., .45, wet);
         float slime = smoothstep(.02, -.5, line) * (.45 + .4 * brokenNoise(at * 1.7));
         ground.color = mix(ground.color, float3(.060, .064, .022) * (.6 + ground.relief.z), slime);
@@ -205,7 +205,7 @@ fragment Shaded paintGround(GroundIn in [[stage_in]], constant Frame &f [[buffer
     float lit = far.x * nearShadow(in.offset, broad, in.clip.xy, f, shadow);
     s.open *= far.y;
     Shaded out;
-    float3 c = shade(s, normalize(-in.offset), lit, f, sh, sky);
+    float3 c = shade(s, normalize(-in.offset), lit * heightLight(world.y, f), f, sh, sky);
     // Light reaching the bed has crossed the water above it. Water.metal takes off the way back.
     if (world.y < 0.)
         c *= exp(float3(.30, .115, .105) * world.y);
@@ -233,6 +233,9 @@ kernel void castRidges(constant Frame &f [[buffer(0)]], constant Survey &survey 
         ceiling = max(ceiling, height(p, clamp(log2(t / 400.), 1., 4.)) - climb * t);
         t *= 1.036;
     }
+    // Once the sun is below the horizon, the Earth's own shadow climbs the slopes.
+    float dip = min(0., f.sun.y + .004);
+    ceiling = max(ceiling, dip * dip * .5 * 6.36e6 - (dip < 0. ? 0. : 1000.));
     float open = 0.;
     for (int k = 0; k < 12; ++k) {
         float a = (float(k) + .5) * pi / 6., most = 0., r = 40.;
@@ -241,5 +244,5 @@ kernel void castRidges(constant Frame &f [[buffer(0)]], constant Survey &survey 
             most = max(most, (height(uv + step * r, clamp(log2(r / 200.), 1., 5.)) - here) / r);
         open += 1. / (1. + most * most);
     }
-    out.write(float4(ceiling, open / 12., 0., 1.), at);
+    out.write(float4(ceiling, open / 12., 1., 1.), at);
 }

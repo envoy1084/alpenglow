@@ -8,6 +8,7 @@ import UniformTypeIdentifiers
 
 /// Draws stills and measures frames without a window:
 /// Alpenglow --capture out.png [--eye x,y,z --look x,y,z --fov 48 | --view 0] [--drive 1] [--after 4] [--hour 17.4]
+/// [--weather clear|fair|breezy|mist|overcast|rain]
 /// [--size 3024x1964] [--frames 60]
 enum Capture {
     private static func value(_ name: String) -> String? {
@@ -30,9 +31,17 @@ enum Capture {
         let lake = try LakeSurvey(assets: resources.appendingPathComponent("Assets"))
         let scene = try Scene(lake, assets: resources.appendingPathComponent("Assets"))
         if let hour = value("hour").flatMap(Float.init) { scene.weather.hour = hour }
+        if let kind = value("weather").flatMap(Weather.Kind.init) {
+            scene.weather = Weather(kind, hour: scene.weather.hour)
+        }
         if let wind = value("wind").flatMap(Float.init) { scene.weather.windSpeed = wind }
         if let clouds = value("clouds").flatMap(Float.init) { scene.weather.clouds = clouds }
+        if let age = value("moon").flatMap(Float.init) { scene.weather.moonAge = age }
+        if let cirrus = value("cirrus").flatMap(Float.init) { scene.weather.cirrus = cirrus }
+        if let mist = value("mist").flatMap(Float.init) { scene.weather.mist = mist }
+        if let rain = value("rain").flatMap(Float.init) { scene.weather.rain = rain }
         if let haze = value("haze").flatMap(Float.init) { scene.weather.haze = haze }
+        scene.days.pace = value("pace").flatMap(Float.init) ?? 0
         if let eye = vector("eye") {
             scene.fixedEye = Eye(
                 position: eye, forward: vector("look") ?? [0, 0, -1], fov: value("fov").flatMap(Float.init) ?? 48)
@@ -51,6 +60,10 @@ enum Capture {
             pixelFormat: .bgra8Unorm, width: size[0], height: size[1], mipmapped: false)
         spec.usage = [.renderTarget, .shaderRead]
         guard let output = device.makeTexture(descriptor: spec) else { throw MetalFailure.allocation("capture") }
+        // A name ending in .mp4 records every frame after the picture has settled.
+        let movie =
+            path.hasSuffix(".mp4")
+            ? try MovieFile(URL(fileURLWithPath: path), width: size[0], height: size[1], rate: 60) : nil
         var times: [Double] = []
         let count = value("frames").flatMap(Int.init) ?? 48
         for index in 0..<count {
@@ -58,6 +71,7 @@ enum Capture {
             let command = try renderer.draw(scene, dt: 1.0 / 60, output: output, whole: index == 0)
             command.waitUntilCompleted()
             if let error = command.error { throw error }
+            if index >= 8 { try movie?.add(output) }
             if index >= 8 { times.append((command.gpuEndTime - command.gpuStartTime) * 1000) }
         }
         times.sort()
@@ -67,7 +81,7 @@ enum Capture {
                     format: "GPU ms at %dx%d: median %.2f, 95th percentile %.2f", size[0], size[1],
                     times[times.count / 2], times[min(times.count - 1, times.count * 95 / 100)]))
         }
-        try write(output, to: URL(fileURLWithPath: path))
+        if let movie { try movie.finish() } else { try write(output, to: URL(fileURLWithPath: path)) }
         return true
     }
 
