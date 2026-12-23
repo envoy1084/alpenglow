@@ -1,16 +1,18 @@
 """Decide what grows where: the lidar's trees, those it could not tell apart, the understorey and the bank.
 
-Run Art/Lake/bake.py first. Writes Assets/Forest/Plants.bin, 24 bytes a plant: x, y, z, height as floats, then kind,
+Run Art/Lake/bake.py and falls.py first. Writes Assets/Forest/Plants.bin, 24 bytes a plant: x, y, z, height as floats, then kind,
 heading, hue, brightness, how far up neighbours close it in, width and two spare bytes. Also Assets/Forest/Canopy.png:
 canopy height over the whole basin, 6 m a texel, 40 m at white.
 """
 
+import json
 import sys
 from pathlib import Path
 
 import numpy as np
 from PIL import Image
 from scipy import ndimage
+from scipy.spatial import cKDTree
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "Lake"))
 import bake  # noqa: E402
@@ -222,11 +224,21 @@ def beyond(rng, stand):
     return parts
 
 
+def clear(plants):
+    """Nothing roots in the bed of a stream."""
+    keep = np.ones(len(plants), bool)
+    for stream in json.loads((bake.OUT / "Streams.json").read_text()):
+        line = np.array(stream["line"])[:, [0, 2]]
+        keep &= cKDTree(line).query(plants["place"][:, [0, 2]], distance_upper_bound=20)[0] > stream["width"] / 2 + 2
+    return plants[keep]
+
+
 def main():
     rng = np.random.default_rng(1084)
     grove = Grove()
     stand = noise((SIZE, SIZE), 70, rng)
     plants = np.concatenate([crowns(rng, grove, stand), understorey(rng, grove), bank(rng, grove), beyond(rng, stand)])
+    plants = clear(plants)
     plants.tofile(OUT / "Plants.bin")
     print("Plants.bin", len(plants), "plants", {n: int((plants["kind"] == k).sum()) for n, k in KIND.items()})
 

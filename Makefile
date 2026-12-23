@@ -91,12 +91,19 @@ assets:
 	mkdir -p Assets/Models
 	$(PYTHON) Art/Lake/fetch.py
 	$(PYTHON) Art/Lake/bake.py
+	$(PYTHON) Art/Lake/falls.py
 	xcrun TextureConverter --compression_format=ASTC6x6 --compression_quality=Normal --compressor=ISPC \
 		--gamma_in=sRGB --gamma_out=sRGB --output=Assets/Lake/Basin.ktx Assets/Lake/Basin.png
 	$(PYTHON) Art/Materials/ground.py
+	$(BLENDER) --python Art/Shore/extract.py
+	$(PYTHON) Art/Shore/stock.py
+	$(PYTHON) Art/Shore/herbs.py
+	$(PYTHON) Art/Shore/scatter.py
+	$(PYTHON) Art/Shore/water.py
 	$(PYTHON) Art/Forest/leaves.py
 	$(PYTHON) Art/Forest/grow.py
 	$(PYTHON) Art/Forest/plant.py
+	$(PYTHON) Art/Forest/shade.py
 	$(PYTHON) Art/Sound/clips.py
 	$(PYTHON) Art/Sound/score.py
 	$(PYTHON) Art/Models/skins.py $(KAYAK_SOURCES)/assets/kayak/textures T_Kayak_

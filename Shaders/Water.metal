@@ -11,7 +11,8 @@ struct WaterPoint {
 vertex WaterPoint raiseWater(uint id [[vertex_id]], constant Frame &f [[buffer(0)]],
                              constant float4 *grid [[buffer(1)]], constant Survey &survey [[buffer(2)]],
                              texture2d<float> swell [[texture(0)]], texture2d<float> wake [[texture(1)]],
-                             texture2d<float> basin [[texture(2)]], texture2d<float> shore [[texture(3)]]) {
+                             texture2d<float> basin [[texture(2)]], texture2d<float> shore [[texture(3)]],
+                             texture2d<float> falls [[texture(4)]]) {
     float4 g = grid[id];
     float step = g.z;
     float2 at = floor(f.eye.xz / (2. * step)) * 2. * step + g.xy;
@@ -24,7 +25,7 @@ vertex WaterPoint raiseWater(uint id [[vertex_id]], constant Frame &f [[buffer(0
     float3 move = swell.sample(tiled, at / swellSpan, level(max(0., log2(step / .25)))).xyz * detail;
     move.y += wakeAt(at, f, wake).x * saturate(1.5 - step * 2.);
     if (range < 160.) {
-        Shoal s = shoaling(at, groundHeight(at, step, survey, basin, shore), f);
+        Shoal s = shoaling(at, groundHeight(at, step, survey, Land{basin, shore, falls}), f);
         move = move * s.gain + float3(0., s.runUp, 0.);
     }
     move.y += washAt(at, f).height * (1. - smoothstep(200., 420., range));
@@ -141,7 +142,7 @@ fragment Shaded paintWater(WaterPoint in [[stage_in]], bool under [[front_facing
                            texture2d<float> ridges [[texture(9)]], depth2d_array<float> shadow [[texture(10)]],
                            texture2d<float> trail [[texture(11)]], texture2d<float> basin [[texture(12)]],
                            texture2d<float> shore [[texture(13)]], texture2d<float> shape [[texture(14)]],
-                           depth2d<float> mirrorDepth [[texture(15)]]) {
+                           depth2d<float> mirrorDepth [[texture(15)]], texture2d<float> falls [[texture(16)]]) {
     if (insideHull((f.boat * float4(in.offset, 1.)).xyz))
         discard_fragment();
     float2 uv = in.clip.xy * f.size.zw;
@@ -160,7 +161,7 @@ fragment Shaded paintWater(WaterPoint in [[stage_in]], bool under [[front_facing
     Wash wash = washAt(at, f);
     float foam = saturate(drift.x + wash.foam);
     float2 slope = s.slope + w.yz + wash.slope;
-    float ground = groundHeight(at, range * f.up.w, survey, basin, shore);
+    float ground = groundHeight(at, range * f.up.w, survey, Land{basin, shore, falls});
     if (range < 160.) {
         Shoal swash = shoaling(at, ground, f);
         float lip = smoothstep(.07, .0, abs(world.y - ground - .015));

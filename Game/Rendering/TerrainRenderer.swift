@@ -8,13 +8,17 @@ final class TerrainRenderer {
     struct Survey {
         var basin: V4
         var shore: V4
+        /// Centre X and Z, width, spacing.
+        var falls: V4
     }
 
     let survey: Survey
-    let basin, shore: MTLTexture
+    let basin, shore, falls: MTLTexture
     /// Shade of the mountains (height it reaches, openness) and of the clouds.
     let ridges: MTLTexture
-    private let photo, cover, canopy, colors, reliefs: MTLTexture
+    let photo, cover, fallsCover, canopy, colors, reliefs: MTLTexture
+    /// Heights and cover, in the order the shore's shaders take them.
+    var land: [MTLTexture] { [basin, shore, falls, cover, fallsCover] }
     private let grid, coarse: IndexedMesh
     private let paint: MTLRenderPipelineState
     private let cast: MTLComputePipelineState
@@ -27,11 +31,14 @@ final class TerrainRenderer {
         let textures = TextureLibrary(device)
         survey = Survey(
             basin: V4(lake.basin.low, lake.basin.range, lake.basin.width, lake.basin.spacing),
-            shore: V4(lake.shore.low, lake.shore.range, lake.shore.width, lake.shore.spacing))
+            shore: V4(lake.shore.low, lake.shore.range, lake.shore.width, lake.shore.spacing),
+            falls: V4(LakeSurvey.fallsCentre.x, LakeSurvey.fallsCentre.y, lake.falls.width, lake.falls.spacing))
         basin = try textures.heights(lake.basin, float: false, queue: queue)
         shore = try textures.heights(lake.shore, float: true, queue: queue)
+        falls = try textures.heights(lake.falls, float: true, queue: queue)
         photo = try textures.load(lake.folder.appendingPathComponent("Basin.ktx"), color: true)
         cover = try textures.load(lake.folder.appendingPathComponent("Cover.png"), color: false)
+        fallsCover = try textures.load(lake.folder.appendingPathComponent("FallsCover.png"), color: false)
         canopy = try textures.load(assets.appendingPathComponent("Forest/Canopy.png"), color: false)
         let ground = assets.appendingPathComponent("Ground")
         colors = try textures.layers(ground.appendingPathComponent("Ground.png"), color: true, queue: queue)
@@ -64,9 +71,10 @@ final class TerrainRenderer {
         encoder.setCullMode(.none)
         encoder.set(survey, at: 2)
         encoder.setFragmentBuffer(sky.ambient, offset: 0, index: 3)
-        encoder.setVertexTextures([basin, shore])
+        encoder.setVertexTextures([basin, shore, falls, reliefs, cover, fallsCover])
         encoder.setFragmentTextures([
             basin, shore, photo, cover, colors, reliefs, sky.sky, sky.air, ridges, shadows.map,
+            falls, fallsCover,
             canopy,
         ])
         (mirror ? coarse : grid).draw(encoder)

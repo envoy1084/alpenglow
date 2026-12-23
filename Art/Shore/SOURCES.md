@@ -1,0 +1,41 @@
+# Shore sources
+
+Scans are toned to one grey limestone and cut to three levels by the scripts in this folder. Sedge, reeds, pondweed, ivy,
+fallen leaves, alpenrose and wild flowers are painted and modelled in `herbs.py`.
+
+| Asset | Author | Licence | From |
+| --- | --- | --- | --- |
+| Boulder 01 | Rico Cilliers | CC0 | https://polyhaven.com/a/boulder_01 |
+| Rock 07 | Jenelle van Heerden | CC0 | https://polyhaven.com/a/rock_07 |
+| Namaqualand Stones 01 | Greg Zaal, Jenelle van Heerden | CC0 | https://polyhaven.com/a/namaqualand_stones_01 |
+| Rock Face 01 | Dario Barresi | CC0 | https://polyhaven.com/a/rock_face_01 |
+| Rock Face 02 | Dario Barresi, Rico Cilliers | CC0 | https://polyhaven.com/a/rock_face_02 |
+| Rock Moss Set 02 | Kless Gyzen | CC0 | https://polyhaven.com/a/rock_moss_set_02 |
+| Dead Tree Trunk | Rob Tuytel | CC0 | https://polyhaven.com/a/dead_tree_trunk |
+| Dead Tree Trunk 02 | Jenelle van Heerden, Rico Cilliers | CC0 | https://polyhaven.com/a/dead_tree_trunk_02 |
+| Dry Branches Medium 01 | Rico Cilliers | CC0 | https://polyhaven.com/a/dry_branches_medium_01 |
+| Single Root | Jenelle van Heerden | CC0 | https://polyhaven.com/a/single_root |
+| Fern 02 | Rob Tuytel, Rico Cilliers | CC0 | https://polyhaven.com/a/fern_02 |
+| Shrub 02 | Rico Cilliers | CC0 | https://polyhaven.com/a/shrub_02 |
+| Periwinkle Plant | Amal Kumar | CC0 | https://polyhaven.com/a/periwinkle_plant |
+| Weed Plant 02 | Rob Tuytel, Rico Cilliers | CC0 | https://polyhaven.com/a/weed_plant_02 |
+| Grass Medium 01 | Rob Tuytel, Rico Cilliers | CC0 | https://polyhaven.com/a/grass_medium_01 |
+| Granite Rock Photoscan | EB Adventure Photoscans | BlenderKit Royalty Free | https://www.blendkit.com/asset-gallery-detail/4a84bf9a-3956-414b-af99-8bae9de79cde/ |
+| Rock Granite | REAL SCANS | BlenderKit Royalty Free | https://www.blendkit.com/asset-gallery-detail/b04188e5-406f-4ff9-a72c-cc6aba8f173a/ |
+| Driftwood Log | REAL SCANS | BlenderKit Royalty Free | https://www.blendkit.com/asset-gallery-detail/0fc003c4-cc7a-478e-a14e-7c5af3569001/ |
+| Grey Limestone | Ardis mari | BlenderKit Royalty Free | https://www.blendkit.com/asset-gallery-detail/8edd2244-14b0-433e-a765-957fe46c1ded/ |
+| Mossy Outcrop 01 | Matthew Ames | BlenderKit Royalty Free | https://www.blendkit.com/asset-gallery-detail/1923e6cd-0b60-482e-85cb-ee8feb05a50a/ |
+| Sharp River Rocks | Calvin Serrano | BlenderKit Royalty Free | https://www.blendkit.com/asset-gallery-detail/c3214f19-0ef1-4b06-a66d-5a3d11c414af/ |
+| Red Flat Stone With Moss | Dennis Hafemann | BlenderKit Royalty Free | https://www.blendkit.com/asset-gallery-detail/e3280bd3-3b98-4e7e-be31-addd8e8a22ae/ |
+| Mossy Boulder Rock | Guinter Ramos | BlenderKit Royalty Free | https://www.blendkit.com/asset-gallery-detail/8ab9b241-1d30-41a8-8673-2a5aa4f8ef47/ |
+| Leaves Forest Ground | Dario Barresi, Dimitrios Savva | CC0 | https://polyhaven.com/a/leaves_forest_ground |
+| Forest Ground 01 | Rob Tuytel | CC0 | https://polyhaven.com/a/forrest_ground_01 |
+| Ganges River Pebbles | Amal Kumar | CC0 | https://polyhaven.com/a/ganges_river_pebbles |
+| Rock Boulder Dry | Dimitrios Savva, Rico Cilliers | CC0 | https://polyhaven.com/a/rock_boulder_dry |
+| Rocks Ground 01 | Rob Tuytel | CC0 | https://polyhaven.com/a/rocks_ground_01 |
+| Forest Ground 04 | Rob Tuytel, Rico Cilliers | CC0 | https://polyhaven.com/a/forest_ground_04 |
+| Rocky Trail | Amal Kumar | CC0 | https://polyhaven.com/a/rocky_trail |
+| Rock Face 03 | Dario Barresi, Rico Cilliers | CC0 | https://polyhaven.com/a/rock_face_03 |
+| Mossy Rock | Rob Tuytel | CC0 | https://polyhaven.com/a/mossy_rock |
+| Forest Leaves 03 | Rob Tuytel, Dimitrios Savva | CC0 | https://polyhaven.com/a/forest_leaves_03 |
+| Heights, lake bed, canopy, stream courses | swisstopo swissALTI3D, swissBATHY3D, swissSURFACE3D | Open data, © swisstopo | https://data.geo.admin.ch |

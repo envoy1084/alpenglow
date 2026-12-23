@@ -24,6 +24,8 @@ final class Renderer {
     private let contact = WaterContact()
     private var film = LensFilm()
     private let mist: MistRenderer
+    private let scatter: ScatterRenderer
+    private let streams: StreamRenderer
     private let fleet: Fleet
     private let backdrop: MTLRenderPipelineState
     private let solid, still: MTLDepthStencilState
@@ -50,6 +52,8 @@ final class Renderer {
         forest = try ForestRenderer(
             device, library, forest: Forest(assets: lake.folder.deletingLastPathComponent()), queue: setup)
         mist = try MistRenderer(library)
+        scatter = try ScatterRenderer(device, library, assets: lake.folder.deletingLastPathComponent())
+        streams = try StreamRenderer(device, library, assets: lake.folder.deletingLastPathComponent())
         settlement = try Settlement(models, assets: lake.folder.deletingLastPathComponent())
         lantern = try LanternRenderer(device, library)
         bokeh = try Bokeh(library)
@@ -148,6 +152,7 @@ final class Renderer {
             try sky.update(command, frame, weather: scene.weather, whole: whole)
             try terrain.update(command, frame)
             try sky.clouds.shade(command, frame, terrain: terrain, whole: whole)
+            try scatter.update(command, frame, terrain: terrain)
             try water.update(
                 command, frame, swell: scene.swell, hull: craft.hull(scene.kayak), contact: contact,
                 terrain: terrain)
@@ -160,6 +165,7 @@ final class Renderer {
             try shadows.draw(command, frame, views: views) { encoder, index in
                 models.castShadows(encoder, objects)
                 forest.castShadows(encoder, index)
+                scatter.castShadows(encoder, index)
             }
 
             try command.render("Mirror", color: mirror, depth: mirrorDepth, secondary: mirrorMotion) { encoder in
@@ -184,6 +190,9 @@ final class Renderer {
                 )
                 lantern.drawHalo(encoder)
             }
+            try streams.drawSpray(
+                command, frame, over: color, depth: depth, bed: water.bed, sky: sky, shadows: shadows,
+                ridges: terrain.ridges)
             try depths.draw(
                 command, frame, color: color, depth: depth, water: water, sky: sky, shadows: shadows,
                 ridges: terrain.ridges)
@@ -217,6 +226,8 @@ final class Renderer {
         forest.draw(encoder, sky: sky, shadows: shadows, ridges: terrain.ridges, mirror: mirror)
         terrain.draw(encoder, sky: sky, shadows: shadows, mirror: mirror)
         models.draw(encoder, objects, sky: sky, shadows: shadows, ridges: terrain.ridges, far: mirror)
+        scatter.draw(encoder, mirror ? .near : .seen, terrain: terrain, sky: sky, shadows: shadows)
+        streams.draw(encoder, sky: sky, shadows: shadows, ridges: terrain.ridges)
         lantern.draw(encoder, sky: sky, shadows: shadows, ridges: terrain.ridges)
     }
 

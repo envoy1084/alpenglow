@@ -74,12 +74,14 @@ final class Moorings {
     private(set) var bodies: [Body] = []
     private(set) var lines: [Line] = []
     private let standing: [Obstacle]
+    private let rocks: ShoreRocks
     /// Whatever the kayak could reach before the next step.
     private var near: [Obstacle] = []
     private var tick = 0
 
     init(_ assets: URL) throws {
         standing = try Obstacle.standing(assets)
+        rocks = try ShoreRocks(assets: assets)
         let file = assets.appendingPathComponent("Moorings/afloat.json")
         guard FileManager.default.fileExists(atPath: file.path) else { return }
         for place in try JSONDecoder().decode([Place].self, from: Data(contentsOf: file)) {
@@ -136,6 +138,7 @@ final class Moorings {
         near = (standing + steamer.obstacles + bodies.indices.flatMap(boxes)).filter {
             distance(SIMD2($0.position.x, $0.position.z), here) < $0.reach + 3.2
         }
+        near += rocks.obstacles(near: kayak, within: 3.2)
     }
 
     private func float(_ body: inout Body, _ dt: Float, _ swell: Swell, _ weather: Weather) {
