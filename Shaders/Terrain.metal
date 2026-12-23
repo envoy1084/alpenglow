@@ -130,7 +130,8 @@ fragment Shaded paintGround(GroundIn in [[stage_in]], constant Frame &f [[buffer
         crag.color *= mix(.55, 1.1, smoothstep(.3, .6, brokenNoise(side * float2(.35, .035) + 3.)));
         crag.color = mix(crag.color, moss, saturate(n.y * 1.5 - .55 + (grain - .5)) * .7);
         // Where the wood comes down to the lake, the stones are dark with moss and fallen leaves.
-        stones.color *= mix(1., .42, wood);
+        float shaded = smoothstep(1., 5., 40. * canopy.sample(smooth_, at / farSpan + .5, level(1.5)).r);
+        stones.color = mix(stones.color, luminance(stones.color) * float3(.26, .27, .19), max(shaded, wood));
         beach = saturate(beach * 1.6 + (stones.relief.z - ground.relief.z) * beach * (1. - beach) * 3.);
         ground.color = mix(ground.color, stones.color, beach);
         ground.relief = mix(ground.relief, stones.relief, beach);

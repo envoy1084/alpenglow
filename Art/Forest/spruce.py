@@ -58,8 +58,8 @@ def spruce(seed, level, height=30.0, skirt=0.10, spread=3.9):
 
     while y < height - 0.5:
         t = (y / height - skirt) / (1 - skirt)
-        reach = 0.10 + spread * (1 - t) ** 0.78 * min(1, 0.62 + t * 3.2)
-        count = int(shape.integers(5, 8))
+        reach = 0.10 + spread * (1 - t) ** 0.70 * min(1, 0.62 + t * 3.2)
+        count = int(shape.integers(6, 9))
         spin = shape.uniform(0, 2 * np.pi)
         tilt = np.interp(t, [0, 0.35, 0.75, 1], [-0.34, -0.20, 0.12, 0.75])
         for k in range(count):

@@ -108,7 +108,7 @@ vertex LeafPoint placeLeaf(uint id [[vertex_id]], uint instance [[instance_id]],
     out.layer = v.tag.y;
     out.open = float(v.tag.x) / 255.;
     out.sunny = seeOut(float4(v.view) / 255., t.in(f.sun.xyz));
-    out.tint = v.tag.y < firstBark ? leafTint(p, k, float(v.tag.w) / 255.) : float3(1.);
+    out.tint = v.tag.y < firstBark ? leafTint(p, k, float(v.tag.w) / 255.) : barkTint(limb);
     out.rise = float(v.place.y) / k.height;
     out.share = one.share;
     out.plant = one.plant;

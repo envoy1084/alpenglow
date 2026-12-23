@@ -12,8 +12,8 @@ from spruce import spruce
 
 # In the order of `Forest.kinds` in Game/World/Forest.swift.
 KINDS = {
-    "SpruceA": lambda l: spruce(11, l, 31, 0.08, 4.6),
-    "SpruceB": lambda l: spruce(12, l, 26, 0.03, 4.4),
+    "SpruceA": lambda l: spruce(11, l, 31, 0.08, 4.8),
+    "SpruceB": lambda l: spruce(12, l, 26, 0.03, 4.6),
     "SpruceC": lambda l: spruce(13, l, 34, 0.22, 4.2),
     "SpruceYoung": lambda l: spruce(14, l, 8, 0.02, 1.7),
     "BeechA": lambda l: broadleaf(21, l, 24, BEECH, BEECH_BARK, 0.14, 5.6),

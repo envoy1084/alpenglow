@@ -43,7 +43,8 @@ vertex SitterPoint sit(uint id [[vertex_id]], const device TreeVertex *points [[
     out.open = float(v.tag.x) / 255.;
     out.view = float4(v.view) / 255.;
     // Limb by limb variation is painted in, tree by tree variation comes later.
-    out.color = mix(float3(.93, .97, 1.05), float3(1.08, 1.03, .94), float(v.tag.w) / 255.);
+    out.color = v.tag.y < firstBark ? mix(float3(.86, .95, 1.10), float3(1.14, 1.05, .90), float(v.tag.w) / 255.)
+                                    : barkTint(float(v.tag.z) / 255.);
     return out;
 }
 
@@ -61,7 +62,7 @@ fragment Picture paintSitter(SitterPoint in [[stage_in]], constant float *cover 
     if (leaf && wholeLeaf(c.a, lod, in.layer, cover) < .5)
         discard_fragment();
     Picture out;
-    out.color = float4(leaf ? c.rgb * in.color : c.rgb, 1.);
+    out.color = float4(c.rgb * in.color, 1.);
     out.relief = float4(fold(normalize(in.normal)) * .5 + .5, in.open, in.depth);
     out.view = in.view;
     return out;

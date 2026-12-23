@@ -45,14 +45,18 @@ def pick(rng, count, choices):
     return np.array([KIND[n] for n in names])[rng.choice(len(names), count, p=odds)]
 
 
-def species(rng, conifer, height, wet, stand):
-    """`wet` is 1 at the lake. `stand` drifts slowly, so kinds gather in groups."""
+def species(rng, conifer, height, wet, stand, edge=0.0):
+    """`wet` is 1 at the lake. `stand` drifts slowly, so kinds gather in groups. At the `edge` of a wood trees keep their
+    lower limbs."""
     n = len(height)
     beech = pick(rng, n, {"BeechA": 3, "BeechB": 3, "BeechC": 2})
     mixed = pick(rng, n, {"MapleA": 3, "MapleB": 2, "AshA": 3, "AshB": 2})
     broad = np.where(rng.random(n) < np.clip(0.34 + 0.25 * stand + 0.35 * wet, 0.08, 0.9), mixed, beech)
+    skirted = pick(rng, n, {"BeechC": 4, "MapleB": 3, "AshB": 3})
+    broad = np.where(rng.random(n) < edge, skirted, broad)
     broad = np.where(height < 9, pick(rng, n, {"BeechYoung": 4, "HazelA": 2, "AshB": 1}), broad)
     spruce = pick(rng, n, {"SpruceA": 3, "SpruceB": 3, "SpruceC": 2})
+    spruce = np.where(rng.random(n) < edge, KIND["SpruceB"], spruce)
     spruce = np.where(height < 11, KIND["SpruceYoung"], spruce)
     return np.where(conifer, spruce, broad)
 
@@ -126,7 +130,9 @@ def crowns(rng, g, stand):
     high = np.concatenate([height, tall[near] * rng.uniform(0.82, 1.0, len(near))])
     cone = np.concatenate([conifer, np.where(rng.random(len(near)) < 0.75, conifer[kin], rng.random(len(near)) < 0.3)])
     wet = np.clip(1 - g.at(g.shore, ax, az) / 40, 0, 1)
-    kind = species(rng, cone, high, wet, g.at(stand, ax, az))
+    # Light reaches the foot of trees by the lake and wherever the canopy around them is broken.
+    edge = np.clip(1.25 - g.at(g.shore, ax, az) / 45, 0, 1) + np.clip(1.1 - g.at(g.mean, ax, az) / (0.55 * high), 0, 0.8)
+    kind = species(rng, cone, high, wet, g.at(stand, ax, az), np.clip(edge, 0.12, 0.95))
     print("seen", len(x), "added", len(near), flush=True)
     return record(rng, ax, g.at(g.ground, ax, az), az, high, kind, g.at(g.mean, ax, az) / high)
 
@@ -155,17 +161,32 @@ def understorey(rng, g):
 
 
 def bank(rng, g):
-    """Shrubs crowd to the light at the water's edge and lean out over it."""
+    """Shrubs and small trees crowd to the light at the water's edge and lean out over it."""
     wood = ndimage.uniform_filter((g.canopy > 3).astype(np.float32), 25) > 0.30
-    x, z = g.scatter(rng, wood & (g.shore > 0.2) & (g.shore < 2.0), 2.2)
     slope = np.gradient(ndimage.gaussian_filter(np.minimum(g.shore, 12), 5))
-    out = np.arctan2(g.at(slope[0], x, z), -g.at(slope[1], x, z)) + rng.normal(0, 0.35, len(x))
-    kind = pick(rng, len(x), {"Overhang": 7, "HazelA": 2, "HazelB": 2, "Thicket": 5})
-    height = rng.uniform(2.6, 6.4, len(x))
-    height = np.where(kind == KIND["Thicket"], rng.uniform(0.8, 1.9, len(x)), height)
-    print("bank", len(x), flush=True)
-    return record(rng, x, g.at(g.ground, x, z) - 0.05, z, height, kind, np.full(len(x), 0.45), heading=out,
-                  light=0.36 + rng.normal(0, 0.13, len(x)))
+    # They stand in drifts, tall in one place and nearly missing in the next.
+    drift = noise((SIZE, SIZE), 9, rng) + 0.7 * noise((SIZE, SIZE), 26, rng)
+    parts = []
+    for near, far, area, low, high, mix in [
+        (0.1, 1.5, 1.7, 2.2, 7.5, {"Overhang": 9, "HazelA": 2, "HazelB": 1}),
+        (0.1, 1.2, 0.8, 0.5, 1.9, {"Thicket": 6, "HazelB": 2}),
+        (1.2, 4.5, 6.0, 5.0, 12.0, {"BeechYoung": 3, "AshB": 3, "HazelA": 2, "BeechC": 2}),
+    ]:
+        x, z = g.scatter(rng, wood & (g.shore > near) & (g.shore < far), area)
+        full = g.at(drift, x, z) + rng.normal(0, 0.45, len(x))
+        keep = full > (-1.6 if high < 2 else -0.7)
+        x, z, full = x[keep], z[keep], full[keep]
+        kind = pick(rng, len(x), mix)
+        tall = np.clip(0.42 + 0.22 * full, 0.0, 1.0) * rng.uniform(0.6, 1.0, len(x))
+        height = low + (high - low) * tall
+        height = np.where(np.isin(kind, [KIND["HazelA"], KIND["HazelB"]]), np.minimum(height, 5.5), height)
+        out = np.arctan2(g.at(slope[0], x, z), -g.at(slope[1], x, z)) + rng.normal(0, 0.5, len(x))
+        plants = record(rng, x, g.at(g.ground, x, z) - 0.08, z, height, kind, np.full(len(x), 0.4), heading=out,
+                        light=0.42 + rng.normal(0, 0.17, len(x)))
+        plants["wide"] = rng.integers(20, 256, len(x))
+        parts.append(plants)
+        print("bank", len(x), flush=True)
+    return np.concatenate(parts)
 
 
 def beyond(rng, stand):

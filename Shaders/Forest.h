@@ -100,6 +100,9 @@ inline float3 leafTint(Plant p, Kind k, float limb) {
     return mix(broad, dark, k.conifer) * mix(.68, 1.32, l);
 }
 
+// Twigs are clothed in shade and needles. Only stout wood shows its bark's own colour.
+inline float3 barkTint(float limb) { return mix(float3(1.), float3(.26, .30, .30), saturate(limb * 2.)); }
+
 struct Foliage {
     float3 albedo;
     float3 normal;
