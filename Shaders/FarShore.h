@@ -23,11 +23,10 @@ inline float sunk(float range) {
 
 // The ground is drawn in cells that grow with distance and lies off the survey by metres.
 // Things that stand on it move with it.
-inline float settle(float2 at, constant Frame &f, constant Survey &s, texture2d<float> basin,
-                    texture2d<float> shore) {
+inline float settle(float2 at, constant Frame &f, constant Survey &s, Land land) {
     float2 away = abs(at - f.eye.xz);
     float step = .2 * exp2(max(0., ceil(log2(max(away.x, away.y) / 21.2))));
-    return max(groundHeight(at, step, s, basin, shore), .3) - max(groundHeight(at, 1., s, basin, shore), .3);
+    return max(groundHeight(at, step, s, land), .3) - max(groundHeight(at, 1., s, land), .3);
 }
 
 // Share of a pixel `wide` across that a bar of half width `half_` around zero covers.

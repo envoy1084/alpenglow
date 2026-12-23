@@ -31,7 +31,7 @@ struct HousePoint {
 vertex HousePoint raiseHouse(uint v [[vertex_id]], uint id [[instance_id]], constant Frame &f [[buffer(0)]],
                              constant float4 *shape [[buffer(1)]], constant Survey &survey [[buffer(2)]],
                              device const House *houses [[buffer(5)]], texture2d<float> basin [[texture(0)]],
-                             texture2d<float> shore [[texture(1)]]) {
+                             texture2d<float> shore [[texture(1)]], texture2d<float> falls [[texture(4)]]) {
     float4 code = shape[v];
     House h = houses[id];
     HouseLook look = lookOf(h.roof.w);
@@ -60,7 +60,8 @@ vertex HousePoint raiseHouse(uint v [[vertex_id]], uint id [[instance_id]], cons
             p = float3(0., eaves, 0.);
     }
     float2 along = float2(cos(h.foot.w), sin(h.foot.w)), across = float2(-along.y, along.x);
-    float3 world = float3(h.foot.x, h.foot.y + settle(h.foot.xz, f, survey, basin, shore) + p.y, h.foot.z);
+    float3 world =
+        float3(h.foot.x, h.foot.y + settle(h.foot.xz, f, survey, Land{basin, shore, falls}) + p.y, h.foot.z);
     world.xz += across * p.x + along * p.z;
     HousePoint out;
     out.offset = world - f.eye.xyz;
@@ -225,11 +226,12 @@ inline Spark spark(uint v, float3 offset, float3 glow, constant Frame &f, textur
 vertex Spark placeLamp(uint v [[vertex_id]], uint id [[instance_id]], constant Frame &f [[buffer(0)]],
                        device const Lamp *lamps [[buffer(1)]], constant Survey &survey [[buffer(2)]],
                        constant Life &life [[buffer(4)]], texture2d<float> basin [[texture(0)]],
-                       texture2d<float> shore [[texture(1)]], texture3d<float> air [[texture(2)]]) {
+                       texture2d<float> shore [[texture(1)]], texture2d<float> falls [[texture(4)]],
+                       texture3d<float> air [[texture(2)]]) {
     Lamp lamp = lamps[id];
     float3 world = lamp.place.xyz;
     if (lamp.glow.w >= 0.)
-        world.y += settle(world.xz, f, survey, basin, shore);
+        world.y += settle(world.xz, f, survey, Land{basin, shore, falls});
     float3 offset = world - f.eye.xyz;
     offset.y -= sunk(length(offset.xz));
     // Lamps come on one after another.
@@ -241,12 +243,14 @@ vertex Spark placeLamp(uint v [[vertex_id]], uint id [[instance_id]], constant F
 vertex Spark placeHomeLight(uint v [[vertex_id]], uint id [[instance_id]], constant Frame &f [[buffer(0)]],
                             constant Survey &survey [[buffer(2)]], constant Life &life [[buffer(4)]],
                             device const House *houses [[buffer(5)]], texture2d<float> basin [[texture(0)]],
-                            texture2d<float> shore [[texture(1)]], texture3d<float> air [[texture(2)]]) {
+                            texture2d<float> shore [[texture(1)]], texture2d<float> falls [[texture(4)]],
+                            texture3d<float> air [[texture(2)]]) {
     House h = houses[id];
     HouseLook look = lookOf(h.roof.w);
     float share = life.lights.y * (look.seed < .72 ? 1.3 : .15);
     float lit = look.kind <= chalet && hash(float2(look.seed * 777., 3.)) < share * 1.6 ? 1. : 0.;
-    float3 offset = h.foot.xyz + float3(0., 3.5 + settle(h.foot.xz, f, survey, basin, shore), 0.) - f.eye.xyz;
+    float3 offset =
+        h.foot.xyz + float3(0., 3.5 + settle(h.foot.xz, f, survey, Land{basin, shore, falls}), 0.) - f.eye.xyz;
     return spark(v, offset, lampWarm * windowGlow * lit * 5., f, air);
 }
 

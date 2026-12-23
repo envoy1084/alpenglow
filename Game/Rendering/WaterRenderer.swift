@@ -100,11 +100,11 @@ final class WaterRenderer {
     ) {
         encoder.setRenderPipelineState(paint)
         encoder.set(terrain.survey, at: 2)
-        encoder.setVertexTextures([shape, wake.shape, terrain.basin, terrain.shore])
+        encoder.setVertexTextures([shape, wake.shape, terrain.basin, terrain.shore, terrain.falls])
         encoder.setFragmentBuffer(sky.ambient, offset: 0, index: 3)
         encoder.setFragmentTextures([
             slope, wake.shape, ripple, square, mirror, behind, bed, sky.sky, sky.air, terrain.ridges, shadows.map,
-            wake.trail, terrain.basin, terrain.shore, shape, mirrorDepth,
+            wake.trail, terrain.basin, terrain.shore, shape, mirrorDepth, terrain.falls,
         ])
         grid.draw(encoder)
     }

@@ -14,6 +14,8 @@ HEADERS := $(wildcard Shaders/*.h)
 AIR := $(patsubst Shaders/%.metal,$(OUT)/%.air,$(SHADERS))
 TESTS := $(wildcard Tests/*.swift)
 SWIFT_DIRS := App Game Tests Engine/Sources Engine/Package.swift
+# Fonts, place names, the tour and the credits.
+RESOURCES := $(shell find App/Resources -type f ! -name '.DS_Store')
 # Bakes the game loads. The rest of Assets is source material for them.
 BAKES := $(shell find Assets -type f ! -name 'Basin.png' ! -name '.DS_Store' 2>/dev/null)
 
@@ -21,12 +23,13 @@ BAKES := $(shell find Assets -type f ! -name 'Basin.png' ! -name '.DS_Store' 2>/
 app: Alpenglow.app/Contents/_CodeSignature/CodeResources
 
 # Swap the signed bundle in one step, so a running game keeps its own code pages.
-Alpenglow.app/Contents/_CodeSignature/CodeResources: $(OUT)/Alpenglow $(OUT)/Alpenglow.metallib App/Info.plist $(BAKES) Makefile
+Alpenglow.app/Contents/_CodeSignature/CodeResources: $(OUT)/Alpenglow $(OUT)/Alpenglow.metallib App/Info.plist $(BAKES) $(RESOURCES) Makefile
 	rm -rf $(STAGED)
 	mkdir -p $(BUNDLE)/MacOS $(BUNDLE)/Resources
 	cp App/Info.plist $(BUNDLE)/
 	cp $(OUT)/Alpenglow $(BUNDLE)/MacOS/
 	cp $(OUT)/Alpenglow.metallib $(BUNDLE)/Resources/
+	cp -R App/Resources/ $(BUNDLE)/Resources/
 	for f in $(BAKES); do mkdir -p "$(BUNDLE)/Resources/$$(dirname $$f)" && cp -c "$$f" "$(BUNDLE)/Resources/$$f" || exit 1; done
 	codesign --force --sign - $(STAGED)
 	codesign --verify --strict $(STAGED)
@@ -91,12 +94,21 @@ assets:
 	$(PYTHON) Art/FarShore/houses.py
 	$(PYTHON) Art/FarShore/bake.py
 	$(PYTHON) Art/Lake/bake.py
+	$(PYTHON) Art/Lake/falls.py
 	xcrun TextureConverter --compression_format=ASTC6x6 --compression_quality=Normal --compressor=ISPC \
 		--gamma_in=sRGB --gamma_out=sRGB --output=Assets/Lake/Basin.ktx Assets/Lake/Basin.png
 	$(PYTHON) Art/Materials/ground.py
+	$(BLENDER) --python Art/Shore/extract.py
+	$(PYTHON) Art/Shore/stock.py
+	$(PYTHON) Art/Shore/herbs.py
+	$(PYTHON) Art/Shore/scatter.py
+	$(PYTHON) Art/Shore/water.py
 	$(PYTHON) Art/Forest/leaves.py
 	$(PYTHON) Art/Forest/grow.py
 	$(PYTHON) Art/Forest/plant.py
+	$(PYTHON) Art/Forest/shade.py
+	$(PYTHON) Art/Sound/clips.py
+	$(PYTHON) Art/Sound/score.py
 	$(PYTHON) Art/Models/skins.py $(KAYAK_SOURCES)/assets/kayak/textures T_Kayak_
 	$(PYTHON) Art/Models/skins.py $(KAYAK_SOURCES)/assets/paddle/exports T_Paddle_
 	$(BLENDER) $(KAYAK_SOURCES)/assets/kayak/blender/Kayak.blend $(EXPORT) kayak 0 Assets/Models/Kayak.model

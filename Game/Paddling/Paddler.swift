@@ -18,6 +18,12 @@ struct Controls {
     /// Harder, faster strokes.
     var sprint = false
     var skeg: Float = 0
+    /// Hold to roll up after a capsize.
+    var roll = false
+    /// Leave the boat after a capsize.
+    var exit = false
+    /// Help with balance: 1 the most, 0 none.
+    var assist: Float = 1
 }
 
 /// Chooses strokes, moves the paddle through them and feels the water push back.

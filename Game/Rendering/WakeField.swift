@@ -72,7 +72,7 @@ final class WakeField {
             encoder.setBuffer(splashes, offset: 0, index: 5)
             encoder.setList(contact.swirls, at: 6)
             encoder.set(Int32(contact.swirls.count), at: 7)
-            encoder.setTextures([pool, terrain.basin, terrain.shore])
+            encoder.setTextures([pool, terrain.basin, terrain.shore, terrain.falls])
             encoder.run(disturb, over: pool)
             encoder.setTextures([trail, spare])
             encoder.run(carry, over: spare)

@@ -21,11 +21,11 @@ struct BodyPoint {
 vertex BodyPoint placeBody(uint v [[vertex_id]], uint id [[instance_id]], constant Frame &f [[buffer(0)]],
                            constant float4 *shape [[buffer(1)]], constant Survey &survey [[buffer(2)]],
                            device const Body *bodies [[buffer(5)]], texture2d<float> basin [[texture(0)]],
-                           texture2d<float> shore [[texture(1)]]) {
+                           texture2d<float> shore [[texture(1)]], texture2d<float> falls [[texture(4)]]) {
     Body b = bodies[id];
     float4 p = float4(shape[v].xyz * b.size.xyz, 1.);
     float3 now = (b.now * p).xyz, last = (b.before * p).xyz;
-    float lift = b.size.w > 0. ? settle(now.xz, f, survey, basin, shore) + .3 : 0.;
+    float lift = b.size.w > 0. ? settle(now.xz, f, survey, Land{basin, shore, falls}) + .3 : 0.;
     BodyPoint out;
     out.offset = now - f.eye.xyz;
     lift -= sunk(length(out.offset.xz));

@@ -21,14 +21,15 @@ EAST, NORTH = 2641000.0, 1174100.0
 LEVEL = 563.75
 
 
-def square(size, spacing):
-    half = size * spacing / 2
-    return (EAST - half, NORTH - half, EAST + half, NORTH + half)
+def square(size, spacing, centre=(0.0, 0.0)):
+    """West, south, east and north of a square around a place in the game's frame (X, Z)."""
+    half, east, north = size * spacing / 2, EAST + centre[0], NORTH - centre[1]
+    return (east - half, north - half, east + half, north + half)
 
 
-def tiles(name, size, spacing, resampling=Resampling.bilinear):
+def tiles(name, size, spacing, resampling=Resampling.bilinear, centre=(0.0, 0.0)):
     """Mosaic one tile set. Cells without a tile are NaN."""
-    bounds = square(size, spacing)
+    bounds = square(size, spacing, centre)
     files = []
     for file in sorted(glob.glob(str(CACHE / name / "*.tif"))):
         east, north = (1000 * int(v) for v in Path(file).stem.split("_")[2].split("-"))
@@ -40,7 +41,7 @@ def tiles(name, size, spacing, resampling=Resampling.bilinear):
     return data
 
 
-def bed(size, spacing):
+def bed(size, spacing, centre=(0.0, 0.0)):
     """Lake bed in metres above the lake surface. NaN on land."""
     folder = CACHE / "bed-grid"
     if not folder.exists():
@@ -55,7 +56,7 @@ def bed(size, spacing):
                 grid[grid == head[b"nodata_value"]] = np.nan
                 corner = [head.get(k, head.get(k.replace(b"corner", b"center"))) for k in (b"xllcorner", b"yllcorner")]
                 np.savez(folder / (Path(name).stem + ".npz"), grid=grid, corner=corner, cell=head[b"cellsize"])
-    west, south, east, north = square(size, spacing)
+    west, south, east, north = square(size, spacing, centre)
     out = np.full((size, size), np.nan, np.float32)
     x = west + (np.arange(size) + 0.5) * spacing
     y = north - (np.arange(size) + 0.5) * spacing

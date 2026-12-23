@@ -183,7 +183,7 @@ final class FarShore {
         encoder.set(terrain.survey, at: 2)
         encoder.set(life, at: 4)
         encoder.setFragmentBuffer(sky.ambient, offset: 0, index: 3)
-        encoder.setVertexTextures([terrain.basin, terrain.shore, sky.air, terrain.ridges])
+        encoder.setVertexTextures([terrain.basin, terrain.shore, sky.air, terrain.ridges, terrain.falls])
         encoder.setFragmentTextures([
             sky.sky, sky.air, terrain.ridges, nil, sky.clouds.volume, sky.clouds.older, sky.clouds.newer,
         ])

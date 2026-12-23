@@ -6,7 +6,7 @@ import QuartzCore
 import simd
 
 final class Renderer {
-    private let device: MTLDevice
+    let device: MTLDevice
     private let frames: FrameQueue
     private let sky: SkyLight
     private let terrain: TerrainRenderer
@@ -19,13 +19,18 @@ final class Renderer {
     private let farShore: FarShore
     private let craft: CraftView
     private let settlement: Settlement
+    private let lantern: LanternRenderer
+    private let bokeh: Bokeh
     private let depths: DepthsRenderer
     private let contact = WaterContact()
     private var film = LensFilm()
     private let mist: MistRenderer
+    private let scatter: ScatterRenderer
+    private let streams: StreamRenderer
+    private let fleet: Fleet
     private let backdrop: MTLRenderPipelineState
     private let solid, still: MTLDepthStencilState
-    private let governor: ResolutionGovernor
+    let governor: ResolutionGovernor
     private var color, motion, depth, mirror, mirrorMotion, mirrorDepth: MTLTexture?
     private var last: (matrix: Matrix, eye: V3, shot: Int, time: Float)?
     private var count: Float = 0
@@ -51,8 +56,13 @@ final class Renderer {
             device, library, forest: Forest(assets: lake.folder.deletingLastPathComponent()), queue: setup)
         farShore = try FarShore(device, library, life: farShoreLife)
         mist = try MistRenderer(library)
+        scatter = try ScatterRenderer(device, library, assets: lake.folder.deletingLastPathComponent())
+        streams = try StreamRenderer(device, library, assets: lake.folder.deletingLastPathComponent())
         settlement = try Settlement(models, assets: lake.folder.deletingLastPathComponent())
+        lantern = try LanternRenderer(device, library)
+        bokeh = try Bokeh(library)
         depths = try DepthsRenderer(device, library)
+        fleet = try Fleet(models)
         backdrop = try library.pipeline("fullscreen", "drawSky") {
             $0.colorAttachments[1].pixelFormat = .rg16Float
         }
@@ -66,13 +76,15 @@ final class Renderer {
         color = try device.renderTarget(.rgba16Float, width, height, label: "Scene")
         motion = try device.renderTarget(.rg16Float, width, height, label: "Motion")
         depth = try device.renderTarget(.depth32Float, width, height, label: "Depth")
-        mirror = try device.renderTarget(.rgba16Float, width, height, label: "Mirror")
+        mirror = try device.renderTarget(.rgba16Float, width, height, label: "Mirror", mipmaps: true)
         mirrorMotion = try device.renderTarget(
             .rg16Float, width, height, label: "Mirror motion", transient: true)
         mirrorDepth = try device.renderTarget(.depth32Float, width, height, label: "Mirror depth")
     }
 
-    private func compose(_ scene: Scene, dt: Float, width: Int, height: Int, output: MTLTexture) throws -> Frame {
+    private func compose(_ scene: Scene, dt: Float, elapsed: Float, width: Int, height: Int, output: MTLTexture)
+        throws -> Frame
+    {
         let resized = try temporal.prepare(width: width, height: height, output: output)
         let eye = scene.eye
         let aspect = Float(width) / Float(height)
@@ -101,19 +113,23 @@ final class Renderer {
         let low = weather.sunlight
         frame.sunlight = V4(low, weather.lightPower)
         frame.night = V4(weather.night, weather.hour * .pi / 12, scene.airPath.x, scene.airPath.y)
-        frame.day = V4(weather.sun, 0)
+        frame.day = V4(weather.sun, elapsed)
         frame.high = V4(weather.sunlight(above: 3) / simd_max(low, V3(repeating: 1e-6)), 1)
         let wind = weather.windDirection
         frame.wind = V4(wind.x, wind.y, weather.windSpeed, 4000 + scene.time * 3)
         frame.air = V4(weather.haze, weather.clouds, 0, weather.rain)
         frame.wake = V4(scene.kayak.position.x, scene.kayak.position.z, WakeField.width, dt)
+        let wash = scene.steamer.wash
+        frame.steamer = V4(wash.stem.x, wash.stem.y, wash.ahead.x, wash.ahead.y)
+        frame.wash = V4(wash.speed, wash.bend, 0, 0)
         return frame
     }
 
-    func draw(_ scene: Scene, dt: Float, output: MTLTexture, drawable: CAMetalDrawable? = nil, whole: Bool = false)
-        throws
-        -> MTLCommandBuffer
-    {
+    /// `dt` moves the water and `elapsed` the light meter, which keeps running while the world stands still.
+    func draw(
+        _ scene: Scene, dt: Float, elapsed: Float? = nil, output: MTLTexture, drawable: CAMetalDrawable? = nil,
+        whole: Bool = false
+    ) throws -> MTLCommandBuffer {
         governor.update()
         let width = Int(Float(output.width) * governor.fraction / 2) * 2
         let height = Int(Float(output.height) * governor.fraction / 2) * 2
@@ -123,18 +139,25 @@ final class Renderer {
         }
         contact.update(dt, scene.kayak, scene.swell)
         film.update(dt, eye: scene.eye.position, scene.swell, contact, rain: scene.weather.rain)
-        var frame = try compose(scene, dt: dt, width: width, height: height, output: output)
+        var frame = try compose(
+            scene, dt: dt, elapsed: elapsed ?? dt, width: width, height: height, output: output)
         sky.clouds.prepare(&frame, cirrus: scene.weather.cirrus, whole: whole)
         let views = shadows.prepare(
             &frame, eye: scene.eye.position, forward: scene.eye.forward, focus: scene.kayak.position)
         let craftObjects = craft.objects(scene.kayak, eye: scene.eye.position, moved: frame.forward.w > 0)
         frame.boat = craftObjects[0].now.inverse
-        let objects = craftObjects + settlement.objects(eye: scene.eye.position)
+        let objects =
+            craftObjects + settlement.objects(eye: scene.eye.position, lamp: scene.warning.lamp(scene.time))
+            + fleet.objects(scene, moved: frame.forward.w > 0)
+        lantern.prepare(
+            scene.lantern, swell: scene.swell, eye: scene.eye.position, time: scene.time,
+            weather: scene.weather, moved: frame.forward.w > 0)
         try farShore.prepare(scene.farShore, scene.weather, eye: scene.eye.position)
         let command = try frames.submit(presenting: drawable) { command, _ in
             try sky.update(command, frame, weather: scene.weather, whole: whole)
             try terrain.update(command, frame)
             try sky.clouds.shade(command, frame, terrain: terrain, whole: whole)
+            try scatter.update(command, frame, terrain: terrain)
             try water.update(
                 command, frame, swell: scene.swell, hull: craft.hull(scene.kayak), contact: contact,
                 terrain: terrain)
@@ -147,6 +170,7 @@ final class Renderer {
             try shadows.draw(command, frame, views: views) { encoder, index in
                 models.castShadows(encoder, objects)
                 forest.castShadows(encoder, index)
+                scatter.castShadows(encoder, index)
             }
 
             try command.render("Mirror", color: mirror, depth: mirrorDepth, secondary: mirrorMotion) { encoder in
@@ -159,6 +183,7 @@ final class Renderer {
                 encoder.set(below, at: 0)
                 farShore.drawAir(encoder, below, sky: sky, terrain: terrain, mirror: true)
             }
+            try command.mipmaps(mirror)
             try command.render("Scene", color: color, depth: depth, secondary: motion) { encoder in
                 try solids(encoder, frame, objects, mirror: false)
                 backdrop(encoder, frame: frame)
@@ -171,7 +196,11 @@ final class Renderer {
                 water.draw(
                     encoder, sky: sky, shadows: shadows, terrain: terrain, mirror: mirror, mirrorDepth: mirrorDepth
                 )
+                lantern.drawHalo(encoder)
             }
+            try streams.drawSpray(
+                command, frame, over: color, depth: depth, bed: water.bed, sky: sky, shadows: shadows,
+                ridges: terrain.ridges)
             try depths.draw(
                 command, frame, color: color, depth: depth, water: water, sky: sky, shadows: shadows,
                 ridges: terrain.ridges)
@@ -186,8 +215,11 @@ final class Renderer {
             try water.spray.draw(
                 command, frame, over: resolved, depth: depth, sky: sky, shadows: shadows, ridges: terrain.ridges)
             try mist.drawRain(command, frame, over: resolved, depth: depth, sky: sky)
-            try lens.measure(command, frame, scene: resolved)
-            try lens.develop(command, frame, scene: resolved, motion: motion, output: output)
+            let focused = try bokeh.apply(
+                command, scene: resolved, depth: depth, lens: scene.lens, fov: scene.eye.fov)
+            try lens.measure(command, frame, scene: focused)
+            try lens.develop(
+                command, frame, scene: focused, grade: scene.grade, motion: motion, output: output)
             governor.watch(command)
         }
         return command
@@ -202,6 +234,9 @@ final class Renderer {
         forest.draw(encoder, sky: sky, shadows: shadows, ridges: terrain.ridges, mirror: mirror)
         terrain.draw(encoder, sky: sky, shadows: shadows, mirror: mirror)
         models.draw(encoder, objects, sky: sky, shadows: shadows, ridges: terrain.ridges, far: mirror)
+        scatter.draw(encoder, mirror ? .near : .seen, terrain: terrain, sky: sky, shadows: shadows)
+        streams.draw(encoder, sky: sky, shadows: shadows, ridges: terrain.ridges)
+        lantern.draw(encoder, sky: sky, shadows: shadows, ridges: terrain.ridges)
         farShore.drawSolids(encoder, frame, sky: sky, terrain: terrain)
     }
 

@@ -18,11 +18,11 @@ struct Ball {
 vertex Ball placePuff(uint v [[vertex_id]], uint id [[instance_id]], constant Frame &f [[buffer(0)]],
                       device const Puff *puffs [[buffer(1)]], constant Survey &survey [[buffer(2)]],
                       texture2d<float> basin [[texture(0)]], texture2d<float> shore [[texture(1)]],
-                      texture2d<float> ridges [[texture(3)]]) {
+                      texture2d<float> falls [[texture(4)]], texture2d<float> ridges [[texture(3)]]) {
     Puff p = puffs[id];
     float2 q = float2(v & 1, v >> 1) * 2. - 1.;
     float3 middle = p.place.xyz - f.eye.xyz;
-    middle.y += settle(p.place.xz, f, survey, basin, shore);
+    middle.y += settle(p.place.xz, f, survey, Land{basin, shore, falls});
     middle.y -= sunk(length(middle.xz));
     float3 right = normalize(float3(-middle.z, 0., middle.x));
     Ball out;
