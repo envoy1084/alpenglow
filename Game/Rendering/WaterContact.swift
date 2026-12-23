@@ -181,19 +181,21 @@ final class WaterContact {
         pumping = (pumping + dt).truncatingRemainder(dividingBy: 1)
         let push = sin(pumping / 0.55 * .pi)
         guard pumping < 0.55, push > 0.1 else { return }
-        let spout = kayak.point([0.20, 0.44, -0.30])
+        // The outlet sits in the deck beside the knee.
+        let outlet = V3(0.27, 0.285, -0.42)
+        let spout = kayak.point(outlet)
         let throwing =
-            kayak.attitude.act([1.7 * push, 0.7 * push, -0.15]) + kayak.pointVelocity([0.2, 0.44, -0.3])
+            kayak.attitude.act([2.1 * push, 1.5 * push, -0.2]) + kayak.pointVelocity(outlet)
         // One frame of flight, so the drops of two frames join into one jet.
         let end = spout + throwing * dt
         spouts.append(
             .init(
-                .droplet, from: spout, to: end, count: drops(2600 * push, dt, 5), speed: throwing, scatter: 0.10,
-                radius: 0.0025...0.0075))
+                .droplet, from: spout, to: end, count: drops(6000 * push, dt, 5), speed: throwing, scatter: 0.09,
+                radius: 0.0012...0.0045))
         spouts.append(
             .init(
-                .sheet, from: spout, to: end, count: 2, speed: throwing, scatter: 0.04, radius: 0.010...0.018,
-                life: 0.32))
+                .sheet, from: spout, to: end, count: 2, speed: throwing, scatter: 0.04, radius: 0.007...0.013,
+                life: 0.4))
     }
 
     private func bow(_ dt: Float, _ kayak: Kayak, _ swell: Swell) {
