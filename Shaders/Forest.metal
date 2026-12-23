@@ -3,11 +3,14 @@
 // Mirrors `ForestRenderer.Sight`.
 struct Sight {
     float4 planes[4]; // facing in, from the eye
-    float4 near;      // distances at which levels 1, 2 and the picture take over; w: lens scale
+    float4 near;      // distances at which levels 1, 2, 3 and the picture take over
     float4 far;       // least size over distance, first level, last level, share of a band spent fading
     float4 depth;     // towards the sun
     float2 span;      // metres along it between which plants count
+    float lens;       // how much larger this view shows things than the one the distances are for
 };
+
+constant int meshLevels = 4;
 
 struct DrawArguments {
     uint count;
@@ -39,24 +42,25 @@ kernel void findPlants(uint id [[thread_position_in_grid]], constant Frame &f [[
     float along = dot(sight.depth.xyz, middle);
     if (along < sight.span.x - reach || along > sight.span.y + reach)
         return;
-    float away = max(length(middle) - reach * .5, .1) * sight.near.w;
+    float away = max(length(middle) - reach * .5, .1) * sight.lens;
     if (p.height / away < sight.far.x)
         return;
-    away /= clamp(p.height / 24., .75, 1.3);
+    // Leaves are the same size on every tree, so only the coarser levels go by how large the tree is.
+    float4 near = sight.near * mix(1., clamp(p.height / 24., .75, 1.3), float4(0., .5, 1., 1.));
     int level = int(sight.far.y), last = int(sight.far.z);
-    while (level < last && away > sight.near[level])
+    while (level < last && away > near[level])
         ++level;
     auto list = [&](int l, float share) {
-        if (l == 3) {
+        if (l == meshLevels) {
             uint at = atomic_fetch_add_explicit(&pictures.instances, 1, memory_order_relaxed);
             seen[pictures.offset + at] = {id, share};
         } else {
-            device DrawArguments &d = draws[p.kind * 3 + l];
+            device DrawArguments &d = draws[p.kind * meshLevels + l];
             uint at = atomic_fetch_add_explicit(&d.instances, 1, memory_order_relaxed);
             seen[d.offset + at] = {id, share};
         }
     };
-    float edge = level < last ? sight.near[level] : INFINITY;
+    float edge = level < last ? near[level] : INFINITY;
     float into = saturate((away / edge - 1. + sight.far.w) / max(sight.far.w, 1e-4));
     if (sight.far.w == 0. || into <= 0.) {
         list(level, 1.);
@@ -138,7 +142,13 @@ fragment Shaded paintLeaf(LeafIn in [[stage_in]], constant Frame &f [[buffer(0)]
     float lod = colors.calculate_unclamped_lod(tiled, in.uv) + finer;
     // Asked of every pixel: the cut compares neighbours, and they must all have an answer.
     bool cut = cutLeaf(color.a, lod, in.layer, fract(noise * 7.13), cover);
-    if (notMine(in.share, noise) || (leaf && cut))
+    // A flat spray seen along its edge would show as a bright streak.
+    float3 plane = normalize(cross(dfdx(in.offset), dfdy(in.offset)));
+    float away = length(in.offset), across = abs(dot(plane, in.offset)) / away;
+    float shown = leaf ? smoothstep(.03, .24, across) : 1.;
+    // What touches the lens would fill the picture.
+    shown *= smoothstep(.45, .85, away);
+    if (notMine(in.share, noise) || (leaf && cut) || fract(noise * 3.37 + .5) >= shown)
         discard_fragment();
     float4 relief = reliefs.sample(tiled, in.uv, in.layer, bias(finer));
     Foliage a;
@@ -147,6 +157,7 @@ fragment Shaded paintLeaf(LeafIn in [[stage_in]], constant Frame &f [[buffer(0)]
     a.open = in.open;
     a.sunny = in.sunny;
     a.leafy = leaf ? relief.b : 0.;
+    a.rough = relief.a;
     if (!leaf) {
         // Moss climbs the shaded, damp side of the trunk.
         float moss =
