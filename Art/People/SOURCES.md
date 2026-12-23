@@ -11,4 +11,4 @@ The build uses two Python packages that the game does not ship: fast-simplificat
 
 ## Build
 
-`make people`, after `make waterfront`. `place.py` reads the deck heights from the finished models.
+`make people`, after `make waterfront` and `make paddler`, whose kayak outline shapes the spray decks. `place.py` reads the deck heights from the finished models.
