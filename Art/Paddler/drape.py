@@ -176,5 +176,5 @@ fine = jacket.modifiers.new("Fine", "SUBSURF")
 fine.render_levels = fine.levels = 1
 done = jacket.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh()
 np.savez(folder / "jacket.npz", place=coordinates(done), quads=[list(p.vertices) for p in done.polygons],
-         weights=weights, coarse=len(start))
+         weights=weights, standing=start)
 print("DRAPE", len(start), "vertices", len(done.polygons), "faces")

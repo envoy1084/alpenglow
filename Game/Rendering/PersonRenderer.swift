@@ -98,12 +98,12 @@ final class PersonRenderer {
         }
         switch name {
         case "Face", "Hands": return plain(.skin, 0xFFFFFF, 0.46, "Skin")
-        case "Jacket": return cloth(0x3E6C86, 0x25323D, "Ripstop", repeats: 9, roughness: 0.62, weave: 0.5)
+        case "Jacket": return cloth(0x3E6C86, 0x25323D, "Ripstop", repeats: 9, roughness: 0.7, weave: 0.22)
         case "Vest": return cloth(0xD99A22, 0xD99A22, "Cordura", repeats: 16, roughness: 0.78)
         case "VestSide": return cloth(0x33373C, 0x33373C, "Cordura", repeats: 16, roughness: 0.8)
         case "Piping", "Webbing", "Zip": return cloth(0x1F2124, 0x1F2124, "Webbing", repeats: 40, roughness: 0.66)
         case "Loop": return cloth(0xC23A22, 0xC23A22, "Webbing", repeats: 40, roughness: 0.66)
-        case "Neoprene": return cloth(0x282B30, 0x282B30, "Jersey", repeats: 20, roughness: 0.82, fuzz: 0.22, wet: 0.30)
+        case "Neoprene": return cloth(0x282B30, 0x282B30, "Jersey", repeats: 20, roughness: 0.82, fuzz: 0.22, wet: 0.21)
         case "Cuff": return cloth(0x24272C, 0x24272C, "Jersey", repeats: 20, roughness: 0.8, fuzz: 0.2)
         case "Cap": return cloth(0xB9AE97, 0xB9AE97, "Twill", repeats: 26, roughness: 0.88, fuzz: 0.16)
         case "Peak": return cloth(0x3B4B5A, 0x3B4B5A, "Twill", repeats: 26, roughness: 0.88, fuzz: 0.16)

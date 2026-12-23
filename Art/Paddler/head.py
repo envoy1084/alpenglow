@@ -50,7 +50,7 @@ def cap(skull):
     v = np.linspace(0, 1, rows)[:, None]
     front = np.exp(-(turn / 0.95) ** 2)
     # Room for hair, a stiff front that stands up, and cloth that caves in between the seams.
-    lift = 0.0055 + 0.009 * np.sin(np.pi * np.clip(v, 0, 1) ** 0.8) + 0.012 * front * np.sin(np.pi * np.clip(v * 1.1, 0, 1))
+    lift = 0.0050 + 0.005 * np.sin(np.pi * np.clip(v, 0, 1) ** 0.8) + 0.009 * front * np.sin(np.pi * np.clip(v * 1.1, 0, 1))
     panel = (turn / (np.pi / 3)) % 1
     gap = np.abs(panel - np.round(panel)) * (np.pi / 3) * np.cos(rise) * r
     lift -= 0.0011 * np.exp(-(gap / 0.003) ** 2) * (v < 0.97)
@@ -109,7 +109,9 @@ def strands(root, normal, flow, length, width, rng, curl=0.35, lift=0.3, steps=3
     place, uv = np.stack(places, 1), np.stack(uvs, 1)
     one = np.concatenate([[[2 * k, 2 * k + 1, 2 * k + 3], [2 * k, 2 * k + 3, 2 * k + 2]] for k in range(steps)])
     triangles = (one[None] + (np.arange(n) * 2 * (steps + 1))[:, None, None]).reshape(-1, 3)
-    card = Piece("Hair", place.reshape(-1, 3), triangles, uv.reshape(-1, 2))
+    # Every tuft has its own tone, carried where cloth keeps its seams.
+    tone = np.repeat(rng.random(n), 2 * (steps + 1))
+    card = Piece("Hair", place.reshape(-1, 3), triangles, uv.reshape(-1, 2), tone)
     # Lit like the head under it, not like a flat card.
     card.tags["normals"] = np.repeat(normal, 2 * (steps + 1), 0)
     return card
@@ -143,7 +145,7 @@ def scalp(p):
 def hair(place, normals, triangles, rng):
     middle = place[triangles].mean(1)
     grows = (scalp(middle) > 0.15) & (middle[:, 1] < cap_line(middle[:, 2]) + 0.006)
-    root, normal = scatter(place, normals, triangles[grows], 7500, rng)
+    root, normal = scatter(place, normals, triangles[grows], 9000, rng)
     thick = scalp(root)
     keep = rng.random(len(root)) < thick
     root, normal, thick = root[keep], normal[keep], thick[keep]
@@ -152,13 +154,13 @@ def hair(place, normals, triangles, rng):
     flow = np.array([0, -0.75, 0.65]) * (1 - back) + np.array([0, -1.0, 0.05]) * back
     flow = flow + rng.normal(0, 0.16, root.shape)
     length = (0.006 + 0.013 * high) * rng.uniform(0.75, 1.2, len(root)) * (0.5 + 0.5 * thick)
-    return strands(root, normal, flow, length, rng.uniform(0.0035, 0.0055, len(root)), rng, lift=0.24)
+    return strands(root, normal, flow, length, rng.uniform(0.0030, 0.0050, len(root)), rng, lift=0.24)
 
 
 def brows(place, normals, triangles, rng):
     middle = place[triangles].mean(1)
     near = (middle[:, 2] < 0.0) & (abs(middle[:, 1] - 0.808) < 0.016) & (abs(middle[:, 0]) < 0.07)
-    root, normal = scatter(place, normals, triangles[near & (normals[triangles[:, 0]][:, 2] < 0.2)], 9000, rng)
+    root, normal = scatter(place, normals, triangles[near & (normals[triangles[:, 0]][:, 2] < 0.2)], 5200, rng)
     x = np.abs(root[:, 0])
     line = np.interp(x, [0.012, 0.022, 0.038, 0.048, 0.058], [0.8015, 0.8055, 0.8105, 0.8105, 0.8045])
     wide = np.interp(x, [0.011, 0.016, 0.036, 0.050, 0.059], [0.0018, 0.0044, 0.0040, 0.0026, 0.0004])
@@ -168,8 +170,8 @@ def brows(place, normals, triangles, rng):
     side = np.sign(root[:, 0])
     up = np.interp(x, [0.012, 0.020, 0.040, 0.058], [1.5, 0.75, 0.25, -0.35]) - off * 0.35
     flow = np.stack([side, up, 0 * up], 1) + rng.normal(0, 0.12, root.shape)
-    length = rng.uniform(0.0045, 0.0078, len(root))
-    return strands(root, normal, flow, length, np.full(len(root), 0.0011), rng, lift=0.22)
+    length = rng.uniform(0.0040, 0.0070, len(root))
+    return strands(root, normal, flow, length, np.full(len(root), 0.0010), rng, lift=0.18)
 
 
 def lashes(place, eyes, rng):
@@ -182,7 +184,7 @@ def lashes(place, eyes, rng):
         q = q[lid]
         turn = np.arctan2(q[:, 1], q[:, 0])
         off = np.hypot(q[:, 0], q[:, 1])
-        for upper, count, size in ((True, 80, 0.0070), (False, 50, 0.0036)):
+        for upper, count, size in ((True, 100, 0.0030), (False, 50, 0.0016)):
             a = np.linspace(0.12, 0.90, count) * np.pi * (1 if upper else -1) + rng.normal(0, 0.012, count)
             rim = []
             for t in a:
@@ -193,10 +195,10 @@ def lashes(place, eyes, rng):
             rim = soften(rim[good], 8) * 1.02
             out = unit(rim * [1, 1, 0])
             normal = unit(np.stack([out[:, 0] * 0.4, out[:, 1] * (0.1 if upper else 0.3), -np.ones(len(rim))], 1))
-            flow = np.stack([out[:, 0] * 0.8, np.full(len(rim), 0.9 if upper else -0.8), np.zeros(len(rim))], 1)
+            flow = np.stack([out[:, 0] * 0.8, np.full(len(rim), 0.42 if upper else -0.5), np.zeros(len(rim))], 1)
             flow += rng.normal(0, 0.10, flow.shape)
             length = size * rng.uniform(0.75, 1.1, len(rim)) * (0.7 + 0.3 * np.sin(np.linspace(0.2, 2.9, len(rim))))
-            card = strands(eye + rim, normal, flow, length, np.full(len(rim), 0.0005), rng, curl=0.55, lift=1.5, steps=4)
+            card = strands(eye + rim, normal, flow, length, np.full(len(rim), 0.00035), rng, curl=0.45, lift=2.6 if upper else 1.8, steps=4)
             pieces.append(card)
     return pieces
 

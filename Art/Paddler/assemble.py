@@ -86,8 +86,8 @@ def skin_piece(seated):
         mine = np.isin(tile[:, 0], columns) & np.isin(tile[:, 1], (0, 2))
         middle = place[quads].mean(1)
         if look == "Face":
-            # The lining of the mouth and the hidden scalp stay out.
-            mine |= (tile[:, 0] == 1) & np.isin(tile[:, 1], (0, 2)) & (middle[:, 2] < -0.052)
+            # The mouth is lined, so parted lips show dark. The hidden scalp stays out.
+            mine |= (tile[:, 0] == 1) & np.isin(tile[:, 1], (0, 2))
             mine &= middle[:, 1] < hd.cap_line(middle[:, 2]) + 0.03
         q, t = quads[mine], uv[mine]
         corner = tile[mine]
@@ -123,19 +123,14 @@ def jacket_piece(raw, trunk, body, joints):
     pressed = (arms < 0.35) & (place[:, 1] < 0.50) & (away > limit)
     squeeze = np.where(pressed, limit / away, 1)
     place = np.stack([x * squeeze, place[:, 1], np.polyval(trunk.line, place[:, 1]) + z * squeeze], 1)
-    # Panels: dark shoulders and forearms, sewn along clean lines.
-    seam = np.full(len(place), 0.3)
-    for side, s in (("L", -1), ("R", 1)):
-        shoulder, elbow, hand = (joints[sk.arm(side, b)] for b in (sk.SHOULDER, sk.ELBOW, sk.HAND))
-        fore = unit(hand - elbow)
-        mine = (place[:, 0] * s > 0) & (arms > 0.5)
-        d = -((place - elbow) @ fore - 0.055)
-        lower = mine & ((place - elbow) @ fore > -0.05)
-        seam[lower] = d[lower]
-        up = unit(elbow - shoulder)
-        top = (place - shoulder) @ up - 0.10 + 0.25 * (place[:, 0] * s - 0.19)
-        rest = ~lower & (place[:, 0] * s >= 0)
-        seam[rest] = np.maximum(-0.3, np.minimum(seam[rest], np.where(arms > 0.02, top, 0.3)[rest]))
+    # Panels: a dark yoke and dark forearms, cut in the standing pose so the seams run level.
+    flat = spread(raw["standing"], quads, len(place))
+    rest = sk.standing()
+    seam = 1.325 - flat[:, 1] + 0.05 * np.abs(flat[:, 0])
+    for side in "LR":
+        elbow, hand = rest[sk.arm(side, sk.ELBOW)], rest[sk.arm(side, sk.HAND)]
+        fore = 0.055 - (flat - elbow) @ unit(hand - elbow)
+        seam = np.where((flat[:, 0] * hand[0] > 0.24 * abs(hand[0])) & (arms > 0.5), np.minimum(seam, fore), seam)
     # Sleeves use their own length, the trunk its height, so the weave runs along the cloth.
     n = np.abs(normals_of(place, np.vstack([quads[:, [0, 1, 2]], quads[:, [0, 2, 3]]])))
     uv = np.where((n[:, [0]] > n[:, [2]]) & (n[:, [0]] > n[:, [1]]), place[:, [2, 1]],
@@ -176,7 +171,7 @@ def cuffs(jacket, seated, joints):
             continue
         neck = abs(middle[0]) < 0.05
         if neck:
-            root, tip = middle + [0, -0.012, 0.004], middle + [0, 0.040, -0.016]
+            root, tip = middle + [0, -0.020, 0.006], middle + [0, 0.040, -0.016]
         else:
             side = "L" if middle[0] < 0 else "R"
             elbow, hand = joints[sk.arm(side, sk.ELBOW)], joints[sk.arm(side, sk.HAND)]
@@ -198,11 +193,11 @@ def cuffs(jacket, seated, joints):
             band = (abs(h - s * length) < 0.006) & (r < (0.085 if neck else 0.045))
             skin_r = np.array([r[band][np.argsort(np.abs((a[band] - t + np.pi) % (2 * np.pi) - np.pi))[:5]].mean()
                                for t in turns])
-            skin_r = soften(skin_r[:, None], 10, True)[:, 0] + 0.0030
+            skin_r = soften(skin_r[:, None], 10, True)[:, 0] + (0.0050 if neck else 0.0030)
             cloth_r = np.array([cr[np.argsort(np.abs((ca - t + np.pi) % (2 * np.pi) - np.pi))[:3]].mean() for t in turns])
             blend = np.clip((s * length - ch + 0.004) / 0.016, 0, 1)
             blend = blend * blend * (3 - 2 * blend)
-            out = (cloth_r - 0.0025) * (1 - blend) + skin_r * blend
+            out = (cloth_r + (0.0022 if neck else -0.0025)) * (1 - blend) + skin_r * blend
             out += 0.0010 * np.exp(-((s - 0.93) / 0.05) ** 2) - (0.003 if s == 1 else 0)
             rows.append(root + ahead * s * length + np.outer(np.cos(turns) * out, right) + np.outer(np.sin(turns) * out, up))
         place = np.array(rows)
@@ -237,16 +232,20 @@ def dress(folder):
     gear, trunk = vest.build(coarse[trunk_only & (coarse[:, 1] < 0.66)], raw["place"])
     face, hands = skin_piece(seated)
     jacket = jacket_piece(raw, trunk, coarse, joints)
-    for piece in gear:
+    bands = [p for p in gear if p.tags.get("shoulder") and p.look == "VestSide"]
+    for piece in bands + [p for p in gear if not any(p is b for b in bands)]:
         piece.weights = trunk_weights(piece.place)
-        if piece.tags.get("shoulder"):
-            near = nearest_weights(piece.place, jacket.place, jacket.weights, 24)
-            arms = near[:, [i for i in range(7, 19) if i not in (7, 13)]].sum(1)
+        if any(piece is b for b in bands):
+            near = nearest_weights(piece.place, jacket.place, jacket.weights, 160)
             near[:, 7] += near[:, 8:13].sum(1)
             near[:, 13] += near[:, 14:19].sum(1)
             near[:, 8:13] = near[:, 14:19] = 0
             t = np.clip((piece.place[:, 1] - 0.55) / 0.06, 0, 1)[:, None]
             piece.weights = piece.weights * (1 - t) + near * t
+        elif piece.tags.get("shoulder"):
+            # Webbing and its buckle ride on the padding they are sewn to.
+            piece.weights = nearest_weights(piece.place, np.vstack([b.place for b in bands]),
+                                            np.vstack([b.weights for b in bands]), 40)
     deck = spraydeck.build(boat["Coaming"], trunk)
     for piece in deck:
         s = piece.tags["share"][:, None]
@@ -310,7 +309,7 @@ def main(folder):
     vertices, indices, parts, start = [], [], [], 0
     for i, (look, piece, normal) in enumerate(looks):
         piece.tags["normals"] = normal
-        vertices.append(pack(piece, open_[base[i] : base[i + 1]], thin[base[i] : base[i + 1]]))
+        vertices.append(pack(piece, np.maximum(open_[base[i] : base[i + 1]], 0.38 if look == "Jacket" else 0), thin[base[i] : base[i + 1]]))
         indices.append((piece.triangles + base[i]).astype("<u4"))
         parts.append(dict(look=look, start=start, count=piece.triangles.size))
         start += piece.triangles.size

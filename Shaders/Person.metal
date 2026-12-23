@@ -155,7 +155,7 @@ fragment Shaded paintPerson(PersonIn in [[stage_in]], constant Frame &f [[buffer
         float4 m = map.sample(smooth_, in.uv);
         if (m.w < dither(in.clip.xy, f.jitter.w) * .9 + .05)
             discard_fragment();
-        s.albedo = look.color.rgb * mix(.55, 1.5, m.x);
+        s.albedo = look.color.rgb * mix(.45, 1.35, m.x) * mix(.6, 1.4, seam);
         s.open *= mix(.45, 1., in.uv.y);
     } else {
         float4 m = map.sample(tiled, in.uv * look.finish.y);
@@ -193,7 +193,7 @@ fragment Shaded paintPerson(PersonIn in [[stage_in]], constant Frame &f [[buffer
         s.albedo *= mix(1., .52, wet);
     else if (kind == skinKind)
         dark = 1.;
-    wet = max(wet * .55, kind == hairKind || kind == eyeKind ? 0. : drops * .7);
+    wet = max(wet * (kind == clothKind ? .28 : .5), kind == hairKind || kind == eyeKind ? 0. : drops * .5);
     s.coat = max(s.coat, wet);
     fuzz *= 1. - wet;
 
@@ -220,14 +220,14 @@ fragment Shaded paintPerson(PersonIn in [[stage_in]], constant Frame &f [[buffer
         float3 bent = float3(mix(sharp, soft, .85), mix(sharp, soft, .45), mix(sharp, soft, .2));
         const float3 wrap = float3(.30, .115, .05);
         float3 spread = saturate((bent + wrap) / (1. + wrap)) / (1. + wrap * .5);
-        float3 veil = float3(sqrt(cast), cast, cast * mix(1., cast, .3));
+        float3 veil = float3(mix(cast, sqrt(cast), .35), cast, cast * mix(1., cast, .15));
         c += sun * s.albedo * .96 / pi * (spread * veil - nl * cast);
         // Ears and fingertips glow with the sun behind them.
         float behind = saturate(dot(-smoothNormal, l) * .7 + .3) * saturate(dot(-toEye, l) * .6 + .4);
         c += sun * float3(.42, .075, .028) * in.more.z * behind * farShadow(world, ridges).x * .35;
         c += skylight(-smoothNormal, sh) * float3(.05, .009, .004) * in.more.z;
         // A second, sharper film of oil.
-        c += sun * cast * nl * .012 * glint(s.roughness * .55, nl, nv, saturate(dot(s.normal, h)));
+        c += sun * cast * nl * .006 * glint(s.roughness * .6, nl, nv, saturate(dot(s.normal, h)));
     }
     if (fuzz > 0.) {
         float edge = pow(1. - nv, 3.5);

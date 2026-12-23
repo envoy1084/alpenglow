@@ -64,6 +64,22 @@ def along_arm(weights, place, rest):
     return weights
 
 
+def squint(place, eyes):
+    """Narrow the eyes the way people do on bright water: both lids slide over the eyeball."""
+    place = place.copy()
+    for eye in eyes:
+        q = place - eye
+        rise = np.degrees(np.arctan2(q[:, 1], -q[:, 2]))
+        near = np.clip((0.021 - np.linalg.norm(q, axis=1)) / 0.007, 0, 1)
+        near = near * near * (3 - 2 * near) * np.clip((0.019 - np.abs(q[:, 0])) / 0.010, 0, 1)
+        slide = np.interp(rise, [-60, -28, -6, 4, 22, 45, 75], [0, 3.5, 3.5, -7.5, -7.5, -4, 0]) * near
+        c, s = np.cos(np.radians(slide)), np.sin(np.radians(slide))
+        # Positive slides up.
+        y, z = q[:, 1] * c - q[:, 2] * s, q[:, 2] * c + q[:, 1] * s
+        place[:, 1], place[:, 2] = eye[1] + y, eye[2] + z
+    return place
+
+
 def seat(folder):
     coarse, fine = np.load(folder / "body1.npz"), np.load(folder / "body2.npz")
     heat = np.load(folder / "heat.npy")
@@ -108,9 +124,10 @@ def seat(folder):
         return weights
 
     weights = bind(place, fine)
+    eyes = np.load(folder / "eyes.npz")
+    place = squint(place, [eyes[k] for k in eyes])
     out = sk.skin(place, weights, rest, turns, seats)
     whole = sk.skin(coarse["place"], bind(coarse["place"], coarse), rest, turns, seats)
-    eyes = np.load(folder / "eyes.npz")
     head = np.stack([(eyes[k] - rest[sk.HEAD]) @ turns[sk.HEAD].T + seats[sk.HEAD] for k in sorted(eyes)])
     np.savez(folder / "seated.npz", place=out, quads=quads, uv=fine["uv"], weights=weights, joints=seats,
              standing=fine["place"], coarse=whole, coarse_quads=coarse["quads"], coarse_uv=coarse["uv"],

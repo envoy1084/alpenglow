@@ -190,7 +190,7 @@ def build(body, jacket):
         out = unit(soften(out, 20))
         band = ribbon("VestSide", path, out, 0.052, 0.013, 0.45, sides=10)
         band.tags["shoulder"] = True
-        web = ribbon("Webbing", path[2:-2] + out[2:-2] * 0.0075, out[2:-2], 0.022, 0.0022, sides=6)
+        web = ribbon("Webbing", path[2:-2] + out[2:-2] * 0.0086, out[2:-2], 0.022, 0.0022, sides=6)
         web.tags["shoulder"] = True
         trim.append(band)
         straps.append(web)

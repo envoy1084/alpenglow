@@ -84,7 +84,7 @@ def paint(folder):
     m = np.stack([x, y, z], -1)
     face = head * step(0.02, -0.02, z)
 
-    blood = 0.16 + 0.10 * cloud(0.022, 1) + 0.07 * cloud(0.007, 2) + 0.04 * cloud(0.0025, 3)
+    blood = 0.16 + 0.12 * cloud(0.022, 1) + 0.10 * cloud(0.007, 2) + 0.04 * cloud(0.0025, 3)
     pigment = 0.17 + 0.05 * cloud(0.030, 4) + 0.03 * cloud(0.006, 5)
     # Sun and wind on the nose, cheeks, ears and chin.
     blood += head * (0.34 * blob(m, [0.0, 0.747, -0.066], [0.016, 0.014, 0.02])
@@ -108,7 +108,7 @@ def paint(folder):
     lower = np.interp(x, [0, 0.010, 0.020, 0.0275], [0.6935, 0.6940, 0.6980, 0.7050])
     lips = head * step(-0.036, -0.044, z) * step(0.0275, 0.0245, x) * step(0.0012, -0.0012, y - upper) * step(
         -0.0014, 0.0014, y - lower)
-    blood += lips * (0.52 + 0.12 * cloud(0.004, 8))
+    blood += lips * (0.36 + 0.12 * cloud(0.004, 8))
     pigment += lips * 0.10
     crack = head * step(-0.03, -0.044, z) * np.exp(-(((y - 0.7052) / 0.0011) ** 2)) * step(0.030, 0.026, x)
     blood += crack * 0.8
@@ -121,6 +121,23 @@ def paint(folder):
     beard = np.clip(np.maximum(beard * jaw, moustache), 0, 1) * (1 - lips) * (1 - 0.6 * blob(
         m, [0.0, 0.690, -0.05], [0.014, 0.003, 0.02]))
     hair = head * scalp(p.reshape(-1, 3)).reshape(low, low)
+
+    # Lines a face earns outdoors: brow, corners of the eyes, under them, and beside the mouth.
+    waver = 0.0016 * cloud(0.02, 31)
+    lines = np.zeros((low, low))
+    for height, width, depth in ((0.829, 0.040, 0.8), (0.8375, 0.044, 1.0), (0.846, 0.040, 0.8)):
+        lines += head * depth * np.exp(-(((y + waver - height) / 0.0006) ** 2)) * step(width, width * 0.4, x) * step(0, -0.02, z)
+    for tilt in (-0.55, -0.18, 0.16, 0.5):
+        along, up = x - 0.0475, y - 0.785 + 0.5 * waver
+        lines += head * 0.9 * np.exp(-(((up - tilt * along) / 0.00045) ** 2)) * step(0, 0.004, along) * step(0.020, 0.008, along) * step(0.03, 0, z)
+    for drop in (0.0125, 0.0165):
+        sag = 0.7835 - drop + 0.35 * np.abs(x - 0.034) ** 1.5 * 6
+        lines += head * 0.6 * np.exp(-(((y + 0.4 * waver - sag) / 0.0006) ** 2)) * step(0.018, 0.008, np.abs(x - 0.034)) * step(0.01, -0.01, z)
+    side = np.interp(y, [0.695, 0.715, 0.735, 0.748], [0.0350, 0.0315, 0.0245, 0.0180])
+    lines += head * 1.0 * np.exp(-(((x + waver - side) / 0.0011) ** 2)) * step(0.692, 0.712, y) * step(0.750, 0.738, y) * step(-0.01, -0.03, z)
+    lines = np.clip(lines, 0, 1.2)
+    blood += lines * 0.05
+    pigment += lines * 0.03
 
     # Hands: redder at knuckles and tips, pale veins.
     hands = ~head
@@ -150,7 +167,7 @@ def paint(folder):
 
     color = BASE * np.exp(-(np.clip(blood, 0, 3)[..., None] * BLOOD + np.clip(pigment, 0, 3)[..., None] * PIGMENT))
     color *= 1 - veins[..., None] * np.array([0.11, 0.055, 0.02])
-    color *= 1 - beard[..., None] * np.array([0.17, 0.125, 0.085])
+    color *= 1 - beard[..., None] * np.array([0.27, 0.21, 0.15])
     color = color * (1 - 0.72 * hair[..., None]) + 0.72 * hair[..., None] * np.array([0.052, 0.033, 0.021])
 
     def large(a):
@@ -165,14 +182,14 @@ def paint(folder):
     speck = grain(rng, 3.2)
     freckle = step(2.35, 3.0, speck) * (0.25 + large(blob(m, [0.03, 0.758, -0.04], [0.04, 0.025, 0.05]) * head)) * (1 - lips) * (1 - nail)
     color *= 1 - freckle[..., None] * np.array([0.16, 0.26, 0.34])
-    stubble = step(1.35, 1.9, grain(rng, 0.9)) * beard
+    stubble = step(1.15, 1.7, grain(rng, 1.0)) * beard
     color *= 1 - stubble[..., None] * np.array([0.52, 0.48, 0.42])
 
     # Relief in units of slope: pores, then the fine net of lines between them.
-    pore = np.minimum(grain(rng, 1.5) + 0.7, 0) * 1.0
+    pore = np.minimum(grain(rng, 1.7) + 0.6, 0) * 1.3
     net = -np.abs(grain(rng, (1.1, 4.0))) * 0.5 - np.abs(grain(rng, (4.0, 1.1))) * 0.5
     bump = grain(rng, 7) * 0.9
-    height = pore * (0.35 + 0.6 * nose + 0.25 * face) + net * (0.45 + 0.5 * (1 - big_head)) + bump * 0.55
+    height = pore * (0.35 + 0.6 * nose + 0.25 * face) + net * (0.45 + 0.5 * (1 - big_head)) + bump * 0.8 - large(lines) * 7
     creased = -np.abs(grain(rng, (1.3, 16))) - np.abs(grain(rng, (16, 1.3)))
     height += folds * creased * 1.3
     # Lips crease from top to bottom.
@@ -181,11 +198,11 @@ def paint(folder):
     height += stubble * 0.7
     color *= (1 + 0.05 * np.clip(height / 1.5, -1.5, 1))[..., None]
     gy, gx = np.gradient(gaussian_filter(height, 0.5))
-    gain = 0.30
+    gain = 0.42
     slope = np.stack([-gx, gy], -1) * gain
     slope /= np.sqrt(1 + (slope**2).sum(-1, keepdims=True))
 
-    rough = 0.50 - 0.10 * nose - 0.07 * brow - 0.10 * lips + 0.05 * beard - 0.24 * nail + 0.035 * grain(rng, 24)
+    rough = 0.56 - 0.10 * nose - 0.07 * brow - 0.10 * lips + 0.05 * beard - 0.24 * nail + 0.035 * grain(rng, 24)
     open_ = np.clip(1 + 0.10 * np.minimum(height, 0), 0.6, 1)
     surface = np.stack([slope[..., 0] * 0.5 + 0.5, slope[..., 1] * 0.5 + 0.5, np.clip(rough, 0.2, 0.9), open_], -1)
     return color, surface
