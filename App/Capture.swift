@@ -46,8 +46,8 @@ enum Capture {
     }
 
     /// The lake as the arguments describe it.
-    static func scene(_ lake: LakeSurvey, resources: URL) throws -> Scene {
-        let scene = try Scene(lake, assets: resources.appendingPathComponent("Assets"))
+    static func scene(_ lake: LakeSurvey, resources: URL, around space: FreeSpace? = nil) throws -> Scene {
+        let scene = try Scene(lake, assets: resources.appendingPathComponent("Assets"), around: space)
         if let hour = value("hour").flatMap(Float.init) { scene.weather.hour = hour }
         if let kind = value("weather").flatMap(Weather.Kind.init) {
             scene.weather = Weather(kind, hour: scene.weather.hour)
@@ -121,6 +121,7 @@ enum Capture {
     let device: MTLDevice
     let lake: LakeSurvey
     var renderer: Renderer?
+    var space: FreeSpace?
 
     init(_ resources: URL) throws {
         guard let device = MTLCreateSystemDefaultDevice() else { throw BuildError.resource("No Metal GPU.") }
@@ -132,7 +133,8 @@ enum Capture {
     mutating func shoot(_ path: String) throws {
         func value(_ name: String) -> String? { Capture.value(name) }
         let size = (value("size") ?? "3024x1964").split(separator: "x").compactMap { Int($0) }
-        let scene = try Capture.scene(lake, resources: resources)
+        let scene = try Capture.scene(lake, resources: resources, around: space)
+        space = scene.around
         Capture.ride(scene)
         try renderer?.forget()
         let renderer =

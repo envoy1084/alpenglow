@@ -160,9 +160,9 @@ inline Choice undergrowth(Site s) {
         return s.second < .72 ? Choice{turf, .75 + .5 * s.size, .25, .03, true}
                               : Choice{rootlets, .7 + .7 * s.size, .4, .05, true};
     if (steep > .30) {
-        if (s.luck < .8 * smoothstep(.44, .56, brokenNoise(s.at * .23 + 11.)))
+        if (s.luck < (.8 - .45 * s.mist) * smoothstep(.44, .56, brokenNoise(s.at * .23 + 11.)))
             return {ivy, .7 + 1.1 * s.size * s.size, 1., 0., true};
-        if (s.luck > (s.mist > .3 ? .45 : .88) && steep < .62)
+        if (s.luck > (s.mist > .3 ? .40 : .88) && steep < .62)
             return {s.second < .35 && s.mist < .3 ? alpenrose
                     : s.second < .85              ? malefern
                                                   : fernB,
@@ -233,6 +233,9 @@ kernel void growScatter(constant Frame &f [[buffer(0)]], constant Kind *kinds [[
         float2 down = normalize(s.normal.xz + 1e-5);
         s.edge = float(groundHeight(s.at + down * 1.3, .5, survey, land) < s.height - .75);
     }
+    // Far off, trunks and leaves hide most of what grows under trees, so leave the room to open banks.
+    if (field.group == 3 && fract(a.y * 7.) < here.x * .85 * smoothstep(25., 60., range))
+        return;
     Choice c = field.group == 0   ? pebbles(s)
                : field.group == 1 ? stones(s)
                : field.group == 2 ? carpet(s)

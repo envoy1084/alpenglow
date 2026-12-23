@@ -34,14 +34,15 @@ final class AirSound {
         drops = board.add(Emitter(.nature, near: 3, falloff: 0.5, spread: 0.6, seed: 193))
     }
 
-    /// Slow gusts that cross the wood from one side to the other.
+    /// Wind on the ridges, where no gust can be seen.
     private func gust(_ at: Float) -> Float {
         let a =
             sin(at * 0.31) * 0.5 + sin(at * 0.73 + 1.7) * 0.3 + sin(at * 1.9 + 0.4) * 0.14 + sin(at * 4.3) * 0.06
         return max(0.12, 0.8 + a)
     }
 
-    func update(_ weather: Weather, eye: Eye, rain: Float, _ dt: Float) {
+    /// `path` is how far the gusts have drifted.
+    func update(_ weather: Weather, eye: Eye, path: SIMD2<Float>, rain: Float, _ dt: Float) {
         guard dt > 0 else { return }
         time += dt
         next -= dt
@@ -59,13 +60,13 @@ final class AirSound {
             sectors[i].conifer += (around[i].conifer - sectors[i].conifer) * share
         }
         let way = weather.windDirection
+        // The ripples darken, the trees lean and the leaves rush in the same gust.
+        func here(_ place: SIMD2<Float>) -> Float { 0.35 + 1.05 * Gusts.strength(at: place, path: path) }
         // Beech and maple carry leaves from late April to October.
         let leafed =
             max(0, min(1, (weather.dayOfYear - 112) / 20)) * max(0, min(1, (312 - weather.dayOfYear) / 25))
         for (i, sector) in sectors.enumerated() {
-            let offset = sector.place - eye.position
-            let lag = (offset.x * way.x + offset.z * way.y) / max(1.5, weather.windSpeed)
-            let wind = weather.windSpeed * gust(time - lag)
+            let wind = weather.windSpeed * here([sector.place.x, sector.place.z])
             let force = pow(wind / 5, 1.8)
             var broad = Texture(place: sector.place)
             broad.rush = 0.075 * force * sector.broadleaf * (0.15 + 0.85 * leafed)
@@ -91,7 +92,8 @@ final class AirSound {
         let air = min(
             16,
             length(
-                V3(way.x, 0, way.y) * weather.windSpeed * 0.7 * gust(time) - (length(motion) < 20 ? motion : .zero)
+                V3(way.x, 0, way.y) * weather.windSpeed * 0.7 * here([eye.position.x, eye.position.z])
+                    - (length(motion) < 20 ? motion : .zero)
             ))
         board.textures[ears] = Texture(
             place: eye.position, rush: 0.03 * pow(max(0, air - 2) / 6, 2), tone: 110 + 18 * air, width: 1.5)

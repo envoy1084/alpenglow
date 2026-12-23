@@ -7,7 +7,7 @@ final class Scene {
     let lake: LakeSurvey
     let kayak: Kayak
     let moorings: Moorings
-    private let around: FreeSpace
+    let around: FreeSpace
     private(set) var steamer = Steamer()
     let wildlife: Fauna
     private(set) var body: Body
@@ -43,11 +43,12 @@ final class Scene {
     private var clock = FixedStep(hertz: 240)
     private var ticks = 0
 
-    init(_ lake: LakeSurvey, assets: URL) throws {
+    /// `around` hands on what an earlier scene found out about the same place.
+    init(_ lake: LakeSurvey, assets: URL, around space: FreeSpace? = nil) throws {
         self.lake = lake
         farShore = try FarShoreLife(assets: assets, lake: lake)
         moorings = try Moorings(assets)
-        around = try FreeSpace(lake, assets: assets)
+        around = try space ?? FreeSpace(lake, assets: assets)
         crowd = try Crowd(assets: assets, lake: lake, moorings: moorings)
         kayak = Kayak(
             try HullShape(assets.appendingPathComponent("Models/Kayak.hull")), at: Start.all[0].place,

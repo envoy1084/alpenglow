@@ -1,6 +1,6 @@
 # Sound sources
 
-Everything here is CC0 or public domain, so credit is a courtesy. `sources.py` fetches each file. Anything not listed is modelled in `clips.py` or in `Game/Sound`: bubbles, splashes, wind, bells, whistle, knocks, scrape, breath, cloth and interface sounds. The music is original (`pieces.py`).
+Everything here is CC0 or public domain, so credit is a courtesy. `sources.py` fetches each file. Anything not listed is modelled in `clips.py` or in `Game/Sound`: bubbles, splashes, wind, bells, whistle, knocks, scrape, breath, cloth and interface sounds. The music is original (`pieces.py`, `hours.py`).
 
 ## Places, Wikimedia Commons
 

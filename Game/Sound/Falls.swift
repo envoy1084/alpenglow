@@ -35,7 +35,7 @@ final class Falls {
         func add(_ place: V3, _ weight: Float) {
             let emitter = board.add(
                 Emitter(
-                    .nature, near: 3 + 25 * weight, falloff: 0.8, spread: 0.15, recording: stream, grain: 0.9,
+                    .nature, near: 3 + 25 * weight, falloff: 0.62, spread: 0.15, recording: stream, grain: 0.9,
                     seed: 101 + UInt32(steps.count)))
             steps.append(Step(emitter: emitter, place: place, weight: weight))
         }
@@ -60,11 +60,13 @@ final class Falls {
         for step in steps {
             let distance = simd_distance(eye, step.place)
             var texture = Texture(place: step.place)
+            // Beyond a kilometre or two the valley swallows it.
+            let left = 1 / (1 + pow(distance / 1300, 2))
             if distance < 900 + 4500 * step.weight {
-                texture.rush = 0.07 + 0.09 * step.weight
+                texture.rush = (0.025 + 0.135 * step.weight) * left
                 texture.tone = 1500 - 1150 * step.weight
                 texture.width = 1.9
-                texture.grain = 0.05 + 0.04 * step.weight
+                texture.grain = (0.02 + 0.07 * step.weight) * left
                 texture.pace = 0.85 - 0.4 * step.weight
             }
             board.textures[step.emitter] = texture

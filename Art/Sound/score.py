@@ -1,4 +1,4 @@
-"""The score of Alpenglow: six original pieces, played and mixed to four stems each.
+"""The score of Alpenglow: original pieces, played and mixed to four stems each.
 
 Run from the repository root. Writes Assets/Sound/Score/<Piece>-<stem>.m4a. Every piece grows from one call, sol RE do mi,
 which an alphorn can play on its natural harmonics 6, 9, 8 and 10.
@@ -14,34 +14,44 @@ from pathlib import Path
 
 import numpy as np
 from players import Player, hall, pitch, place
+from scipy import signal
 from sources import OUT, RATE
 
 STEMS = ["keys", "strings", "plucked", "horn"]
 
 
 class Piece:
-    def __init__(self, name, tempo, bar, seed):
-        self.name, self.tempo, self.bar = name, tempo, bar
+    def __init__(self, name, tempo, bar, seed, free=0.0):
+        """`free` is the share of the tempo a phrase may give and take. Above 0 the melody also leans on its high notes."""
+        self.name, self.tempo, self.bar, self.free = name, tempo, bar, free
         self.rng = np.random.default_rng(seed)
         self.sections = []
 
-    def section(self, bars, loud, slow=0.10, **parts):
-        """`slow` is how much the players ease off in the last bar. Parts are (text, level) or lists of them."""
-        self.sections.append((bars, loud, slow, parts))
+    def section(self, bars, loud, slow=0.10, pace=1.0, breath=0.0, **parts):
+        """`loud` is one level or several, spread evenly over the section and joined by hairpins. `slow` is how much the
+        players ease off in the last bar, `pace` a tempo of its own, `breath` seconds of waiting before the next section.
+        Parts are (text, level) or lists of them."""
+        self.sections.append((bars, loud, slow, pace, breath, parts))
 
     def clock(self):
         """Seconds at every sixteenth of a beat, breathing within each section."""
         times, now = [2.0], 2.0
         self.starts = []
-        for bars, _, slow, _ in self.sections:
+        for bars, _, slow, pace, breath, _ in self.sections:
             self.starts.append((len(times) - 1) / 16)
             steps = bars * self.bar * 16
             for i in range(steps):
                 part = i / steps
                 sway = 1 + 0.035 * np.sin(2 * np.pi * part * bars / 4 - 0.6)
                 last = np.clip((i - (steps - self.bar * 16)) / (self.bar * 16), 0, 1)
-                now += 60 / self.tempo / 16 / (sway * (1 - slow * last**1.5))
+                if self.free:
+                    # A phrase starts broadly, moves on towards its third bar and takes its time to land.
+                    phrase = part * bars % 4 / 4
+                    sway *= 1 + self.free * (np.sin(np.pi * phrase**0.85) * 1.5 - 1 - 0.8 * max(0, phrase - 0.86) / 0.14)
+                now += 60 / (self.tempo * pace) / 16 / (sway * (1 - slow * last**1.5))
                 times.append(now)
+            now += breath
+            times[-1] = now
         self.times = np.array(times + [now + 30 * (i + 1) / 480 for i in range(480)])
 
     def when(self, beat):
@@ -119,7 +129,9 @@ def perform(piece, horn_root=None):
     rng = piece.rng
     length = int((piece.times[-481] + 9) * RATE)
     dry = {}
-    for (bars, loud, _, parts), start in zip(piece.sections, piece.starts):
+    for (bars, loud, _, _, _, parts), start in zip(piece.sections, piece.starts):
+        levels = np.atleast_1d(loud)
+        corners = np.linspace(0, bars * piece.bar, len(levels)) if len(levels) > 1 else [0]
         for role, versions in parts.items():
             for text, level in versions if isinstance(versions, list) else [versions]:
                 notes, beats = read(text)
@@ -128,11 +140,14 @@ def perform(piece, horn_root=None):
                 name, _, _, _, gain, lean, pedal = CAST[role]
                 out = dry.setdefault(role, np.zeros(length))
                 drift = 0.0
+                middle = np.mean([p for _, _, chord in notes for p in chord]) if notes else 0
                 for index, (beat, held, pitches) in enumerate(notes):
                     # Phrases of four bars swell and settle. The players drift together and find each other again.
                     phrase = (beat / piece.bar % 4) / 4
-                    force = loud * level * (0.84 + 0.24 * np.sin(np.pi * min(1, phrase * 1.15)))
+                    force = np.interp(beat, corners, levels) * level * (0.84 + 0.24 * np.sin(np.pi * min(1, phrase * 1.15)))
                     force *= 1.06 if beat % piece.bar < 1e-6 else rng.normal(0.97, 0.045)
+                    if piece.free and role in ("tune", "violin", "fiddle", "horn"):
+                        force *= 1 + 0.018 * np.clip(max(pitches) - middle, -10, 10)
                     drift = 0.7 * drift + rng.normal(0, 0.007)
                     until = beat + held
                     if pedal:
@@ -172,6 +187,17 @@ def measure(x):
     return value("I:"), value("Peak:")
 
 
+def lifted(stems):
+    """Brings the quiet pages up towards the loud ones over many bars, as the lake would cover them."""
+    hop = RATE // 4
+    total = sum(stems.values()).mean(1)
+    power = (total[: len(total) // hop * hop].reshape(-1, hop) ** 2).mean(1)
+    level = 10 * np.log10(signal.convolve(np.pad(power, 12, "edge"), signal.windows.hann(25) / 12, "valid") + 1e-12)
+    gain = np.clip((np.percentile(level, 90) - level) * 0.5, 0, 10)
+    curve = np.interp(np.arange(len(total)), np.arange(len(gain)) * hop + hop / 2, gain)
+    return {stem: x * 10 ** (curve[:, None] / 20) for stem, x in stems.items()}
+
+
 def write(piece, stems, target=-20.0):
     total = sum(stems.values())
     loud, peak = measure(total)
@@ -198,10 +224,12 @@ def write(piece, stems, target=-20.0):
 
 
 if __name__ == "__main__":
+    from hours import HOURS
     from pieces import PIECES
 
     wanted = sys.argv[1:]
-    for make in PIECES:
+    for make in PIECES + HOURS:
         piece, horn_root = make()
         if not wanted or piece.name in wanted:
-            write(piece, perform(piece, horn_root))
+            stems = perform(piece, horn_root)
+            write(piece, lifted(stems) if piece.free else stems)

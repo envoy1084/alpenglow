@@ -78,6 +78,49 @@ inline float4 delivered(float3 c, float3 world, float3 offset, texture3d<float> 
     return float4(throughAir(c, offset, air), 1.);
 }
 
+// A place seen along each axis, how much each view counts, and which sees it best.
+struct Facing {
+    float2 sides[3];
+    float3 along[3], up[3];
+    float share[3];
+    int best;
+};
+
+inline Facing facingOf(float3 world, float3 n) {
+    float3 w = pow(abs(n), 5.);
+    w = saturate(w / (w.x + w.y + w.z) - .08);
+    w /= w.x + w.y + w.z;
+    float3 x = float3(1., 0., 0.), y = float3(0., 1., 0.), z = float3(0., 0., 1.);
+    Facing f = {{world.xz, world.zy, world.xy}, {x, z, x}, {z, y, y}, {w.y, w.x, w.z}, 0};
+    f.best = w.y >= max(w.x, w.z) ? 0 : w.x >= w.z ? 1 : 2;
+    return f;
+}
+
+// Fine stone at two sizes: how much brighter than its mean, how open, and how far the normal leans.
+struct Chipped {
+    float crisp, open;
+    float3 lean;
+};
+
+inline Chipped chipped(Facing f, texture2d_array<float> colors, texture2d_array<float> reliefs) {
+    Chipped c = {0., 0., 0.};
+    for (int k = 0; k < 3; ++k) {
+        if (f.share[k] <= 0.)
+            continue;
+        float2 p = f.sides[k] / .83, q = float2x2(.8, .6, -.6, .8) * f.sides[k] / .17;
+        float mean = luminance(colors.sample(tiled, p, rock, level(5.5)).rgb);
+        float seen = luminance(colors.sample(tiled, p, rock).rgb) * .5 +
+                     luminance(colors.sample(tiled, q, rock).rgb) * .5;
+        float4 dent = reliefs.sample(tiled, p, rock), pit = reliefs.sample(tiled, q, rock);
+        float2 slope = (dent.xy * 2. - 1.) * float2(.8, -.8) +
+                       ((pit.xy * 2. - 1.) * float2(.9, -.9)) * float2x2(.8, .6, -.6, .8);
+        c.crisp += f.share[k] * clamp(pow(seen / max(mean, .02), 1.5), .4, 1.9);
+        c.open += f.share[k] * saturate(.55 + dent.b * .6);
+        c.lean += f.share[k] * (f.along[k] * slope.x + f.up[k] * slope.y);
+    }
+    return c;
+}
+
 fragment Shaded paintStone(PlantIn in [[stage_in]], constant Frame &f [[buffer(0)]],
                            constant Survey &survey [[buffer(2)]], device const float4 *sh [[buffer(3)]],
                            constant Kind &kind [[buffer(4)]], texture2d<float> basin [[texture(0)]],
@@ -92,31 +135,37 @@ fragment Shaded paintStone(PlantIn in [[stage_in]], constant Frame &f [[buffer(0
     Land land{basin, shore, falls};
     float3 world = in.offset + f.eye.xyz, n = normalize(in.normal), broad = n;
     float range = length(in.offset);
-    float4 map = surface.sample(tiled, in.uv);
-    n = mapNormal(n, in.offset, in.uv, map.xy * 2. - 1.);
+    // Where one pixel is finer than the scan, blur the scan and let the fine stone below stand in for it.
+    float2 texels = float2(color.get_width(), color.get_height());
+    float grown = max(length(dfdx(in.uv) * texels), length(dfdy(in.uv) * texels));
+    float short_ = smoothstep(1.1, .25, grown);
+    float4 map = surface.sample(tiled, in.uv, bias(short_ * 4.));
+    n = mapNormal(n, in.offset, in.uv, (map.xy * 2. - 1.) * (1. - short_ * .5));
     bool isStone = kind.use.x == stone;
     float3 tone = isStone ? mix(float3(.82, .85, .88), float3(1.04, 1.02, .97), fract(in.seed * 7.)) : 1.;
     Surface s;
-    s.albedo = color.sample(tiled, in.uv).rgb * tone * (isStone ? .56 + .30 * in.seed : .82 + .36 * in.seed);
+    s.albedo = color.sample(tiled, in.uv, bias(short_ * 4.)).rgb * tone *
+               (isStone ? .56 + .30 * in.seed : .82 + .36 * in.seed);
     s.roughness = map.z;
     s.open = map.w;
     s.metal = 0.;
     s.leaf = 0.;
     s.coat = 0.;
-    float2 side = abs(broad.y) > .7 ? world.xz : abs(broad.x) > abs(broad.z) ? world.zy : world.xy;
-    float grain = brokenNoise(side * 2.3 + in.seed * 50.);
+    Facing facing = facingOf(world, broad);
+    float2 side = facing.sides[facing.best];
+    float grain = 0.;
+    for (int k = 0; k < 3; ++k)
+        if (facing.share[k] > 0.)
+            grain += facing.share[k] * brokenNoise(facing.sides[k] * 2.3 + in.seed * 50.);
     float3 here = standing(world.xz, survey, cover, fallsCover);
     // Up close the scan runs out of detail, so a finer one takes over.
     float close = smoothstep(14., 4., range) * (isStone ? 1. : .4);
     if (close > 0.) {
-        float4 fine = colors.sample(tiled, side / .83, rock), dent = reliefs.sample(tiled, side / .83, rock);
+        Chipped chips = chipped(facing, colors, reliefs);
         // Only its grain counts: what is broader than a hand is already in the scan.
-        float3 mean = colors.sample(tiled, side / .83, rock, level(5.5)).rgb;
-        float crisp = luminance(fine.rgb) / max(luminance(mean), .02);
-        s.albedo *= mix(1., clamp(crisp * crisp, .25, 2.2), close);
-        float2 slope = (dent.xy * 2. - 1.) * close * .8;
-        float3 t = abs(broad.y) > .7 ? float3(1., 0., 0.) : normalize(float3(broad.z, 0., -broad.x));
-        n = bend(n, t, slope * float2(1., -1.), 1.);
+        s.albedo *= mix(1., chips.crisp, close);
+        s.open *= mix(1., chips.open, close);
+        n = normalize(n + chips.lean * close);
     }
     float ground = groundHeight(world.xz, .5, survey, land), lift = world.y - ground;
     // Moss and lichen hold on where waves do not reach.
@@ -200,12 +249,15 @@ fragment Shaded paintHerb(PlantIn in [[stage_in]], bool front [[front_facing]], 
     Surface s;
     s.albedo = paint.rgb * mix(float3(.80, .86, .8), float3(1.16, 1.06, .9), in.seed);
     s.normal = n;
-    s.roughness = mix(max(map.z, .5), .32, f.air.w);
+    s.roughness = mix(max(map.z, .7), .32, f.air.w);
     s.metal = 0.;
     s.coat = 0.;
     // Deep in a clump little sky is left.
     float depth = saturate(in.up / max(.12, kind.shape.y * .7));
     float roof = overhung(world.xz, survey, cover, fallsCover), clear = map.w * mix(.35, 1., depth);
+    // What light reaches a plant beside others in the shade has come off the green around it, not from the sky.
+    roof = max(roof, .8 * misted(world.xz, survey, fallsCover));
+    s.albedo *= mix(float3(1.), float3(1.15, 1.05, .55), roof);
     s.open = clear * mix(1., .3, roof);
     s.leaf = s.albedo * float3(.75, .85, .4);
     float under = smoothstep(0., -.3, world.y);

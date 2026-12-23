@@ -118,7 +118,7 @@ final class Wildlife {
             singers[i].wait -= dt
             singers[i].place += singers[i].drift * dt
             guard singers[i].wait <= 0 else { continue }
-            sing(singers[i])
+            sing(singers[i], eye)
             singers[i].left -= 1
             let pause = singers[i].species.pause
             singers[i].wait = board.noise.between(pause.lowerBound, pause.upperBound)
@@ -126,12 +126,14 @@ final class Wildlife {
         }
     }
 
-    private func sing(_ singer: Singer) {
+    private func sing(_ singer: Singer, _ eye: V3) {
         guard let list = clips[singer.species.clip] else { return }
         var dice = board.noise
+        // A bird on the next branch would drown the paddle. The ear turns it down, so does this.
+        let close = min(1, simd_distance(singer.place, eye) / 16)
         board.play(
             Shot(
-                clip: list.any(&dice), group: .nature, place: singer.place, gain: dice.between(0.38, 0.6),
+                clip: list.any(&dice), group: .nature, place: singer.place, gain: dice.between(0.38, 0.6) * close,
                 pace: singer.pace * dice.between(0.99, 1.01), near: singer.species.near, spread: 0.05))
         board.noise = dice
     }

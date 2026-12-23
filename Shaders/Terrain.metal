@@ -133,8 +133,12 @@ inline Sample bank(float3 world, float footprint, float3 n, float3 fine, float2 
         // Turf runs down to the beach, whatever paths the photograph shows there.
         float bare = smoothstep(.08, -.15, 1. - max(seen.r, seen.b * 1.08) / max(seen.g, .01)) *
                      smoothstep(1.5, 5., world.y);
-        float3 broadly = mix(float3(.075, .105, .030), seen, smoothstep(.0, .02, seen.g - seen.r));
+        float3 broadly =
+            mix(float3(.075, .105, .030), seen, smoothstep(.0, .02, seen.g - max(seen.r, seen.b * 1.08)));
+        broadly *= min(1., .085 / luminance(broadly));
         open.color *= mix(float3(1.), clamp(broadly / max(mean, .02), .35, 2.4), .8);
+        // The scan was taken in a dry month. Between the blades of a wet summer lies more green than straw.
+        open.color = mix(open.color, broadly * luminance(open.color) / luminance(broadly), .75);
         if (bare > 0.)
             open = blend(open, matter(path, at / 1.7, at, colors, reliefs), bare);
         ground = on.wood > .02 ? blend(open, ground, on.wood) : open;
@@ -196,8 +200,12 @@ inline Sample bank(float3 world, float footprint, float3 n, float3 fine, float2 
         float shoots = mix(valueNoise(at * 310.), .5, smoothstep(.0015, .005, footprint));
         float tuft = saturate(.18 + (pile.relief.z - .5) * .4 + brokenNoise(at * 23.) * .28 +
                               brokenNoise(at * 97.) * .22 + shoots * .3);
-        ground.color = mix(ground.color,
-                           mix(float3(.012, .022, .004), float3(.044, .064, .012), tuft * tuft * 1.7), mossy);
+        // Cushions a hand or a pace wide, dark where they meet.
+        float lumps =
+            .45 + .75 * smoothstep(.3, .62, brokenNoise(at * 4.3 + 9.)) * smoothstep(.2, .6, broad + .15);
+        ground.color =
+            mix(ground.color,
+                mix(float3(.010, .018, .003), float3(.040, .058, .010), tuft * tuft * 1.7) * lumps, mossy);
         ground.relief.z = mix(ground.relief.z, .45 + tuft * .6, mossy);
         ground.relief.xy =
             mix(ground.relief.xy,
@@ -256,7 +264,12 @@ fragment Shaded paintGround(GroundIn in [[stage_in]], constant Frame &f [[buffer
         mix(float3(.012, .026, .009), float3(.034, .060, .012), smoothstep(.03, .13, luminance(seen)));
     float grain = brokenNoise(at * .31);
     Covering on;
-    on.cliff = cliffShare(n.y, grain);
+    // The walls stand out from the survey and draw a narrow ledge between them upright, so it is rock like
+    // them.
+    float3 wall = groundNormal(at, max(footprint, 5.), survey, land);
+    float ledge = smoothstep(.34, .5, 1. - wall.y) * (1. - cliffShare(n.y, .5));
+    n = normalize(mix(n, wall, ledge));
+    on.cliff = max(cliffShare(n.y, grain), ledge);
     on.mist = misted(at, survey, fallsCover);
     on.wood = saturate(max(max(here.x * 1.6 - .15, here.z), on.mist));
     on.earth = 0.;
@@ -317,7 +330,7 @@ fragment Shaded paintGround(GroundIn in [[stage_in]], constant Frame &f [[buffer
         ground.relief.xy *= 1. - silt * .7;
         ground.roughness = mix(ground.roughness, mix(.25, .5, on.wood), wet * step(0., world.y));
         // Light under leaves has lost its blue.
-        ground.color *= mix(float3(1.), float3(1.10, 1.08, .78), roof);
+        ground.color *= mix(float3(1.), float3(1.12, 1.08, .70), max(roof, .8 * on.mist));
         s.albedo = mix(s.albedo, ground.color, near);
         s.roughness = mix(s.roughness, ground.roughness, near);
         float3 u = side == 0 ? float3(0., 0., 1.) : float3(1., 0., 0.),
