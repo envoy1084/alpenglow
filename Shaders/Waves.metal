@@ -56,18 +56,21 @@ inline float2 rippleSeed(uint2 at, uint n, float width, float low, float high, f
     float m = length(k);
     if (m < low || m >= high)
         return 0.;
-    float level_ = (.0001 + .00512 * speed * smoothstep(.2, 2.6, speed)) / 3.4;
+    float level_ = (.0001 + .00512 * speed * smoothstep(.2, 2.6, speed)) / 4.3;
     float c = dot(k / m, wind);
     // Longer ripples run with the wind, short ones every way.
-    float fan = smoothstep(2., 5.5, log(m)), ahead = saturate(c * .5 + .5);
+    float fan = smoothstep(3., 5.5, log(m)), ahead = saturate(c * .5 + .5);
     float spread = mix(pow(ahead, 7.) / 1.32, (.25 + ahead * ahead) / 3.93, fan);
-    // Capillary waves die out below a few millimetres.
-    float energy = level_ * spread / (m * m * m * m) * exp(-pow(m / 520., 2.));
+    // Most of the slope a lake breeze raises sits in wavelets a hand to a forearm long. Capillary waves die out
+    // below a few millimetres.
+    float share = .3 + 1.6 * exp(-pow(log(m / 26.) / .8, 2.) * .5);
+    float energy = level_ * share * spread / (m * m * m * m) * exp(-pow(m / 420., 2.));
     float cell = 2. * pi / width;
     return gauss(float2(at) + width) * sqrt(max(0., energy) * .5) * cell;
 }
 
-inline float2 evolve(uint2 at, uint n, float width, float low, float high, constant Frame &f) {
+// Slope X and Z in xy, and in zw how far the water leans sideways.
+inline float4 evolve(uint2 at, uint n, float width, float low, float high, constant Frame &f) {
     uint2 other = (n - at) % n;
     float2 k = waveNumber(at, n, width);
     float m = length(k), w = sqrt(gravity * m + tension * m * m * m) * f.eye.w;
@@ -77,21 +80,29 @@ inline float2 evolve(uint2 at, uint n, float width, float low, float high, const
     float2 h = float2(a.x * c - a.y * s, a.x * s + a.y * c) + float2(b.x * c - b.y * s, -(b.x * s + b.y * c));
     // Slope X in the real part and slope Z in the imaginary part: i k h, then i times that.
     float2 x = float2(-h.y, h.x) * k.x, z = float2(-h.y, h.x) * k.y;
-    return float2(x.x - z.y, x.y + z.x);
+    float2 slope = float2(x.x - z.y, x.y + z.x);
+    return float4(slope, slope / max(m, 1e-3));
 }
 
 kernel void seedRipples(constant Frame &f [[buffer(0)]], texture2d<float, access::write> grid [[texture(0)]],
+                        texture2d<float, access::write> lean [[texture(1)]],
                         uint2 at [[thread_position_in_grid]]) {
     uint n = grid.get_width();
-    grid.write(float4(evolve(at, n, rippleWidth.x, 6.3, 48., f), evolve(at, n, rippleWidth.y, 48., 900., f)),
-               at);
+    float4 a = evolve(at, n, rippleWidth.x, 6.3, 48., f), b = evolve(at, n, rippleWidth.y, 48., 900., f);
+    grid.write(float4(a.xy, b.xy), at);
+    lean.write(float4(a.zw, b.zw), at);
 }
 
-kernel void storeRipples(texture2d<float> grid [[texture(0)]],
-                         texture2d<float, access::write> slope [[texture(1)]],
-                         texture2d<float, access::write> square [[texture(2)]],
+kernel void storeRipples(texture2d<float> grid [[texture(0)]], texture2d<float> lean [[texture(1)]],
+                         texture2d<float, access::write> slope [[texture(2)]],
+                         texture2d<float, access::write> square [[texture(3)]],
                          uint2 at [[thread_position_in_grid]]) {
-    float4 s = grid.read(at);
+    // Water crowds towards the crests. That makes them sharp and the troughs wide.
+    const float crowding = 1.7;
+    float2 uv = (float2(at) + .5) / float(grid.get_width());
+    float4 d = lean.sample(tiled, uv, level(0)) * crowding;
+    float4 s = float4(grid.sample(tiled, uv - d.xy / rippleWidth.x, level(0)).xy,
+                      grid.sample(tiled, uv - d.zw / rippleWidth.y, level(0)).zw);
     slope.write(s, at);
     square.write(s * s, at);
 }
