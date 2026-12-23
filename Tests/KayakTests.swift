@@ -129,6 +129,7 @@ enum Trials {
         try handling()
         try capsizes()
         try shore()
+        try wildlife()
         if failures > 0 { exit(1) }
     }
 

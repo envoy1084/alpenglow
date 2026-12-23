@@ -77,7 +77,7 @@ test: $(OUT)/Tests
 check: lint test app
 
 # Rebuild everything in Assets from its sources. Needs Blender, about 6 GB of disk for the surveys, and:
-#   PYTHON         a Python with numpy, scipy, pillow, rasterio, shapely and matplotlib
+#   PYTHON         a Python with numpy, scipy, pillow, rasterio, shapely, matplotlib, scikit-image and xatlas
 #   KAYAK_SOURCES  the kayak and paddle project
 #   KAYAK_ASSETS   the material library
 #   BODY_MESHES    human_base_meshes_bundle.blend, from the zip named in Art/Paddler/SOURCES.md
@@ -115,6 +115,10 @@ assets:
 	$(PYTHON) Art/Forest/grow.py
 	$(PYTHON) Art/Forest/plant.py
 	$(PYTHON) Art/Forest/shade.py
+	$(PYTHON) Art/Wildlife/build_birds.py
+	$(PYTHON) Art/Wildlife/fish.py
+	$(PYTHON) Art/Wildlife/grazers.py
+	$(PYTHON) Art/Wildlife/insects.py
 	$(PYTHON) Art/Sound/clips.py
 	$(PYTHON) Art/Sound/score.py
 	$(PYTHON) Art/Models/skins.py $(KAYAK_SOURCES)/assets/kayak/textures T_Kayak_
