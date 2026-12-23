@@ -10,6 +10,7 @@ final class Scene {
     private(set) var steamer = Steamer()
     let wildlife: Fauna
     private(set) var body: Body
+    let crowd: Crowd
     var controls = Controls()
     var camera = CameraRig()
     var days = DayCycle()
@@ -45,6 +46,7 @@ final class Scene {
         self.lake = lake
         farShore = try FarShoreLife(assets: assets, lake: lake)
         moorings = try Moorings(assets)
+        crowd = try Crowd(assets: assets, lake: lake, moorings: moorings)
         kayak = Kayak(
             try HullShape(assets.appendingPathComponent("Models/Kayak.hull")), at: Start.all[0].place,
             heading: Start.all[0].heading)
@@ -64,6 +66,9 @@ final class Scene {
         restart()
     }
 
+    /// Waves the wake grid holds around the hull, read after a frame was drawn.
+    func hear(_ reading: Echo.Reading, over dt: Float) { swell.echo.hear(reading, over: dt) }
+
     func update(_ dt: Float) {
         if !frozen {
             for _ in 0..<clock.advance(dt) {
@@ -80,7 +85,8 @@ final class Scene {
             airPath += weather.windDirection * weather.windSpeed * 0.6 * dt
             days.advance(dt, &weather)
             farShore.update(dt, weather)
-            body.update(dt, kayak)
+            body.update(dt, kayak, rain: weather.rain)
+            crowd.update(dt, scene: self)
         }
         eye = fixedEye ?? camera.update(dt, kayak: kayak, swell: swell, lake: lake)
     }

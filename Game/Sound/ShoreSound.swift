@@ -10,6 +10,8 @@ final class ShoreSound {
         /// 0 for a shelving beach, 1 for rock or a wall.
         var steep: Float = 0
         var wash: Float = 0
+        /// Where it is heard. It follows `place` slowly, because the nearest stone can jump as the boat drifts.
+        var heard: V3?
     }
 
     private static let reach: Float = 240
@@ -41,6 +43,7 @@ final class ShoreSound {
         for i in banks.indices {
             var texture = board.textures[banks[i].emitter]
             guard let place = banks[i].place else {
+                banks[i].heard = nil
                 texture.grain = 0
                 texture.ring = 0
                 board.textures[banks[i].emitter] = texture
@@ -52,7 +55,9 @@ final class ShoreSound {
             banks[i].wash = max(push, banks[i].wash * exp(-dt / 0.9))
             let wash = banks[i].wash
             let steep = banks[i].steep
-            texture.place = place
+            let from = banks[i].heard ?? place
+            banks[i].heard = from + (place - from) * (1 - exp(-dt / 1.2))
+            texture.place = banks[i].heard ?? place
             texture.grain = (0.06 + 0.38 * wash * wash) * (1 - 0.45 * steep)
             texture.pace = 1.05 - 0.2 * min(1, wash) + 0.1 * steep
             texture.bubbles = (4 + 60 * wash) * (0.4 + 0.6 * steep)

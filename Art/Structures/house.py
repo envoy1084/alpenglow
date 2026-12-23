@@ -53,7 +53,7 @@ class Style:
     corners: tuple = None
 
 
-CLAY = [(0.75, 0.62, 0.56), (0.95, 0.75, 0.66), (0.62, 0.55, 0.52), (1.1, 0.8, 0.68)]
+CLAY = [(0.56, 0.4, 0.34), (0.72, 0.46, 0.37), (0.47, 0.36, 0.32), (0.82, 0.5, 0.39)]
 SHUTTERS = [swatch("2F5140"), swatch("7A2321"), swatch("3D5F4A"), None, swatch("5B3A26")]
 
 
@@ -258,20 +258,27 @@ class House:
                     ends = sorted((u - side * 0.02, u + side * 0.17))
                     wall.box("Built_Beam", ends, (y + 0.01, y + 0.185), (-0.17, 0.0), "", tint=self.style.trim)
 
-    def chimney(self, k):
+    def flue(self, k):
+        """The slope a chimney stands on, where it leaves the roof, and how high it rises. Nothing if there is no room."""
         roofs = sorted((r for r in self.building.roofs if r.n[1] < 0.985), key=lambda r: -r.shape.area)[: 2]
         if len(roofs) <= k:
-            return
+            return None
         piece = roofs[k]
         west, south, east, north = piece.shape.bounds
         spot = np.array([west + (east - west) * (0.35 if k == 0 else 0.68), south + (north - south) * 0.72])
         if not piece.shape.contains(shapely.Point(*spot)):
-            return
+            return None
         p = piece.at(spot)
+        crown = max(r.at(np.array(r.shape.exterior.coords if r.shape.geom_type == "Polygon" else r.shape.convex_hull.exterior.coords))[:, 1].max() for r in roofs)
+        return piece, p, max(0.9, crown - p[1] + 0.45)
+
+    def chimney(self, k):
+        flue = self.flue(k)
+        if flue is None:
+            return
+        piece, p, high = flue
         side = np.array([piece.u[0], 0, piece.u[2]])
         axes = np.stack([side, UP, np.cross(side, UP)])
-        crown = max(r.at(np.array(r.shape.exterior.coords if r.shape.geom_type == "Polygon" else r.shape.convex_hull.exterior.coords))[:, 1].max() for r in roofs)
-        high = max(0.9, crown - p[1] + 0.45)
         mesh = self.mesh
         mesh.box("Built_Plaster", p, axes, (-0.32, -0.7, -0.3), (0.32, high, 0.3), "-v", tint=(1.2, 1.15, 1.05), grime=0.8, moss=0.1)
         mesh.box("Built_Limestone", p, axes, (-0.42, high, -0.4), (0.42, high + 0.08, 0.4), tint=(0.8, 0.8, 0.8), moss=0.3)

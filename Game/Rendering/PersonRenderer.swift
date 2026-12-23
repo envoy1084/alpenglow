@@ -18,7 +18,7 @@ final class PersonRenderer {
 
     private enum Kind: Float {
         case skin = 0
-        case cloth, hard, hair, eye
+        case cloth, hard, hair, eye, steel, sheet
     }
 
     private struct Part: Decodable {
@@ -26,7 +26,7 @@ final class PersonRenderer {
         let start, count: Int
     }
 
-    private static let head: Set = ["Face", "Cap", "Peak", "Hair", "Brows", "Eye"]
+    private static let head: Set = ["Face", "Cap", "Peak", "Hair", "Brows", "Eye", "Teeth"]
     /// Seen from inside, the head would fill the view.
     private static let headRoom: Float = 0.30
 
@@ -37,6 +37,8 @@ final class PersonRenderer {
     private var now: [Matrix] = []
     private var before: [Matrix] = []
     private var inside = false
+    /// How wet all of them is, and the clock that moves the water.
+    private var water = SIMD2<Float>.zero
     private var last: [Matrix]?
 
     init(_ device: MTLDevice, _ library: MTLLibrary, assets: URL) throws {
@@ -107,24 +109,29 @@ final class PersonRenderer {
         case "Piping", "Webbing", "Zip": return cloth(0x1F2124, 0x1F2124, "Webbing", repeats: 40, roughness: 0.66)
         case "Loop": return cloth(0xC23A22, 0xC23A22, "Webbing", repeats: 40, roughness: 0.66)
         case "Neoprene":
-            return cloth(0x282B30, 0x282B30, "Jersey", repeats: 20, roughness: 0.82, fuzz: 0.22, wet: 0.21)
+            var (look, map) = cloth(
+                0x282B30, 0x282B30, "Jersey", repeats: 20, roughness: 0.82, fuzz: 0.22, wet: 0.21)
+            look.color.w = Kind.sheet.rawValue
+            return (look, map)
         case "Cuff": return cloth(0x24272C, 0x24272C, "Jersey", repeats: 20, roughness: 0.8, fuzz: 0.2)
         case "Cap": return cloth(0xB9AE97, 0xB9AE97, "Twill", repeats: 26, roughness: 0.88, fuzz: 0.16)
         case "Peak": return cloth(0x3B4B5A, 0x3B4B5A, "Twill", repeats: 26, roughness: 0.88, fuzz: 0.16)
         case "Hair": return plain(.hair, 0x3A2C22, 0.42, "Hair")
         case "Brows": return plain(.hair, 0x3A2B20, 0.5, "Hair")
         case "Eye": return plain(.eye, 0xFFFFFF, 0.08, "Skin")
-        case "Steel": return plain(.hard, 0xB8BABD, 0.32, "Jersey")
+        case "Steel": return plain(.steel, 0xB8BABD, 0.32, "Jersey")
+        case "Teeth": return plain(.hard, 0xCFC4B0, 0.3, "Jersey")
         default: return plain(.hard, 0x1C1E21, name == "Rubber" ? 0.5 : 0.42, "Jersey")
         }
     }
 
     /// `bones` are in kayak axes and `boat` takes those to metres from the eye.
-    func pose(_ body: Body, boat: ModelRenderer.Placed, moved: Bool) {
+    func pose(_ body: Body, boat: ModelRenderer.Placed, time: Float, moved: Bool) {
         let old = moved ? last ?? body.bones : body.bones
         now = body.bones.map { boat.now * $0 }
         before = old.map { boat.before * $0 }
         last = body.bones
+        water = SIMD2(body.soaked, time)
         inside = length(simd_make_float3(boat.now * V4(body.eyes, 1))) < Self.headRoom
     }
 
@@ -140,6 +147,7 @@ final class PersonRenderer {
         encoder.setFragmentBuffer(sky.ambient, offset: 0, index: 3)
         bind(encoder, now, at: 5)
         bind(encoder, before, at: 6)
+        encoder.set(water, at: 7)
         for (index, texture) in [sky.sky, sky.air, ridges, shadows.map].enumerated() {
             encoder.setFragmentTexture(texture, index: 2 + index)
         }

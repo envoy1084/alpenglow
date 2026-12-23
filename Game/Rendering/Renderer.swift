@@ -19,6 +19,7 @@ final class Renderer {
     private let farShore: FarShore
     private let craft: CraftView
     private let person: PersonRenderer
+    private let crowd: CrowdRenderer
     private let settlement: Settlement
     private let wildlife: WildlifeRenderer
     private let motes: MoteRenderer
@@ -62,6 +63,9 @@ final class Renderer {
         scatter = try ScatterRenderer(device, library, assets: lake.folder.deletingLastPathComponent())
         streams = try StreamRenderer(device, library, assets: lake.folder.deletingLastPathComponent())
         person = try PersonRenderer(device, library, assets: lake.folder.deletingLastPathComponent())
+        crowd = try CrowdRenderer(
+            device, library, models,
+            file: CrowdFile(lake.folder.deletingLastPathComponent().appendingPathComponent("Models/People.crowd")))
         settlement = try Settlement(models, assets: lake.folder.deletingLastPathComponent())
         motes = try MoteRenderer(library)
         wildlife = try WildlifeRenderer(
@@ -161,6 +165,7 @@ final class Renderer {
         guard let color, let motion, let depth, let mirror, let mirrorMotion, let mirrorDepth else {
             throw MetalFailure.allocation("scene targets")
         }
+        if let reading = water.wake.reading() { scene.hear(reading, over: dt) }
         contact.update(dt, scene.kayak, scene.swell, animals: scene.wildlife.pushes)
         film.update(dt, eye: scene.eye.position, scene.swell, contact, rain: scene.weather.rain)
         var frame = try compose(
@@ -171,12 +176,14 @@ final class Renderer {
         let craftObjects = craft.objects(scene.kayak, eye: scene.eye.position, moved: frame.forward.w > 0)
         frame.boat = craftObjects[0].now.inverse
         let objects =
-            craftObjects + settlement.objects(eye: scene.eye.position, lamp: scene.warning.lamp(scene.time))
+            try craftObjects + settlement.objects(eye: scene.eye.position, lamp: scene.warning.lamp(scene.time))
             + fleet.objects(scene, moved: frame.forward.w > 0)
+            + crowd.boats(scene.crowd, eye: scene.eye.position, moved: frame.forward.w > 0)
+        crowd.pose(scene.crowd, eye: scene.eye, moved: frame.forward.w > 0)
         lantern.prepare(
             scene.lantern, swell: scene.swell, eye: scene.eye.position, time: scene.time,
             weather: scene.weather, moved: frame.forward.w > 0)
-        person.pose(scene.body, boat: craftObjects[0], moved: frame.forward.w > 0)
+        person.pose(scene.body, boat: craftObjects[0], time: scene.time, moved: frame.forward.w > 0)
         try farShore.prepare(scene.farShore, scene.weather, eye: scene.eye.position)
         let command = try frames.submit(presenting: drawable) { command, slot in
             try wildlife.prepare(scene.wildlife.creatures, frame: frame, index: slot)
@@ -186,7 +193,7 @@ final class Renderer {
             try scatter.update(command, frame, terrain: terrain)
             try water.update(
                 command, frame, swell: scene.swell, hull: craft.hull(scene.kayak), contact: contact,
-                terrain: terrain)
+                solids: scene.moorings.standing(near: scene.kayak.position, within: 10), terrain: terrain)
 
             var below = frame
             let turn = Matrix([1, 0, 0, 0], [0, -1, 0, 0], [0, 0, 1, 0], [0, -2 * scene.eye.position.y, 0, 1])
@@ -204,6 +211,7 @@ final class Renderer {
                     wildlife.castShadows(encoder)
                     person.castShadows(encoder)
                 }
+                crowd.castShadows(encoder)
                 forest.castShadows(encoder, index)
                 scatter.castShadows(encoder, index)
             }
@@ -270,7 +278,7 @@ final class Renderer {
         encoder.set(frame, at: 0)
         encoder.setFragmentTexture(water.caustics.map, index: CausticMap.slot)
         forest.draw(encoder, sky: sky, shadows: shadows, ridges: terrain.ridges, mirror: mirror)
-        terrain.draw(encoder, sky: sky, shadows: shadows, mirror: mirror)
+        terrain.draw(encoder, frame, sky: sky, shadows: shadows, mirror: mirror)
         models.draw(
             encoder, objects, sky: sky, shadows: shadows, ridges: terrain.ridges, view: frame.clip,
             far: mirror)
@@ -280,6 +288,7 @@ final class Renderer {
         lantern.draw(encoder, sky: sky, shadows: shadows, ridges: terrain.ridges)
         farShore.drawSolids(encoder, frame, sky: sky, terrain: terrain)
         person.draw(encoder, sky: sky, shadows: shadows, ridges: terrain.ridges, mirror: mirror)
+        crowd.draw(encoder, sky: sky, shadows: shadows, ridges: terrain.ridges)
     }
 
     /// Sky fills whatever nothing else covered.

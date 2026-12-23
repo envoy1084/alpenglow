@@ -54,9 +54,9 @@ final class ForestRenderer {
     init(_ device: MTLDevice, _ library: MTLLibrary, forest: Forest, queue: MTLCommandQueue) throws {
         let textures = TextureLibrary(device)
         leaves = try textures.layers(
-            forest.folder.appendingPathComponent("Leaves.png"), color: true, queue: queue)
+            forest.folder.appendingPathComponent("Leaves"), color: true, queue: queue)
         reliefs = try textures.layers(
-            forest.folder.appendingPathComponent("LeavesRelief.png"), color: false, queue: queue)
+            forest.folder.appendingPathComponent("LeavesRelief"), color: false, queue: queue)
         cover = try JSONDecoder().decode(
             [[Float]].self, from: Data(contentsOf: forest.folder.appendingPathComponent("Leaves.json"))
         ).flatMap { $0 }

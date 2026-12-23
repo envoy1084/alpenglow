@@ -34,6 +34,16 @@ struct ControlScript {
 
     private static func unreadable(_ step: Substring) -> BuildError { .resource("Cannot read the step \(step).") }
 
+    /// What is asked for after this many seconds. The last step holds on.
+    func controls(at time: Float) -> Controls {
+        var left = time
+        for step in steps {
+            if left < step.seconds { return step.controls }
+            left -= step.seconds
+        }
+        return steps.last?.controls ?? Controls()
+    }
+
     /// Leaves the last controls set, so the frames that follow carry on.
     func play(_ scene: Scene) {
         for step in steps {
