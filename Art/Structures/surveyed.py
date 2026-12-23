@@ -140,8 +140,9 @@ def fetch():
                 newest[sheet] = (item["id"], link)
         url = next((k["href"] for k in page.get("links", []) if k["rel"] == "next"), None)
     CACHE.mkdir(parents=True, exist_ok=True)
-    for name, link in newest.values():
-        file = CACHE / f"{name}.zip"
+    for _, link in newest.values():
+        # The name that Art/FarShore/fetch.py gives it.
+        file = CACHE / link.rsplit("/", 1)[1]
         if not file.exists():
             urllib.request.urlretrieve(link, file)
         with zipfile.ZipFile(file) as pack:

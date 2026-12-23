@@ -158,7 +158,7 @@ class Strand(Villa):
     """The lakeside hotel at the landing stage: warm plaster, brown shutters, a broad tiled roof with dormers."""
 
     dress = Style(lower=("Built_Plaster", (1.7, 1.38, 0.9)), upper=("Built_Plaster", (1.7, 1.38, 0.9)), lower_floors=9, storey=2.95,
-                  shutter=swatch("6E4128"), casing=swatch("D8C49A"), sill=("Built_Limestone", (1.3, 1.1, 0.8)), panes=3, chimneys=1, window=(0.95, 1.5),
+                  shutter=swatch("5A3A26"), casing=swatch("D8C49A"), sill=("Built_Limestone", (1.3, 1.1, 0.8)), panes=3, chimneys=1, window=(0.95, 1.5),
                   balcony=(0.8, 0.5, 0.32), railing=2, roof=roofing.Look(tint=(0.86, 0.5, 0.38), moss=0.08))
     sign = "STRAND HOTEL"
 

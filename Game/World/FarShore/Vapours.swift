@@ -24,8 +24,8 @@ struct Vapours {
     private struct Smoke {
         let age, every, radius, cover: Float
         static let distant = Smoke(age: 75, every: 2.5, radius: 1.1, cover: 0.42)
-        /// Close by, single puffs would show.
-        static let close = Smoke(age: 32, every: 0.15, radius: 0.8, cover: 0.065)
+        /// A summer hearth: thin, and gone within some 30 m.
+        static let close = Smoke(age: 13, every: 0.2, radius: 0.45, cover: 0.13)
     }
 
     init(chimneys: [V3], hearths: [V3], lake: LakeSurvey) {
@@ -69,7 +69,14 @@ struct Vapours {
     func puffs(_ weather: Weather, traffic: ValleyTraffic) -> [Puff] {
         let wind = V3(weather.windDirection.x, 0, weather.windDirection.y) * weather.windSpeed
         return slopeCloud(wind) + stoves(chimneys, .distant, weather, wind)
-            + stoves(hearths, .close, weather, wind) + steam(traffic, wind)
+            + stoves(lit(weather), .close, weather, wind) + steam(traffic, wind)
+    }
+
+    /// The hearths that burn: two in July, most in January.
+    private func lit(_ weather: Weather) -> [V3] {
+        let cold = 0.5 + 0.5 * cos((weather.dayOfYear - 15) / 365 * 2 * .pi)
+        let count = min(hearths.count, 2 + Int(12 * cold))
+        return (0..<count).map { hearths[($0 * 7 + 2) % hearths.count] }
     }
 
     private func slopeCloud(_ wind: V3) -> [Puff] {
@@ -112,15 +119,25 @@ struct Vapours {
                 let shift = time / smoke.every + Float(index) * 0.37
                 let age = (Float(step) + shift - shift.rounded(.down)) * smoke.every
                 let number = shift.rounded(.down) - Float(step)
+                let own = number + Float(index) * 7
+                // No two puffs are alike, and the fire breathes, so the plume tears instead of banding.
+                func chance(_ salt: Float) -> Float {
+                    let v = sin(own * 12.9898 + salt) * 43758.547
+                    return v - v.rounded(.down)
+                }
+                let breath = 0.5 + 0.5 * sin(own * 0.31) * sin(own * 0.127 + 1)
                 let lift = 34 * (1 - exp(-age / 14))
                 let drift = wind * age * 0.32 + V3(0.35, 0, 0.12) * age
+                let loose = V3(chance(1) - 0.5, (chance(2) - 0.5) * 0.7, chance(3) - 0.5) * age * 0.32
                 let gone = 1 - age / smoke.age
-                let place = chimney + drift + V3(0, lift + min(2, age * 0.12) * sin(number * 2.4), 0)
                 return Puff(
-                    place: V4(place, smoke.radius + age * 0.17),
+                    place: V4(
+                        chimney + drift + loose + V3(0, lift, 0),
+                        (smoke.radius + age * 0.17) * (0.7 + 0.7 * chance(4))),
                     look: V4(
-                        smoke.cover * amount * gone * gone * min(1, age * 0.8), number + Float(index) * 7, 0.7,
-                        0.62))
+                        smoke.cover * amount * gone * gone * min(1, age * 0.8) * (0.3 + 1.4 * chance(5)) * breath
+                            * 1.6,
+                        own, 0.8, 0.8))
             }
         }
     }

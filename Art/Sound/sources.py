@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[2]
 CACHE = ROOT / "research/scratchpad/sources"
 OUT = ROOT / "Assets/Sound"
 RATE = 48000
-AGENT = {"User-Agent": "AlpenglowSoundTools/1.0 (offline research script)"}
+AGENT = {"User-Agent": "sound-fetch/1.0"}
 
 COMMONS = "https://upload.wikimedia.org/wikipedia/commons/"
 # name: (path on Wikimedia Commons, author, licence)
