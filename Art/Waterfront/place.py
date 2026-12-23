@@ -105,7 +105,7 @@ def walls(line, stairs):
     if ground(*(points[1] + water[1] * 4)) > ground(*(points[1] - water[1] * 4)):
         water = -water
     reach = np.arange(-4, 4, 0.1)
-    shore = [next((s for s in reach if ground(*(p + w * s)) < 0.6), 0.0) for p, w in zip(points, water)]
+    shore = [next((s for s in reach if ground(*(p + w * s)) < 0.1), 0.0) for p, w in zip(points, water)]
     # Neighbours share their corners, set out as far as the shore bulges between them.
     shore = [max(shore[max(0, i - 1) : i + 2]) for i in range(len(shore))]
     points = points + water * (np.array(shore) + 0.4)[:, None]
