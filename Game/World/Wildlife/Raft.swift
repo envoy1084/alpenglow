@@ -122,7 +122,7 @@ final class Raft: Band {
     var pushes: [WakeField.Push] {
         ripples.pushes
             + birds.flatMap { bird -> [WakeField.Push] in
-                guard bird.flight == nil, bird.depth < 0.1, bird.speed > 0.08 else { return [] }
+                guard bird.flight == nil, bird.act != .run, bird.depth < 0.1, bird.speed > 0.08 else { return [] }
                 let way = ahead(bird.yaw)
                 let half = bird.member.habit.length * 0.28
                 let force = bird.speed * min(1.2, bird.member.habit.length * 2) * 0.35

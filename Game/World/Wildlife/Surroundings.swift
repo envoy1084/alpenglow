@@ -81,11 +81,11 @@ struct Ripples {
 
     var pushes: [WakeField.Push] {
         drops.map { drop in
-            // Down first, then the hole closes and throws a hump up.
-            let rate = drop.age < 0.12 ? -drop.strength : drop.strength
+            // Down first. The hole closes by itself and throws a hump up, so it needs little help.
+            let rate = drop.age < 0.12 ? -drop.strength : drop.strength * 0.3
             return WakeField.Push(
                 place: V4(drop.place.x, drop.place.y, drop.radius, 0),
-                force: V4(rate * 9, 0, 0, max(0, drop.strength - 0.15) * 6))
+                force: V4(rate * 2, 0, 0, max(0, drop.strength - 0.15) * 6))
         }
     }
 }
