@@ -102,6 +102,12 @@ enum Capture {
         for index in 0..<count {
             ride(scene)
             scene.update(1.0 / 60)
+            if let place = vector("aboard") {
+                let from = scene.kayak.point(place)
+                scene.fixedEye = Eye(
+                    position: from, forward: normalize(scene.kayak.point(vector("at") ?? [0, 0.6, 0]) - from),
+                    fov: value("fov").flatMap(Float.init) ?? 30)
+            }
             let command = try renderer.draw(scene, dt: 1.0 / 60, output: output, whole: index == 0)
             command.waitUntilCompleted()
             if let error = command.error { throw error }

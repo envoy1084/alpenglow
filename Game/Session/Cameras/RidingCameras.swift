@@ -48,14 +48,14 @@ struct SeatedCamera {
         // The head stays level and calm while the hull moves under it.
         let trunk = kayak.paddler.trunk * .pi / 180
         let sway = V3(sin(kayak.paddler.lean * .pi / 180) * 0.62, 0, 0)
-        let seat = V3(-sin(trunk) * 0.03, 0.80, 0.10 - 0.04 * cos(trunk)) + sway
+        let seat = V3(-sin(trunk) * 0.03, 0.79, -0.02) + sway
         let old = bob ?? seat
         let head = old + (seat - old) * min(1, dt * 9)
         bob = head
         let course = simd_quatf(angle: -atan2(kayak.forward.x, -kayak.forward.z), axis: [0, 1, 0])
         let level = simd_slerp(kayak.attitude, course, 0.62)
         let yaw = look.x - trunk * 0.05
-        let pitch = -0.13 + look.y
+        let pitch = -0.21 + look.y
         return Eye(
             position: kayak.point(head), forward: level.act(CameraSubject.direction(yaw, pitch)),
             up: level.act([0, 1, 0]), fov: 62)
