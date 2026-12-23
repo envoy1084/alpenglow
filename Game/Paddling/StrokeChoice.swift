@@ -41,6 +41,8 @@ struct StrokeChoice: Equatable {
         // The outside blade sweeps wide to turn. Turning right sweeps on the left.
         let outside: Side = controls.turn > 0 ? .left : .right
         if controls.drive > 0.1 {
+            // A stroke on the inside would undo a firm turn, so the sweeps follow one another.
+            if abs(controls.turn) > 0.6 { return .init(.sweep, outside) }
             return .init(abs(controls.turn) > 0.35 && next == outside ? .sweep : .forward, next)
         }
         if controls.drive < -0.1 {
