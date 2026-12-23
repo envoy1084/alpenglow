@@ -97,7 +97,7 @@ inline float3 leafTint(Plant p, Kind k, float limb) {
     float h = float(p.hue) / 255. + (limb - .5) * .34, l = float(p.light) / 255.;
     float3 broad = mix(float3(.44, .56, 1.05), float3(.80, .68, .72), h);
     float3 dark = mix(float3(.70, .70, 1.05), float3(1.02, .78, .75), h);
-    return mix(broad, dark, k.conifer) * mix(.68, 1.32, l);
+    return mix(broad, dark, k.conifer) * mix(.46, 1.04, l);
 }
 
 // Twigs are clothed in shade and needles. Only stout wood shows its bark's own colour.
