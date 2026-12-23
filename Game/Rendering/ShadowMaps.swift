@@ -18,9 +18,10 @@ final class ShadowMaps {
 
     let map: MTLTexture
     private let test: MTLDepthStencilState
-    /// The widest square is kept until the sun or the eye has moved on.
-    private var slopes: (centre: V3, sun: V3)?
-    private var stale = true
+    /// The two wide squares hold only trees and are kept until the sun moves or the view has drifted this far from them.
+    private static let drift: [Int: Float] = [2: 22, 3: 260]
+    private var kept: [Int: (centre: V3, sun: V3)] = [:]
+    private var stale: Set<Int> = []
 
     init(_ device: MTLDevice) throws {
         map = try device.renderTarget(.depth32Float, 2048, 2048, label: "Sun shadow", layers: Self.widths.count)
@@ -37,8 +38,15 @@ final class ShadowMaps {
         frame.sunUp = V4(up, 0)
         let flat = normalize(V3(forward.x, 0, forward.z) + V3(0, 0, 1e-4))
         let views = Self.widths.enumerated().map { index, width in
-            if index == 3 { return slopeView(eye: eye, right: right, up: up, sun: sun, width: width) }
-            var centre = index == 0 ? focus + V3(0, 0.4, 0) : eye + flat * width * 0.72
+            var centre = index == 0 ? focus + V3(0, 0.4, 0) : index == 3 ? eye : eye + flat * width * 0.72
+            if let drift = Self.drift[index] {
+                if let old = kept[index], distance(old.centre, centre) < drift, distance(old.sun, sun) < 0.003 {
+                    centre = old.centre
+                } else {
+                    kept[index] = (centre, sun)
+                    stale.insert(index)
+                }
+            }
             // Whole texels keep edges still while the boat moves.
             let texel = 2 * width / Float(map.width)
             let x = (dot(centre, right) / texel).rounded() * texel
@@ -51,19 +59,11 @@ final class ShadowMaps {
         return views
     }
 
-    private func slopeView(eye: V3, right: V3, up: V3, sun: V3, width: Float) -> View {
-        let kept = slopes.map { distance($0.centre, eye) < 260 && distance($0.sun, sun) < 0.003 } ?? false
-        stale = !kept
-        if !kept { slopes = (eye, sun) }
-        let centre = slopes?.centre ?? eye
-        return View(right: V4(right, 0.125), up: V4(up, 0), sun: V4(sun, 0), centre: V4(centre - eye, width))
-    }
-
     func draw(
         _ command: MTLCommandBuffer, _ frame: Frame, views: [View],
         _ encode: (MTLRenderCommandEncoder, Int) throws -> Void
     ) throws {
-        for (index, view) in views.enumerated() where index < 3 || stale {
+        for (index, view) in views.enumerated() where Self.drift[index] == nil || stale.contains(index) {
             try command.render("Shadow \(index)", depth: map, layer: index) { encoder in
                 encoder.setDepthStencilState(test)
                 encoder.setDepthClipMode(.clamp)
@@ -73,5 +73,6 @@ final class ShadowMaps {
                 try encode(encoder, index)
             }
         }
+        stale = []
     }
 }

@@ -68,7 +68,7 @@ struct LeafPoint {
     float3 normal;
     float3 tint;
     float2 uv;
-    float open, rise;
+    float open, sunny, rise;
     float share [[flat]];
     uint layer [[flat]];
     uint plant [[flat]];
@@ -82,7 +82,7 @@ struct LeafIn {
     float3 normal;
     float3 tint;
     float2 uv;
-    float open, rise;
+    float open, sunny, rise;
     float share [[flat]];
     uint layer [[flat]];
     uint plant [[flat]];
@@ -107,7 +107,8 @@ vertex LeafPoint placeLeaf(uint id [[vertex_id]], uint instance [[instance_id]],
     out.uv = float2(v.uv);
     out.layer = v.tag.y;
     out.open = float(v.tag.x) / 255.;
-    out.tint = v.tag.y < firstBark ? leafTint(p, k, float(v.tag.w) / 255.) : float3(1.);
+    out.sunny = seeOut(float4(v.view) / 255., t.in(f.sun.xyz));
+    out.tint = v.tag.y < firstBark ? leafTint(p, k, float(v.tag.w) / 255.) : barkTint(limb);
     out.rise = float(v.place.y) / k.height;
     out.share = one.share;
     out.plant = one.plant;
@@ -118,8 +119,7 @@ vertex LeafPoint placeLeaf(uint id [[vertex_id]], uint instance [[instance_id]],
 // Whether a pixel falls outside the leaves, with their edges spread over jittered frames.
 inline bool cutLeaf(float alpha, float lod, uint layer, float noise, constant float *cover) {
     float a = wholeLeaf(alpha, lod, layer, cover);
-    // Needles and leaves finer than a texel become a veil that jittered frames average.
-    return (a - .5) / max(fwidth(a), mix(.02, .55, saturate(lod / 4.))) + .5 < noise;
+    return (a - .5) / max(fwidth(a), .02) + .5 < noise;
 }
 
 fragment Shaded paintLeaf(LeafIn in [[stage_in]], constant Frame &f [[buffer(0)]],
@@ -129,15 +129,18 @@ fragment Shaded paintLeaf(LeafIn in [[stage_in]], constant Frame &f [[buffer(0)]
                           texture2d<float> ridges [[texture(3)]], depth2d_array<float> shadow [[texture(4)]]) {
     float noise = dither(in.clip.xy, f.jitter.w);
     bool leaf = in.layer < firstBark;
-    float4 color = colors.sample(tiled, in.uv, in.layer);
-    float lod = colors.calculate_unclamped_lod(tiled, in.uv);
-    if (notMine(in.share, noise) || (leaf && cutLeaf(color.a, lod, in.layer, fract(noise * 7.13), cover)))
+    float4 color = colors.sample(tiled, in.uv, in.layer, bias(finer));
+    float lod = colors.calculate_unclamped_lod(tiled, in.uv) + finer;
+    // Asked of every pixel: the cut compares neighbours, and they must all have an answer.
+    bool cut = cutLeaf(color.a, lod, in.layer, fract(noise * 7.13), cover);
+    if (notMine(in.share, noise) || (leaf && cut))
         discard_fragment();
-    float4 relief = reliefs.sample(tiled, in.uv, in.layer);
+    float4 relief = reliefs.sample(tiled, in.uv, in.layer, bias(finer));
     Foliage a;
     a.albedo = color.rgb * in.tint;
     a.normal = mapNormal(normalize(in.normal), in.offset, in.uv, (relief.xy * 2. - 1.) * 1.15);
     a.open = in.open;
+    a.sunny = in.sunny;
     a.leafy = leaf ? relief.b : 0.;
     if (!leaf) {
         // Moss climbs the shaded, damp side of the trunk.

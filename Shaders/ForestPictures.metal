@@ -23,6 +23,7 @@ struct SitterPoint {
     float3 color;
     float2 uv;
     float open, depth;
+    float4 view;
     uint layer [[flat]];
 };
 
@@ -40,14 +41,18 @@ vertex SitterPoint sit(uint id [[vertex_id]], const device TreeVertex *points [[
     out.uv = float2(v.uv);
     out.layer = v.tag.y;
     out.open = float(v.tag.x) / 255.;
+    out.view = float4(v.view) / 255.;
     // Limb by limb variation is painted in, tree by tree variation comes later.
-    out.color = mix(float3(.93, .97, 1.05), float3(1.08, 1.03, .94), float(v.tag.w) / 255.);
+    out.color = v.tag.y < firstBark
+                    ? mix(float3(.86, .95, 1.10), float3(1.14, 1.05, .90), float(v.tag.w) / 255.)
+                    : barkTint(float(v.tag.z) / 255.);
     return out;
 }
 
 struct Picture {
     float4 color [[color(0)]];
     float4 relief [[color(1)]]; // folded normal, openness, depth
+    float4 view [[color(2)]];
 };
 
 fragment Picture paintSitter(SitterPoint in [[stage_in]], constant float *cover [[buffer(1)]],
@@ -58,8 +63,9 @@ fragment Picture paintSitter(SitterPoint in [[stage_in]], constant float *cover 
     if (leaf && wholeLeaf(c.a, lod, in.layer, cover) < .5)
         discard_fragment();
     Picture out;
-    out.color = float4(leaf ? c.rgb * in.color : c.rgb, 1.);
+    out.color = float4(c.rgb * in.color, 1.);
     out.relief = float4(fold(normalize(in.normal)) * .5 + .5, in.open, in.depth);
+    out.view = in.view;
     return out;
 }
 
@@ -135,6 +141,8 @@ vertex CardPoint placeCard(uint id [[vertex_id]], uint instance [[instance_id]],
 struct Look {
     float4 color, relief;
     float depth; // metres towards the eye, tree axes
+    float2 at;   // on the map
+    float2 dx, dy;
 };
 
 inline Look lookAt(int turn, int tilt, float3 local, float3 toEye, uint kind, Kind k,
@@ -145,8 +153,10 @@ inline Look lookAt(int turn, int tilt, float3 local, float3 toEye, uint kind, Ki
     float deep = length(float2(k.radius, k.height * .5)), slant = max(.3, dot(toEye, p.toEye));
     float2 tile = 1. / float2(turns, tilts);
     float2 inset = 4. / float2(colors.get_width(), colors.get_height());
-    float2 dx = dfdx(float2(dot(local, p.right), dot(local, p.up))) / p.half_ * .5 * tile;
-    float2 dy = dfdy(float2(dot(local, p.right), dot(local, p.up))) / p.half_ * .5 * tile;
+    // Neighbouring pixels may look at different pictures, so only the card itself is compared between them.
+    float3 across = dfdx(local), down = dfdy(local);
+    float2 dx = float2(dot(across, p.right), -dot(across, p.up)) / p.half_ * .5 * tile * exp2(finer);
+    float2 dy = float2(dot(down, p.right), -dot(down, p.up)) / p.half_ * .5 * tile * exp2(finer);
     bool beyond = false;
     auto spot = [&](float depth) {
         float3 q = local + toEye * ((depth - dot(local, p.toEye)) / slant);
@@ -164,6 +174,9 @@ inline Look lookAt(int turn, int tilt, float3 local, float3 toEye, uint kind, Ki
     out.color.a *= beyond ? 0. : 1.;
     out.relief = reliefs.sample(flat_, at, kind, gradient2d(dx, dy));
     out.depth = (out.relief.a * 2. - 1.) * deep;
+    out.at = at;
+    out.dx = dx;
+    out.dy = dy;
     return out;
 }
 
@@ -171,27 +184,27 @@ fragment Shaded paintCard(CardIn in [[stage_in]], constant Frame &f [[buffer(0)]
                           const device Plant *plants [[buffer(2)]], device const float4 *sh [[buffer(3)]],
                           constant Kind *kinds [[buffer(4)]], texture2d_array<float> colors [[texture(0)]],
                           texture2d_array<float> reliefs [[texture(1)]], texture3d<float> air [[texture(2)]],
-                          texture2d<float> ridges [[texture(3)]], depth2d_array<float> shadow [[texture(4)]]) {
+                          texture2d<float> ridges [[texture(3)]], depth2d_array<float> shadow [[texture(4)]],
+                          texture2d_array<float> views [[texture(5)]]) {
     float noise = dither(in.clip.xy, f.jitter.w);
     Plant p = plants[in.plant];
     Kind k = kinds[p.kind];
-    int turn = int(in.turn), tilt = min(tilts - 1, int(in.tilt + fract(noise * 3.7)));
+    // One picture at a time: two mixed are always softer than either. They swap over a short stretch between
+    // turns.
+    float swap = .5 + (noise - .5) * .16;
+    int turn = int(in.turn + 1. - swap), tilt = min(tilts - 1, int(in.tilt + 1. - swap));
     Look a = lookAt(turn, tilt, in.local, in.toEye, p.kind, k, colors, reliefs);
-    Look b = lookAt(turn + 1, tilt, in.local, in.toEye, p.kind, k, colors, reliefs);
-    float w = in.turn - float(turn);
-    float wa = (1. - w) * a.color.a + 1e-4, wb = w * b.color.a + 1e-4,
-          alpha = (1. - w) * a.color.a + w * b.color.a;
-    w = wb / (wa + wb);
-    if (notMine(in.share, noise) || alpha < mix(.22, .46, fract(noise * 7.13)))
+    if (notMine(in.share, noise) || a.color.a < .42)
         discard_fragment();
+    constexpr sampler smooth(filter::linear, mip_filter::linear, address::clamp_to_edge);
     Stance t = stand(p, k, f);
-    float4 relief = mix(a.relief, b.relief, w);
     Foliage leaf;
-    leaf.albedo = mix(a.color.rgb, b.color.rgb, w) * leafTint(p, k, .5);
-    leaf.normal = t.out(normalize(mix(unfold(a.relief.xy * 2. - 1.), unfold(b.relief.xy * 2. - 1.), w)));
-    leaf.open = relief.b;
+    leaf.albedo = a.color.rgb * leafTint(p, k, .5);
+    leaf.normal = t.out(normalize(unfold(a.relief.xy * 2. - 1.)));
+    leaf.open = a.relief.b;
+    leaf.sunny = seeOut(views.sample(smooth, a.at, p.kind, gradient2d(a.dx, a.dy)), t.in(f.sun.xyz));
     leaf.leafy = .8;
-    float3 q = in.local + in.toEye * mix(a.depth, b.depth, w);
+    float3 q = in.local + in.toEye * a.depth;
     float3 offset = in.offset + t.out((q - in.local) * t.scale.xyx);
     Shaded out;
     out.color =

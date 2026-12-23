@@ -83,5 +83,6 @@ inline float3 airSpot(float3 d, float km) {
 inline float3 throughAir(float3 color, float3 offset, texture3d<float> air) {
     float range = length(offset);
     float4 a = air.sample(around, airSpot(offset / max(range, .001), range * .001), level(0));
-    return color * a.a + a.rgb;
+    // The walls of the basin keep half the sky from the air low over the lake, which the bake does not know.
+    return color * a.a + a.rgb * mix(.45, 1., smoothstep(150., 2500., range));
 }

@@ -19,8 +19,10 @@ final class ForestRenderer {
     }
 
     /// Metres at which the next level takes over, for a tree of 24 m through a lens of 48 degrees.
-    private static let swaps = V3(44, 125, 230)
+    private static let swaps = V3(34, 110, 240)
     private static let pictureLevel: Float = 3
+    /// Squares of shadow fine enough to show single leaves. In the wider ones a texel is larger than a picture's.
+    private static let meshShadows = 2
     private static let scene = 0
     private static let mirror = 1
     private static let shadow = 2
@@ -117,14 +119,14 @@ final class ForestRenderer {
         var sights = [
             Sight(
                 planes: Self.sides(frame.clip), near: V4(Self.swaps, lens),
-                far: V4(0.0009, 0, Self.pictureLevel, 0.14)),
+                far: V4(0.0009, 0, Self.pictureLevel, 0.06)),
             // The lake breaks up what it reflects, so it can do with less.
             Sight(
                 planes: Self.sides(mirror.clip), near: V4(Self.swaps * 0.6, lens),
-                far: V4(0.002, 1, Self.pictureLevel, 0.14)),
+                far: V4(0.003, 2, Self.pictureLevel, 0.06)),
         ]
         for (index, view) in shadows.enumerated() {
-            let level = Float(min(index + 1, Int(Self.pictureLevel)))
+            let level = index < Self.meshShadows ? Float(index + 1) : Self.pictureLevel
             sights.append(Sight(planes: Self.sides(view), near: V4(0, 0, 0, 1), far: V4(0, level, level, 0)))
         }
         guard let blit = command.makeBlitCommandEncoder() else { throw MetalFailure.encoding("tree draws") }
@@ -182,6 +184,7 @@ final class ForestRenderer {
         drawMeshes(encoder, finding)
         encoder.setRenderPipelineState(card)
         encoder.setFragmentTextures([pictures.colors, pictures.reliefs])
+        encoder.setFragmentTexture(pictures.views, index: 5)
         drawPictures(encoder, finding)
     }
 
@@ -194,7 +197,7 @@ final class ForestRenderer {
             encoder.setVertexBytes($0.baseAddress!, length: $0.count, index: 3)
             encoder.setFragmentBytes($0.baseAddress!, length: $0.count, index: 3)
         }
-        if index < ShadowMaps.widths.count - 1 {
+        if index < Self.meshShadows {
             encoder.setRenderPipelineState(cast)
             cover.withUnsafeBytes { encoder.setFragmentBytes($0.baseAddress!, length: $0.count, index: 1) }
             encoder.setFragmentTexture(leaves, index: 0)

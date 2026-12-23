@@ -21,6 +21,9 @@ struct TreeMeshes {
         let height, radius: Float
     }
 
+    /// Mirrors `TreeVertex` in Shaders/Forest.h.
+    private static let stride = 28
+
     private(set) var kinds: [Kind] = []
     /// By kind, then level.
     private(set) var parts: [Part] = []
@@ -38,9 +41,9 @@ struct TreeMeshes {
                 let length = Int(data.withUnsafeBytes { $0.loadUnaligned(fromByteOffset: 4, as: UInt32.self) })
                 let head = try JSONDecoder().decode(Head.self, from: data[8..<(8 + length)])
                 let start = 8 + length
-                let middle = start + head.vertices * 24
+                let middle = start + head.vertices * Self.stride
                 guard data.count == middle + head.indices * 4 else { throw MetalFailure.invalidMesh(file) }
-                parts.append(Part(indices: head.indices, first: faces.count / 4, base: points.count / 24))
+                parts.append(Part(indices: head.indices, first: faces.count / 4, base: points.count / Self.stride))
                 points.append(data[start..<middle])
                 faces.append(data[middle...])
                 if level == 0 {
