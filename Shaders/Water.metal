@@ -119,7 +119,7 @@ inline float3 refracted(float3 offset, float3 toEye, float3 n, float2 uv, float 
 inline float3 fromBelow(float3 offset, float3 toEye, float3 n, float3 day, constant Frame &f,
                         texture2d<float> behind, texture2d<float> sky) {
     float3 up = refract(-toEye, -n, 1.333);
-    float3 deep = waterGlow / pi * day * 1.5;
+    float3 deep = waterGlow / pi * day * 2.2;
     if (dot(up, up) < .5)
         return deep;
     float ci = saturate(dot(toEye, -n)), ct = saturate(dot(up, n));
@@ -132,7 +132,8 @@ inline float3 fromBelow(float3 offset, float3 toEye, float3 n, float3 day, const
         c = behind.sample(smooth_, uv, level(0)).rgb;
     float h = saturate(dot(up, f.sun.xyz));
     c += f.sunlight.rgb * 60. * smoothstep(.9992, .99995, h);
-    return mix(c, deep, back);
+    // The cone of light narrows as it enters the lake, so it is brighter there by the square of the index.
+    return mix(c * 1.777, deep, back);
 }
 
 fragment Shaded paintWater(WaterPoint in [[stage_in]], bool under [[front_facing]],
@@ -259,7 +260,7 @@ fragment Shaded paintWater(WaterPoint in [[stage_in]], bool under [[front_facing
     float3 body = waterGlow / pi * day * (1. - pass * exp(-waterLoss * depth * .8));
     body *= .94 + .12 * sideways + .4 * through * sideways;
     // Air beaten into the water makes it milky before it turns white.
-    body += day / pi * float3(.05, .12, .12) * smoothstep(0., .7, max(foam, broken * .55));
+    body += day / pi * float3(.05, .12, .12) * smoothstep(0., .7, max(foam, broken * .42));
     float3 below = body + behind.sample(smooth_, land.xy, level(0)).rgb * pass;
 
     float3 c = mix(below, image, fresnel) + min(glitter, 4000.);

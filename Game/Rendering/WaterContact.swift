@@ -29,7 +29,7 @@ final class WaterContact {
     private var blades = [Blade(), Blade()]
     private var bowWet = false
     /// Parts of a drop owed to later frames.
-    private var owed: [Float] = [0, 0, 0, 0, 0, 0]
+    private var owed: [Float] = [0, 0, 0, 0, 0, 0, 0]
 
     private func drops(_ rate: Float, _ dt: Float, _ line: Int) -> Int {
         owed[line] += rate * dt
@@ -183,13 +183,18 @@ final class WaterContact {
         pushes.append(
             WakeField.Push(place: V4(top.x, top.z, 0.35, 0), force: V4(0.05 * churn, 0, 0, churn * 1.6)))
         guard top.y < surface else { return }
-        let count = drops(churn * 420, dt, 5)
-        for z in [Float(-0.7), 0.1] where count > 0 {
+        let count = drops(churn * 1100, dt, 5), clouds = drops(churn * 17, dt, 6)
+        for z in [Float(-0.7), 0.1] {
             spouts.append(
                 .init(
                     .bubble, from: kayak.point([-0.3, 0.1, z]), to: kayak.point([0.3, 0.75, z + 0.6]),
                     count: count / 2, speed: kayak.pointVelocity([0, 0.4, z]) * 0.4, scatter: 0.4,
-                    radius: 0.0006...0.004, life: 2.6))
+                    radius: 0.0006...0.005, life: 3.2))
+            spouts.append(
+                .init(
+                    .plume, from: kayak.point([-0.3, 0.1, z]), to: kayak.point([0.3, 0.75, z + 0.6]),
+                    count: clouds, speed: kayak.pointVelocity([0, 0.4, z]) * 0.4, scatter: 0.25,
+                    radius: 0.05...0.16, life: 2.8))
         }
     }
 
