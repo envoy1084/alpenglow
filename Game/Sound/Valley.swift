@@ -4,8 +4,20 @@ import simd
 
 /// Loud, distant things and the mountain walls that answer them: church bell, steamer and thunder.
 final class Valley {
-    /// Kirche Iseltwald, at the height of its belfry.
-    private static let church = V3(-764, 33, 807)
+    private struct Church {
+        let belfry: V3
+        /// A bigger bell is lower and carries further.
+        let pitch, near: Float
+        /// No two tower clocks agree. Seconds behind the first.
+        let late: Float
+    }
+    /// Iseltwald, Bönigen, Ringgenberg and Brienz, at the height of their belfries.
+    private static let churches = [
+        Church(belfry: [-764, 33, 807], pitch: 1, near: 38, late: 0),
+        Church(belfry: [-6096, 45, 3652], pitch: 0.89, near: 48, late: 6),
+        Church(belfry: [-5969, 70, 1810], pitch: 0.94, near: 44, late: 3.5),
+        Church(belfry: [3680, 55, -4394], pitch: 0.79, near: 62, late: 11),
+    ]
     private static let soundSpeed: Float = 343
 
     private let board: SoundBoard
@@ -17,7 +29,6 @@ final class Valley {
     private var shown: Float = -1
     private var elapsed: Float = 0
     private var busy: Float = 0
-    private var nextThunder: Float = 5
 
     init(_ board: SoundBoard, _ lake: LakeSurvey) throws {
         self.board = board
@@ -27,17 +38,7 @@ final class Valley {
         thunder = try board.library.all("Thunder")
     }
 
-    func update(_ weather: Weather, listener: V3, storm: Float, _ dt: Float) {
-        chime(weather, listener, dt)
-        guard storm > 0.01 else { return }
-        nextThunder -= dt
-        if nextThunder <= 0 {
-            nextThunder = board.noise.between(9, 32) / storm
-            let turn = board.noise.unit() * 2 * .pi
-            let reach = board.noise.between(1500, 9000) * (1.2 - 0.7 * storm)
-            strike(at: listener + V3(cos(turn) * reach, 900, sin(turn) * reach), listener: listener)
-        }
-    }
+    func update(_ weather: Weather, listener: V3, _ dt: Float) { chime(weather, listener, dt) }
 
     func sail(from place: V3, listener: V3) {
         let long = whistle[0]
@@ -49,17 +50,17 @@ final class Valley {
     }
 
     /// Lightning has struck. The crack arrives when sound has covered the way.
-    func strike(at place: V3, listener: V3) {
+    func strike(at place: V3, power: Float, listener: V3) {
         let distance = simd_distance(place, listener)
         call(
             Shot(
-                clip: thunder.any(&board.noise), group: .nature, place: place, gain: 0.7,
-                pace: board.noise.between(0.86, 1.08), near: 480, falloff: 0.9, spread: min(0.7, 900 / distance)),
+                clip: thunder.any(&board.noise), group: .nature, place: place, gain: 0.32 + 0.28 * power,
+                pace: board.noise.between(0.86, 1.08), near: 560, falloff: 0.9, spread: min(0.7, 900 / distance)),
             listener: listener, echo: 0.4)
     }
 
     private func chime(_ weather: Weather, _ listener: V3, _ dt: Float) {
-        // The bell keeps real time even while the game holds the hour still for the light.
+        // The bells keep real time even while the game holds the hour still for the light.
         busy -= dt
         // Where a day passes in minutes, only the hours strike, and never over each other.
         var hurried = false
@@ -70,27 +71,37 @@ final class Valley {
             elapsed = 0
         }
         elapsed += dt
-        let hour = weather.hour + elapsed / 3600
-        let now = Int(hour * 4)
+        let now = Int((weather.hour + elapsed / 3600) * 4)
         defer { quarter = now }
         guard let quarter, now != quarter, busy <= 0 else { return }
         let past = now % 4 == 0 ? 4 : now % 4
         if hurried, past < 4 { return }
-        let lead: Float = hurried ? 0 : 9.5
-        busy = lead + 34
-        for i in 0..<(hurried ? 0 : past) { toll(listener, pace: 1.335, gain: 0.55, delay: Float(i) * 1.7) }
-        if past == 4 {
-            let strokes = (now / 4 + 11) % 12 + 1
-            for i in 0..<strokes { toll(listener, pace: 1, gain: 0.8, delay: lead + Float(i) * 2.6) }
+        busy = hurried ? 34 : 60
+        let order = Self.churches.sorted {
+            simd_distance($0.belfry, listener) < simd_distance($1.belfry, listener)
+        }
+        for (rank, church) in order.enumerated() {
+            // Far quarters are lost in the air. Of the hours the deep strokes carry down the whole lake.
+            if rank > 0, past < 4 || hurried { break }
+            let lead = church.late + (hurried ? 0 : 9.5)
+            if rank == 0, !hurried {
+                for i in 0..<past {
+                    toll(church, listener, pace: 1.335, gain: 0.55, delay: church.late + Float(i) * 1.7, echo: 0.3)
+                }
+            }
+            guard past == 4 else { continue }
+            for i in 0..<((now / 4 + 11) % 12 + 1) {
+                toll(church, listener, pace: 1, gain: 0.8, delay: lead + Float(i) * 2.6, echo: rank == 0 ? 0.3 : 0)
+            }
         }
     }
 
-    private func toll(_ listener: V3, pace: Float, gain: Float, delay: Float) {
+    private func toll(_ church: Church, _ listener: V3, pace: Float, gain: Float, delay: Float, echo: Float) {
         call(
             Shot(
-                clip: bell.any(&board.noise), group: .nature, place: Self.church,
-                gain: gain * board.noise.between(0.85, 1), pace: pace, near: 38, falloff: 0.85, delay: delay),
-            listener: listener, echo: 0.3)
+                clip: bell.any(&board.noise), group: .nature, place: church.belfry,
+                gain: gain * board.noise.between(0.85, 1), pace: pace * church.pitch, near: church.near,
+                falloff: 0.85, delay: delay), listener: listener, echo: echo)
     }
 
     /// Plays a loud sound with the time it takes to arrive, then what the walls of the valley send back.
@@ -99,6 +110,7 @@ final class Valley {
         var direct = shot
         direct.delay += simd_distance(place, listener) / Self.soundSpeed
         board.play(direct)
+        guard echo > 0 else { return }
         look(from: listener)
         for wall in walls {
             let path = simd_distance(place, wall) + simd_distance(wall, listener)

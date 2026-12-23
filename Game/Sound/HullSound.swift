@@ -10,10 +10,16 @@ final class HullSound {
     private let bow, left, right, keel: Int
     private let wood, rock: [Clip]
     private var bowDepth: Float = 0
-    private var bowRise: Float = 0
+    private var panels = [
+        Panel(at: [0, 0.0, -1.75], facing: [0, -1, 0]),
+        Panel(at: [-0.29, 0.02, -0.5], facing: normalize([-1, -0.8, 0])),
+        Panel(at: [0.29, 0.02, -0.5], facing: normalize([1, -0.8, 0])),
+    ]
+    private let body: Int
+    private var under: Float = 0
+    private var run: Float = 0
     private var sideDepth: [Float] = [0, 0]
     private var lap: [Float] = [0, 0]
-    private var slapped: Float = 0
     private var aground = false
     private var knocked: Float = 1
     private var before = V3.zero
@@ -30,6 +36,7 @@ final class HullSound {
                 .water, near: 1.5, falloff: 0.5, recording: try board.library.first("Scrape"), grain: 0.25,
                 seed: 43)
         )
+        body = board.add(Emitter(.water, near: 1.6, falloff: 0.5, recording: stream, grain: 0.3, seed: 47))
         wood = try board.library.all("BumpWood")
         rock = try board.library.all("BumpRock")
     }
@@ -52,27 +59,50 @@ final class HullSound {
         stem(kayak, swell, dt)
         sides(kayak, swell, dt)
         bottom(kayak)
+        crew(kayak, dt)
         before = kayak.velocity
     }
 
+    /// A part of the skin that the water can hit flat.
+    private struct Panel {
+        let at: V3
+        /// Which way it faces, in kayak axes.
+        let facing: V3
+        var before: Float = 0
+        var since: Float = 1
+    }
+
+    /// The harder water closes on a panel and the better a wave lies along it, the louder the slap.
+    private func slap(_ index: Int, _ emitter: Int, _ kayak: Kayak, _ swell: Swell, _ dt: Float) {
+        var panel = panels[index]
+        defer { panels[index] = panel }
+        panel.since += dt
+        let place = kayak.point(panel.at)
+        let water = swell.surface(place.x, place.z)
+        let out = kayak.attitude.act(panel.facing)
+        let closing = max(0, dot(kayak.pointVelocity(panel.at) - water.flow, out))
+        let rising = closing - panel.before
+        panel.before = closing
+        let depth = water.height - place.y
+        guard panel.since > 0.35, closing > 0.18, rising <= 0, depth > -0.07, depth < 0.16 else { return }
+        let normal = normalize(V3(-water.slope.x, 1, -water.slope.y))
+        let along = pow(max(0, dot(normal, -out)), 2)
+        let force = min(1.1, pow((closing - 0.15) * 1.7, 1.5) * (0.25 + 0.75 * along) * board.noise.between(0.8, 1.2))
+        guard force > 0.04 else { return }
+        panel.since = 0
+        board.splash(
+            emitter,
+            Splash(
+                strength: 0.10 + 0.62 * force, length: 0.04 + 0.09 * force, tone: 950 + 700 * force,
+                cavity: 13 + 9 * force, spray: 4 + Int(14 * force)), delay: 0)
+    }
+
     private func stem(_ kayak: Kayak, _ swell: Swell, _ dt: Float) {
+        slap(0, bow, kayak, swell, dt)
         let place = kayak.point([0, 0.04, -1.95])
         let depth = swell.surface(place.x, place.z).height - place.y
         let rise = (depth - bowDepth) / dt
         bowDepth = depth
-        slapped += dt
-        // The stem drops onto a wave: the harder it closes on the water, the louder the slap.
-        let slap = rise - max(0, bowRise) * 0.5
-        if slap > 0.22, depth > -0.05, slapped > 0.35 {
-            slapped = 0
-            let force = min(1, (slap - 0.16) * 1.3)
-            board.splash(
-                bow,
-                Splash(
-                    strength: 0.12 + 0.6 * force, length: 0.05 + 0.08 * force, tone: 1300, cavity: 19, spray: 10),
-                delay: dt)
-        }
-        bowRise = rise
         let v = abs(kayak.speed)
         var texture = Texture(place: place)
         texture.rush = 0.014 * pow(v / 1.6, 2.3)
@@ -89,6 +119,7 @@ final class HullSound {
     private func sides(_ kayak: Kayak, _ swell: Swell, _ dt: Float) {
         let v = abs(kayak.speed)
         for (i, emitter) in [left, right].enumerated() {
+            slap(i + 1, emitter, kayak, swell, dt)
             let place = kayak.point([i == 0 ? -0.31 : 0.31, 0, 0.35])
             let depth = swell.surface(place.x, place.z).height - place.y
             let motion = abs(depth - sideDepth[i]) / dt
@@ -111,7 +142,8 @@ final class HullSound {
         var texture = Texture(place: kayak.point([0, -0.08, -0.4]))
         if kayak.aground {
             let slide = length(kayak.velocity * V3(1, 0, 1))
-            texture.grain = min(0.32, slide * 0.34)
+            // Watts of rubbing: the weight on the stones counts as much as the speed.
+            texture.grain = min(0.32, 0.028 * sqrt(kayak.grounding.scrape))
             texture.pace = 0.72 + 0.35 * min(1.2, slide)
             let jolt = length(kayak.velocity - before)
             if !aground || jolt > 0.12 {
@@ -120,5 +152,24 @@ final class HullSound {
         }
         aground = kayak.aground
         board.textures[keel] = texture
+    }
+
+    /// The trunk going under in a capsize, sweeping through a roll, and the water that pours off deck and jacket after.
+    private func crew(_ kayak: Kayak, _ dt: Float) {
+        let rate = (kayak.under - under) / dt
+        if under < 0.12, kayak.under >= 0.12, abs(kayak.heel) > 0.5 {
+            board.splash(
+                body,
+                Splash(strength: min(1.5, 0.5 + rate * 0.25), length: 0.32, tone: 800, cavity: 26, spray: 40),
+                delay: 0)
+        }
+        if rate < 0 { run = min(1, run - rate * dt * 1.6) }
+        under = kayak.under
+        let push = under * min(1, length(kayak.spin) / 2.5)
+        board.textures[body] = Texture(
+            place: kayak.point([0, 0.3, 0]), rush: 0.09 * push + 0.02 * run, tone: 380 + 900 * run, width: 1.6,
+            bubbles: 70 * push + 110 * run * run, radius: 5 - 2.6 * run, ring: 0.09 * push + 0.06 * run,
+            grain: 0.12 * run * run + 0.05 * push, pace: 0.9)
+        run *= exp(-dt / 1.3)
     }
 }

@@ -80,8 +80,12 @@ final class Wildlife {
     }
 
     private func activity(_ species: Species, sun: Float, morning: Bool) -> Float {
-        // The chorus runs from an hour before sunrise to two hours after. Dusk is its mirror.
-        let low = max(0, 1 - abs(sun - 0.06) / 0.24)
+        // The chorus wakes an hour before sunrise, is fullest as the sun comes up and thins out by mid-morning.
+        // At dusk it is shorter.
+        let low =
+            morning
+            ? simd_smoothstep(-0.2, -0.03, sun) * (1 - simd_smoothstep(0.06, 0.5, sun))
+            : max(0, 1 - abs(sun - 0.06) / 0.24)
         let light = min(1, max(0, (sun - 0.12) / 0.2))
         let dark = min(1, max(0, (-sun - 0.05) / 0.1))
         return low * (morning ? species.dawn : species.dusk) + light * species.day + dark * species.night
@@ -96,7 +100,7 @@ final class Wildlife {
             let total = choices.reduce(0, +) * (1 - 0.8 * min(1, rain))
             // A busy dawn brings a new voice every few seconds. A hot afternoon leaves half a minute empty.
             nextSinger = board.noise.between(9, 26) / max(0.4, total)
-            if singers.count < (total > 2 ? 8 : 4), total > 0.1 {
+            if singers.count < (total > 2 ? min(16, Int(total * 2.6)) : 4), total > 0.1 {
                 var pick = board.noise.unit() * choices.reduce(0, +)
                 for (species, weight) in zip(Species.all, choices) {
                     pick -= weight

@@ -7,9 +7,7 @@ final class SoundStage {
     enum Touch: String { case move = "Move", choose = "Choose", back = "Back", discover = "Discover" }
 
     var levels = Levels()
-    /// 0 none, 1 a storm overhead. Thunder then comes by itself. `lightning` places single strikes.
-    var storm: Float = 0
-    /// 1 inside a boathouse, 0 in the open.
+    /// 1 closes a room around the listener wherever they are. Boathouses do it by themselves.
     var enclosed: Float = 0
     /// Share of the guided tour that is done.
     var journey: Float = 0
@@ -25,10 +23,13 @@ final class SoundStage {
     private let air: AirSound
     private let wildlife: Wildlife
     private let valley: Valley
+    private let trains: Trains
+    private let steamer: SteamerSound
+    private let shelter: Shelter
+    private var happenings = Happenings()
     private let deep: Int
     private var output: SoundOutput?
     private var found: Set<String> = []
-    private var listener = V3.zero
     private var submerged: Float = 0
 
     /// Places that wake the music the first time the boat comes near: name, place and reach in metres.
@@ -44,10 +45,13 @@ final class SoundStage {
         hull = try HullSound(board)
         paddler = try PaddlerSound(board)
         shore = try ShoreSound(board)
-        falls = try Falls(board, lake)
+        falls = try Falls(board, lake, assets: assets)
         air = try AirSound(board, forest)
         wildlife = try Wildlife(board, lake, forest)
         valley = try Valley(board, lake)
+        trains = Trains(board)
+        steamer = try SteamerSound(board)
+        shelter = try Shelter(assets)
         deep = board.add(Emitter(.water, near: 10, spread: 0.8, seed: 241))
         score = Score(folder.appendingPathComponent("Score"))
         mixer = Mixer(board.emitters)
@@ -70,17 +74,8 @@ final class SoundStage {
         score.arrive()
     }
 
-    func lightning(at place: V3) { valley.strike(at: place, listener: listener) }
-    /// A steamer sounds its whistle.
-    func whistle(at place: V3) { valley.sail(from: place, listener: listener) }
-    /// The kayak has touched a jetty, a boat or a rock.
-    func knock(_ surface: HullSound.Surface, at place: V3, speed: Float) {
-        hull.knock(surface, at: place, speed: speed)
-    }
-
     /// `waiting` lets an offline render wait for the disk.
     func update(_ scene: Scene, eye: Eye, dt: Float, waiting: Bool = false) {
-        listener = eye.position
         let kayak = scene.kayak
         paddle.update(kayak, dt)
         hull.update(kayak, scene.swell, dt)
@@ -89,7 +84,10 @@ final class SoundStage {
         falls.update(eye: eye.position)
         air.update(scene.weather, eye: eye, rain: scene.weather.rain, dt)
         wildlife.update(scene.weather, eye: eye.position, rain: scene.weather.rain, dt)
-        valley.update(scene.weather, listener: eye.position, storm: storm, dt)
+        valley.update(scene.weather, listener: eye.position, dt)
+        trains.update(scene.farShore.traffic, dt)
+        steamer.update(scene.steamer)
+        happenings.update(scene, hull: hull, valley: valley, listener: eye.position)
         dive(scene, eye.position)
         for (name, place, reach) in Self.landmarks
         where simd_distance(place, [kayak.position.x, kayak.position.z]) < reach { discover(name) }
@@ -102,7 +100,7 @@ final class SoundStage {
             listener: Listener(
                 place: eye.position, right: length_squared(right) > 1e-6 ? normalize(right) : [1, 0, 0],
                 forward: eye.forward), levels: levels, stems: score.levels, submerged: submerged,
-            enclosed: enclosed)
+            enclosed: max(enclosed, shelter.cover(eye.position)))
         mixer.post(hearing, board.textures, board.cues, music: score.playing)
         board.clear()
     }

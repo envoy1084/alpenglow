@@ -23,8 +23,8 @@ struct Hearing {
 /// Renders the soundscape. `render` runs on the audio thread and `post` on the game's thread.
 final class Mixer {
     private static let block = 128
-    /// Balance of the groups at full level, set so that an hour on the lake measures about -20 LUFS.
-    private static let trim: [Float] = [0.62, 3.6, 0.8, 1]
+    /// Balance of the groups at full level, set so that calm paddling without music measures about -23 LUFS and a storm 8 above it.
+    private static let trim: [Float] = [0.5, 3.6, 0.6, 1]
     private struct Inbox {
         var hearing = Hearing()
         var textures: [Texture] = []
@@ -38,7 +38,7 @@ final class Mixer {
 
     private let inbox = OSAllocatedUnfairLock(uncheckedState: Inbox())
     private let emitters: [Emitter]
-    private let voices = (0..<48).map { _ in ClipVoice() }
+    private let voices = (0..<96).map { _ in ClipVoice() }
     private var hearing = Hearing()
     private var textures: [Texture]
     private var arrived: [Cue] = []
@@ -174,6 +174,10 @@ final class Mixer {
             r += muffle.3.pass(buses[3][n], shed)
             l = muffle.0.pass(l, dull)
             r = muffle.1.pass(r, dull)
+            // Under water sound reaches both ears at once through the skull, so all direction goes.
+            let middle = (l + r) * 0.5
+            l += (middle - l) * submerged * 0.85
+            r += (middle - r) * submerged * 0.85
             left[n] = (l + buses[4][n] + buses[6][n]) * master
             right[n] = (r + buses[5][n] + buses[7][n]) * master
         }
