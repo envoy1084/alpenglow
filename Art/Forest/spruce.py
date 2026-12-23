@@ -5,7 +5,7 @@ import numpy as np
 from foliage import SPRUCE, SPRUCE_BARK, UP, Mesh, unit
 
 # At each level: share of the sprays kept and how much larger they are.
-DETAIL = [(1.0, 1.0), (0.58, 1.28), (0.30, 1.72)]
+DETAIL = [(1.0, 1.0), (0.58, 1.28), (0.24, 1.90)]
 
 
 def spruce(seed, level, height=30.0, skirt=0.10, spread=3.9):

@@ -130,6 +130,7 @@ fragment Shaded paintGround(GroundIn in [[stage_in]], constant Frame &f [[buffer
         crag.color *= mix(.55, 1.1, smoothstep(.3, .6, brokenNoise(side * float2(.35, .035) + 3.)));
         crag.color = mix(crag.color, moss, saturate(n.y * 1.5 - .55 + (grain - .5)) * .7);
         // Where the wood comes down to the lake, the stones are dark with moss and fallen leaves.
+        // Leaves hang over the stones there, whatever the lidar says of the ground beside them.
         float shaded = smoothstep(1., 5., 40. * canopy.sample(smooth_, at / farSpan + .5, level(1.5)).r);
         stones.color = mix(stones.color, luminance(stones.color) * float3(.26, .27, .19), max(shaded, wood));
         beach = saturate(beach * 1.6 + (stones.relief.z - ground.relief.z) * beach * (1. - beach) * 3.);
@@ -151,7 +152,7 @@ fragment Shaded paintGround(GroundIn in [[stage_in]], constant Frame &f [[buffer
         float3 fine = bend(n, tangent, ground.relief.xy * float2(1., -1.) * .8, 1.);
         s.normal = normalize(mix(n, fine, near * saturate(1.2 - footprint * 4.)));
         s.open =
-            mix(1., (.55 + .45 * ground.relief.z) * mix(1., .30, wood * smoothstep(.2, 2., world.y)), near);
+            mix(1., (.55 + .45 * ground.relief.z) * mix(1., .30, wood * smoothstep(.2, 2., world.y)) * mix(1., .22, shaded * beach), near);
     }
     // Gaps between crowns and gullies in rock see less of the sky than what stands above them.
     float hollow = groundHeight(at, max(footprint, 5.), survey, basin, shore) -

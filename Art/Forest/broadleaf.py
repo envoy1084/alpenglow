@@ -5,7 +5,7 @@ import numpy as np
 from foliage import UP, Mesh, unit
 
 # At each level: share of the sprays kept and how much larger they are.
-DETAIL = [(1.0, 1.0), (0.52, 1.36), (0.26, 1.85)]
+DETAIL = [(1.0, 1.0), (0.50, 1.38), (0.19, 2.10)]
 
 
 def clumps(rng, low, height, spread, size, lean, skirt):
