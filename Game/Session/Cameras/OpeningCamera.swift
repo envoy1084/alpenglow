@@ -15,7 +15,7 @@ struct OpeningCamera {
     }
 
     static let seconds: Float = 34
-    /// The last part is drawn towards the seat, which rides on the water.
+    /// The last part turns to where the paddler looks.
     private static let landing: Float = 5
 
     private static let keys = [
@@ -24,38 +24,49 @@ struct OpeningCamera {
         Key(time: 16, place: [-590, 30, 215], view: [70, -5, 27]),
         Key(time: 23, place: [-4, 5.5, -128], view: [58, -1, 28], aboard: true),
         Key(time: 28.5, place: [-1.2, 2.1, -22], view: [56, -4, 26], aboard: true),
-        Key(time: 31.6, place: [-0.2, 0.95, -3], view: [56, -9, 22], aboard: true),
+        Key(time: 31.2, place: [-0.1, 1.05, -2.6], view: [56, -10, 22], aboard: true),
+        // Over the cap, and down in front of it.
+        Key(time: 32.6, place: [0, 0.46, -0.42], view: [56, -12, 20], aboard: true),
         Key(time: 34, place: [0, 0, 0], view: [56, -9, 20], aboard: true),
     ]
 
     private(set) var age: Float = 0
     private var path: (place: Spline, view: Spline)?
+    /// Where the seat was and where it headed when the flight began.
+    private var start: (seat: V3, course: Float)?
     var isOver: Bool { age >= Self.seconds }
 
     /// `seat` is the view from the seat now. The flight ends as exactly that.
     mutating func update(_ dt: Float, _ subject: CameraSubject, seat: Eye, still: Bool) -> Eye {
         // Without motion the first picture stays.
         if !still { age = min(Self.seconds, age + dt) }
-        let path = self.path ?? Self.path(to: subject)
+        let start = self.start ?? (seat.position, subject.course)
+        self.start = start
+        let path = self.path ?? Self.path(to: start.seat, course: start.course)
         self.path = path
         let view = path.view.value(age)
-        var spot = path.place.value(age)
+        // The boat paddles on meanwhile, and the flight goes along with it from the island on.
+        var spot = path.place.value(age) + (seat.position - start.seat) * simd_smoothstep(14, 28, age)
         spot.y = max(spot.y, subject.swell.surface(spot.x, spot.z).height + 0.4)
         var eye = Eye(
             position: spot, forward: CameraSubject.direction(view.x * .pi / 180, view.y * .pi / 180),
             fov: LensSettings.angle(view.z))
         let share = simd_smoothstep(0, 1, (age - Self.seconds + Self.landing) / Self.landing)
         guard share > 0 else { return eye }
-        eye.position = simd_mix(eye.position, seat.position, V3(repeating: share))
         eye.forward = normalize(simd_mix(eye.forward, seat.forward, V3(repeating: share)))
         eye.up = normalize(simd_mix(eye.up, seat.up, V3(repeating: share)))
         eye.fov = mix(eye.fov, seat.fov, t: share)
         return eye
     }
 
-    private static func path(to subject: CameraSubject) -> (Spline, Spline) {
-        let course = subject.course
-        let seat = subject.kayak.point(subject.eyes)
+    /// What the paddler does during the flight: an easy pace on a straight course, so that the seat is where it ends.
+    func helm(_ kayak: Kayak, still: Bool) -> Controls {
+        guard let start, !still, !isOver else { return Controls() }
+        let off = angleDelta(start.course - atan2(kayak.forward.x, -kayak.forward.z))
+        return Controls(drive: 0.5, turn: min(0.5, max(-0.5, off * 2)))
+    }
+
+    private static func path(to seat: V3, course: Float) -> (Spline, Spline) {
         let turn = course * 180 / .pi - keys[keys.count - 1].view.x
         let places = keys.map { key -> V3 in
             guard key.aboard else { return key.place }

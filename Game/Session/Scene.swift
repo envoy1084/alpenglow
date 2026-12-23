@@ -85,6 +85,7 @@ final class Scene {
 
     func update(_ dt: Float) {
         if !frozen {
+            if camera.view == .title { controls = camera.opening.helm(kayak, still: camera.reduceMotion) }
             for _ in 0..<clock.advance(dt) {
                 swell.advance(clock.seconds)
                 ticks += 1
