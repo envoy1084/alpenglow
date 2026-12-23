@@ -15,7 +15,7 @@ OUT = Path(__file__).resolve().parents[2] / "Assets/Forest"
 SPRUCE, BEECH, MAPLE, HAZEL, ASH, SPRUCE_BARK, BEECH_BARK, MAPLE_BARK = range(8)
 UP = np.array([0.0, 1.0, 0.0])
 # At each level: share of the sprays kept, how much larger they are, and segments along each.
-BROAD_DETAIL = [(1.0, 1.0, 2), (0.55, 1.32, 1), (0.23, 2.0, 1)]
+BROAD_DETAIL = [(1.0, 1.0, 1), (0.50, 1.35, 1), (0.19, 2.1, 1)]
 SPRUCE_DETAIL = [(1.0, 1.0, 2), (0.78, 1.10, 1), (0.62, 1.35, 1)]
 
 
@@ -98,7 +98,7 @@ class Mesh:
             # Foliage is lit as a soft crown as well as leaf by leaf.
             core = np.stack([place[:, 0], (place[:, 1] - (low + (top - low) * 0.35)) * wide / (top - low) * 1.3, place[:, 2]], 1)
             core /= np.linalg.norm(core, axis=1, keepdims=True) + 1e-6
-            normal = np.where(leaves[:, None], normal * 0.45 + core * 0.75, normal)
+            normal = np.where(leaves[:, None], normal * 0.60 + core * 0.62, normal)
         normal /= np.linalg.norm(normal, axis=1, keepdims=True) + 1e-9
         n = normal / np.maximum(np.abs(normal).sum(1, keepdims=True), 1e-9)
         flat = np.where(n[:, 2:3] >= 0, n[:, :2], (1 - np.abs(n[:, 1::-1])) * np.where(n[:, :2] >= 0, 1, -1))
@@ -268,13 +268,13 @@ def broadleaf(seed, level, height, layer, bark, bole, spread, stems=1, spray=0.6
     thin = np.nonzero((radius < 0.026) & (nodes[:, 1] > low * 0.6))[0]
     middle = np.array([0, low + (height - low) * 0.42, 0])
     for i in thin:
-        per = 3.4 * keep * (1.4 if children[i] == 0 else 0.75)
+        per = 6.0 * keep * (1.4 if children[i] == 0 else 0.75)
         for _ in range(int(per) + (rng.random() < per % 1)):
             way = unit(nodes[i] - nodes[parent[i]])
             out = unit(nodes[i] - middle)
             aim = unit(way * 0.6 + out * 0.5 + rng.normal(0, 0.55, 3) + UP * 0.05)
             face = unit(UP * 0.65 + out * 0.75 + rng.normal(0, 0.30, 3))
-            size = spray * rng.uniform(0.75, 1.25) * grow
+            size = 0.78 * spray * rng.uniform(0.75, 1.25) * grow
             mesh.spray(nodes[i] + rng.normal(0, 0.10, 3), aim, face, size, size, layer, 0.20, rng.random(), rows)
     return mesh, height, (low, height, spread)
 

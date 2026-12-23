@@ -136,7 +136,7 @@ fragment Shaded paintLeaf(LeafIn in [[stage_in]], constant Frame &f [[buffer(0)]
     float4 relief = reliefs.sample(tiled, in.uv, in.layer);
     Foliage a;
     a.albedo = color.rgb * in.tint;
-    a.normal = mapNormal(normalize(in.normal), in.offset, in.uv, (relief.xy * 2. - 1.) * .8);
+    a.normal = mapNormal(normalize(in.normal), in.offset, in.uv, (relief.xy * 2. - 1.) * 1.15);
     a.open = in.open;
     a.leafy = leaf ? relief.b : 0.;
     if (!leaf) {
