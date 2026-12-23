@@ -19,6 +19,7 @@ final class Renderer {
     private let farShore: FarShore
     private let craft: CraftView
     private let person: PersonRenderer
+    private let crowd: CrowdRenderer
     private let settlement: Settlement
     private let lantern: LanternRenderer
     private let bokeh: Bokeh
@@ -60,6 +61,9 @@ final class Renderer {
         scatter = try ScatterRenderer(device, library, assets: lake.folder.deletingLastPathComponent())
         streams = try StreamRenderer(device, library, assets: lake.folder.deletingLastPathComponent())
         person = try PersonRenderer(device, library, assets: lake.folder.deletingLastPathComponent())
+        crowd = try CrowdRenderer(
+            device, library, models,
+            file: CrowdFile(lake.folder.deletingLastPathComponent().appendingPathComponent("Models/People.crowd")))
         settlement = try Settlement(models, assets: lake.folder.deletingLastPathComponent())
         lantern = try LanternRenderer(device, library)
         bokeh = try Bokeh(library)
@@ -164,6 +168,8 @@ final class Renderer {
         let objects =
             craftObjects + settlement.objects(eye: scene.eye.position, lamp: scene.warning.lamp(scene.time))
             + fleet.objects(scene, moved: frame.forward.w > 0)
+            + crowd.boats(scene.crowd, eye: scene.eye.position, moved: frame.forward.w > 0)
+        crowd.pose(scene.crowd, eye: scene.eye, moved: frame.forward.w > 0)
         lantern.prepare(
             scene.lantern, swell: scene.swell, eye: scene.eye.position, time: scene.time,
             weather: scene.weather, moved: frame.forward.w > 0)
@@ -191,6 +197,7 @@ final class Renderer {
             try shadows.draw(command, frame, views: views) { encoder, index in
                 models.castShadows(encoder, objects)
                 if index < 2 { person.castShadows(encoder) }
+                crowd.castShadows(encoder)
                 forest.castShadows(encoder, index)
                 scatter.castShadows(encoder, index)
             }
@@ -263,6 +270,7 @@ final class Renderer {
         lantern.draw(encoder, sky: sky, shadows: shadows, ridges: terrain.ridges)
         farShore.drawSolids(encoder, frame, sky: sky, terrain: terrain)
         person.draw(encoder, sky: sky, shadows: shadows, ridges: terrain.ridges, mirror: mirror)
+        crowd.draw(encoder, sky: sky, shadows: shadows, ridges: terrain.ridges)
     }
 
     /// Sky fills whatever nothing else covered.
