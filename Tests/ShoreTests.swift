@@ -48,13 +48,25 @@ extension Trials {
 
         var steamer = Steamer()
         var shallow: Float = 99
-        for second in stride(from: Float(0), to: 2400, by: 2) {
+        var room: Float = 99
+        let standing = try! Obstacle.standing(scene.lake.folder.deletingLastPathComponent())
+        for second in stride(from: Float(0), to: 2700, by: 2) {
             steamer.advance(to: second)
             for along in stride(from: Float(-26), through: 26, by: 13) {
                 let place = steamer.place + steamer.ahead * along
                 shallow = min(shallow, -scene.lake.height(place.x, place.y))
             }
+            for box in steamer.obstacles {
+                let corners = [SIMD2<Float>(-1, -1), [-1, 0], [-1, 1], [1, -1], [1, 0], [1, 1]].map {
+                    SIMD2(box.position.x, box.position.z) + box.sides.x * box.halfExtents.x * $0.x
+                        + box.sides.z * box.halfExtents.z * $0.y
+                }
+                for wall in standing {
+                    room = corners.reduce(room) { min($0, wall.nearest($1).distance) }
+                }
+            }
         }
         check("the steamer has water under her", shallow, 2.5...300, "m")
+        check("the steamer clears the walls", room, 0...50, "m")
     }
 }
