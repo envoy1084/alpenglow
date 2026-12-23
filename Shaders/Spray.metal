@@ -1,6 +1,6 @@
 #include "Water.h"
 
-enum DropKind { droplet = 0, sheet = 1, bubble = 2, stream = 3 };
+enum DropKind { droplet = 0, sheet = 1, stream = 2, bubble = 3, plume = 4 }; // under water from bubble on
 
 struct Drop {
     packed_float3 place; // metres in the world
@@ -71,9 +71,10 @@ kernel void flyDrops(constant Frame &f [[buffer(0)]], device Drop *drops [[buffe
     float dt = f.wake.w;
     float3 p = d.place, v = d.speed;
     float surface = waterHeight(p.xz, f, shape, wake);
-    if (int(d.kind) == bubble) {
+    if (int(d.kind) >= bubble) {
         // A bubble of a millimetre or two rises at about 25 cm/s and wobbles.
-        float rise = min(.27, d.size * 190.);
+        // The finest ones hang together as a cloud and hardly rise.
+        float rise = int(d.kind) == plume ? .09 : min(.27, d.size * 190.);
         float3 wobble = float3(sin(d.age * 31. + d.seed * 60.), 0., cos(d.age * 27. + d.seed * 90.)) * .05;
         v = mix(v, float3(0., rise, 0.) + wobble, 1. - exp(-dt * 7.));
         if (p.y > surface - d.size)
@@ -131,7 +132,7 @@ vertex DropPoint placeDrop(uint corner [[vertex_id]], uint id [[instance_id]], c
     float range = length(offset);
     float3 toEye = -offset / max(range, .001), v = d.speed;
     float size = d.size;
-    if (int(d.kind) == sheet)
+    if (int(d.kind) == sheet || int(d.kind) == plume)
         size *= 1. + out.age * 2.2;
     float broken = 0.;
     if (int(d.kind) == stream) {
@@ -144,7 +145,7 @@ vertex DropPoint placeDrop(uint corner [[vertex_id]], uint id [[instance_id]], c
     float speed = length(along);
     along = speed > .05 ? along / speed : normalize(f.up.xyz);
     float3 across = normalize(cross(along, toEye));
-    float smear = int(d.kind) == bubble ? 0. : speed * (int(d.kind) == sheet ? .02 : .0025);
+    float smear = int(d.kind) >= bubble ? 0. : speed * (int(d.kind) == sheet ? .02 : .0025);
     float half_ = drawn + smear;
     if (int(d.kind) == stream)
         half_ = .5 * speed * d.share; // end to end: where two clear pieces overlap, a rung shows
@@ -166,7 +167,7 @@ fragment float4 paintDrop(DropPoint in [[stage_in]], constant Frame &f [[buffer(
     float2 q = in.corner;
     float r2 = dot(q, q);
     float shape = 1. - smoothstep(.75, 1., r2);
-    bool film = int(in.kind) == sheet, jet = int(in.kind) == stream;
+    bool film = int(in.kind) == sheet, jet = int(in.kind) == stream, cloud = int(in.kind) == plume;
     if (jet)
         shape = 1. - smoothstep(.8, 1., abs(q.x));
     if (film) {
@@ -174,8 +175,11 @@ fragment float4 paintDrop(DropPoint in [[stage_in]], constant Frame &f [[buffer(
         float torn = brokenNoise(float2(q.x * 2.6, q.y * 1.3) + in.seed * 57.);
         shape = (1. - smoothstep(.3, 1., r2)) * smoothstep(.30 + in.age * .34, .42 + in.age * .34, torn);
     }
+    if (cloud)
+        shape = (1. - smoothstep(0., 1., r2)) * smoothstep(.2, .75, brokenNoise(q * 1.9 + in.seed * 57.)) * .5 *
+                smoothstep(0., .08, in.age) * (1. - in.age);
     float room = .05 / max(depth.sample(smooth_, in.uv), 1e-6) - dot(in.offset, normalize(f.forward.xyz));
-    shape *= smoothstep(-.004, .008, room);
+    shape *= smoothstep(-.004, cloud ? .15 : .008, room);
     if (shape <= .002)
         discard_fragment();
     float3 toEye = normalize(-in.offset), side = normalize(f.right.xyz), up = normalize(f.up.xyz);
@@ -203,13 +207,15 @@ fragment float4 paintDrop(DropPoint in [[stage_in]], constant Frame &f [[buffer(
     float3 bright = sun * (glint + .10 * pow(saturate(dot(-toEye, f.sun.xyz)), 6.));
     float3 c = mix(inside, above, edge);
     // Water is clear: what lies behind shows through the middle, and only the rim bends light from elsewhere.
-    float body = film || int(in.kind) == bubble ? 1. : .16 + .64 * smoothstep(.35, .95, r2);
+    float body = film || int(in.kind) >= bubble ? 1. : .16 + .64 * smoothstep(.35, .95, r2);
     if (film)
         c += bright;
     if (int(in.kind) == bubble)
-        c = (sun * saturate(f.sun.y) + soft) * (.10 + .5 * smoothstep(.4, .9, r2) + glint);
+        c = (sun * saturate(f.sun.y) + soft) * (.16 + .7 * smoothstep(.4, .9, r2) + glint);
+    if (cloud)
+        c = (sun * saturate(f.sun.y) + soft) * float3(.14, .27, .23);
     float cover = saturate(shape * in.share * (film ? .75 * (1. - in.age) : 1.));
-    if (film || int(in.kind) == bubble)
+    if (film || int(in.kind) >= bubble)
         return float4(c * cover, cover);
     return float4((c * body + bright) * cover, body * cover);
 }

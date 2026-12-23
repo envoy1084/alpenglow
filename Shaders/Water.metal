@@ -26,7 +26,13 @@ vertex WaterPoint raiseWater(uint id [[vertex_id]], constant Frame &f [[buffer(0
     step *= 1. + fold;
     float detail = saturate(1.4 - step / 1.2);
     float3 move = swell.sample(tiled, at / swellSpan, level(max(0., log2(step / .25)))).xyz * detail;
-    move.y += wakeAt(at, f, wake).x * saturate(1.5 - step * 2.);
+    float raised = wakeAt(at, f, wake).x * saturate(1.5 - step * 2.);
+    move.y += raised;
+    // A high wave beside the hull leans away from it until it folds.
+    float2 abeam = float2(f.boat[0].x, f.boat[2].x);
+    float beside = (f.boat * float4(float3(at.x, 0., at.y) - f.eye.xyz, 1.)).x;
+    move.xz +=
+        abeam * clamp(beside * 12., -1., 1.) * clamp(raised - .02, 0., .06) * smoothstep(1.4, .7, abs(beside));
     if (range < 160.) {
         Shoal s = shoaling(at, groundHeight(at, step, survey, Land{basin, shore, falls}), f);
         move = move * s.gain + float3(0., s.runUp, 0.);
@@ -54,7 +60,7 @@ inline float4 inMirror(float4 clip, constant Frame &f) {
 // A thin thing, like a paddle, only counts while the ray is close behind it. A ray that slips behind something
 // and never comes out gives minus the metres where it went in.
 inline float meet(float4 from, float4 way, float first, float growth, int steps, constant Frame &f,
-                  depth2d<float> depths) {
+                  depth2d<float> depths, bool strict = false) {
     float last = 0., reach = first, lost = 0.;
     for (int i = 0; i < steps; ++i, last = reach, reach *= growth) {
         float4 p = from + way * reach;
@@ -73,6 +79,10 @@ inline float meet(float4 from, float4 way, float first, float growth, int steps,
             last = behind ? last : middle;
             reach = behind ? middle : reach;
         }
+        // Still well behind it means the ray passed under an edge and never touched that surface.
+        float4 q = from + way * reach;
+        if (strict && q.w - .05 / max(depths.sample(smooth_, screenPlace(q, f)), 1e-6) > .06 + .13 * reach)
+            continue;
         return reach;
     }
     return lost;
@@ -102,9 +112,12 @@ inline bool insideHull(float3 p) {
 // Where the ray bent at the surface lands on what lies below: a place on the screen and metres of water.
 inline float3 refracted(float3 offset, float3 toEye, float3 n, float2 uv, float water, constant Frame &f,
                         depth2d<float> bed) {
-    float3 ray = refract(-toEye, n, 1. / 1.333);
+    // Ripples act as lenses that tear what lies deeper than their focus into bits, so they bend light less over
+    // deep water. A fish wobbles and stays whole.
+    float bend = .5 / (.5 + clamp(water, 0., 2.));
+    float3 ray = refract(-toEye, normalize(float3(n.x * bend, n.y, n.z * bend)), 1. / 1.333);
     float4 from = f.clip * float4(offset, 1.), way = f.clip * float4(ray, 0.);
-    float path = meet(from, way, .025, 1.45, 17, f, bed);
+    float path = meet(from, way, .025, 1.45, 17, f, bed, true);
     if (path > 0.)
         return float3(screenPlace(from + way * path, f), path);
     // Nothing on the screen there, so go down to the surveyed bed.
@@ -112,14 +125,17 @@ inline float3 refracted(float3 offset, float3 toEye, float3 n, float2 uv, float 
     float2 at = screenPlace(from + way * path, f);
     // Past the edge of the picture, fold back in. More bed looks like the bed beside it.
     at = clamp(1. - abs(1. - abs(at)), .001, .999);
-    return float3(.05 / max(bed.sample(smooth_, at), 1e-6) < from.w ? uv : at, path);
+    if (.05 / max(bed.sample(smooth_, at), 1e-6) > from.w + way.w * path - .25)
+        return float3(at, path);
+    // Something nearer hides it, so show what lies straight ahead.
+    return float3(uv, max(.02, .05 / max(bed.sample(smooth_, uv), 1e-6) - from.w));
 }
 
 // The lake from below: the world above squeezed into Snell's window, and the deep mirrored around it.
 inline float3 fromBelow(float3 offset, float3 toEye, float3 n, float3 day, constant Frame &f,
                         texture2d<float> behind, texture2d<float> sky) {
     float3 up = refract(-toEye, -n, 1.333);
-    float3 deep = waterGlow / pi * day * 1.5;
+    float3 deep = waterGlow / pi * day * 2.2;
     if (dot(up, up) < .5)
         return deep;
     float ci = saturate(dot(toEye, -n)), ct = saturate(dot(up, n));
@@ -132,7 +148,8 @@ inline float3 fromBelow(float3 offset, float3 toEye, float3 n, float3 day, const
         c = behind.sample(smooth_, uv, level(0)).rgb;
     float h = saturate(dot(up, f.sun.xyz));
     c += f.sunlight.rgb * 60. * smoothstep(.9992, .99995, h);
-    return mix(c, deep, back);
+    // The cone of light narrows as it enters the lake, so it is brighter there by the square of the index.
+    return mix(c * 1.777, deep, back);
 }
 
 fragment Shaded paintWater(WaterPoint in [[stage_in]], bool under [[front_facing]],
@@ -168,8 +185,13 @@ fragment Shaded paintWater(WaterPoint in [[stage_in]], bool under [[front_facing
     Wash wash = washAt(at, f);
     float foam = saturate(drift.x + wash.foam);
     float2 slope = s.slope + w.yz + wash.slope;
-    if (range < 25.)
-        slope += whirlSlope(at, swirls, whirls, f.eye.w);
+    // The wake breaks where it stands high and steep.
+    foam = saturate(foam + .5 * smoothstep(.055, .12, w.x) * smoothstep(.25, .7, length(w.yz)));
+    if (range < 25.) {
+        float3 whirl = whirlShape(at, swirls, whirls, f.eye.w);
+        slope += whirl.xy;
+        foam = saturate(foam + whirl.z);
+    }
     float ground = groundHeight(at, range * f.up.w, survey, Land{basin, shore, falls});
     if (range < 160.) {
         Shoal swash = shoaling(at, ground, f);
@@ -179,10 +201,20 @@ fragment Shaded paintWater(WaterPoint in [[stage_in]], bool under [[front_facing
         slope *= mix(1., swash.gain, .7);
     }
     float4 shapeHere = shape.sample(tiled, at / swellSpan);
-    // A breaking crest is a ragged line across the wind with streaks trailing upwind.
-    float2 lane = float2(dot(at, f.wind.xy), dot(at, float2(-f.wind.y, f.wind.x)));
-    float ragged = brokenNoise(lane * float2(2.6, .9) + 3.) * .6 + brokenNoise(lane * float2(5., 9.)) * .4;
-    foam = saturate(foam + shapeHere.w * smoothstep(.36, .54, ragged) * .95);
+    // A crest breaks in torn clumps. What it leaves is drawn out along the wind and thins for some seconds.
+    float broken = shapeHere.w;
+    float2 raft = at, sunward = f.sun.xz;
+    if (broken > .02) {
+        float2x2 down = transpose(float2x2(f.wind.xy, float2(-f.wind.y, f.wind.x)));
+        float2 lane = down * at;
+        raft = lane * float2(.5, 1.2);
+        sunward = down * sunward;
+        float fresh = smoothstep(.45, .95, broken);
+        float clumps = brokenNoise(lane * float2(3.1, 1.7) + 3.) * .6 + brokenNoise(lane * 8.3) * .4;
+        float streaks = brokenNoise(lane * float2(.7, 4.6)) * .65 + brokenNoise(lane * float2(2.3, 13.)) * .35;
+        foam = saturate(foam +
+                        broken * mix(.75 * smoothstep(.42, .66, streaks), smoothstep(.30, .70, clumps), fresh));
+    }
     float3 n = normalize(float3(-slope.x, 1., -slope.y));
 
     float2 far = farShadow(world, ridges);
@@ -250,16 +282,16 @@ fragment Shaded paintWater(WaterPoint in [[stage_in]], bool under [[front_facing
     // Light enters the side of a wave that faces the sun and leaves from the side that faces the eye.
     float through = saturate(.5 + world.y * 2.5) * pow(saturate(dot(-toEye.xz, f.sun.xz) * .5 + .5), 2.);
     float sideways = saturate(dot(n.xz, toEye.xz) * 2.2 + .15);
-    // The ripples gather sunlight in the milky water too, so it glows in a slow net.
-    float net = mix(1., gathered(at, 1.6, range, f, caustics), .3 * saturate(f.sun.y * 3.) * lit);
-    float3 body = waterGlow / pi * day * net * (1. - pass * exp(-waterLoss * depth * .8));
-    body *= .86 + .3 * sideways + .55 * through * sideways;
+    float3 body = waterGlow / pi * day * (1. - pass * exp(-waterLoss * depth * .8));
+    body *= .94 + .12 * sideways + .4 * through * sideways;
     // Air beaten into the water makes it milky before it turns white.
-    body += day / pi * float3(.05, .12, .12) * smoothstep(0., .7, foam);
+    body += day / pi * float3(.05, .12, .12) * smoothstep(0., .7, max(foam, broken * .42));
     float3 below = body + behind.sample(smooth_, land.xy, level(0)).rgb * pass;
 
     float3 c = mix(below, image, fresnel) + min(glitter, 4000.);
-    c = foamed(c, foam, at, range * f.up.w, day, f.sun.xz);
+    // Foam is matt, so the side of a wave that faces the sun is the brighter one.
+    float turned = clamp(dot(n, f.sun.xyz) / max(f.sun.y, .25), .45, 1.35);
+    c = foamed(c, foam, raft, range * f.up.w, day * mix(1., turned, .7 * lit), sunward);
     // The film of water thins to nothing where it meets stones and the hull.
     float straight = .05 / max(bed.sample(smooth_, uv), 1e-7) - dot(in.offset, normalize(f.forward.xyz));
     c = mix(behind.sample(smooth_, uv, level(0)).rgb, c, saturate(straight * 40.));

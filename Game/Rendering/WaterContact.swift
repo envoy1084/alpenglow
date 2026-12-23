@@ -30,7 +30,7 @@ final class WaterContact {
     private var blades = [Blade(), Blade()]
     private var bowWet = false
     /// Parts of a drop owed to later frames.
-    private var owed: [Float] = [Float](repeating: 0, count: 7 + DeckWater.stations)
+    private var owed: [Float] = [Float](repeating: 0, count: 8 + DeckWater.stations)
     private var pumping: Float = 0
 
     private func drops(_ rate: Float, _ dt: Float, _ line: Int) -> Int {
@@ -217,13 +217,18 @@ final class WaterContact {
         pushes.append(
             WakeField.Push(place: V4(top.x, top.z, 0.35, 0), force: V4(0.05 * churn, 0, 0, churn * 1.6)))
         guard top.y < surface else { return }
-        let count = drops(churn * 420, dt, 5)
-        for z in [Float(-0.7), 0.1] where count > 0 {
+        let count = drops(churn * 1100, dt, 5), clouds = drops(churn * 17, dt, 7)
+        for z in [Float(-0.7), 0.1] {
             spouts.append(
                 .init(
                     .bubble, from: kayak.point([-0.3, 0.1, z]), to: kayak.point([0.3, 0.75, z + 0.6]),
                     count: count / 2, speed: kayak.pointVelocity([0, 0.4, z]) * 0.4, scatter: 0.4,
-                    radius: 0.0006...0.004, life: 2.6))
+                    radius: 0.0012...0.009, life: 3.2))
+            spouts.append(
+                .init(
+                    .plume, from: kayak.point([-0.3, 0.1, z]), to: kayak.point([0.3, 0.75, z + 0.6]),
+                    count: clouds, speed: kayak.pointVelocity([0, 0.4, z]) * 0.4, scatter: 0.25,
+                    radius: 0.05...0.16, life: 2.8))
         }
     }
 
@@ -231,7 +236,7 @@ final class WaterContact {
     private func pour(_ station: Int, _ dt: Float, _ kayak: Kayak) {
         let film = deck.film[station]
         guard film > 0.0015 else { return }
-        let count = drops(film * 9000, dt, 7 + station)
+        let count = drops(film * 9000, dt, 8 + station)
         guard count > 0 else { return }
         let z = DeckWater.place(station).z
         let half = 0.29 * pow(max(0, 1 - z * z / 4.2), 0.6)
@@ -264,8 +269,11 @@ final class WaterContact {
         let line = V3(place.x, surface.height, place.z)
         // Water climbs the stem by its stagnation height and rolls off to both sides.
         if depth > -0.12, speed > 0.5 {
-            // The shoulders behind it keep pushing the water aside.
-            for (back, out, share) in [(Float(-0.02), Float(0.05), Float(1)), (0.42, 0.17, 0.42)] {
+            // The shoulders behind it keep pushing the water aside, at a sprint until it folds over.
+            let lift = min(0.35, max(0, speed - 1.5) * 0.45)
+            for (back, out, share) in [
+                (Float(-0.02), Float(0.05), Float(1)), (0.22, 0.11, lift), (0.42, 0.17, 0.42),
+            ] {
                 for side in [Float(-1), 1] {
                     let at = line - ahead * back + right * side * out
                     pushes.append(
@@ -296,7 +304,7 @@ final class WaterContact {
             }
         }
         bowWet = wet
-        let count = drops(max(0, speed - 1.5) * 60, dt, 4)
+        let count = drops(max(0, speed - 1.5) * 150, dt, 4)
         if count > 0 {
             for side in [Float(-1), 1] {
                 let from = line - ahead * 0.02 + right * side * 0.03

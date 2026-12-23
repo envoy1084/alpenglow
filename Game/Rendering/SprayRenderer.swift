@@ -11,9 +11,12 @@ final class SprayRenderer {
     enum Kind: Float {
         case droplet = 0
         case sheet
-        case bubble
         /// A coherent jet that breaks into drops. Its radius is the lower bound and nothing scatters.
         case stream
+        /// From here on under water.
+        case bubble
+        /// A cloud of bubbles too fine to see one by one.
+        case plume
     }
 
     /// A line that sheds drops. Mirrors `Spout` in Shaders/Spray.metal.

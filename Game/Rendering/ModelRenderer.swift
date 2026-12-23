@@ -143,13 +143,19 @@ final class ModelRenderer {
         ].map { $0 / length(simd_make_float3($0)) }
     }
 
-    func castShadows(_ encoder: MTLRenderCommandEncoder, _ objects: [Placed]) {
+    func castShadows(_ encoder: MTLRenderCommandEncoder, _ objects: [Placed], view: ShadowMaps.View) {
         encoder.setRenderPipelineState(cast)
         encoder.setCullMode(.none)
         for object in objects {
             // Beyond the widest shadow square nothing casts.
             let middle = simd_make_float3(object.now * V4(object.far.middle, 1))
             guard length(middle) - object.far.reach < ShadowMaps.widths.last! * 2.2 else { continue }
+            // Nor does what stands beside the column of light that falls on this square.
+            let aside = middle - simd_make_float3(view.centre)
+            let room = view.centre.w + object.far.reach
+            guard abs(dot(aside, simd_make_float3(view.right))) < room,
+                abs(dot(aside, simd_make_float3(view.up))) < room
+            else { continue }
             for part in object.far.parts {
                 encoder.set(item(object, part), at: 2)
                 object.far.mesh.draw(encoder, triangles: part.triangles)

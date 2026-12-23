@@ -59,11 +59,14 @@ final class ShadowMaps {
         return views
     }
 
+    /// Whether this frame draws the square anew.
+    func redraws(_ index: Int) -> Bool { Self.drift[index] == nil || stale.contains(index) }
+
     func draw(
         _ command: MTLCommandBuffer, _ frame: Frame, views: [View],
         _ encode: (MTLRenderCommandEncoder, Int) throws -> Void
     ) throws {
-        for (index, view) in views.enumerated() where Self.drift[index] == nil || stale.contains(index) {
+        for (index, view) in views.enumerated() where redraws(index) {
             try command.render("Shadow \(index)", depth: map, layer: index) { encoder in
                 encoder.setDepthStencilState(test)
                 encoder.setDepthClipMode(.clamp)
