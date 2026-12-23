@@ -1,4 +1,5 @@
 #include "Caustics.h"
+#include "FarGround.h"
 #include "Water.h"
 
 struct GroundPoint {
@@ -276,6 +277,7 @@ fragment Shaded paintGround(GroundIn in [[stage_in]], constant Frame &f [[buffer
     float hollow = groundHeight(at, max(footprint, 5.), survey, land) -
                    groundHeight(at, max(footprint * 4., 28.), survey, land);
     s.open *= mix(1., clamp(.72 + hollow * .055, .22, 1.), smoothstep(300., 1200., range));
+    detailFarGround(s, world, seen, saturate(here.x), range, footprint, f);
     float2 far = farShadow(world, ridges);
     float lit = far.x * nearShadow(in.offset, broad, in.clip.xy, f, shadow);
     s.open *= far.y;

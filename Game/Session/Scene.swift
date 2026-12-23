@@ -8,6 +8,7 @@ final class Scene {
     let kayak: Kayak
     let moorings: Moorings
     private(set) var steamer = Steamer()
+    private(set) var body: Body
     var controls = Controls()
     var camera = CameraRig()
     var days = DayCycle()
@@ -18,7 +19,10 @@ final class Scene {
             }
         }
     }
-    var warning = StormWarning.off
+    let farShore: FarShoreLife
+    /// Set to hold the lamp ashore at one rate.
+    var calledWarning: StormWarning?
+    var warning: StormWarning { calledWarning ?? StormWarning(wind: weather.windSpeed) }
     private(set) var swell: Swell
     private(set) var time: Float = 0
     var lens = LensSettings()
@@ -38,10 +42,12 @@ final class Scene {
 
     init(_ lake: LakeSurvey, assets: URL) throws {
         self.lake = lake
+        farShore = try FarShoreLife(assets: assets, lake: lake)
         moorings = try Moorings(assets)
         kayak = Kayak(
             try HullShape(assets.appendingPathComponent("Models/Kayak.hull")), at: Start.all[0].place,
             heading: Start.all[0].heading)
+        body = Body(try Skeleton(assets.appendingPathComponent("Models/Paddler.person")))
         swell = Swell(wind: weather.windSpeed, direction: weather.windDirection)
         eye = fixedEye ?? camera.update(0, kayak: kayak, swell: swell, lake: lake)
     }
@@ -70,6 +76,8 @@ final class Scene {
             time += dt
             airPath += weather.windDirection * weather.windSpeed * 0.6 * dt
             days.advance(dt, &weather)
+            farShore.update(dt, weather)
+            body.update(dt, kayak)
         }
         eye = fixedEye ?? camera.update(dt, kayak: kayak, swell: swell, lake: lake)
     }

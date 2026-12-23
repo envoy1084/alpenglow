@@ -15,7 +15,8 @@ struct TreeVertex {
     packed_float3 place;
     packed_short2 normal;
     half2 uv;
-    uchar4 tag; // openness, layer, sway, hue
+    uchar4 tag;  // openness, layer, sway, hue
+    uchar4 view; // how the way out of the crown changes with direction, and its mean
 };
 
 // One plant to draw. `share` is the part of its pixels it owns while two levels swap:
@@ -44,6 +45,9 @@ struct Kind {
     float height, radius;
     float conifer, spare;
 };
+
+// The picture is rebuilt at twice the size it is drawn, so maps are read one level finer than the pixels ask.
+constant float finer = -1.;
 
 // Views of each kind around and above, side by side in one map.
 constant int turns = 16, tilts = 4;
@@ -91,39 +95,56 @@ inline float3 sway(float3 p, float limb, Plant plant, Stance t, float time, cons
 // No two trees are the same green, nor two limbs of one tree.
 inline float3 leafTint(Plant p, Kind k, float limb) {
     float h = float(p.hue) / 255. + (limb - .5) * .34, l = float(p.light) / 255.;
-    float3 broad = mix(float3(.45, .53, .50), float3(.78, .66, .46), h);
-    float3 dark = mix(float3(.60, .70, .82), float3(.92, .82, .60), h);
-    return mix(broad, dark, k.conifer) * mix(.68, 1.32, l);
+    float3 broad = mix(float3(.44, .56, 1.05), float3(.80, .68, .72), h);
+    float3 dark = mix(float3(.70, .70, 1.05), float3(1.02, .78, .75), h);
+    return mix(broad, dark, k.conifer) * mix(.46, 1.04, l);
+}
+
+// Twigs are clothed in shade and needles. Only stout wood shows its bark's own colour.
+inline float3 barkTint(float limb) {
+    return mix(float3(1.), float3(.26, .30, .30), saturate(limb * 2.));
 }
 
 struct Foliage {
     float3 albedo;
     float3 normal;
-    float open;
+    float open;  // to the sky
+    float sunny; // share of the sun its own crown lets by
     float leafy; // 0 on bark
 };
+
+// How freely a leaf sees out of its own crown along `way`, in tree axes.
+inline float seeOut(float4 view, float3 way) {
+    return saturate(view.w + dot(view.xyz * 2. - 1., way) * 2.);
+}
 
 // Light on a crown. `rise` is height over the height of the whole tree.
 inline float3 lightFoliage(Foliage a, Plant p, float rise, float3 offset, float2 pixel, constant Frame &f,
                            device const float4 *sh, texture3d<float> air, texture2d<float> ridges,
                            depth2d_array<float> shadow) {
     // Neighbours close the lower crown in.
-    float shut = float(p.closed) / 255. * (1. - smoothstep(.30, 1., rise));
+    float shut = float(p.closed) / 255. * (1. - smoothstep(.35, 1., rise));
     float3 n = a.normal, l = f.sun.xyz, toEye = normalize(-offset);
-    float open = a.open * .85 * (1. - .82 * shut);
     // Light that comes through is yellower: leaves hold back blue and red.
-    float3 through = a.albedo * float3(1.05, .95, .30) * a.leafy;
+    float3 through = a.albedo * float3(.95, .85, .25) * a.leafy;
     float3 world = offset + f.eye.xyz;
     float2 far = farShadow(world, ridges);
-    open *= far.y;
-    float3 lit = far.x * nearShadow(offset, n, pixel, f, shadow) * heightLight(world.y, f);
-    // Leaves too fine for the shadow maps still shade each other.
-    lit *= mix(1., smoothstep(.05, .80, a.open), .65) * (1. - .55 * shut);
+    float open = (.14 + .86 * a.open) * (1. - .74 * shut) * far.y;
+    float3 sun = far.x * nearShadow(offset, n, pixel, f, shadow) * heightLight(world.y, f) * f.sunlight.rgb;
+    // Close by the shadow maps draw each leaf's shadow. Farther off a texel holds whole clumps, so what the
+    // tree knows of itself takes over.
+    sun *= mix(1., smoothstep(.10, .62, a.sunny), smoothstep(15., 90., length(offset)) * .85 + .15);
     float nl = dot(n, l), nv = max(.05, dot(n, toEye));
     float3 h = normalize(l + toEye);
-    float3 c = saturate(nl) * a.albedo + (saturate(-nl) * .8 + .2 * saturate(dot(-toEye, l))) * through;
+    float3 c = saturate(nl) * a.albedo + (saturate(-nl) * .45 + .12 * saturate(dot(-toEye, l))) * through;
     // Among leaves the sky's reflection is mostly that of other leaves, so only the sun's glint is kept.
     c += saturate(nl) * a.leafy * .02 * pi * glint(.62, saturate(nl), nv, saturate(dot(n, h)));
-    c = c * lit * f.sunlight.rgb + skylight(n, sh) * open * (a.albedo + through * .5);
+    // Deep in the crown the light has met other leaves on its way and comes in green.
+    float3 sky = skylight(n, sh);
+    float3 fill = mix(luminance(sky) * float3(.75, 1.15, .45), sky, saturate(open * 1.6));
+    c = c * sun + fill * open * (a.albedo + through * .25);
+    // Sunlit leaves all around throw some of their light into the shade.
+    c +=
+        a.albedo * float3(.050, .078, .018) * f.sunlight.rgb * saturate(f.sun.y) * far.x * (.35 + .65 * a.open);
     return throughAir(c / pi, offset, air);
 }

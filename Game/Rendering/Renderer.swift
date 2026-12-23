@@ -16,7 +16,9 @@ final class Renderer {
     private let temporal: TemporalImage
     private let models: ModelRenderer
     private let forest: ForestRenderer
+    private let farShore: FarShore
     private let craft: CraftView
+    private let person: PersonRenderer
     private let settlement: Settlement
     private let lantern: LanternRenderer
     private let bokeh: Bokeh
@@ -34,8 +36,10 @@ final class Renderer {
     private var last: (matrix: Matrix, eye: V3, shot: Int, time: Float)?
     private var count: Float = 0
 
-    init(_ device: MTLDevice, resources: URL, lake: LakeSurvey, output: MTLPixelFormat, scale: Float? = nil) throws
-    {
+    init(
+        _ device: MTLDevice, resources: URL, lake: LakeSurvey, farShore farShoreLife: FarShoreLife,
+        output: MTLPixelFormat, scale: Float? = nil
+    ) throws {
         self.device = device
         let library = try device.makeLibrary(URL: resources.appendingPathComponent("Alpenglow.metallib"))
         guard let setup = device.makeCommandQueue() else { throw MetalFailure.allocation("setup queue") }
@@ -51,9 +55,11 @@ final class Renderer {
         craft = try CraftView(models)
         forest = try ForestRenderer(
             device, library, forest: Forest(assets: lake.folder.deletingLastPathComponent()), queue: setup)
+        farShore = try FarShore(device, library, life: farShoreLife)
         mist = try MistRenderer(library)
         scatter = try ScatterRenderer(device, library, assets: lake.folder.deletingLastPathComponent())
         streams = try StreamRenderer(device, library, assets: lake.folder.deletingLastPathComponent())
+        person = try PersonRenderer(device, library, assets: lake.folder.deletingLastPathComponent())
         settlement = try Settlement(models, assets: lake.folder.deletingLastPathComponent())
         lantern = try LanternRenderer(device, library)
         bokeh = try Bokeh(library)
@@ -161,6 +167,8 @@ final class Renderer {
         lantern.prepare(
             scene.lantern, swell: scene.swell, eye: scene.eye.position, time: scene.time,
             weather: scene.weather, moved: frame.forward.w > 0)
+        person.pose(scene.body, boat: craftObjects[0], moved: frame.forward.w > 0)
+        try farShore.prepare(scene.farShore, scene.weather, eye: scene.eye.position)
         let command = try frames.submit(presenting: drawable) { command, _ in
             try sky.update(command, frame, weather: scene.weather, whole: whole)
             try terrain.update(command, frame)
@@ -182,6 +190,7 @@ final class Renderer {
             try forest.find(command, frame, mirror: below, shadows: views)
             try shadows.draw(command, frame, views: views) { encoder, index in
                 models.castShadows(encoder, objects)
+                if index < 2 { person.castShadows(encoder) }
                 forest.castShadows(encoder, index)
                 scatter.castShadows(encoder, index)
             }
@@ -193,11 +202,14 @@ final class Renderer {
                     frame: {
                         var f = frame; f.air.z = 1; return f
                     }())
+                encoder.set(below, at: 0)
+                farShore.drawAir(encoder, below, sky: sky, terrain: terrain, mirror: true)
             }
             try command.mipmaps(mirror)
             try command.render("Scene", color: color, depth: depth, secondary: motion) { encoder in
                 try solids(encoder, frame, objects, mirror: false)
                 backdrop(encoder, frame: frame)
+                farShore.drawAir(encoder, frame, sky: sky, terrain: terrain, mirror: false)
             }
             try water.copyScene(command, color: color, depth: depth)
             try command.render("Lake", color: color, depth: depth, secondary: motion, keeping: true) { encoder in
@@ -243,10 +255,14 @@ final class Renderer {
         encoder.setFragmentTexture(water.caustics.map, index: CausticMap.slot)
         forest.draw(encoder, sky: sky, shadows: shadows, ridges: terrain.ridges, mirror: mirror)
         terrain.draw(encoder, sky: sky, shadows: shadows, mirror: mirror)
-        models.draw(encoder, objects, sky: sky, shadows: shadows, ridges: terrain.ridges, far: mirror)
+        models.draw(
+            encoder, objects, sky: sky, shadows: shadows, ridges: terrain.ridges, view: frame.clip,
+            far: mirror)
         scatter.draw(encoder, mirror ? .near : .seen, terrain: terrain, sky: sky, shadows: shadows)
         streams.draw(encoder, sky: sky, shadows: shadows, ridges: terrain.ridges)
         lantern.draw(encoder, sky: sky, shadows: shadows, ridges: terrain.ridges)
+        farShore.drawSolids(encoder, frame, sky: sky, terrain: terrain)
+        person.draw(encoder, sky: sky, shadows: shadows, ridges: terrain.ridges, mirror: mirror)
     }
 
     /// Sky fills whatever nothing else covered.
