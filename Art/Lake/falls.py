@@ -1,6 +1,7 @@
 """Bake the Giessbach: its ravine at half a metre, the trees beside it, and the courses of the streams that reach the lake.
 
-Run fetch.py first. Writes Falls.height, Falls.trees, FallsCover.png and Streams.json to Assets/Lake.
+Run fetch.py first. Writes Falls.height, Falls.trees, FallsCover.png and
+Streams.json to Assets/Lake, and adds the wet ground beside streams to Cover.png.
 """
 
 import heapq
@@ -92,6 +93,28 @@ def carve(ground, line, width):
     return np.where(away < width * 1.5, np.minimum(ground, bank), ground)
 
 
+def damp(streams, size, spacing, centre):
+    """How wet each square is, from the spray and splash of the streams."""
+    wet = np.zeros((size, size), np.float32)
+    for stream in streams:
+        line = np.array(stream["line"])
+        cells = np.stack([line[:, 2] - centre[1], line[:, 0] - centre[0]], 1) / spacing + size / 2 - 0.5
+        inside = ((cells >= 0) & (cells < size - 1)).all(1)
+        dry = np.ones((size, size), bool)
+        dry[tuple(np.round(cells[inside]).astype(int).T)] = False
+        if inside.any():
+            away = ndimage.distance_transform_edt(dry, sampling=spacing)
+            half = stream["width"] / 2
+            wet = np.maximum(wet, np.clip(1 - (away - half) / (half + 1.5), 0, 1))
+    return wet
+
+
+def write_cover(name, shade, wet):
+    """Red: how thickly trees stand. Green: how wet the ground is."""
+    packed = np.round(np.dstack([shade, wet, np.zeros_like(wet)]) * 255).astype(np.uint8)
+    Image.fromarray(packed).save(bake.OUT / name)
+
+
 def main():
     ground = bake.holes(survey.tiles("falls-ground", SIZE, SPACING, centre=CENTRE)[0] - survey.LEVEL)
     bed = survey.bed(SIZE, SPACING, CENTRE)
@@ -126,7 +149,9 @@ def main():
     cover = np.zeros((span, span), np.float32)
     np.maximum.at(cover, (cells[:, 0], cells[:, 1]), trees[:, 3])
     shade = np.clip(ndimage.gaussian_filter(ndimage.maximum_filter(cover, 9), 2.5) / 12, 0, 1)
-    Image.fromarray(np.round(shade * 255).astype(np.uint8)).save(bake.OUT / "FallsCover.png")
+    write_cover("FallsCover.png", shade, damp(streams, span, 1.0, CENTRE))
+    shore_cover = np.asarray(Image.open(bake.OUT / "Cover.png").convert("RGB"), np.float32)[..., 0] / 255
+    write_cover("Cover.png", shore_cover, damp(streams, len(shore_cover), 2.0, (0.0, 0.0)))
 
 
 if __name__ == "__main__":

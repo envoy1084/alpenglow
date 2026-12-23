@@ -1,5 +1,9 @@
 #include "Ground.h"
 
+inline float cliffShare(float up, float grain) {
+    return smoothstep(.26, .44, 1. - up + (grain - .5) * .16);
+}
+
 struct GroundPoint {
     float4 clip [[position]];
     float4 before;
@@ -17,7 +21,9 @@ struct GroundIn {
 
 vertex GroundPoint raiseGround(uint id [[vertex_id]], constant Frame &f [[buffer(0)]],
                                constant float4 *grid [[buffer(1)]], constant Survey &survey [[buffer(2)]],
-                               texture2d<float> basin [[texture(0)]], texture2d<float> shore [[texture(1)]]) {
+                               texture2d<float> basin [[texture(0)]], texture2d<float> shore [[texture(1)]],
+                               texture2d<float> falls [[texture(2)]]) {
+    Land land{basin, shore, falls};
     float4 g = grid[id];
     float step = g.z, half_ = g.w;
     float2 centre = floor(f.eye.xz / (2. * step)) * 2. * step;
@@ -27,9 +33,16 @@ vertex GroundPoint raiseGround(uint id [[vertex_id]], constant Frame &f [[buffer
     float fold = smoothstep(.72 * half_, .94 * half_, max(away.x, away.y));
     float2 coarse = (floor(at / (2. * step) + .5)) * 2. * step;
     at = mix(at, coarse, fold);
-    float h = groundHeight(at, step * (1. + fold), survey, basin, shore);
+    float h = groundHeight(at, step * (1. + fold), survey, land);
     float range = distance(at, f.eye.xz);
     GroundPoint out;
+    float shown = smoothstep(130., 80., range);
+    if (shown > 0. && h > -6.) {
+        float3 n = groundNormal(at, step, survey, land);
+        float stands = shown * cliffShare(n.y, .5) * ledges(float3(at.x, h, at.y));
+        at += n.xz * stands;
+        h += n.y * stands * .4;
+    }
     out.offset = float3(at.x, h - range * range / 1.272e7, at.y) - f.eye.xyz;
     out.lift = h;
     out.clip = f.clip * float4(out.offset, 1.);
@@ -38,39 +51,87 @@ vertex GroundPoint raiseGround(uint id [[vertex_id]], constant Frame &f [[buffer
     return out;
 }
 
-inline float3 groundNormal(float2 at, float spacing, constant Survey &s, texture2d<float> basin,
-                           texture2d<float> shore) {
-    float e = max(spacing, max(abs(at.x), abs(at.y)) < s.shore.z * .47 ? s.shore.w : s.basin.w);
-    float dx = groundHeight(at + float2(e, 0.), e, s, basin, shore) -
-               groundHeight(at - float2(e, 0.), e, s, basin, shore);
-    float dz = groundHeight(at + float2(0., e), e, s, basin, shore) -
-               groundHeight(at - float2(0., e), e, s, basin, shore);
-    return normalize(float3(-dx, 2. * e, -dz));
+// Bedding and joints as the light sees them, at any distance.
+inline float3 cliffNormal(float3 world, float3 n, float footprint) {
+    float e = max(.07, footprint * 1.2);
+    float3 side = normalize(float3(n.z, 0., -n.x) + float3(1e-4, 0., 0.)), up = cross(n, side);
+    float here = ledges(world);
+    float2 slope = float2(ledges(world + side * e) - here, ledges(world + up * e) - here) / e;
+    slope = clamp(slope, -1.6, 1.6) / (1. + footprint * 1.5);
+    return normalize(n - side * slope.x - up * slope.y);
 }
 
-// Layers of the material arrays, in the order Game/Rendering/TerrainRenderer.swift loads them.
-enum Matter { litter = 0, grass = 1, shingle = 2, rock = 3 };
+// Crowns of the far forest, which the photograph shows flat: how high each stands and which way its side faces.
+inline float3 crowns(float2 at) {
+    float2 cell = floor(at / 7.5), t = at / 7.5 - cell;
+    float best = 9.;
+    float2 way = 0.;
+    for (int j = -1; j <= 1; ++j)
+        for (int i = -1; i <= 1; ++i) {
+            float2 o = float2(i, j), d = o + hash2(cell + o) - t;
+            float r = dot(d, d) * (.7 + .6 * hash(cell + o + 7.));
+            if (r < best) {
+                best = r;
+                way = -d;
+            }
+        }
+    return float3(way, saturate(1. - best));
+}
 
-struct Sample {
-    float3 color;
-    float3 relief; // slope XY and height
-    float roughness;
+struct Covering {
+    float wood, wet, cliff, beach;
 };
 
-// Two offset, rotated reads blended by noise hide the repeat.
-inline Sample matter(int layer, float2 p, float2 seed, texture2d_array<float> colors,
-                     texture2d_array<float> reliefs) {
-    float pick = smoothstep(.35, .65, brokenNoise(seed * .13));
-    float2 q = float2x2(.8, .6, -.6, .8) * p * .87 + 3.7;
-    float4 a = colors.sample(tiled, p, layer), b = colors.sample(tiled, q, layer);
-    float4 ra = reliefs.sample(tiled, p, layer), rb = reliefs.sample(tiled, q, layer);
-    float w = saturate(pick + (rb.b - ra.b) * .8 * (1. - abs(pick * 2. - 1.)));
-    Sample s;
-    s.color = mix(a.rgb, b.rgb, w);
-    float2 sa = ra.rg * 2. - 1., sb = float2x2(.8, -.6, .6, .8) * (rb.rg * 2. - 1.);
-    s.relief = float3(mix(sa, sb, w), mix(ra.b, rb.b, w));
-    s.roughness = mix(ra.a, rb.a, w);
-    return s;
+// What the bank is made of within a few hundred metres of the eye.
+inline Sample bank(float3 world, float3 n, float3 seen, thread Covering &on, texture2d_array<float> colors,
+                   texture2d_array<float> reliefs) {
+    float2 at = world.xz;
+    float grain = brokenNoise(at * .31), broad = brokenNoise(at * .047 + 9.);
+    float steep = 1. - n.y;
+    Sample ground;
+    if (on.wood > .02) {
+        ground = matter(litter, at / 1.9, at, colors, reliefs);
+        ground = blend(ground, matter(mould, at / 1.5, at, colors, reliefs), smoothstep(.42, .58, broad));
+        ground = blend(ground, matter(soil, at / 2.3, at, colors, reliefs),
+                       smoothstep(.10, .22, steep + (grain - .5) * .3) * .8);
+        // Moss runs over the shaded floor in cushions.
+        float cushion = smoothstep(.5, .66, brokenNoise(at * .83 + 31.)) * smoothstep(.45, .1, steep);
+        ground.color = mix(ground.color, float3(.045, .066, .014) * (.6 + ground.relief.z), cushion * .8);
+    }
+    if (on.wood < .98) {
+        Sample open = matter(grass, at / 2.1, at, colors, reliefs);
+        // The photograph sets the broad colour of open ground and the scan its grain.
+        float3 mean = colors.sample(tiled, at, int(grass), level(12)).rgb;
+        float bare = smoothstep(.02, -.03, seen.g - max(seen.r, seen.b * 1.08));
+        open.color *= mix(float3(1.), clamp(seen / max(mean, .02), .35, 2.4), .8);
+        open = blend(open, matter(path, at / 1.7, at, colors, reliefs), bare);
+        ground = on.wood > .02 ? blend(open, ground, on.wood) : open;
+    }
+    ground = blend(ground, matter(scree, at / 2.6, at, colors, reliefs),
+                   smoothstep(.17, .3, steep + (grain - .5) * .22) * .75);
+    Sample stones = matter(shingle, at / .9, at, colors, reliefs);
+    Sample coarse = matter(scree, at / 1.7, at, colors, reliefs);
+    stones = blend(stones, coarse, smoothstep(.4, .6, broad));
+    ground = blend(ground, stones, max(on.beach, on.wet * .8));
+    if (on.cliff > 0.) {
+        float2 side = abs(n.x) > abs(n.z) ? world.zy : world.xy;
+        Sample crag = matter(rock, side / 3.7, side, colors, reliefs);
+        Sample split = matter(face, side / 5.1, side * 1.7, colors, reliefs);
+        crag = blend(crag, split, smoothstep(.4, .6, brokenNoise(side * .21)));
+        // Water runs down in dark and chalky streaks. Moss sits on every ledge that holds soil.
+        float along = dot(world.xz, float2(.83, -.56));
+        float dark = smoothstep(.50, .72, brokenNoise(float2(along * .55, world.y * .035)));
+        float chalk = smoothstep(.58, .78, brokenNoise(float2(along * .8 + 40., world.y * .05)));
+        crag.color *= mix(1., .36, dark * .85);
+        crag.color = mix(crag.color, float3(.42, .40, .35), chalk * .35);
+        crag.color *= mix(float3(1.), float3(1.08, .97, .82), brokenNoise(side * .09 + 3.));
+        Sample growth = matter(lichen, side / 1.6, side, colors, reliefs);
+        crag = blend(crag, growth, smoothstep(.52, .75, brokenNoise(side * .4 + 17.)) * .55);
+        float ledge = saturate(n.y * 1.7 - .62 + (grain - .5));
+        crag.color = mix(crag.color, float3(.040, .060, .015) * (.5 + crag.relief.z), ledge * .85);
+        ground = blend(ground, crag, on.cliff);
+    }
+    return ground;
 }
 
 fragment Shaded paintGround(GroundIn in [[stage_in]], constant Frame &f [[buffer(0)]],
@@ -80,70 +141,68 @@ fragment Shaded paintGround(GroundIn in [[stage_in]], constant Frame &f [[buffer
                             texture2d_array<float> colors [[texture(4)]],
                             texture2d_array<float> reliefs [[texture(5)]], texture2d<float> sky [[texture(6)]],
                             texture3d<float> air [[texture(7)]], texture2d<float> ridges [[texture(8)]],
-                            depth2d_array<float> shadow [[texture(9)]]) {
+                            depth2d_array<float> shadow [[texture(9)]], texture2d<float> falls [[texture(10)]],
+                            texture2d<float> fallsCover [[texture(11)]]) {
+    Land land{basin, shore, falls};
     float3 world = in.offset + f.eye.xyz;
     world.y = in.lift;
     float2 at = world.xz;
     float range = length(in.offset);
     float footprint = range * f.up.w;
-    float3 n = groundNormal(at, footprint, survey, basin, shore);
+    float3 n = groundNormal(at, footprint, survey, land), broad = n;
     float3 seen = photo.sample(tiled, at / (3. * 8192.) + .5).rgb;
-    float trees = cover.sample(smooth_, at / 4096. + .5).r;
-    if (max(abs(at.x), abs(at.y)) > 2040.)
-        trees = 0.;
+    float2 here = standing(at, survey, cover, fallsCover);
+    float grain = brokenNoise(at * .31);
+    Covering on;
+    on.cliff = cliffShare(n.y, grain);
+    on.wood = saturate(here.x * 1.6 - .15);
+    on.wet = here.y;
+    on.beach =
+        saturate(smoothstep(1.1, .25, world.y + (grain - .5) * .8) * smoothstep(.55, .3, 1. - n.y) * 1.6);
     Surface s;
     s.albedo = seen * .9;
-    s.normal = n;
     s.roughness = .92;
     s.metal = 0.;
     s.leaf = 0.;
     s.coat = 0.;
     s.open = 1.;
+    if (on.cliff > 0. && range < 6000.)
+        n = normalize(mix(n, cliffNormal(world, n, footprint), on.cliff));
+    float far_ = smoothstep(500., 1400., range);
+    if (far_ > 0. && footprint < 6.) {
+        float leafy = smoothstep(.13, .07, luminance(seen)) * smoothstep(.0, .012, seen.g - seen.r) * far_;
+        float3 crown = crowns(at);
+        n = normalize(n + float3(crown.x, 0., crown.y) * leafy * 1.1 * smoothstep(6., 2., footprint));
+        s.open *= mix(1., .45 + .75 * crown.z, leafy * smoothstep(6., 2., footprint));
+    }
+    s.normal = n;
     float near = smoothstep(1500., 500., range);
     if (near > 0.) {
-        float steep = 1. - n.y;
-        float grain = brokenNoise(at * .31);
-        float beach = smoothstep(1.1, .25, world.y + (grain - .5) * .8) * smoothstep(.55, .3, steep);
-        float cliff = smoothstep(.28, .42, steep + (grain - .5) * .16);
-        float wood = saturate(trees * 1.6 - .15);
-        float2 side = abs(n.x) > abs(n.z) ? world.zy : world.xy;
-        Sample ground = matter(wood > .5 ? litter : grass, at / 2.1, at, colors, reliefs);
-        float3 tangent = float3(1., 0., 0.);
-        // The photograph sets the broad colour of open ground and the material its grain.
-        float3 mean = colors.sample(tiled, at, int(grass), level(12)).rgb;
-        if (wood <= .5)
-            ground.color *= mix(float3(1.), clamp(seen / max(mean, .02), .35, 2.4), .75);
-        else
-            ground.color *= .8;
-        Sample stones = matter(shingle, at / 1.3, at, colors, reliefs);
-        Sample crag = matter(rock, side / 5.5, side, colors, reliefs);
-        float3 moss = float3(.035, .055, .014);
-        crag.color = mix(crag.color, moss, saturate(n.y * 1.5 - .55 + (grain - .5)) * .7);
-        beach = saturate(beach * 1.6 + (stones.relief.z - ground.relief.z) * beach * (1. - beach) * 3.);
-        ground.color = mix(ground.color, stones.color, beach);
-        ground.relief = mix(ground.relief, stones.relief, beach);
-        ground.roughness = mix(ground.roughness, stones.roughness, beach);
-        ground.color = mix(ground.color, crag.color, cliff);
-        ground.relief = mix(ground.relief, crag.relief, cliff);
-        ground.roughness = mix(ground.roughness, crag.roughness, cliff);
-        // Stones darken and shine where the lake keeps them wet. Algae green the bed below.
-        float wet = smoothstep(.16, .02, world.y);
-        ground.color *= mix(1., .48, wet);
-        ground.color = mix(ground.color, float3(.10, .10, .045), smoothstep(-.1, -1.2, world.y) * .5);
-        ground.roughness = mix(ground.roughness, .28, wet * step(0., world.y));
+        Sample ground = bank(world, n, seen, on, colors, reliefs);
+        // Stones darken and shine where the lake or a stream keeps them wet. Algae cover the bed below.
+        float line = world.y + (grain - .5) * .12;
+        float wet = max(smoothstep(.20, .03, line), on.wet * .9);
+        ground.color *= mix(1., .45, wet);
+        float slime = smoothstep(.02, -.5, line) * (.45 + .4 * brokenNoise(at * 1.7));
+        ground.color = mix(ground.color, float3(.060, .064, .022) * (.6 + ground.relief.z), slime);
+        // Deeper down, fine lake chalk settles between the stones.
+        float silt = smoothstep(-1.5, -6., world.y + (grain - .5) * 3.) * (1. - on.cliff);
+        ground.color = mix(ground.color, float3(.17, .165, .125), silt * .75);
+        ground.relief.xy *= 1. - silt * .7;
+        ground.roughness = mix(ground.roughness, .25, wet * step(0., world.y));
         s.albedo = mix(s.albedo, ground.color, near);
         s.roughness = mix(s.roughness, ground.roughness, near);
-        float3 fine = bend(n, tangent, ground.relief.xy * float2(1., -1.) * .8, 1.);
+        float3 fine = bend(n, float3(1., 0., 0.), ground.relief.xy * float2(1., -1.) * .9, 1.);
         s.normal = normalize(mix(n, fine, near * saturate(1.2 - footprint * 4.)));
-        s.open =
-            mix(1., (.55 + .45 * ground.relief.z) * mix(1., .30, wood * smoothstep(.2, 2., world.y)), near);
+        s.open *=
+            mix(1., (.5 + .5 * ground.relief.z) * mix(1., .30, on.wood * smoothstep(.2, 2., world.y)), near);
     }
     // Gaps between crowns and gullies in rock see less of the sky than what stands above them.
-    float hollow = groundHeight(at, max(footprint, 5.), survey, basin, shore) -
-                   groundHeight(at, max(footprint * 4., 28.), survey, basin, shore);
+    float hollow = groundHeight(at, max(footprint, 5.), survey, land) -
+                   groundHeight(at, max(footprint * 4., 28.), survey, land);
     s.open *= mix(1., clamp(.72 + hollow * .055, .22, 1.), smoothstep(300., 1200., range));
     float2 far = farShadow(world, ridges);
-    float lit = far.x * nearShadow(in.offset, n, in.clip.xy, f, shadow);
+    float lit = far.x * nearShadow(in.offset, broad, in.clip.xy, f, shadow);
     s.open *= far.y;
     Shaded out;
     float3 c = shade(s, normalize(-in.offset), lit, f, sh, sky);
