@@ -53,7 +53,9 @@ final class CraftView {
             let speed = length(motion)
             return WaterRenderer.Push(
                 place: V4(place.x, place.z, 0.14, 0),
-                force: V4(-motion.y * 0.10 * near, motion.x * 0.55 * near, motion.z * 0.55 * near, max(0, speed - 0.5) * near * 0.9))
+                force: V4(
+                    -motion.y * 0.10 * near, motion.x * 0.55 * near, motion.z * 0.55 * near,
+                    max(0, speed - 0.5) * near * 0.9))
         }
     }
 }

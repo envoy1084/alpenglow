@@ -65,7 +65,8 @@ inline float4 cloudAt(float3 d, texture2d<float> clouds, sampler s) {
 constant float airReach = 40.;
 inline float3 airSpot(float3 d, float km) {
     float rise = asin(clamp(d.y, -1., 1.)) / (pi * .5);
-    return float3(atan2(d.x, -d.z) / (2. * pi) + .5, .5 - .5 * sign(rise) * sqrt(abs(rise)), sqrt(saturate(km / airReach)));
+    return float3(atan2(d.x, -d.z) / (2. * pi) + .5, .5 - .5 * sign(rise) * sqrt(abs(rise)),
+                  sqrt(saturate(km / airReach)));
 }
 
 inline float3 throughAir(float3 color, float3 offset, texture3d<float> air) {

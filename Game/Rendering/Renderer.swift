@@ -16,6 +16,7 @@ final class Renderer {
     private let temporal: TemporalImage
     private let models: ModelRenderer
     private let craft: CraftView
+    private let settlement: Settlement
     private let backdrop: MTLRenderPipelineState
     private let solid, still: MTLDepthStencilState
     private let governor: ResolutionGovernor
@@ -23,7 +24,8 @@ final class Renderer {
     private var last: (matrix: Matrix, eye: V3, shot: Int, time: Float)?
     private var count: Float = 0
 
-    init(_ device: MTLDevice, resources: URL, lake: LakeSurvey, output: MTLPixelFormat, scale: Float? = nil) throws {
+    init(_ device: MTLDevice, resources: URL, lake: LakeSurvey, output: MTLPixelFormat, scale: Float? = nil) throws
+    {
         self.device = device
         let library = try device.makeLibrary(URL: resources.appendingPathComponent("Alpenglow.metallib"))
         guard let setup = device.makeCommandQueue() else { throw MetalFailure.allocation("setup queue") }
@@ -37,7 +39,10 @@ final class Renderer {
         temporal = TemporalImage(device)
         models = try ModelRenderer(device, library, assets: lake.folder.deletingLastPathComponent())
         craft = try CraftView(models)
-        backdrop = try library.pipeline("fullscreen", "drawSky") { $0.colorAttachments[1].pixelFormat = .rg16Float }
+        settlement = try Settlement(models, assets: lake.folder.deletingLastPathComponent())
+        backdrop = try library.pipeline("fullscreen", "drawSky") {
+            $0.colorAttachments[1].pixelFormat = .rg16Float
+        }
         solid = try device.depthTest(write: true)
         still = try device.depthTest(write: false)
         governor = ResolutionGovernor(fixed: scale)
@@ -49,7 +54,8 @@ final class Renderer {
         motion = try device.renderTarget(.rg16Float, width, height, label: "Motion")
         depth = try device.renderTarget(.depth32Float, width, height, label: "Depth")
         mirror = try device.renderTarget(.rgba16Float, width / 2, height / 2, label: "Mirror")
-        mirrorMotion = try device.renderTarget(.rg16Float, width / 2, height / 2, label: "Mirror motion", transient: true)
+        mirrorMotion = try device.renderTarget(
+            .rg16Float, width / 2, height / 2, label: "Mirror motion", transient: true)
         mirrorDepth = try device.renderTarget(
             .depth32Float, width / 2, height / 2, label: "Mirror depth", transient: true)
     }
@@ -88,7 +94,8 @@ final class Renderer {
         return frame
     }
 
-    func draw(_ scene: Scene, dt: Float, output: MTLTexture, drawable: CAMetalDrawable? = nil, whole: Bool = false) throws
+    func draw(_ scene: Scene, dt: Float, output: MTLTexture, drawable: CAMetalDrawable? = nil, whole: Bool = false)
+        throws
         -> MTLCommandBuffer
     {
         governor.update()
@@ -99,9 +106,11 @@ final class Renderer {
             throw MetalFailure.allocation("scene targets")
         }
         var frame = try compose(scene, dt: dt, width: width, height: height, output: output)
-        let views = shadows.prepare(&frame, eye: scene.eye.position, forward: scene.eye.forward, focus: scene.kayak.position)
-        let objects = craft.objects(scene.kayak, eye: scene.eye.position, moved: frame.forward.w > 0)
-        frame.boat = objects[0].now.inverse
+        let views = shadows.prepare(
+            &frame, eye: scene.eye.position, forward: scene.eye.forward, focus: scene.kayak.position)
+        let craftObjects = craft.objects(scene.kayak, eye: scene.eye.position, moved: frame.forward.w > 0)
+        frame.boat = craftObjects[0].now.inverse
+        let objects = craftObjects + settlement.objects(eye: scene.eye.position)
         let command = try frames.submit(presenting: drawable) { command, _ in
             try sky.update(command, frame, weather: scene.weather, whole: whole)
             try terrain.update(command, frame)
@@ -118,7 +127,11 @@ final class Renderer {
             below.air.z = 1
             try command.render("Mirror", color: mirror, depth: mirrorDepth, secondary: mirrorMotion) { encoder in
                 try solids(encoder, below, objects, mirror: true)
-                backdrop(encoder, frame: { var f = frame; f.air.z = 1; return f }())
+                backdrop(
+                    encoder,
+                    frame: {
+                        var f = frame; f.air.z = 1; return f
+                    }())
             }
             try command.render("Scene", color: color, depth: depth, secondary: motion) { encoder in
                 try solids(encoder, frame, objects, mirror: false)
@@ -139,7 +152,9 @@ final class Renderer {
         return command
     }
 
-    private func solids(_ encoder: MTLRenderCommandEncoder, _ frame: Frame, _ objects: [ModelRenderer.Placed], mirror: Bool) throws {
+    private func solids(
+        _ encoder: MTLRenderCommandEncoder, _ frame: Frame, _ objects: [ModelRenderer.Placed], mirror: Bool
+    ) throws {
         encoder.setDepthStencilState(solid)
         encoder.set(frame, at: 0)
         terrain.draw(encoder, sky: sky, shadows: shadows, mirror: mirror)

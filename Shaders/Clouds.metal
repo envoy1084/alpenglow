@@ -31,7 +31,8 @@ inline float gradientNoise(float3 p, float period) {
     return mix(y.x, y.y, w.z) * .5 + .5;
 }
 
-kernel void bakeVapour(texture3d<float, access::write> out [[texture(0)]], uint3 at [[thread_position_in_grid]]) {
+kernel void bakeVapour(texture3d<float, access::write> out [[texture(0)]],
+                       uint3 at [[thread_position_in_grid]]) {
     float3 p = (float3(at) + .5) / float(out.get_width());
     float mass = 0., weight = .5;
     for (int i = 0, n = 4; i < 4; ++i, n *= 2, weight *= .5)
@@ -65,7 +66,8 @@ inline float vapour(float3 p, float altitude, bool detail, constant Frame &f, te
 kernel void bakeClouds(constant Frame &f [[buffer(0)]], constant uint2 &slice [[buffer(1)]],
                        device const float4 *sh [[buffer(2)]], texture3d<float> noise [[texture(0)]],
                        texture2d<float> clear [[texture(1)]], texture2d<float> many [[texture(2)]],
-                       texture2d<float, access::write> out [[texture(3)]], uint2 at [[thread_position_in_grid]]) {
+                       texture2d<float, access::write> out [[texture(3)]],
+                       uint2 at [[thread_position_in_grid]]) {
     at.x += slice.x;
     float2 uv = (float2(at) + .5) / float2(out.get_width(), out.get_height());
     float3 d = skyDirection(uv * float2(1., .5)), p = float3(0., earth + lakeHeight, 0.);

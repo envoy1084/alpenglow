@@ -15,7 +15,8 @@ inline float2 cellPlace(uint2 at, float n, constant Frame &f) {
 
 kernel void disturbWater(constant Frame &f [[buffer(0)]], constant float4 *hull [[buffer(1)]],
                          constant Push *pushes [[buffer(2)]], constant int &count [[buffer(3)]],
-                         texture2d<float, access::read_write> grid [[texture(0)]], uint2 at [[thread_position_in_grid]]) {
+                         texture2d<float, access::read_write> grid [[texture(0)]],
+                         uint2 at [[thread_position_in_grid]]) {
     float n = float(grid.get_width());
     float2 p = cellPlace(at, n, f);
     float4 v = grid.read(at);
@@ -65,7 +66,8 @@ kernel void moveWake(constant Frame &f [[buffer(0)]], texture2d<float, access::r
 
 kernel void storeWake(constant Frame &f [[buffer(0)]], texture2d<float, access::read_write> grid [[texture(0)]],
                       texture2d<float, access::read> moved [[texture(1)]],
-                      texture2d<float, access::write> shape [[texture(2)]], uint2 at [[thread_position_in_grid]]) {
+                      texture2d<float, access::write> shape [[texture(2)]],
+                      uint2 at [[thread_position_in_grid]]) {
     uint n = grid.get_width();
     float cell = f.wake.z / float(n);
     auto h = [&](int2 o) { return moved.read(uint2(int2(at + n) + o) % n).x; };

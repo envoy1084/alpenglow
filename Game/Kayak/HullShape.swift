@@ -87,8 +87,10 @@ struct HullShape {
         let push = area * (-water * gravity * mean)
         // Pressure grows with depth, so it acts below the middle of the triangle.
         let sum = da + db + dc
-        let at = sum > 1e-6
-            ? (a * (da * 2 + db + dc) + b * (da + db * 2 + dc) + c * (da + db + dc * 2)) / (4 * sum) : (a + b + c) / 3
+        let at =
+            sum > 1e-6
+            ? (a * (da * 2 + db + dc) + b * (da + db * 2 + dc) + c * (da + db + dc * 2)) / (4 * sum)
+            : (a + b + c) / 3
         result.force += push
         result.moment += cross(at, push)
         result.wetted += length(area)

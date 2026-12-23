@@ -61,7 +61,9 @@ final class TemporalImage {
             pixelFormat: .rgba16Float, width: full.x, height: full.y, mipmapped: false)
         target.storageMode = .private
         target.usage = [.renderTarget, .shaderRead, .shaderWrite]
-        guard let texture = device.makeTexture(descriptor: target) else { throw MetalFailure.allocation("resolved image") }
+        guard let texture = device.makeTexture(descriptor: target) else {
+            throw MetalFailure.allocation("resolved image")
+        }
         texture.label = "Resolved image"
         resolved = texture
         return true
@@ -76,7 +78,9 @@ final class TemporalImage {
         return SIMD2(2 * offset.x / Float(width), -2 * offset.y / Float(height))
     }
 
-    func resolve(_ command: MTLCommandBuffer, color: MTLTexture, depth: MTLTexture, motion: MTLTexture, fresh: Bool) {
+    func resolve(
+        _ command: MTLCommandBuffer, color: MTLTexture, depth: MTLTexture, motion: MTLTexture, fresh: Bool
+    ) {
         guard let scaler, let resolved else { return }
         scaler.colorTexture = color
         scaler.depthTexture = depth

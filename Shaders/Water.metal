@@ -48,7 +48,8 @@ fragment Shaded paintWater(WaterPoint in [[stage_in]], constant Frame &f [[buffe
                            texture2d<float> square [[texture(3)]], texture2d<float> mirror [[texture(4)]],
                            texture2d<float> behind [[texture(5)]], depth2d<float> bed [[texture(6)]],
                            texture2d<float> sky [[texture(7)]], texture3d<float> air [[texture(8)]],
-                           texture2d<float> ridges [[texture(9)]], depth2d_array<float> shadow [[texture(10)]]) {
+                           texture2d<float> ridges [[texture(9)]],
+                           depth2d_array<float> shadow [[texture(10)]]) {
     // The lake stays out of the cockpit.
     float3 aboard = (f.boat * float4(in.offset, 1.)).xyz;
     if (abs(aboard.y) < .4 && length(float2(aboard.x / .235, (aboard.z + .06) / .98)) < 1.)
@@ -106,7 +107,8 @@ fragment Shaded paintWater(WaterPoint in [[stage_in]], constant Frame &f [[buffe
     float2 var = max(spread, float2(1.2e-4)) + 2.2e-5;
     float chance = exp(-.5 * dot(want * want, 1. / var)) / (2. * pi * sqrt(var.x * var.y));
     float vh = saturate(dot(toEye, h));
-    float3 glitter = f.sunlight.rgb * lit * chance * (.02 + .98 * pow(1. - vh, 5.)) / (4. * nv * pow(max(h.y, .05), 4.));
+    float3 glitter =
+        f.sunlight.rgb * lit * chance * (.02 + .98 * pow(1. - vh, 5.)) / (4. * nv * pow(max(h.y, .05), 4.));
 
     // Down into the lake.
     float2 uv = in.clip.xy * f.size.zw;
@@ -125,7 +127,8 @@ fragment Shaded paintWater(WaterPoint in [[stage_in]], constant Frame &f [[buffe
     float depth = path * abs(toEye.y);
     float under = depth / max(down, .5);
     float3 pass = exp(-waterLoss * min(under, 60.));
-    float3 day = f.sunlight.rgb * saturate(f.sun.y) * (.35 + .65 * lit) * far.x + skylight(float3(0., 1., 0.), sh) * far.y;
+    float3 day = f.sunlight.rgb * saturate(f.sun.y) * (.35 + .65 * lit) * far.x +
+                 skylight(float3(0., 1., 0.), sh) * far.y;
     // Crests glow a little where light crosses them.
     float crest = saturate(.5 + world.y * 3.);
     float3 body = waterGlow / pi * day * (1. - pass * exp(-waterLoss * depth * .8)) * (.9 + .25 * crest);
@@ -135,7 +138,8 @@ fragment Shaded paintWater(WaterPoint in [[stage_in]], constant Frame &f [[buffe
     float3 c = mix(below, image, fresnel) + min(glitter, 4000.);
     float foam = saturate(w.w);
     if (foam > .01) {
-        float bubbles = smoothstep(1. - foam, 1.25 - foam * .6, brokenNoise(at * 26.) * .6 + valueNoise(at * 90.) * .4);
+        float bubbles =
+            smoothstep(1. - foam, 1.25 - foam * .6, brokenNoise(at * 26.) * .6 + valueNoise(at * 90.) * .4);
         c = mix(c, day * .75 / pi, bubbles * .85);
     }
     // The film of water thins to nothing where it meets stones and the hull.

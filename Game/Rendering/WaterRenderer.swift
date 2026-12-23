@@ -48,7 +48,9 @@ final class WaterRenderer {
         backColumns = try transform(512, columns: true, inverse: true)
         move = try library.kernel("moveWake")
         keep = try library.kernel("storeWake")
-        paint = try library.pipeline("raiseWater", "paintWater") { $0.colorAttachments[1].pixelFormat = .rg16Float }
+        paint = try library.pipeline("raiseWater", "paintWater") {
+            $0.colorAttachments[1].pixelFormat = .rg16Float
+        }
         grid = try .terrainClipmap(device: device, halfCells: 96, spacing: 0.06, levels: 13)
         shape = try device.computeTarget(.rgba16Float, 512, 512, label: "Swell", mipmaps: true)
         slope = try device.computeTarget(.rgba16Float, 512, 512, label: "Swell slope", mipmaps: true)
@@ -120,8 +122,10 @@ final class WaterRenderer {
     /// The water bends light from what lies under it, so it needs a copy of the picture so far.
     func copyScene(_ command: MTLCommandBuffer, color: MTLTexture, depth: MTLTexture) throws {
         if behind?.width != color.width || behind?.height != color.height {
-            behind = try color.device.renderTarget(color.pixelFormat, color.width, color.height, label: "Under water")
-            bed = try color.device.renderTarget(depth.pixelFormat, depth.width, depth.height, label: "Under water depth")
+            behind = try color.device.renderTarget(
+                color.pixelFormat, color.width, color.height, label: "Under water")
+            bed = try color.device.renderTarget(
+                depth.pixelFormat, depth.width, depth.height, label: "Under water depth")
         }
         guard let blit = command.makeBlitCommandEncoder(), let behind, let bed else {
             throw MetalFailure.encoding("water copy")
@@ -132,7 +136,8 @@ final class WaterRenderer {
     }
 
     func draw(
-        _ encoder: MTLRenderCommandEncoder, sky: SkyLight, shadows: ShadowMaps, ridges: MTLTexture, mirror: MTLTexture
+        _ encoder: MTLRenderCommandEncoder, sky: SkyLight, shadows: ShadowMaps, ridges: MTLTexture,
+        mirror: MTLTexture
     ) {
         encoder.setRenderPipelineState(paint)
         encoder.setVertexTextures([shape, wake])

@@ -65,7 +65,8 @@ struct Paddler {
         }
         if controls.rudder, speed > 0.4 {
             return controls.edge != 0 && abs(controls.turn) > 0.6
-                ? (.bowRudder, controls.turn > 0 ? .right : .left) : (.sternRudder, controls.turn > 0.05 ? .right : .left)
+                ? (.bowRudder, controls.turn > 0 ? .right : .left)
+                : (.sternRudder, controls.turn > 0.05 ? .right : .left)
         }
         if abs(controls.slide) > 0.2 { return (.draw, controls.slide > 0 ? .right : .left) }
         let next = side.other
@@ -108,12 +109,18 @@ struct Paddler {
             pace *= path.wet.contains(phase) ? 1.34 : 0.70
             // The arms can only pull so hard. Heavy water slows the blade, a light catch lets it run.
             let limit = mix(Self.strength.lowerBound, Self.strength.upperBound, t: controls.sprint ? 1 : power)
-            if path.wet.contains(phase), resistance > limit { pace *= max(0.12, (limit / resistance).squareRoot()) }
+            if path.wet.contains(phase), resistance > limit {
+                pace *= max(0.12, (limit / resistance).squareRoot())
+            }
             phase += dt * pace
             let released = phase > path.wet.upperBound + 0.12
             if phase >= 1 || (released && wanted == nil) {
                 if let wanted {
-                    if wanted.0 == .draw, stroke == .draw, wanted.1 == side { phase = 0 } else { begin(wanted.0, wanted.1) }
+                    if wanted.0 == .draw, stroke == .draw, wanted.1 == side {
+                        phase = 0
+                    } else {
+                        begin(wanted.0, wanted.1)
+                    }
                 } else {
                     begin(.rest, side)
                 }

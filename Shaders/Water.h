@@ -11,7 +11,8 @@ constant float3 waterGlow = float3(.020, .092, .100);
 inline float gustiness(float2 p, constant Frame &f) {
     float2 q = p - f.wind.xy * f.eye.w * f.wind.z * .6;
     float2 along = float2(dot(q, f.wind.xy), dot(q, float2(-f.wind.y, f.wind.x)));
-    float broad = brokenNoise(along * float2(.0042, .011) + 11.), fine = brokenNoise(along * float2(.024, .055));
+    float broad = brokenNoise(along * float2(.0042, .011) + 11.),
+          fine = brokenNoise(along * float2(.024, .055));
     return smoothstep(.22, .68, broad * .72 + fine * .28);
 }
 

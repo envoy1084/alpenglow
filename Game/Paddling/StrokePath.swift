@@ -42,7 +42,10 @@ struct StrokePath {
             return left + value(c) * (3 * s2 - 2 * s3) + m1 * (s3 - s2)
         }
         let trunk = curve { V3($0.trunk, 0, 0) }.x
-        return (PaddlePose(blade: curve { $0.blade }, up: curve { $0.up }, face: curve { $0.face }, side: .right), trunk)
+        return (
+            PaddlePose(blade: curve { $0.blade }, up: curve { $0.up }, face: curve { $0.face }, side: .right),
+            trunk
+        )
     }
 
     var reversed: StrokePath {
@@ -54,7 +57,9 @@ struct StrokePath {
             copy.at = first + last - key.at
             return copy
         }
-        return StrokePath(keys: keys.filter { $0.at < first } + turned + keys.filter { $0.at > last }, wet: wet, seconds: seconds)
+        return StrokePath(
+            keys: keys.filter { $0.at < first } + turned + keys.filter { $0.at > last }, wet: wet, seconds: seconds
+        )
     }
 
     /// Ready to reach forward, both blades clear of the water.
@@ -75,12 +80,17 @@ struct StrokePath {
     static let sweep = StrokePath(
         keys: [
             Key(at: 0, blade: [0.50, 0.24, -1.00], up: [-0.44, 0.40, 0.80], face: [0.7, 0, 0.6], trunk: -42),
-            Key(at: 0.10, blade: [0.42, -0.02, -1.04], up: [-0.36, 0.38, 0.84], face: [0.8, 0, 0.5], trunk: -44),
-            Key(at: 0.26, blade: [0.84, -0.13, -0.74], up: [-0.72, 0.36, 0.52], face: [0.5, 0, 0.8], trunk: -24),
+            Key(
+                at: 0.10, blade: [0.42, -0.02, -1.04], up: [-0.36, 0.38, 0.84], face: [0.8, 0, 0.5], trunk: -44),
+            Key(
+                at: 0.26, blade: [0.84, -0.13, -0.74], up: [-0.72, 0.36, 0.52], face: [0.5, 0, 0.8], trunk: -24),
             Key(at: 0.42, blade: [1.10, -0.13, -0.16], up: [-0.93, 0.36, 0.02], face: [0, 0, 1], trunk: 4),
-            Key(at: 0.60, blade: [0.94, -0.12, 0.48], up: [-0.76, 0.36, -0.52], face: [-0.5, 0, 0.8], trunk: 38),
-            Key(at: 0.72, blade: [0.60, -0.08, 0.80], up: [-0.44, 0.38, -0.80], face: [-0.8, 0, 0.5], trunk: 54),
-            Key(at: 0.82, blade: [0.68, 0.22, 0.74], up: [-0.56, 0.30, -0.76], face: [-0.4, 0.2, 0.8], trunk: 50),
+            Key(
+                at: 0.60, blade: [0.94, -0.12, 0.48], up: [-0.76, 0.36, -0.52], face: [-0.5, 0, 0.8], trunk: 38),
+            Key(
+                at: 0.72, blade: [0.60, -0.08, 0.80], up: [-0.44, 0.38, -0.80], face: [-0.8, 0, 0.5], trunk: 54),
+            Key(
+                at: 0.82, blade: [0.68, 0.22, 0.74], up: [-0.56, 0.30, -0.76], face: [-0.4, 0.2, 0.8], trunk: 50),
             Key(at: 1, blade: [0.90, 0.40, 0.16], up: [-0.93, 0.04, -0.20], face: [0, 0, 1], trunk: 26),
         ], wet: 0.10...0.74, seconds: 1.7)
 
@@ -107,7 +117,8 @@ enum Hold {
         let a = pitch * 0.52
         return (
             PaddlePose(
-                blade: [0.46, -0.17, 0.80], up: [-0.16, 0.45, -0.88], face: [-cos(a), 0, -sin(a)], side: .right), 46
+                blade: [0.46, -0.17, 0.80], up: [-0.16, 0.45, -0.88], face: [-cos(a), 0, -sin(a)], side: .right),
+            46
         )
     }
 
@@ -120,11 +131,13 @@ enum Hold {
     }
 
     static let lowBrace = (
-        paddle: PaddlePose(blade: [1.02, 0.01, 0.16], up: [-0.97, 0.22, -0.12], face: [0, 1, 0.05], side: .right),
+        paddle: PaddlePose(
+            blade: [1.02, 0.01, 0.16], up: [-0.97, 0.22, -0.12], face: [0, 1, 0.05], side: .right),
         trunk: Float(16)
     )
     static let highBrace = (
-        paddle: PaddlePose(blade: [1.00, 0.00, -0.12], up: [-0.92, 0.38, 0.02], face: [0, -1, 0.05], side: .right),
+        paddle: PaddlePose(
+            blade: [1.00, 0.00, -0.12], up: [-0.92, 0.38, 0.02], face: [0, -1, 0.05], side: .right),
         trunk: Float(10)
     )
     static let rest = (

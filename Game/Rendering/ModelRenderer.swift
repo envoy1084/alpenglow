@@ -16,6 +16,9 @@ struct Model {
 
     let mesh: IndexedMesh
     let parts: [Part]
+    /// Centre and radius of a sphere around it.
+    let middle: V3
+    let reach: Float
 
     private struct Head: Decodable {
         struct Part: Decodable {
@@ -28,7 +31,8 @@ struct Model {
     }
 
     init(_ device: MTLDevice, _ url: URL) throws {
-        guard let data = try? Data(contentsOf: url, options: .alwaysMapped), data.prefix(4) == Data("AMDL".utf8) else {
+        guard let data = try? Data(contentsOf: url, options: .alwaysMapped), data.prefix(4) == Data("AMDL".utf8)
+        else {
             throw BuildError.resource("\(url.lastPathComponent) is missing. Run make assets.")
         }
         let length = Int(data.withUnsafeBytes { $0.loadUnaligned(fromByteOffset: 4, as: UInt32.self) })
@@ -37,14 +41,28 @@ struct Model {
         let middle = start + head.vertices * 24
         mesh = try data.withUnsafeBytes { raw in
             try IndexedMesh(
-                device: device, name: url.lastPathComponent, vertices: UnsafeRawBufferPointer(rebasing: raw[start..<middle]),
+                device: device, name: url.lastPathComponent,
+                vertices: UnsafeRawBufferPointer(rebasing: raw[start..<middle]),
                 stride: 24,
-                triangles: UnsafeRawBufferPointer(rebasing: raw[middle..<(middle + head.indices * 4)]).bindMemory(to: UInt32.self))
+                triangles: UnsafeRawBufferPointer(rebasing: raw[middle..<(middle + head.indices * 4)]).bindMemory(
+                    to: UInt32.self))
         }
+        var low = V3(repeating: .infinity)
+        var high = -low
+        data.withUnsafeBytes { raw in
+            for vertex in 0..<head.vertices {
+                let p = raw.loadUnaligned(fromByteOffset: start + vertex * 24, as: SIMD3<Float>.self)
+                low = simd_min(low, p)
+                high = simd_max(high, p)
+            }
+        }
+        self.middle = (low + high) / 2
+        reach = simd_length(high - low) / 2
         parts = head.parts.map {
             Part(
                 name: $0.name, skin: $0.skin, tint: V3($0.tint[0], $0.tint[1], $0.tint[2]),
-                origin: V3($0.origin[0], $0.origin[1], $0.origin[2]), triangles: ($0.start / 3)..<(($0.start + $0.count) / 3))
+                origin: V3($0.origin[0], $0.origin[1], $0.origin[2]),
+                triangles: ($0.start / 3)..<(($0.start + $0.count) / 3))
         }
     }
 }
@@ -85,7 +103,9 @@ final class ModelRenderer {
         self.device = device
         textures = TextureLibrary(device)
         folder = assets
-        paint = try library.pipeline("placeModel", "paintModel") { $0.colorAttachments[1].pixelFormat = .rg16Float }
+        paint = try library.pipeline("placeModel", "paintModel") {
+            $0.colorAttachments[1].pixelFormat = .rg16Float
+        }
         cast = try library.pipeline("castModel", nil)
     }
 
@@ -116,7 +136,8 @@ final class ModelRenderer {
     }
 
     func draw(
-        _ encoder: MTLRenderCommandEncoder, _ objects: [Placed], sky: SkyLight, shadows: ShadowMaps, ridges: MTLTexture,
+        _ encoder: MTLRenderCommandEncoder, _ objects: [Placed], sky: SkyLight, shadows: ShadowMaps,
+        ridges: MTLTexture,
         far: Bool
     ) {
         encoder.setRenderPipelineState(paint)

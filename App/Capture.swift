@@ -45,7 +45,8 @@ enum Capture {
         // Let the boat find its stroke before the first frame.
         for _ in 0..<Int((value("after").flatMap(Float.init) ?? 0) * 60) { scene.update(1.0 / 60) }
         let renderer = try Renderer(
-            device, resources: resources, lake: lake, output: .bgra8Unorm, scale: value("scale").flatMap(Float.init) ?? 0.5)
+            device, resources: resources, lake: lake, output: .bgra8Unorm,
+            scale: value("scale").flatMap(Float.init) ?? 0.5)
         let spec = MTLTextureDescriptor.texture2DDescriptor(
             pixelFormat: .bgra8Unorm, width: size[0], height: size[1], mipmapped: false)
         spec.usage = [.renderTarget, .shaderRead]
@@ -78,8 +79,10 @@ enum Capture {
         let info = CGImageAlphaInfo.noneSkipFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue
         guard let provider = CGDataProvider(data: Data(pixels) as CFData),
             let image = CGImage(
-                width: texture.width, height: texture.height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: row,
-                space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGBitmapInfo(rawValue: info), provider: provider,
+                width: texture.width, height: texture.height, bitsPerComponent: 8, bitsPerPixel: 32,
+                bytesPerRow: row,
+                space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGBitmapInfo(rawValue: info),
+                provider: provider,
                 decode: nil, shouldInterpolate: false, intent: .defaultIntent),
             let sink = CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil)
         else { throw BuildError.resource("Could not write \(url.path).") }

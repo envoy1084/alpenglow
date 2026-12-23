@@ -38,10 +38,13 @@ vertex GroundPoint raiseGround(uint id [[vertex_id]], constant Frame &f [[buffer
     return out;
 }
 
-inline float3 groundNormal(float2 at, float spacing, constant Survey &s, texture2d<float> basin, texture2d<float> shore) {
+inline float3 groundNormal(float2 at, float spacing, constant Survey &s, texture2d<float> basin,
+                           texture2d<float> shore) {
     float e = max(spacing, max(abs(at.x), abs(at.y)) < s.shore.z * .47 ? s.shore.w : s.basin.w);
-    float dx = groundHeight(at + float2(e, 0.), e, s, basin, shore) - groundHeight(at - float2(e, 0.), e, s, basin, shore);
-    float dz = groundHeight(at + float2(0., e), e, s, basin, shore) - groundHeight(at - float2(0., e), e, s, basin, shore);
+    float dx = groundHeight(at + float2(e, 0.), e, s, basin, shore) -
+               groundHeight(at - float2(e, 0.), e, s, basin, shore);
+    float dz = groundHeight(at + float2(0., e), e, s, basin, shore) -
+               groundHeight(at - float2(0., e), e, s, basin, shore);
     return normalize(float3(-dx, 2. * e, -dz));
 }
 
@@ -55,7 +58,8 @@ struct Sample {
 };
 
 // Two offset, rotated reads blended by noise hide the repeat.
-inline Sample matter(int layer, float2 p, float2 seed, texture2d_array<float> colors, texture2d_array<float> reliefs) {
+inline Sample matter(int layer, float2 p, float2 seed, texture2d_array<float> colors,
+                     texture2d_array<float> reliefs) {
     float pick = smoothstep(.35, .65, brokenNoise(seed * .13));
     float2 q = float2x2(.8, .6, -.6, .8) * p * .87 + 3.7;
     float4 a = colors.sample(tiled, p, layer), b = colors.sample(tiled, q, layer);
@@ -73,9 +77,10 @@ fragment Shaded paintGround(GroundIn in [[stage_in]], constant Frame &f [[buffer
                             constant Survey &survey [[buffer(2)]], device const float4 *sh [[buffer(3)]],
                             texture2d<float> basin [[texture(0)]], texture2d<float> shore [[texture(1)]],
                             texture2d<float> photo [[texture(2)]], texture2d<float> cover [[texture(3)]],
-                            texture2d_array<float> colors [[texture(4)]], texture2d_array<float> reliefs [[texture(5)]],
-                            texture2d<float> sky [[texture(6)]], texture3d<float> air [[texture(7)]],
-                            texture2d<float> ridges [[texture(8)]], depth2d_array<float> shadow [[texture(9)]]) {
+                            texture2d_array<float> colors [[texture(4)]],
+                            texture2d_array<float> reliefs [[texture(5)]], texture2d<float> sky [[texture(6)]],
+                            texture3d<float> air [[texture(7)]], texture2d<float> ridges [[texture(8)]],
+                            depth2d_array<float> shadow [[texture(9)]]) {
     float3 world = in.offset + f.eye.xyz;
     world.y = in.lift;
     float2 at = world.xz;
@@ -130,10 +135,12 @@ fragment Shaded paintGround(GroundIn in [[stage_in]], constant Frame &f [[buffer
         s.roughness = mix(s.roughness, ground.roughness, near);
         float3 fine = bend(n, tangent, ground.relief.xy * float2(1., -1.) * .8, 1.);
         s.normal = normalize(mix(n, fine, near * saturate(1.2 - footprint * 4.)));
-        s.open = mix(1., (.55 + .45 * ground.relief.z) * mix(1., .30, wood * smoothstep(.2, 2., world.y)), near);
+        s.open =
+            mix(1., (.55 + .45 * ground.relief.z) * mix(1., .30, wood * smoothstep(.2, 2., world.y)), near);
     }
     // Gaps between crowns and gullies in rock see less of the sky than what stands above them.
-    float hollow = groundHeight(at, max(footprint, 5.), survey, basin, shore) - groundHeight(at, max(footprint * 4., 28.), survey, basin, shore);
+    float hollow = groundHeight(at, max(footprint, 5.), survey, basin, shore) -
+                   groundHeight(at, max(footprint * 4., 28.), survey, basin, shore);
     s.open *= mix(1., clamp(.72 + hollow * .055, .22, 1.), smoothstep(300., 1200., range));
     float2 far = farShadow(world, ridges);
     float lit = far.x * nearShadow(in.offset, n, in.clip.xy, f, shadow);
@@ -150,7 +157,8 @@ fragment Shaded paintGround(GroundIn in [[stage_in]], constant Frame &f [[buffer
 
 // Trace every place towards the sun and around the horizon, over the whole basin.
 kernel void castRidges(constant Frame &f [[buffer(0)]], constant Survey &survey [[buffer(1)]],
-                       texture2d<float> basin [[texture(0)]], texture2d<float, access::write> out [[texture(1)]],
+                       texture2d<float> basin [[texture(0)]],
+                       texture2d<float, access::write> out [[texture(1)]],
                        uint2 at [[thread_position_in_grid]]) {
     float2 uv = (float2(at) + .5) / float2(out.get_width(), out.get_height());
     auto height = [&](float2 p, float lod) {

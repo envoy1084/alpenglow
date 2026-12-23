@@ -80,11 +80,14 @@ inline float2 evolve(uint2 at, uint n, float width, float low, float high, const
 kernel void seedRipples(constant Frame &f [[buffer(0)]], texture2d<float, access::write> grid [[texture(0)]],
                         uint2 at [[thread_position_in_grid]]) {
     uint n = grid.get_width();
-    grid.write(float4(evolve(at, n, rippleWidth.x, 6.3, 60., f), evolve(at, n, rippleWidth.y, 60., 900., f)), at);
+    grid.write(float4(evolve(at, n, rippleWidth.x, 6.3, 60., f), evolve(at, n, rippleWidth.y, 60., 900., f)),
+               at);
 }
 
-kernel void storeRipples(texture2d<float> grid [[texture(0)]], texture2d<float, access::write> slope [[texture(1)]],
-                         texture2d<float, access::write> square [[texture(2)]], uint2 at [[thread_position_in_grid]]) {
+kernel void storeRipples(texture2d<float> grid [[texture(0)]],
+                         texture2d<float, access::write> slope [[texture(1)]],
+                         texture2d<float, access::write> square [[texture(2)]],
+                         uint2 at [[thread_position_in_grid]]) {
     float4 s = grid.read(at);
     slope.write(s, at);
     square.write(s * s, at);
@@ -99,7 +102,8 @@ constant float swellWidth = 64.;
 // The same sum the kayak floats on, drawn into a tile.
 kernel void raiseSwell(constant Swell *waves [[buffer(0)]], constant int &count [[buffer(1)]],
                        texture2d<float, access::write> shape [[texture(0)]],
-                       texture2d<float, access::write> slope [[texture(1)]], uint2 at [[thread_position_in_grid]]) {
+                       texture2d<float, access::write> slope [[texture(1)]],
+                       uint2 at [[thread_position_in_grid]]) {
     float2 p = float2(at) / float(shape.get_width());
     float3 move = 0.;
     float2 lean = 0.;

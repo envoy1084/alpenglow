@@ -19,7 +19,8 @@ final class TerrainRenderer {
     private let cast: MTLComputePipelineState
     private var sun: V3?
 
-    init(_ device: MTLDevice, _ library: MTLLibrary, lake: LakeSurvey, assets: URL, queue: MTLCommandQueue) throws {
+    init(_ device: MTLDevice, _ library: MTLLibrary, lake: LakeSurvey, assets: URL, queue: MTLCommandQueue) throws
+    {
         let textures = TextureLibrary(device)
         survey = Survey(
             basin: V4(lake.basin.low, lake.basin.range, lake.basin.width, lake.basin.spacing),
@@ -30,7 +31,8 @@ final class TerrainRenderer {
         cover = try textures.load(lake.folder.appendingPathComponent("Cover.png"), color: false)
         let ground = assets.appendingPathComponent("Ground")
         colors = try textures.layers(ground.appendingPathComponent("Ground.png"), color: true, queue: queue)
-        reliefs = try textures.layers(ground.appendingPathComponent("GroundRelief.png"), color: false, queue: queue)
+        reliefs = try textures.layers(
+            ground.appendingPathComponent("GroundRelief.png"), color: false, queue: queue)
         ridges = try device.computeTarget(.rgba16Float, 1024, 1024, label: "Mountain shade")
         grid = try .terrainClipmap(device: device, halfCells: 128, spacing: 0.2, levels: 11)
         coarse = try .terrainClipmap(device: device, halfCells: 64, spacing: 0.4, levels: 11)

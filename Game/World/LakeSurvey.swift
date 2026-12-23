@@ -30,7 +30,8 @@ struct HeightGrid {
         }
         samples = data.withUnsafeBytes { raw in
             [UInt16](unsafeUninitializedCapacity: count) { target, used in
-                UnsafeMutableRawBufferPointer(target).copyMemory(from: UnsafeRawBufferPointer(rebasing: raw[20...]))
+                UnsafeMutableRawBufferPointer(target).copyMemory(
+                    from: UnsafeRawBufferPointer(rebasing: raw[20...]))
                 used = count
             }
         }

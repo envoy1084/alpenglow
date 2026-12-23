@@ -22,7 +22,8 @@ struct TextureLibrary {
         let texture = try loader.newTexture(
             URL: url,
             options: [
-                .SRGB: color, .generateMipmaps: url.pathExtension != "ktx", .allocateMipmaps: url.pathExtension != "ktx",
+                .SRGB: color, .generateMipmaps: url.pathExtension != "ktx",
+                .allocateMipmaps: url.pathExtension != "ktx",
                 .textureStorageMode: MTLStorageMode.private.rawValue,
                 .textureUsage: MTLTextureUsage.shaderRead.rawValue,
             ])
@@ -33,7 +34,8 @@ struct TextureLibrary {
     /// A tall strip of square layers becomes an array with a full mip chain.
     func layers(_ url: URL, color: Bool, queue: MTLCommandQueue) throws -> MTLTexture {
         guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
-            let image = CGImageSourceCreateImageAtIndex(source, 0, nil), let bytes = image.dataProvider?.data as Data?
+            let image = CGImageSourceCreateImageAtIndex(source, 0, nil),
+            let bytes = image.dataProvider?.data as Data?
         else { throw BuildError.resource("\(url.lastPathComponent) is missing. Run make assets.") }
         let side = image.width
         let count = image.height / side

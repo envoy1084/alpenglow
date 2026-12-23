@@ -44,7 +44,8 @@ inline float3 unfold(short2 packed) {
 }
 
 vertex ModelPoint placeModel(uint id [[vertex_id]], constant Frame &f [[buffer(0)]],
-                             const device ModelVertex *points [[buffer(1)]], constant Item &item [[buffer(2)]]) {
+                             const device ModelVertex *points [[buffer(1)]],
+                             constant Item &item [[buffer(2)]]) {
     ModelVertex v = points[id];
     float4 p = float4(float3(v.place), 1.);
     ModelPoint out;
@@ -67,11 +68,12 @@ inline float3 mapNormal(float3 n, float3 p, float2 uv, float2 slope) {
     return normalize(t * scale * slope.x - s * scale * slope.y + n * sqrt(max(.04, 1. - dot(slope, slope))));
 }
 
-fragment Shaded paintModel(ModelIn in [[stage_in]], bool front [[front_facing]], constant Frame &f [[buffer(0)]],
-                           constant Item &item [[buffer(2)]], device const float4 *sh [[buffer(3)]],
-                           texture2d<float> color [[texture(0)]], texture2d<float> surface [[texture(1)]],
-                           texture2d<float> sky [[texture(2)]], texture3d<float> air [[texture(3)]],
-                           texture2d<float> ridges [[texture(4)]], depth2d_array<float> shadow [[texture(5)]]) {
+fragment Shaded paintModel(ModelIn in [[stage_in]], bool front [[front_facing]],
+                           constant Frame &f [[buffer(0)]], constant Item &item [[buffer(2)]],
+                           device const float4 *sh [[buffer(3)]], texture2d<float> color [[texture(0)]],
+                           texture2d<float> surface [[texture(1)]], texture2d<float> sky [[texture(2)]],
+                           texture3d<float> air [[texture(3)]], texture2d<float> ridges [[texture(4)]],
+                           depth2d_array<float> shadow [[texture(5)]]) {
     float4 map = surface.sample(tiled, in.uv);
     float3 n = normalize(in.normal), toEye = normalize(-in.offset);
     if (dot(n, toEye) < 0. && !front)
@@ -93,7 +95,8 @@ fragment Shaded paintModel(ModelIn in [[stage_in]], bool front [[front_facing]],
     float lit = farShadow(world, ridges).x * nearShadow(in.offset, n, in.clip.xy, f, shadow);
     // The lake throws light back up at anything close above it.
     float3 c = shade(s, toEye, lit, f, sh, sky);
-    float3 bounce = float3(.020, .092, .100) / pi * (f.sunlight.rgb * saturate(f.sun.y) * .9 + skylight(float3(0., 1., 0.), sh));
+    float3 bounce = float3(.020, .092, .100) / pi *
+                    (f.sunlight.rgb * saturate(f.sun.y) * .9 + skylight(float3(0., 1., 0.), sh));
     c += s.albedo * (1. - s.metal) * bounce * saturate(.5 - .5 * n.y) * s.open;
     Shaded out;
     out.color = float4(throughAir(c, in.offset, air), 1.);

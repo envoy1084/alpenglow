@@ -54,18 +54,20 @@ kernel void spreadGlow(texture2d<float> from [[texture(0)]], texture2d<float, ac
 inline float3 bicubic(texture2d<float> t, float2 uv) {
     constexpr sampler s(filter::linear, address::clamp_to_edge);
     float2 size = float2(t.get_width(), t.get_height()), p = uv * size - .5, i = floor(p), x = p - i;
-    float2 a = x * (-.5 + x * (1. - .5 * x)), b = 1. + x * x * (-2.5 + 1.5 * x), c = x * (.5 + x * (2. - 1.5 * x)),
-           d = x * x * (-.5 + .5 * x);
+    float2 a = x * (-.5 + x * (1. - .5 * x)), b = 1. + x * x * (-2.5 + 1.5 * x),
+           c = x * (.5 + x * (2. - 1.5 * x)), d = x * x * (-.5 + .5 * x);
     float2 m = b + c, q0 = (i - .5) / size, q1 = (i + .5 + c / m) / size, q2 = (i + 2.5) / size;
-    float3 sum = t.sample(s, float2(q1.x, q0.y)).rgb * m.x * a.y + t.sample(s, float2(q0.x, q1.y)).rgb * a.x * m.y +
-                 t.sample(s, q1).rgb * m.x * m.y + t.sample(s, float2(q2.x, q1.y)).rgb * d.x * m.y +
+    float3 sum = t.sample(s, float2(q1.x, q0.y)).rgb * m.x * a.y +
+                 t.sample(s, float2(q0.x, q1.y)).rgb * a.x * m.y + t.sample(s, q1).rgb * m.x * m.y +
+                 t.sample(s, float2(q2.x, q1.y)).rgb * d.x * m.y +
                  t.sample(s, float2(q1.x, q2.y)).rgb * m.x * d.y;
     float w = m.x * a.y + a.x * m.y + m.x * m.y + d.x * m.y + m.x * d.y;
     return max(sum / w, 0.);
 }
 
-fragment float4 develop(Screen in [[stage_in]], constant Frame &f [[buffer(0)]], device const float4 &reading [[buffer(1)]],
-                        texture2d<float> scene [[texture(0)]], texture2d<float> motion [[texture(1)]],
+fragment float4 develop(Screen in [[stage_in]], constant Frame &f [[buffer(0)]],
+                        device const float4 &reading [[buffer(1)]], texture2d<float> scene [[texture(0)]],
+                        texture2d<float> motion [[texture(1)]],
                         array<texture2d<float>, 5> glow [[texture(2)]]) {
     float gain = exp2(reading.x);
     float2 move = motion.sample(smooth_, in.uv, level(0)).xy * f.jitter.z;

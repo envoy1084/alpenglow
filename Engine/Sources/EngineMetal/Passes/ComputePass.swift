@@ -19,7 +19,9 @@ extension MTLDevice {
 }
 
 extension MTLLibrary {
-    public func kernel(_ name: String, constants: MTLFunctionConstantValues? = nil) throws -> MTLComputePipelineState {
+    public func kernel(_ name: String, constants: MTLFunctionConstantValues? = nil) throws
+        -> MTLComputePipelineState
+    {
         guard let constants else { return try device.makeComputePipelineState(function: requiredFunction(name)) }
         return try device.makeComputePipelineState(function: makeFunction(name: name, constantValues: constants))
     }
@@ -48,7 +50,8 @@ extension MTLComputeCommandEncoder {
         dispatchThreads(
             size ?? MTLSize(width: target.width, height: target.height, depth: target.depth),
             threadsPerThreadgroup: MTLSize(
-                width: width, height: target.depth > 1 ? 1 : kernel.maxTotalThreadsPerThreadgroup / width, depth: 1))
+                width: width, height: target.depth > 1 ? 1 : kernel.maxTotalThreadsPerThreadgroup / width, depth: 1
+            ))
     }
 
     public func once(_ kernel: MTLComputePipelineState) {

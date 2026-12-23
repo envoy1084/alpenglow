@@ -10,11 +10,15 @@ enum Trials {
     static func check(_ name: String, _ value: Float, _ range: ClosedRange<Float>, _ unit: String) {
         let good = range.contains(value)
         if !good { failures += 1 }
-        print(String(format: "%@ %@: %.3f %@ (%.3g to %.3g)", good ? "pass" : "FAIL", name, value, unit, range.lowerBound, range.upperBound))
+        print(
+            String(
+                format: "%@ %@: %.3f %@ (%.3g to %.3g)", good ? "pass" : "FAIL", name, value, unit,
+                range.lowerBound, range.upperBound))
     }
 
     static func calm() throws -> Scene {
-        let scene = try Scene(LakeSurvey(assets: URL(fileURLWithPath: "Assets")), assets: URL(fileURLWithPath: "Assets"))
+        let scene = try Scene(
+            LakeSurvey(assets: URL(fileURLWithPath: "Assets")), assets: URL(fileURLWithPath: "Assets"))
         scene.weather.windSpeed = 0
         scene.weather.windSpeed = 0.0001
         return scene

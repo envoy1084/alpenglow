@@ -7,8 +7,11 @@ struct Survey {
 };
 
 // Ground height in metres above the lake. `spacing` is how far apart the samples lie.
-inline float groundHeight(float2 at, float spacing, constant Survey &s, texture2d<float> basin, texture2d<float> shore) {
-    float h = basin.sample(smooth_, at / s.basin.z + .5, level(log2(max(1., spacing / s.basin.w)))).r * s.basin.y + s.basin.x;
+inline float groundHeight(float2 at, float spacing, constant Survey &s, texture2d<float> basin,
+                          texture2d<float> shore) {
+    float h =
+        basin.sample(smooth_, at / s.basin.z + .5, level(log2(max(1., spacing / s.basin.w)))).r * s.basin.y +
+        s.basin.x;
     float edge = max(abs(at.x), abs(at.y)) / (s.shore.z * .5);
     if (edge < 1.) {
         float fine = shore.sample(smooth_, at / s.shore.z + .5, level(log2(max(1., spacing / s.shore.w)))).r;

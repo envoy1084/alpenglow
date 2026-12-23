@@ -33,7 +33,8 @@ final class LensStage {
             encoder.setComputePipelineState(meter)
             for index in 0..<2 { encoder.setThreadgroupMemoryLength(4096, index: index) }
             encoder.dispatchThreadgroups(
-                MTLSize(width: 1, height: 1, depth: 1), threadsPerThreadgroup: MTLSize(width: 32, height: 32, depth: 1))
+                MTLSize(width: 1, height: 1, depth: 1),
+                threadsPerThreadgroup: MTLSize(width: 32, height: 32, depth: 1))
             var from = scene
             for (index, target) in glow.enumerated() {
                 encoder.set(Int32(index == 0 ? 1 : 0), at: 0)

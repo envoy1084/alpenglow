@@ -12,17 +12,18 @@ struct Surface {
     float3 normal;
     float roughness;
     float metal;
-    float open;    // share of the sky it can see
-    float3 leaf;   // light let through from behind
-    float coat;    // clear film on top, as on wet things and lacquer
+    float open;  // share of the sky it can see
+    float3 leaf; // light let through from behind
+    float coat;  // clear film on top, as on wet things and lacquer
 };
 
-
-constant float2 disc[12] = {{-.326, -.406}, {-.840, -.074}, {-.696, .457}, {-.203, .621}, {.962, -.195}, {.473, -.480},
-                            {.519, .767},   {.185, -.893},  {.507, .064},  {.896, .412},  {-.322, -.933}, {-.792, -.598}};
+constant float2 disc[12] = {{-.326, -.406}, {-.840, -.074}, {-.696, .457},  {-.203, .621},
+                            {.962, -.195},  {.473, -.480},  {.519, .767},   {.185, -.893},
+                            {.507, .064},   {.896, .412},   {-.322, -.933}, {-.792, -.598}};
 
 // The sun seen past boats, people, trees and rocks. Offsets are metres from the eye.
-inline float nearShadow(float3 offset, float3 normal, float2 pixel, constant Frame &f, depth2d_array<float> map) {
+inline float nearShadow(float3 offset, float3 normal, float2 pixel, constant Frame &f,
+                        depth2d_array<float> map) {
     constexpr sampler compare(filter::linear, compare_func::greater_equal, address::clamp_to_edge);
     float turn = dither(pixel, f.jitter.w) * 2. * pi, s = sin(turn), c = cos(turn);
     for (int i = 0; i < 3; ++i) {
@@ -76,7 +77,8 @@ inline float glint(float roughness, float nl, float nv, float nh) {
 inline float3 shade(Surface s, float3 toEye, float sunShare, constant Frame &f, device const float4 *sh,
                     texture2d<float> sky) {
     float3 n = s.normal, l = f.sun.xyz, h = normalize(l + toEye);
-    float nl = saturate(dot(n, l)), nv = max(.02, dot(n, toEye)), nh = saturate(dot(n, h)), vh = saturate(dot(toEye, h));
+    float nl = saturate(dot(n, l)), nv = max(.02, dot(n, toEye)), nh = saturate(dot(n, h)),
+          vh = saturate(dot(toEye, h));
     float3 f0 = mix(float3(.04), s.albedo, s.metal), base = s.albedo * (1. - s.metal);
     float fresnel = pow(1. - vh, 5.);
     float3 sun = f.sunlight.rgb * sunShare;
@@ -91,7 +93,8 @@ inline float3 shade(Surface s, float3 toEye, float sunShare, constant Frame &f, 
     c += mirror * (f0 * split.x + split.y) * hidden;
     if (s.coat > 0.) {
         float edge = .04 + .96 * pow(1. - nv, 5.);
-        float3 film = sky.sample(around, skySpot(r), level(.6)).rgb * edge * hidden + sun * nl * .04 * glint(.09, nl, nv, nh);
+        float3 film = sky.sample(around, skySpot(r), level(.6)).rgb * edge * hidden +
+                      sun * nl * .04 * glint(.09, nl, nv, nh);
         c = mix(c, c * (1. - edge) + film, s.coat);
     }
     return c;

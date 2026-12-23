@@ -36,6 +36,15 @@ RECIPES = {
                    "SM_Paddle_Shaft_R": 9000},
         "small": 5000,
     },
+    # Anything modelled for this game. Blender's Y is the front (-Z in the game), Z up. A material's name is its skin.
+    # Custom properties: "moving" on an object keeps it a separate part, "tint" (linear RGB) on a material colours it.
+    "built": {
+        "axes": [[1, 0, 0], [0, 0, 1], [0, -1, 0]],
+        "keep": lambda o: not o.hide_render,
+        "moving": [],
+        "budget": {},
+        "small": 0,
+    },
 }
 # Swatches in sRGB: what the baked map holds, then what each variant replaces it with.
 SWATCH = {
@@ -53,6 +62,8 @@ def linear(hexadecimal):
 
 def skin(material):
     """Name of the texture set and the tint that turns its swatch into this variant's."""
+    if sys.argv[sys.argv.index("--") + 1] == "built":
+        return re.sub(r"\.\d+$", "", material.name), list(material.get("tint", [1, 1, 1]))
     for node in material.node_tree.nodes:
         if node.type == "TEX_IMAGE" and node.image and re.search(r"_BC\b", node.image.name):
             name = re.sub(r"^T_|_BC|\.png$", "", node.image.name)
@@ -110,8 +121,10 @@ def main():
     for item in [o for o in bpy.data.objects if o.type == "MESH" and recipe["keep"](o)]:
         limit = recipe["budget"].get(item.name, recipe["small"])
         if level:
-            limit = max(60, int(limit * SEEN_FAR))
-        moving = item.name in recipe["moving"]
+            size = limit or sum(len(p.vertices) - 2 for p in item.evaluated_get(
+                bpy.context.evaluated_depsgraph_get()).data.polygons)
+            limit = max(60, int(size * SEEN_FAR))
+        moving = item.name in recipe["moving"] or "moving" in item
         origin = axes @ np.array(item.matrix_world.translation) if moving else np.zeros(3)
         table, faces, slot = read(item, limit, axes, origin)
         for index in np.unique(slot):

@@ -57,7 +57,9 @@ struct Swell {
     /// Turns across the tile, amplitude and phase now, as the shader reads them.
     var packed: [V4] {
         waves.map {
-            V4($0.turns.x, $0.turns.y, $0.amplitude, ($0.pulse * time + $0.phase).truncatingRemainder(dividingBy: 2 * .pi))
+            V4(
+                $0.turns.x, $0.turns.y, $0.amplitude,
+                ($0.pulse * time + $0.phase).truncatingRemainder(dividingBy: 2 * .pi))
         }
     }
 

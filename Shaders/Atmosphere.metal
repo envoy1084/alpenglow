@@ -1,6 +1,7 @@
 #include "Sky.h"
 
-kernel void bakeTransmittance(constant Frame &f [[buffer(0)]], texture2d<float, access::write> out [[texture(0)]],
+kernel void bakeTransmittance(constant Frame &f [[buffer(0)]],
+                              texture2d<float, access::write> out [[texture(0)]],
                               uint2 at [[thread_position_in_grid]]) {
     float2 uv = (float2(at) + .5) / float2(out.get_width(), out.get_height());
     float altitude = uv.y * uv.y * (airTop - earth), rise = uv.x * 2. - 1.;
@@ -18,8 +19,8 @@ struct Scatter {
     float3 through;
 };
 
-inline Scatter gather(float3 origin, float3 d, float reach, int steps, constant Frame &f, texture2d<float> clear,
-                      texture2d<float> many) {
+inline Scatter gather(float3 origin, float3 d, float reach, int steps, constant Frame &f,
+                      texture2d<float> clear, texture2d<float> many) {
     Scatter s = {0., 1.};
     float c = dot(d, f.sun.xyz), done = 0.;
     for (int i = 0; i < steps; ++i) {
@@ -32,7 +33,8 @@ inline Scatter gather(float3 origin, float3 d, float reach, int steps, constant 
         float2 spot = transmittanceSpot(altitude, dot(p / height, f.sun.xyz));
         float3 direct = clear.sample(smooth_, spot).rgb;
         float3 wide = many.sample(smooth_, spot).rgb;
-        float3 source = direct * (m.rayleigh * phaseRayleigh(c) + m.mie * phaseMie(c)) + wide * (m.rayleigh + m.mie);
+        float3 source =
+            direct * (m.rayleigh * phaseRayleigh(c) + m.mie * phaseMie(c)) + wide * (m.rayleigh + m.mie);
         float3 pass = exp(-m.loss * step);
         s.light += s.through * (source - source * pass) / max(m.loss, 1e-7);
         s.through *= pass;
@@ -43,7 +45,8 @@ inline Scatter gather(float3 origin, float3 d, float reach, int steps, constant 
 
 // Light scattered more than once, taken as even in every direction (Hillaire 2020).
 kernel void bakeManyScatter(constant Frame &f [[buffer(0)]], texture2d<float> clear [[texture(0)]],
-                            texture2d<float, access::write> out [[texture(1)]], uint2 at [[thread_position_in_grid]]) {
+                            texture2d<float, access::write> out [[texture(1)]],
+                            uint2 at [[thread_position_in_grid]]) {
     float2 uv = (float2(at) + .5) / float2(out.get_width(), out.get_height());
     float altitude = uv.y * uv.y * (airTop - earth), rise = uv.x * 2. - 1.;
     float3 sun = float3(sqrt(1. - rise * rise), rise, 0.), p = float3(0., earth + altitude + .001, 0.);
@@ -68,8 +71,8 @@ kernel void bakeManyScatter(constant Frame &f [[buffer(0)]], texture2d<float> cl
         }
         if (hits) {
             float3 n = normalize(p + d * reach);
-            second += through * clear.sample(smooth_, transmittanceSpot(0., dot(n, sun))).rgb * saturate(dot(n, sun)) *
-                      .25 / pi / 64.;
+            second += through * clear.sample(smooth_, transmittanceSpot(0., dot(n, sun))).rgb *
+                      saturate(dot(n, sun)) * .25 / pi / 64.;
         }
     }
     out.write(float4(second / (1. - kept), 1.), at);
@@ -108,8 +111,14 @@ kernel void gatherSkylight(constant Frame &f [[buffer(0)]], device float4 *sh [[
         float y = 1. - 2. * (float(i) + .5) / float(count), a = float(i) * 2.39996, r = sqrt(1. - y * y);
         float3 d = float3(cos(a) * r, y, sin(a) * r);
         float3 c = sky.sample(around, skySpot(d), level(2)).rgb;
-        float basis[9] = {.282095, .488603 * d.y, .488603 * d.z, .488603 * d.x, 1.092548 * d.x * d.y,
-                          1.092548 * d.y * d.z, .315392 * (3. * d.z * d.z - 1.), 1.092548 * d.x * d.z,
+        float basis[9] = {.282095,
+                          .488603 * d.y,
+                          .488603 * d.z,
+                          .488603 * d.x,
+                          1.092548 * d.x * d.y,
+                          1.092548 * d.y * d.z,
+                          .315392 * (3. * d.z * d.z - 1.),
+                          1.092548 * d.x * d.z,
                           .546274 * (d.x * d.x - d.y * d.y)};
         for (int k = 0; k < 9; ++k)
             sum[k] += c * basis[k];
@@ -129,8 +138,9 @@ vertex Screen fullscreen(uint id [[vertex_id]]) {
     return {float4(p * 2. - 1., 0., 1.), float2(p.x, 1. - p.y)};
 }
 
-fragment Backdrop drawSky(Screen in [[stage_in]], constant Frame &f [[buffer(0)]], texture2d<float> sky [[texture(0)]],
-                          texture2d<float> clear [[texture(1)]], texture2d<float> clouds [[texture(2)]]) {
+fragment Backdrop drawSky(Screen in [[stage_in]], constant Frame &f [[buffer(0)]],
+                          texture2d<float> sky [[texture(0)]], texture2d<float> clear [[texture(1)]],
+                          texture2d<float> clouds [[texture(2)]]) {
     float3 ray = cameraRay(in.uv, f), d = normalize(ray);
     if (f.air.z > 0.)
         d.y = -d.y;
