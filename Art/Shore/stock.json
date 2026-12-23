@@ -6,7 +6,7 @@
     "Outcrop": {"file": "Blendkit/river rock/Mossy-Outcrop-01-1923e6cd/Mossy-Outcrop-01-1923e6cd.glb", "budget": [14000, 2800, 420], "side": 2048},
     "Rubble": {"file": "Blendkit/river rock/Sharp-River-Rocks-c3214f19/Sharp-River-Rocks-c3214f19.glb", "budget": [26000, 5200, 800], "side": 2048},
     "Flat": {"file": "Blendkit/moss/Red-Flat-Stone-With-Moss-e3280bd3/Red-Flat-Stone-With-Moss-e3280bd3.glb", "budget": [9000, 1700, 260]},
-    "Round": {"file": "Blendkit/boulder/Mossy-Boulder-Rock-8ab9b241/Mossy-Boulder-Rock-8ab9b241.glb", "budget": [10000, 1800, 280], "scale": 1.5},
+    "Round": {"file": "Poly Haven/Shore/namaqualand_boulder_04/namaqualand_boulder_04.blend", "objects": ["namaqualand_boulder_04_LOD0"], "budget": [10000, 1800, 280], "scale": 0.75},
     "Rough": {"file": "Poly Haven/Shore/boulder_01/boulder_01.blend", "objects": ["boulder_01_LOD0"], "budget": [12000, 2000, 320]},
     "FaceA": {"file": "Poly Haven/Shore/rock_face_01/rock_face_01.blend", "budget": [18000, 4200, 700]},
     "FaceB": {"file": "Poly Haven/Shore/rock_face_02/rock_face_02.blend", "budget": [18000, 4200, 700]},

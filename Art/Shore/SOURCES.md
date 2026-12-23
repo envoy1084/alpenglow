@@ -8,6 +8,7 @@ fallen leaves, alpenrose and wild flowers are painted and modelled in `herbs.py`
 | Boulder 01 | Rico Cilliers | CC0 | https://polyhaven.com/a/boulder_01 |
 | Rock 07 | Jenelle van Heerden | CC0 | https://polyhaven.com/a/rock_07 |
 | Namaqualand Stones 01 | Greg Zaal, Jenelle van Heerden | CC0 | https://polyhaven.com/a/namaqualand_stones_01 |
+| Namaqualand Boulder 04 | Jenelle van Heerden | CC0 | https://polyhaven.com/a/namaqualand_boulder_04 |
 | Rock Face 01 | Dario Barresi | CC0 | https://polyhaven.com/a/rock_face_01 |
 | Rock Face 02 | Dario Barresi, Rico Cilliers | CC0 | https://polyhaven.com/a/rock_face_02 |
 | Rock Moss Set 02 | Kless Gyzen | CC0 | https://polyhaven.com/a/rock_moss_set_02 |
@@ -27,7 +28,6 @@ fallen leaves, alpenrose and wild flowers are painted and modelled in `herbs.py`
 | Mossy Outcrop 01 | Matthew Ames | BlenderKit Royalty Free | https://www.blendkit.com/asset-gallery-detail/1923e6cd-0b60-482e-85cb-ee8feb05a50a/ |
 | Sharp River Rocks | Calvin Serrano | BlenderKit Royalty Free | https://www.blendkit.com/asset-gallery-detail/c3214f19-0ef1-4b06-a66d-5a3d11c414af/ |
 | Red Flat Stone With Moss | Dennis Hafemann | BlenderKit Royalty Free | https://www.blendkit.com/asset-gallery-detail/e3280bd3-3b98-4e7e-be31-addd8e8a22ae/ |
-| Mossy Boulder Rock | Guinter Ramos | BlenderKit Royalty Free | https://www.blendkit.com/asset-gallery-detail/8ab9b241-1d30-41a8-8673-2a5aa4f8ef47/ |
 | Leaves Forest Ground | Dario Barresi, Dimitrios Savva | CC0 | https://polyhaven.com/a/leaves_forest_ground |
 | Forest Ground 01 | Rob Tuytel | CC0 | https://polyhaven.com/a/forrest_ground_01 |
 | Ganges River Pebbles | Amal Kumar | CC0 | https://polyhaven.com/a/ganges_river_pebbles |
