@@ -13,6 +13,8 @@ final class Settlement {
         /// Degrees clockwise from north, for the model's -Z side.
         let heading: Float
         var wetLine: Float?
+        /// Degrees its front is raised.
+        var pitch: Float?
     }
 
     private struct Standing {
@@ -41,6 +43,7 @@ final class Settlement {
                 let matrix =
                     translation(V3(place.position[0], place.position[1], place.position[2]))
                     * rotation(-place.heading * .pi / 180, [0, 1, 0])
+                    * rotation((place.pitch ?? 0) * .pi / 180, [1, 0, 0])
                 standing.append(
                     Standing(
                         near: near, far: try model(place.model + "Far"), place: matrix,
@@ -50,7 +53,7 @@ final class Settlement {
     }
 
     /// What is large enough to see from the eye, far models once their detail is under a pixel or two.
-    func objects(eye: V3) -> [ModelRenderer.Placed] {
+    func objects(eye: V3, lamp: Float) -> [ModelRenderer.Placed] {
         let shift = translation(-eye)
         return standing.compactMap { item in
             let distance = length(item.middle - eye)
@@ -59,7 +62,7 @@ final class Settlement {
             return ModelRenderer.Placed(
                 model: distance > item.near.reach * 14 + 12 ? item.far : item.near, far: item.far, now: now,
                 before: now,
-                wetLine: item.wetLine)
+                lamp: lamp, wetLine: item.wetLine)
         }
     }
 }

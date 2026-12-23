@@ -1,0 +1,41 @@
+import Foundation
+import simd
+
+/// A named place around the lake. See Art/Lake/places.py.
+struct Place: Decodable, Equatable {
+    let name: String
+    let kind: String
+    let x: Float
+    let z: Float
+    /// Its name is shown when the kayak comes this close, in metres. Peaks are 0: they only mark the horizon.
+    let within: Float
+
+    var spot: SIMD2<Float> { [x, z] }
+    var isPeak: Bool { kind == "Peak" }
+
+    static func load(_ resources: URL) throws -> [Place] {
+        try JSONDecoder().decode(
+            [Place].self, from: Data(contentsOf: resources.appendingPathComponent("Places.json")))
+    }
+}
+
+/// Where a trip can begin.
+struct Start: Equatable {
+    let name: String
+    let note: String
+    let place: SIMD2<Float>
+    /// Compass heading in radians.
+    let heading: Float
+
+    static let all = [
+        Start(
+            name: "The wooded bank", note: "Quiet water between the island and the forest", place: [-60, 30],
+            heading: 0.98),
+        Start(
+            name: "Iseltwald", note: "Off the village, with the point ahead", place: [-960, 455], heading: 0.84),
+        Start(
+            name: "Giessbach", note: "Below the falls, looking back down the lake", place: [3300, -2090],
+            heading: 4.25),
+        Start(name: "Bönigen", note: "The open western end of the lake", place: [-5740, 3085], heading: 1.12),
+    ]
+}

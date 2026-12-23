@@ -34,6 +34,8 @@ struct Swell {
     private var waves: [Wave]
     /// The ones high enough to matter now.
     private var standing: [Wave] = []
+    /// What the steamer adds.
+    var wash = Wash()
     private(set) var time: Float = 0
 
     init(wind: Float, direction: SIMD2<Float>, fetch: Float = 5200) {
@@ -124,6 +126,7 @@ struct Swell {
             }
             if pass == 0 { at = SIMD2(x, z) - shift }
         }
+        wash.add(to: &result, x, z)
         return result
     }
 }

@@ -1,0 +1,73 @@
+{
+  "name": "Iseltwald to Giessbach",
+  "stops": [
+    {
+      "name": "Iseltwald",
+      "x": -960, "z": 455, "heading": 48,
+      "lines": [
+        "Welcome to Lake Brienz. Take a moment before you paddle, and let the boat settle.",
+        "The village behind you is Iseltwald. The last houses give way to forest soon after the point.",
+        "Follow the shore to your right, around the wooded point. A lantern waits past it."
+      ]
+    },
+    {
+      "name": "The point",
+      "x": -660, "z": 310, "heading": 78,
+      "lines": [
+        "The bottom falls away fast on this side. Lake Brienz is two hundred and sixty metres deep at its deepest.",
+        "The colour comes from the glaciers. The Aare and the Lütschine carry in rock dust so fine that it hangs in the water and scatters the light.",
+        "There is a small island ahead, close to the shore. Head for it."
+      ]
+    },
+    {
+      "name": "Schnäggeninseli",
+      "x": -190, "z": -35, "heading": 62,
+      "lines": [
+        "Schnäggeninseli. In the dialect here, that is the little island of snails.",
+        "It is private, so we leave it to its trees and pass by on the water.",
+        "From here the bank turns wild. Stay a few boat lengths off and listen to it."
+      ]
+    },
+    {
+      "name": "Chüebalm",
+      "x": 215, "z": -20, "heading": 50,
+      "lines": [
+        "This is Chüebalm. The forest comes straight down to the stones.",
+        "Try a long, quiet stroke. Turn from the waist and let the arms follow."
+      ]
+    },
+    {
+      "name": "Gool",
+      "x": 690, "z": -355, "heading": 52,
+      "lines": [
+        "Behind the trees the slope climbs to Litschgiburg and Bättenalpburg.",
+        "Across the water, the long ridge runs from Harder Kulm to the Brienzer Rothorn. In the evening it holds the last of the light."
+      ]
+    },
+    {
+      "name": "Under the ridge",
+      "x": 1420, "z": -960, "heading": 58,
+      "lines": [
+        "There is no village on this stretch. Only the path, somewhere above you in the wood.",
+        "If a breeze gets up it may turn the bow. Drop the skeg and the boat will hold its line."
+      ]
+    },
+    {
+      "name": "The steep shore",
+      "x": 2330, "z": -1440, "heading": 60,
+      "lines": [
+        "Look down beside the boat. Where the rock ends, the water goes from green to nothing.",
+        "One more long reach. The bay ahead is Giessbach."
+      ]
+    },
+    {
+      "name": "Giessbach",
+      "x": 3320, "z": -2065, "heading": 65,
+      "lines": [
+        "Giessbach. The stream comes down through the forest in one fall after another and ends here.",
+        "The small railway from the landing stage opened in 1879. Two cars share a single track and pass each other half way.",
+        "That is the end of the route. Stay as long as you like. The lake is yours."
+      ]
+    }
+  ]
+}

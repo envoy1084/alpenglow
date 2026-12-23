@@ -1,0 +1,62 @@
+import EngineCore
+import Foundation
+
+/// One playing of a clip somewhere in the world.
+struct Shot {
+    var clip: Clip
+    var group: SoundGroup
+    /// Nil plays it inside the head, for the interface.
+    var place: V3?
+    var gain: Float = 1
+    /// Speed and pitch.
+    var pace: Float = 1
+    /// Metres of full level.
+    var near: Float = 1
+    var falloff: Float = 1
+    /// 1 surrounds the listener.
+    var spread: Float = 0
+    /// Extra dullness in Hz, for a sound that comes back from a mountain.
+    var cutoff: Float = 20000
+    /// Seconds until it reaches the listener.
+    var delay: Float = 0
+}
+
+final class ClipVoice {
+    private var shot: Shot?
+    private var place: Double = 0
+    private var tone = Smooth()
+    private var ears = Ears()
+
+    deinit { ears.free() }
+
+    var free: Bool { shot == nil }
+    var group: SoundGroup { shot?.group ?? .nature }
+
+    func start(_ shot: Shot) {
+        self.shot = shot
+        place = 0
+        tone = Smooth()
+        ears.reset()
+    }
+
+    func render(listener: Listener, _ left: Samples, _ right: Samples, scratch: Samples, count: Int) {
+        guard let shot else { return }
+        let data = shot.clip.data
+        let last = shot.clip.count - 1
+        let share = Smooth.share(shot.cutoff)
+        for n in 0..<count {
+            let i = Int(place)
+            guard i < last else {
+                for rest in n..<count { scratch[rest] = 0 }
+                self.shot = nil
+                break
+            }
+            let part = Float(place - Double(i))
+            scratch[n] = tone.pass((data[i] + (data[i + 1] - data[i]) * part) * shot.gain, share)
+            place += Double(shot.pace)
+        }
+        ears.render(
+            scratch, left, right, count: count, place: shot.place ?? listener.place, listener: listener,
+            near: shot.near, falloff: shot.falloff, spread: shot.place == nil ? 1 : shot.spread)
+    }
+}
