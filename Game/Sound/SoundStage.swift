@@ -95,9 +95,7 @@ final class SoundStage {
         dive(scene, eye.position)
         for (name, place, reach) in Self.landmarks
         where simd_distance(place, [kayak.position.x, kayak.position.z]) < reach { discover(name) }
-        score.update(
-            hour: scene.weather.hour, speed: kayak.speed, open: min(1, max(0, (shore.distance - 40) / 160)),
-            journey: journey, waiting: waiting, dt)
+        score.update(mood(scene), waiting: waiting, dt)
 
         let right = cross(eye.forward, eye.up)
         let hearing = Hearing(
@@ -107,6 +105,15 @@ final class SoundStage {
             enclosed: max(enclosed, shelter.cover(eye.position)))
         mixer.post(hearing, board.textures, board.cues, music: score.playing)
         board.clear()
+    }
+
+    private func mood(_ scene: Scene) -> Mood {
+        let weather = scene.weather
+        return Mood(
+            hour: weather.hour, sun: weather.sun.y, storm: Storm.anger(weather),
+            clear: 1 - simd_smoothstep(0.7, 1.05, weather.clouds), speed: scene.kayak.speed,
+            open: min(1, max(0, (shore.distance - 40) / 160)), journey: journey,
+            overboard: scene.kayak.capsized || scene.kayak.crew != .aboard)
     }
 
     private func dive(_ scene: Scene, _ eye: V3) {

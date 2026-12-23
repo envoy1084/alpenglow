@@ -4,7 +4,8 @@ import Foundation
 
 /// Writes what the game sounds like to a file, faster than real time and without a speaker:
 /// Alpenglow --sound out.wav [--after 30] [--seconds 60] [--solo water|nature|music|interface] [--piece Afterglow]
-/// [--without music] [--day 130] [--inside 1] [--boat x,z,heading] [--act "drive=1:6 rudder=1,turn=1:3"]
+/// [--turn-of-piece 3] [--without music] [--day 130] [--inside 1] [--boat x,z,heading]
+/// [--act "drive=1:6 rudder=1,turn=1:3"]
 /// and every scene argument of --capture. `--act` plays while it records, `--script` before.
 enum SoundCapture {
     private static func number(_ name: String) -> Float? { Capture.value(name).flatMap(Float.init) }
@@ -28,7 +29,9 @@ enum SoundCapture {
             scene.camera.cut()
         }
         let act = try Capture.value("act").map { try ControlScript($0) }
-        if let piece = Capture.value("piece") { try stage.score.play(piece) }
+        if let piece = Capture.value("piece") {
+            try stage.score.play(piece, turn: number("turn-of-piece").map(Int.init))
+        }
         let settings: [String: Any] = [
             AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: Double(soundRate), AVNumberOfChannelsKey: 2,
             AVLinearPCMBitDepthKey: 24,
@@ -43,10 +46,15 @@ enum SoundCapture {
         buffer.frameLength = AVAudioFrameCount(step)
         let frames = Int((number("seconds") ?? 60) * 60)
         var spent: Duration = .zero
+        var piece: String?
         for frame in 0..<frames {
             if let act { scene.controls = act.controls(at: Float(frame) / 60) }
             scene.update(1.0 / 60)
             stage.update(scene, eye: scene.eye, dt: 1.0 / 60, waiting: true)
+            if stage.score.name != piece {
+                piece = stage.score.name
+                print(String(format: "%.1f s: %@", Float(frame) / 60, piece ?? "silence"))
+            }
             spent += ContinuousClock().measure { stage.mixer.render(out[0], out[1], count: step) }
             try file.write(from: buffer)
         }

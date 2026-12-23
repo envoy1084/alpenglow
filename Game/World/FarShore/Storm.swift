@@ -33,8 +33,13 @@ struct Storm {
     private var wait: Float = 6
     private var seed = Seed(value: 1752)
 
+    /// How ready the clouds are to strike, 0 to 1.
+    static func anger(_ weather: Weather) -> Float {
+        simd_smoothstep(0.45, 0.9, weather.rain) * simd_smoothstep(0.9, 1.2, weather.clouds)
+    }
+
     mutating func update(_ dt: Float, now: Float, weather: Weather) {
-        let anger = simd_smoothstep(0.45, 0.9, weather.rain) * simd_smoothstep(0.9, 1.2, weather.clouds)
+        let anger = Self.anger(weather)
         guard anger > 0 else { return }
         wait -= dt * anger
         guard wait <= 0 else { return }
