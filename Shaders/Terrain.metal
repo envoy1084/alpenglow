@@ -133,8 +133,12 @@ inline Sample bank(float3 world, float footprint, float3 n, float3 fine, float2 
         // Turf runs down to the beach, whatever paths the photograph shows there.
         float bare = smoothstep(.08, -.15, 1. - max(seen.r, seen.b * 1.08) / max(seen.g, .01)) *
                      smoothstep(1.5, 5., world.y);
-        float3 broadly = mix(float3(.075, .105, .030), seen, smoothstep(.0, .02, seen.g - seen.r));
+        float3 broadly =
+            mix(float3(.075, .105, .030), seen, smoothstep(.0, .02, seen.g - max(seen.r, seen.b * 1.08)));
+        broadly *= min(1., .085 / luminance(broadly));
         open.color *= mix(float3(1.), clamp(broadly / max(mean, .02), .35, 2.4), .8);
+        // The scan was taken in a dry month. Between the blades of a wet summer lies more green than straw.
+        open.color = mix(open.color, broadly * luminance(open.color) / luminance(broadly), .75);
         if (bare > 0.)
             open = blend(open, matter(path, at / 1.7, at, colors, reliefs), bare);
         ground = on.wood > .02 ? blend(open, ground, on.wood) : open;
