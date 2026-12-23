@@ -1,6 +1,6 @@
 /// An animal that is heard on this shore, and when.
 struct Species {
-    enum Place { case tree, rocks, shallows, sky, meadow }
+    enum Place { case tree, rocks, shallows, sky }
 
     var clip: String
     var place: Place

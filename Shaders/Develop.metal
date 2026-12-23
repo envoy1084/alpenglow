@@ -1,4 +1,5 @@
 #include "Film.h"
+#include "LensDrops.h"
 
 // Log average of the picture, weighted to the middle, with the brightest and darkest parts held back.
 kernel void meterLight(constant Frame &f [[buffer(0)]], device float4 &reading [[buffer(1)]],
@@ -70,6 +71,8 @@ fragment float4 develop(Screen in [[stage_in]], constant Frame &f [[buffer(0)]],
                         texture2d<float> motion [[texture(1)]],
                         array<texture2d<float>, 5> glow [[texture(2)]]) {
     float gain = exp2(reading.x);
+    if (f.sun.w > .01)
+        in.uv += lensDrops(in.uv, f.size.x / f.size.y, f.eye.w, f.sun.w);
     float2 move = motion.sample(smooth_, in.uv, level(0)).xy * f.jitter.z;
     move *= min(1., .03 / max(1e-6, length(move)));
     float3 c = bicubic(scene, in.uv);
@@ -88,7 +91,17 @@ fragment float4 develop(Screen in [[stage_in]], constant Frame &f [[buffer(0)]],
     c = mix(c, haze, .045);
     float2 q = (in.uv - .5) * float2(f.size.x / f.size.y, 1.);
     c *= 1. - .16 * dot(q, q);
+    // Eyes lose colour by moonlight and lean towards blue.
+    c = mix(c, luminance(c) * float3(.66, .90, 1.42), f.night.x * .55);
     c = saturate(filmColor(c));
     c += (hash(in.clip.xy + fmod(f.jitter.w, 97.)) - .5) / 255.;
     return float4(c, 1.);
+}
+
+// Waves change faster than any motion vector can follow, so the rebuild should trust the new frame there.
+kernel void markWater(depth2d<float> before [[texture(0)]], depth2d<float> after [[texture(1)]],
+                      texture2d<float, access::write> mask [[texture(2)]],
+                      uint2 at [[thread_position_in_grid]]) {
+    float z = after.read(at);
+    mask.write(before.read(at) == z ? 0. : mix(.08, .38, smoothstep(45., 6., .05 / z)), at);
 }

@@ -4,7 +4,7 @@ import Foundation
 
 /// Writes what the game sounds like to a file, faster than real time and without a speaker:
 /// Alpenglow --sound out.wav [--after 30] [--seconds 60] [--solo water|nature|music|interface] [--piece Afterglow]
-/// [--day 130] [--rain 0.6] [--storm 1] [--inside 1] [--rest 20] and every scene argument of --capture.
+/// [--day 130] [--storm 1] [--inside 1] [--rest 20] and every scene argument of --capture.
 enum SoundCapture {
     private static func number(_ name: String) -> Float? { Capture.value(name).flatMap(Float.init) }
 
@@ -15,7 +15,6 @@ enum SoundCapture {
         let scene = try Capture.scene(lake, resources: resources)
         if let day = number("day") { scene.weather.dayOfYear = day }
         let stage = try SoundStage(lake, assets: assets)
-        stage.rain = number("rain") ?? 0
         stage.storm = number("storm") ?? 0
         stage.enclosed = number("inside") ?? 0
         if let solo = Capture.value("solo") {

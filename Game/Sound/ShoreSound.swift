@@ -53,11 +53,11 @@ final class ShoreSound {
             let wash = banks[i].wash
             let steep = banks[i].steep
             texture.place = place
-            texture.grain = (0.028 + 0.17 * wash * wash) * (1 - 0.45 * steep)
+            texture.grain = (0.06 + 0.38 * wash * wash) * (1 - 0.45 * steep)
             texture.pace = 1.05 - 0.2 * min(1, wash) + 0.1 * steep
             texture.bubbles = (4 + 60 * wash) * (0.4 + 0.6 * steep)
             texture.radius = 3 + 4.5 * steep
-            texture.ring = 0.03 + 0.10 * wash * (0.4 + 0.6 * steep)
+            texture.ring = 0.05 + 0.18 * wash * (0.4 + 0.6 * steep)
             board.textures[banks[i].emitter] = texture
         }
     }

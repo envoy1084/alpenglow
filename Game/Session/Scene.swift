@@ -22,15 +22,18 @@ final class Scene {
     let kayak: Kayak
     var controls = Controls()
     var camera = CameraRig()
+    var days = DayCycle()
     var weather = Weather() {
         didSet {
             if weather.windSpeed != oldValue.windSpeed || weather.windFrom != oldValue.windFrom {
-                swell = Swell(wind: weather.windSpeed, direction: weather.windDirection, time: swell.time)
+                swell.follow(wind: weather.windSpeed, direction: weather.windDirection, atOnce: time == 0)
             }
         }
     }
     private(set) var swell: Swell
     private(set) var time: Float = 0
+    /// How far the gusts have drifted.
+    private(set) var airPath = SIMD2<Float>.zero
     /// Set to hold the view still for a capture.
     var fixedEye: Eye?
     private(set) var eye = Eye(position: [0, 1, 0], forward: [0, 0, -1])
@@ -56,6 +59,8 @@ final class Scene {
             kayak.update(clock.seconds, controls, scene: self)
         }
         time += dt
+        airPath += weather.windDirection * weather.windSpeed * 0.6 * dt
+        days.advance(dt, &weather)
         eye = fixedEye ?? camera.update(dt, kayak: kayak, swell: swell)
     }
 }

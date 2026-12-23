@@ -7,8 +7,6 @@ final class SoundStage {
     enum Touch: String { case move = "Move", choose = "Choose", back = "Back", discover = "Discover" }
 
     var levels = Levels()
-    /// 0 dry, 1 a downpour.
-    var rain: Float = 0
     /// 0 none, 1 a storm overhead. Thunder then comes by itself. `lightning` places single strikes.
     var storm: Float = 0
     /// 1 inside a boathouse, 0 in the open.
@@ -89,8 +87,8 @@ final class SoundStage {
         paddler.update(kayak, dt)
         shore.update(scene.lake, scene.swell, eye: eye.position, dt)
         falls.update(eye: eye.position)
-        air.update(scene.weather, eye: eye, rain: rain, dt)
-        wildlife.update(scene.weather, eye: eye.position, rain: rain, dt)
+        air.update(scene.weather, eye: eye, rain: scene.weather.rain, dt)
+        wildlife.update(scene.weather, eye: eye.position, rain: scene.weather.rain, dt)
         valley.update(scene.weather, listener: eye.position, storm: storm, dt)
         dive(scene, eye.position)
         for (name, place, reach) in Self.landmarks

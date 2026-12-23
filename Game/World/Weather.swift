@@ -13,56 +13,137 @@ struct Weather: Equatable {
     var windFrom: Float = 238
     var haze: Float = 0.9
     var clouds: Float = 0.46
+    /// High ice cloud, 0 to 1.
+    var cirrus: Float = 0.5
+    /// Low mist on the lake, 0 to 1.
+    var mist: Float = 0
+    /// 0 is dry, 1 a downpour.
+    var rain: Float = 0
+    /// Share of the month since new moon.
+    var moonAge: Float = 0.62
+
+    /// Stops of compensation. Grey days are meant to look grey.
+    var exposure: Float { 0.35 - 0.75 * simd_smoothstep(0.7, 1.15, clouds) - 1.7 * night }
 
     var windDirection: SIMD2<Float> {
         let a = windFrom * .pi / 180
         return SIMD2(-sin(a), cos(a))
     }
 
-    /// Unit vector towards the sun (Spencer's series, good to about 0.3 degrees).
-    var sun: V3 {
+    /// Unit vector towards a body at this declination and hour angle.
+    private func towards(declination: Float, angle: Float) -> V3 {
         let latitude: Float = 46.717 * .pi / 180
-        let longitude: Float = 7.975
-        let year = 2 * Float.pi * (dayOfYear - 1 + (hour - 12) / 24) / 365
-        let declination =
-            0.006918 - 0.399912 * cos(year) + 0.070257 * sin(year) - 0.006758 * cos(2 * year)
-            + 0.000907 * sin(2 * year)
-        let drift =
-            229.18
-            * (0.000075 + 0.001868 * cos(year) - 0.032077 * sin(year) - 0.014615 * cos(2 * year)
-                - 0.040849 * sin(2 * year))
-        // Summer time runs two hours ahead of UTC.
-        let solar = hour - 2 + longitude / 15 + drift / 60
-        let angle = (solar - 12) * .pi / 12
         let up = sin(latitude) * sin(declination) + cos(latitude) * cos(declination) * cos(angle)
         let east = -cos(declination) * sin(angle)
         let north = cos(latitude) * sin(declination) - sin(latitude) * cos(declination) * cos(angle)
         return normalize([east, up, -north])
     }
 
+    private var year: Float { 2 * Float.pi * (dayOfYear - 1 + (hour - 12) / 24) / 365 }
+
+    private var solarAngle: Float {
+        let year = year
+        let drift =
+            229.18
+            * (0.000075 + 0.001868 * cos(year) - 0.032077 * sin(year) - 0.014615 * cos(2 * year)
+                - 0.040849 * sin(2 * year))
+        // Summer time runs two hours ahead of UTC.
+        return (hour - 2 + 7.975 / 15 + drift / 60 - 12) * .pi / 12
+    }
+
+    /// Unit vector towards the sun (Spencer's series, good to about 0.3 degrees).
+    var sun: V3 {
+        let year = year
+        let declination =
+            0.006918 - 0.399912 * cos(year) + 0.070257 * sin(year) - 0.006758 * cos(2 * year)
+            + 0.000907 * sin(2 * year)
+        return towards(declination: declination, angle: solarAngle)
+    }
+
+    /// Unit vector towards the moon, taken to run along the ecliptic.
+    var moon: V3 {
+        let tilt: Float = 0.4091
+        let sunLongitude = 2 * Float.pi * (dayOfYear - 80 + hour / 24) / 365.25
+        let longitude = sunLongitude + moonAge * 2 * .pi
+        func ascension(_ l: Float) -> Float { atan2(cos(tilt) * sin(l), cos(l)) }
+        return towards(
+            declination: asin(sin(tilt) * sin(longitude)),
+            angle: solarAngle + ascension(sunLongitude) - ascension(longitude))
+    }
+
+    /// 0 by day, 1 once the moon and stars are the only light.
+    var night: Float { simd_smoothstep(0.09, 0.17, -sun.y) }
+
+    /// The body that lights the lake now. It changes in the darkest minute of dusk.
+    var light: V3 { sun.y > -0.17 ? sun : moon }
+
+    /// Illuminance above the air. The moon is brighter than life, so that the picture keeps its precision.
+    var lightPower: Float {
+        sun.y > -0.17
+            ? Self.sunPower * (1 - simd_smoothstep(0.14, 0.17, -sun.y))
+            : Self.sunPower * 0.0035 * simd_smoothstep(0.17, 0.20, -sun.y)
+    }
+
     /// Illuminance of the sun above the air. Everything else in the picture is relative to it.
     static let sunPower: Float = 12
 
     /// Sunlight that reaches the lake through the air, matching the medium in Shaders/Sky.h.
-    var sunlight: V3 {
+    var sunlight: V3 { sunlight(above: 0) }
+
+    /// The same some kilometres above the lake. Below the horizon it fades out, still red.
+    func sunlight(above height: Float) -> V3 {
         let earth: Float = 6360
         let lake: Float = 0.564
-        let sun = sun
-        guard sun.y > -0.02 else { return .zero }
-        let origin = V3(0, earth + lake, 0)
+        let sun = light
+        guard sun.y > -0.06 else { return .zero }
+        let origin = V3(0, earth + lake + height, 0)
         let b = dot(origin, sun)
         let reach = -b + sqrt(b * b - length_squared(origin) + 6440 * 6440)
         var depth = V3.zero
         var from: Float = 0
         for i in 1...60 {
             let t = reach * pow(Float(i) / 60, 2)
-            let altitude = length(origin + sun * (from + t) * 0.5) - earth
+            let altitude = max(0, length(origin + sun * (from + t) * 0.5) - earth)
             let rayleigh = V3(0.005802, 0.013558, 0.0331) * exp(-altitude / 8)
             let mie = 0.00444 * haze * exp(-max(0, altitude - lake) / 1.2)
             let ozone = V3(0.00065, 0.001881, 0.000085) * max(0, 1 - abs(altitude - 25) / 15)
             depth += (rayleigh + V3(repeating: mie) + ozone) * (t - from)
             from = t
         }
-        return V3(exp(-depth.x), exp(-depth.y), exp(-depth.z)) * Self.sunPower
+        return V3(exp(-depth.x), exp(-depth.y), exp(-depth.z)) * lightPower
+    }
+}
+
+/// Days worth going out for, and one or two that are not.
+extension Weather {
+    enum Kind: String, CaseIterable, Codable {
+        case clear, fair, breezy, mist, overcast, rain
+    }
+
+    init(_ kind: Kind, hour: Float) {
+        self.init()
+        self.hour = hour
+        switch kind {
+        case .clear: (windSpeed, clouds, cirrus, haze) = (1.6, 0.2, 0.35, 0.7)
+        case .fair: break
+        case .breezy: (windSpeed, clouds, cirrus, haze) = (7.5, 0.62, 0.4, 0.6)
+        case .mist: (windSpeed, clouds, cirrus, haze, mist) = (0.6, 0.35, 0.6, 1.1, 0.9)
+        case .overcast: (windSpeed, clouds, cirrus, haze) = (3.4, 1.25, 0, 1.6)
+        case .rain: (windSpeed, clouds, cirrus, haze, mist, rain) = (4.6, 1.3, 0, 3.2, 0.25, 0.8)
+        }
+    }
+
+    /// One moment on the way from this weather to another. The hour stays this one's.
+    func turning(to next: Weather, by share: Float) -> Weather {
+        func mix(_ from: Float, _ to: Float) -> Float { from + (to - from) * share }
+        var now = self
+        now.windSpeed = mix(windSpeed, next.windSpeed)
+        now.windFrom = mix(windFrom, next.windFrom)
+        now.haze = mix(haze, next.haze)
+        now.clouds = mix(clouds, next.clouds)
+        now.cirrus = mix(cirrus, next.cirrus)
+        now.mist = mix(mist, next.mist)
+        now.rain = mix(rain, next.rain)
+        return now
     }
 }

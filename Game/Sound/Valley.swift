@@ -16,6 +16,7 @@ final class Valley {
     private var quarter: Int?
     private var shown: Float = -1
     private var elapsed: Float = 0
+    private var busy: Float = 0
     private var nextSteamer: Float
     private var nextThunder: Float = 5
 
@@ -65,14 +66,18 @@ final class Valley {
         let distance = simd_distance(place, listener)
         call(
             Shot(
-                clip: thunder.any(&board.noise), group: .nature, place: place, gain: 0.95,
+                clip: thunder.any(&board.noise), group: .nature, place: place, gain: 0.7,
                 pace: board.noise.between(0.86, 1.08), near: 480, falloff: 0.9, spread: min(0.7, 900 / distance)),
             listener: listener, echo: 0.4)
     }
 
     private func chime(_ weather: Weather, _ listener: V3, _ dt: Float) {
         // The bell keeps real time even while the game holds the hour still for the light.
+        busy -= dt
+        // Where a day passes in minutes, only the hours strike, and never over each other.
+        var hurried = false
         if weather.hour != shown {
+            hurried = weather.hour - shown > dt / 3600 * 3
             if abs(weather.hour - shown) > 0.05 { quarter = nil }
             shown = weather.hour
             elapsed = 0
@@ -81,12 +86,15 @@ final class Valley {
         let hour = weather.hour + elapsed / 3600
         let now = Int(hour * 4)
         defer { quarter = now }
-        guard let quarter, now != quarter else { return }
+        guard let quarter, now != quarter, busy <= 0 else { return }
         let past = now % 4 == 0 ? 4 : now % 4
-        for i in 0..<past { toll(listener, pace: 1.335, gain: 0.55, delay: Float(i) * 1.7) }
+        if hurried, past < 4 { return }
+        let lead: Float = hurried ? 0 : 9.5
+        busy = lead + 34
+        for i in 0..<(hurried ? 0 : past) { toll(listener, pace: 1.335, gain: 0.55, delay: Float(i) * 1.7) }
         if past == 4 {
             let strokes = (now / 4 + 11) % 12 + 1
-            for i in 0..<strokes { toll(listener, pace: 1, gain: 0.8, delay: 9.5 + Float(i) * 2.6) }
+            for i in 0..<strokes { toll(listener, pace: 1, gain: 0.8, delay: lead + Float(i) * 2.6) }
         }
     }
 

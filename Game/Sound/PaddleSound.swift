@@ -77,8 +77,8 @@ final class PaddleSound {
         board.splash(
             emitter,
             Splash(
-                strength: 0.10 + force * (0.26 + 0.35 * flat), length: 0.03 + 0.05 * force,
-                tone: 1500 + 1300 * force + 900 * flat, spray: 3 + Int(force * 9)), delay: delay)
+                strength: 0.09 + force * (0.21 + 0.38 * flat), length: 0.03 + 0.05 * force,
+                tone: 1100 + 950 * force + 1100 * flat, spray: 3 + Int(force * 9)), delay: delay)
         // The pocket of air behind the blade closes a few hundredths later.
         for pocket in 0..<(force > 0.5 ? 2 : 1) {
             board.drip(

@@ -163,8 +163,6 @@ final class Wildlife {
                 if depth < -0.4, depth > -14 { return V3(p.x, 0.1, p.z) }
             case .sky:
                 return eye + way * dice.between(60, 320) + V3(0, dice.between(45, 170), 0)
-            case .meadow:
-                return meadows.any(&dice)
             }
         }
         return nil

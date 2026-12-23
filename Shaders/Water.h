@@ -1,24 +1,137 @@
 #pragma once
-#include "Light.h"
+#include "Ground.h"
 
 constant float swellSpan = 64.;
-constant float2 rippleSpan = float2(9.7, 2.3);
+constant float2 rippleSpan = float2(13.1, 2.9);
 // What the lake does to light. Glacier flour scatters blue-green and swallows red.
 constant float3 waterLoss = float3(.62, .205, .195);
-constant float3 waterGlow = float3(.020, .092, .100);
+constant float3 waterGlow = float3(.016, .076, .083);
 
 // Gusts drift down the lake as darker patches with glassy lanes between them.
 inline float gustiness(float2 p, constant Frame &f) {
-    float2 q = p - f.wind.xy * f.eye.w * f.wind.z * .6;
-    float2 along = float2(dot(q, f.wind.xy), dot(q, float2(-f.wind.y, f.wind.x)));
+    // Wind follows the valley, so the streaks keep its axis while the wind veers.
+    const float2 valley = float2(.848, -.530);
+    float2 q = p - f.night.zw;
+    float2 along = float2(dot(q, valley), dot(q, float2(-valley.y, valley.x)));
     float broad = brokenNoise(along * float2(.0042, .011) + 11.),
-          fine = brokenNoise(along * float2(.024, .055));
-    return smoothstep(.22, .68, broad * .72 + fine * .28);
+          fine = brokenNoise(along * float2(.031, .071)), paw = brokenNoise(along * float2(.17, .31) + 5.);
+    float g = smoothstep(.24, .66, broad * .55 + fine * .29 + paw * .16);
+    // Below about 2 m/s most of the lake is glass. A strong wind leaves no glass at all.
+    return mix(mix(.04, .75, smoothstep(1.5, 9., f.wind.z)), 1.3, g);
 }
 
-inline float4 wakeAt(float2 p, constant Frame &f, texture2d<float> wake) {
-    constexpr sampler wrap(filter::linear, mip_filter::linear, address::repeat);
+inline float insideWake(float2 p, constant Frame &f) {
     float2 rim = abs(p - f.wake.xy) / (f.wake.z * .5);
-    float inside = 1. - smoothstep(.86, .97, max(rim.x, rim.y));
+    return 1. - smoothstep(.86, .97, max(rim.x, rim.y));
+}
+
+// Height and slope of the boat's waves, or foam, calm and flow from the trail map.
+inline float4 wakeAt(float2 p, constant Frame &f, texture2d<float> wake) {
+    constexpr sampler wrap(filter::linear, address::repeat);
+    float inside = insideWake(p, f);
     return inside > 0. ? wake.sample(wrap, p / f.wake.z, level(0)) * inside : 0.;
+}
+
+struct Facets {
+    float2 slope;  // what can be seen
+    float2 spread; // variance of what is too small to see
+};
+
+inline void addRipples(thread Facets &s, texture2d<float> ripple, texture2d<float> square, float2 at, float2 dx,
+                       float2 dy, float2 turn, float span, bool fine, float weight) {
+    float2x2 r = float2x2(turn.x, turn.y, -turn.y, turn.x) * (1. / span);
+    gradient2d footprint = gradient2d(r * dx, r * dy);
+    float4 g = ripple.sample(tiled, r * at, footprint), q = square.sample(tiled, r * at, footprint);
+    float2 mean = fine ? g.zw : g.xy, whole = fine ? q.zw : q.xy;
+    s.slope += weight * span * (mean * r);
+    s.spread += weight * weight * max(0., whole - mean * mean);
+}
+
+// Rings where raindrops land: each cell of a grid holds one drop with its own beat.
+inline float2 rainRings(float2 at, float time, float rain) {
+    float2 slope = 0.;
+    for (int layer = 0; layer < 3; ++layer) {
+        float2 p = at * (6.5 + float(layer) * 3.1) + float(layer) * 17.3, cell = floor(p);
+        float beat = time * 1.6 + hash(cell + 3.1), age = fract(beat);
+        float2 seed = hash2(cell + floor(beat) * 7.7);
+        if (seed.x > rain)
+            continue;
+        float2 d = p - cell - (.3 + .4 * hash2(cell + floor(beat) * 3.3));
+        float r = length(d), front = age * .42;
+        float ring = sin((r - front) * 48.) * exp(-pow((r - front) * 11., 2.)) * (1. - age) * (1. - age);
+        slope += d / max(r, .01) * ring * 1.5;
+    }
+    return slope;
+}
+
+// Slope of the lake at a place, and how much of it hides inside the footprint `dx`, `dy`.
+inline Facets waterFacets(float2 at, float2 dx, float2 dy, float range, float calm, constant Frame &f,
+                          texture2d<float> swell, texture2d<float> ripple, texture2d<float> square) {
+    Facets s;
+    gradient2d footprint = gradient2d(dx / swellSpan, dy / swellSpan);
+    float4 near = swell.sample(tiled, at / swellSpan, footprint);
+    // Far off, a second turned copy hides the 64 m repeat. Near the boat the physics needs the first alone.
+    float far = smoothstep(50., 170., range) * .5;
+    const float2x2 turn = float2x2(.866, .5, -.5, .866) * (.83 / swellSpan);
+    float4 other =
+        far > 0. ? swell.sample(tiled, turn * at + .37, gradient2d(turn * dx, turn * dy)) : float4(0.);
+    float2 lean = other.xy * turn * (swellSpan / .83);
+    s.slope = near.xy * sqrt(1. - far) + lean * sqrt(far);
+    s.spread =
+        max(0., near.zw - near.xy * near.xy) * (1. - far) + max(0., other.zw - other.xy * other.xy) * far;
+    float gust = gustiness(at, f) * (1. - .55 * saturate(calm));
+    // Two copies of each tile, traded by noise, never line up twice.
+    float pick = smoothstep(.3, .7, brokenNoise(at * .11 + 31.)), a = sqrt(pick) * gust,
+          b = sqrt(1. - pick) * gust;
+    addRipples(s, ripple, square, at, dx, dy, float2(.985, .174), rippleSpan.x, false, a);
+    addRipples(s, ripple, square, at, dx, dy, float2(.94, -.342), rippleSpan.x * 1.31, false, b);
+    addRipples(s, ripple, square, at, dx, dy, float2(.966, .259), rippleSpan.y, true, b);
+    addRipples(s, ripple, square, at, dx, dy, float2(.951, -.309), rippleSpan.y * 1.27, true, a);
+    // The boat leaves short, crossed ripples behind where it smoothed the wind's.
+    if (calm > .02)
+        addRipples(s, ripple, square, at, dx, dy, float2(-.31, .951), rippleSpan.y * 1.6, true,
+                   .10 * saturate(calm) / sqrt(.012 * max(f.wind.z, .8)) * .25);
+    if (f.air.w > 0.) {
+        float seen = saturate(1.4 - (length(dx) + length(dy)) * 40.);
+        if (seen > 0.)
+            s.slope += rainRings(at, f.eye.w, f.air.w) * seen;
+        s.spread += f.air.w * mix(.022, .006, seen);
+    }
+    return s;
+}
+
+// How waves change where the bed comes up: they flatten, then run up the stones and drain back.
+struct Shoal {
+    float gain;   // share of the swell left
+    float runUp;  // metres
+    float front;  // 1 at the leading edge of the wash
+    float height; // waves offshore, crest to trough
+};
+
+inline Shoal shoaling(float2 at, float ground, constant Frame &f) {
+    Shoal s;
+    s.height = .037 * f.wind.z + .012; // fetch law for 5 km of open water
+    float near = smoothstep(.55, .02, -ground) * smoothstep(1., .4, ground);
+    float turn = f.eye.w * .42 + brokenNoise(at * .16) * 3. + min(ground, .4) * -1.1;
+    float t = fract(turn), up = t < .3 ? smoothstep(0., .3, t) : 1. - smoothstep(.3, 1., t);
+    float size = .5 + .5 * hash(float2(floor(turn), 3.));
+    s.gain = mix(.25, 1., smoothstep(.03, .3, -ground));
+    s.runUp = near * s.height * .55 * (up * size - .25);
+    s.front = near * smoothstep(0., .12, t) * smoothstep(.75, .25, t) * size;
+    return s;
+}
+
+// The still surface under a moving one, for places given in fixed world metres.
+inline float waterHeight(float2 at, constant Frame &f, texture2d<float> shape, texture2d<float> wake) {
+    float2 from = at - shape.sample(tiled, at / swellSpan, level(0)).xz;
+    return shape.sample(tiled, from / swellSpan, level(0)).y + wakeAt(at, f, wake).x;
+}
+
+// Metres of water over the front glass of the lens at this pixel. Negative when it is dry.
+constant float lensReach = .11;
+inline float lensDepth(float2 uv, constant Frame &f, texture2d<float> shape, texture2d<float> wake) {
+    if (f.eye.y > 1.6)
+        return -1.;
+    float3 p = f.eye.xyz + normalize(cameraRay(uv, f)) * lensReach;
+    return waterHeight(p.xz, f, shape, wake) - p.y;
 }
