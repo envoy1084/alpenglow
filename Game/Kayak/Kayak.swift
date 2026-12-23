@@ -122,7 +122,7 @@ final class Kayak {
         let carried = sum.hinge - weight
         sum.hinge += paddler.hips(dt, controls, senses, load: hipLoad)
         hipLoad = carried
-        if crew != .aboard { turnUpright(push) }
+        if crew != .aboard { turnUpright(push) } else { catchFall(controls, push) }
 
         var next = body
         next.lean += motion.hipRate * dt
@@ -186,10 +186,25 @@ final class Kayak {
         }
     }
 
+    /// Help for players, not physics: past 25 degrees the boat rights itself harder than a real one.
+    /// None at assist 0, and none for someone who rolls on purpose or is already over.
+    private func catchFall(_ controls: Controls, _ push: (_ world: V3, _ local: V3) -> Void) {
+        guard controls.assist > 0, !controls.roll, paddler.roll == nil, !capsized else { return }
+        let past = max(0, abs(heel) - 0.44)
+        let sign: Float = heel > 0 ? 1 : -1
+        let hold = min(1, past / 0.2) * -spin.z * 60
+        twist((past * 700 * sign + hold) * controls.assist, push)
+    }
+
     /// Hands on the coaming, feet kicking: enough to turn an empty boat, and to steady it for climbing in.
     private func turnUpright(_ push: (_ world: V3, _ local: V3) -> Void) {
         guard crewClock > 1.5 || crew == .climbing else { return }
         let torque = min(110, max(-110, heel * 90 + -spin.z * 40))
+        twist(torque, push)
+    }
+
+    /// Newton metres that lift the right edge.
+    private func twist(_ torque: Float, _ push: (_ world: V3, _ local: V3) -> Void) {
         push(attitude.act([0, torque, 0]), [0.5, 0, 0])
         push(attitude.act([0, -torque, 0]), [-0.5, 0, 0])
     }

@@ -35,7 +35,7 @@ struct Settings: Codable, Equatable {
         var amount: Float {
             switch self {
             case .steady: 1
-            case .natural: 0.6
+            case .natural: 0.85
             case .full: 0
             }
         }
