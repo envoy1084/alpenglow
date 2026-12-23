@@ -83,6 +83,8 @@ class Scatter:
         self.rng = np.random.default_rng(1874)
         self.bank = Bank()
         self.records, self.rocks = [], []
+        streams = json.loads((ROOT / "Assets/Lake/Streams.json").read_text())
+        self.stream = np.array(next(s for s in streams if s["name"] == "Giessbach")["line"])[-160:, [0, 2]]
         self.extent = {n: self.measure(n) for n, k in zip(self.names, self.kinds) if "grown" not in k}
         self.built = [p["position"] for f in sorted((ROOT / "Assets/Structures").glob("*.json"))
                       for p in json.loads(f.read_text())]
@@ -124,6 +126,8 @@ class Scatter:
             return
         kind = self.rng.choice([self.names.index(k) for k in kinds], n)
         slope = self.bank.slope(x, z)
+        # Only small stones hold on a steep bank.
+        size = size * np.clip(1.6 - np.linalg.norm(slope, axis=1), 0.3, 1)
         up = np.stack([-slope[:, 0] * follow, np.ones(n), -slope[:, 1] * follow], -1)
         up[:, [0, 2]] += self.rng.normal(0, tilt, (n, 2))
         up /= np.linalg.norm(up, axis=1, keepdims=True)
@@ -170,26 +174,117 @@ class Scatter:
         self.place(boulders + ["Slab"], x, z, np.clip(rng.lognormal(-0.35, 0.55, len(x)), 0.3, 2.6),
                    rng.uniform(0.25, 0.5, len(x)), 0.3, 0.6)
         self.faces()
+        self.forest_floor()
+        self.walls()
         self.wood()
 
     def faces(self):
-        """Scanned walls set into the steepest ground, looking out over the lake."""
-        x, z, h = self.candidates(0.05, 0.2, 40)
-        slope = self.bank.slope(x, z, 2.0)
+        """Scanned walls set into steep ground. Each is fitted: its rim goes under the ground and its middle stands out."""
+        rng = self.rng
+        x, z, h = self.candidates(0.10, -0.6, 34)
+        x2, z2, h2 = self.around_falls(0.30, 0.2, 60)
+        x, z, h = np.concatenate([x, x2]), np.concatenate([z, z2]), np.concatenate([h, h2])
+        slope = self.bank.slope(x, z, 2.5)
         steep = np.linalg.norm(slope, axis=1)
-        keep = (steep > 1.25) & (self.rng.uniform(0, 1, len(x)) < 0.35)
+        keep = steep > 0.72
+        x, z, slope, steep = x[keep], z[keep], slope[keep], steep[keep]
+        shells = {n: self.shell(n) for n in ("FaceA", "FaceB")}
+        placed = np.zeros((0, 2))
+        for i in np.argsort(-steep + rng.uniform(0, 0.4, len(x))):
+            if len(placed) and np.min(np.hypot(*(placed - [x[i], z[i]]).T)) < 2.6:
+                continue
+            name = "FaceA" if steep[i] < 1.35 else "FaceB"
+            points, rim, lean = shells[name]
+            size = rng.uniform(0.55, 1.05)
+            heading = np.arctan2(-slope[i, 0], -slope[i, 1]) + rng.normal(0, 0.22)
+            # Tip the scan so that it lies as steep as the ground.
+            tip = np.clip(np.arctan(steep[i]) - lean, -0.5, 0.45)
+            q = after(turn(np.array([[0.0, 1, 0]]), np.array([heading])), turn(np.array([[1.0, 0, 0]]), np.array([tip])))[0]
+            spun = points * size + 2 * np.cross(q[:3], np.cross(q[:3], points * size) + q[3] * points * size)
+            above = spun[:, 1] - self.bank.at(x[i] + spun[:, 0], z[i] + spun[:, 2])
+            sink = np.percentile(above[rim], 80)
+            # Rock that would hide altogether, or hang in the air, is left out.
+            if np.mean(above[~rim] - sink > 0.12) < 0.35 or np.max(above[rim] - sink) > 1.3:
+                continue
+            placed = np.vstack([placed, [x[i], z[i]]])
+            self.records.append((np.array([[x[i], -sink, z[i]]]), np.array([size]), q[None],
+                                 np.array([self.names.index(name)])))
+
+    def shell(self, name):
+        """Some points of a scanned wall about its middle, which of them lie on its rim, and how steep it is."""
+        raw = (OUT / f"{name}.model").read_bytes()
+        length = struct.unpack("<I", raw[4:8])[0]
+        count = json.loads(raw[8 : 8 + length])["vertices"]
+        table = np.frombuffer(raw[8 + length : 8 + length + count * 24], [("p", "<f4", 3), ("r", "V12")])
+        points = table["p"][self.rng.choice(count, 700, replace=False)].astype(float)
+        u = np.ptp(points, 0)
+        rim = (abs(points[:, 0]) > 0.42 * u[0]) | (points[:, 1] < 0.07 * u[1]) | (points[:, 1] > 0.94 * u[1])
+        rise = np.polyfit(-points[:, 2], points[:, 1], 1)[0]
+        return points, rim, np.arctan(rise)
+
+    def around_falls(self, density, low, high):
+        """Random places on the slopes beside the lowest falls."""
+        middle, reach = np.array([3490.0, -2060.0]), 130.0
+        n = self.rng.poisson(density * (2 * reach) ** 2 / 4)
+        x, z = (middle[k] + self.rng.uniform(-reach, reach, n) for k in (0, 1))
+        h = self.bank.at(x, z)
+        dry = np.min(np.hypot(x[:, None] - self.stream[:, 0], z[:, None] - self.stream[:, 1]), 1) > 5
+        keep = (h > low) & (h < high) & dry
+        return x[keep], z[keep], h[keep]
+
+    def forest_floor(self):
+        """Mossy boulders and fallen trunks under the trees beside the falls."""
+        rng = self.rng
+        x, z, h = self.around_falls(0.16, 0.8, 70)
+        steep = np.linalg.norm(self.bank.slope(x, z), axis=1)
+        keep = (steep < 0.7) & (rng.uniform(0, 1, len(x)) < np.clip((noise(x, z, 15, 21) - 0.36) * 3, 0.08, 1))
+        x, z = x[keep], z[keep]
+        self.place(["MossA", "MossB", "MossC", "Round", "Rough", "Block"], x, z,
+                   np.clip(rng.lognormal(-0.15, 0.6, len(x)), 0.3, 2.4), rng.uniform(0.3, 0.5, len(x)), 0.25, 0.6)
+        # Blocks that broke off the walls lie in the edge of the pool.
+        x, z, h = self.around_falls(0.5, -0.7, 0.35)
+        self.place(["MossA", "MossC", "Rough", "Round", "Block", "Wedge"], x, z,
+                   np.clip(rng.lognormal(-0.1, 0.55, len(x)), 0.35, 2.2), rng.uniform(0.2, 0.4, len(x)), 0.3, 0.4)
+        x, z, h = self.around_falls(0.014, 0.8, 70)
+        slope = self.bank.slope(x, z)
+        keep = np.linalg.norm(slope, axis=1) < 0.9
         x, z, slope = x[keep], z[keep], slope[keep]
-        out = np.arctan2(-slope[:, 0], -slope[:, 1])
-        size = self.rng.uniform(0.7, 1.25, len(x))
-        away = -slope / np.linalg.norm(slope, axis=1, keepdims=True)
-        # The scans are hollow shells a few metres deep. Their backs go into the hill.
-        back = 1.9 * size
-        self.place(["FaceA", "FaceB"], x - away[:, 0] * back, z - away[:, 1] * back, size, np.zeros(len(x)), 0.05, 0.0,
-                   out + self.rng.normal(0, 0.18, len(x)))
-        place, size, q, kind = self.records[-1]
-        # The lower edge has to be under the ground in front of it.
-        foot = [self.bank.at(x + away[:, 0] * r * size, z + away[:, 1] * r * size) for r in (0, 1.5, 3, 4.5)]
-        place[:, 1] = np.min(foot, 0) - 0.8
+        # Trunks come to rest across the slope or point down it.
+        along = np.arctan2(slope[:, 0], slope[:, 1]) + rng.choice([0, np.pi / 2], len(x), p=[0.7, 0.3]) + rng.normal(0, 0.3, len(x))
+        self.place(["Trunk", "Trunk", "Branch", "Snag"], x, z, rng.uniform(0.9, 1.5, len(x)), np.full(len(x), 0.24), 0.03, 0.95, along)
+
+    def walls(self):
+        """Dry-stone walls hold the low steep banks of the village, turf along their tops."""
+        spots = [np.array(p[::2]) for p in self.built]
+        placed = np.zeros((0, 2))
+        gx, gz = (v.ravel() for v in np.meshgrid(np.arange(-960, -640, 0.4), np.arange(470, 640, 0.4)))
+        h = self.bank.at(gx, gz)
+        line = abs(h - 0.12) < 0.09
+        gx, gz = gx[line], gz[line]
+        slope = self.bank.slope(gx, gz, 2.0)
+        way = slope / (np.linalg.norm(slope, axis=1, keepdims=True) + 1e-6)
+        rise = self.bank.at(gx + way[:, 0] * 3.5, gz + way[:, 1] * 3.5)
+        keep = rise > 1.55
+        gx, gz, way = gx[keep], gz[keep], way[keep]
+        for i in np.lexsort((gz, gx)):
+            at = np.array([gx[i], gz[i]])
+            if len(placed) and np.min(np.linalg.norm(placed - at, axis=1)) < 2.55:
+                continue
+            if min(np.linalg.norm(s - at) for s in spots) < 5:
+                continue
+            near = np.hypot(gx - at[0], gz - at[1]) < 2.2
+            out = -way[near].mean(0)
+            heading = np.arctan2(out[0], out[1])
+            q = turn(np.array([[0.0, 1, 0]]), np.array([heading]))
+            top = min(2.1, max(1.2, float(self.bank.at(*(at - out * 3.0)[:, None])[0]) + 0.1))
+            self.records.append((np.array([[at[0] - out[0] * 0.3, top - 2.1, at[1] - out[1] * 0.3]]), np.array([1.0]), q,
+                                 np.array([self.names.index("Wall")])))
+            for side in (-1.0, 0.0, 1.0):
+                lip = at - out * 0.6 + np.array([out[1], -out[0]]) * side
+                self.records.append((np.array([[lip[0], top - 0.02, lip[1]]]), self.rng.uniform(1.0, 1.5, 1), q,
+                                     np.array([self.names.index("Turf")])))
+            placed = np.vstack([placed, at])
+        print(len(placed), "lengths of wall")
 
     def wood(self):
         rng = self.rng

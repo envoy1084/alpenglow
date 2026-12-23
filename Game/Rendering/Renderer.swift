@@ -20,6 +20,8 @@ final class Renderer {
     private let craft: CraftView
     private let person: PersonRenderer
     private let settlement: Settlement
+    private let wildlife: WildlifeRenderer
+    private let motes: MoteRenderer
     private let lantern: LanternRenderer
     private let bokeh: Bokeh
     private let depths: DepthsRenderer
@@ -61,6 +63,9 @@ final class Renderer {
         streams = try StreamRenderer(device, library, assets: lake.folder.deletingLastPathComponent())
         person = try PersonRenderer(device, library, assets: lake.folder.deletingLastPathComponent())
         settlement = try Settlement(models, assets: lake.folder.deletingLastPathComponent())
+        motes = try MoteRenderer(library)
+        wildlife = try WildlifeRenderer(
+            device, library, assets: lake.folder.deletingLastPathComponent(), copies: frames.capacity)
         lantern = try LanternRenderer(device, library)
         bokeh = try Bokeh(library)
         depths = try DepthsRenderer(device, library)
@@ -153,7 +158,7 @@ final class Renderer {
             throw MetalFailure.allocation("scene targets")
         }
         if let reading = water.wake.reading() { scene.hear(reading, over: dt) }
-        contact.update(dt, scene.kayak, scene.swell)
+        contact.update(dt, scene.kayak, scene.swell, animals: scene.wildlife.pushes)
         film.update(dt, eye: scene.eye.position, scene.swell, contact, rain: scene.weather.rain)
         var frame = try compose(
             scene, dt: dt, elapsed: elapsed ?? dt, width: width, height: height, output: output)
@@ -170,7 +175,8 @@ final class Renderer {
             weather: scene.weather, moved: frame.forward.w > 0)
         person.pose(scene.body, boat: craftObjects[0], moved: frame.forward.w > 0)
         try farShore.prepare(scene.farShore, scene.weather, eye: scene.eye.position)
-        let command = try frames.submit(presenting: drawable) { command, _ in
+        let command = try frames.submit(presenting: drawable) { command, slot in
+            try wildlife.prepare(scene.wildlife.creatures, frame: frame, index: slot)
             try sky.update(command, frame, weather: scene.weather, whole: whole)
             try terrain.update(command, frame)
             try sky.clouds.shade(command, frame, terrain: terrain, whole: whole)
@@ -191,7 +197,10 @@ final class Renderer {
             try forest.find(command, frame, mirror: below, shadows: views)
             try shadows.draw(command, frame, views: views) { encoder, index in
                 models.castShadows(encoder, objects)
-                if index < 2 { person.castShadows(encoder) }
+                if index < 2 {
+                    wildlife.castShadows(encoder)
+                    person.castShadows(encoder)
+                }
                 forest.castShadows(encoder, index)
                 scatter.castShadows(encoder, index)
             }
@@ -237,6 +246,9 @@ final class Renderer {
             guard let resolved = temporal.resolved else { throw MetalFailure.encoding("temporal upscaler") }
             try water.spray.draw(
                 command, frame, over: resolved, depth: depth, sky: sky, shadows: shadows, ridges: terrain.ridges)
+            try motes.draw(
+                command, frame, swarms: scene.wildlife.swarms, over: resolved, depth: depth, sky: sky,
+                shadows: shadows, ridges: terrain.ridges)
             try mist.drawRain(command, frame, over: resolved, depth: depth, sky: sky)
             let focused = try bokeh.apply(
                 command, scene: resolved, depth: depth, lens: scene.lens, fov: scene.eye.fov)
@@ -261,6 +273,7 @@ final class Renderer {
             far: mirror)
         scatter.draw(encoder, mirror ? .near : .seen, terrain: terrain, sky: sky, shadows: shadows)
         streams.draw(encoder, sky: sky, shadows: shadows, ridges: terrain.ridges)
+        wildlife.draw(encoder, sky: sky, shadows: shadows, ridges: terrain.ridges, mirror: mirror)
         lantern.draw(encoder, sky: sky, shadows: shadows, ridges: terrain.ridges)
         farShore.drawSolids(encoder, frame, sky: sky, terrain: terrain)
         person.draw(encoder, sky: sky, shadows: shadows, ridges: terrain.ridges, mirror: mirror)

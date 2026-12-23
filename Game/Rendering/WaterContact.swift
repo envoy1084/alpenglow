@@ -38,10 +38,11 @@ final class WaterContact {
         return whole
     }
 
-    func update(_ dt: Float, _ kayak: Kayak, _ swell: Swell) {
+    func update(_ dt: Float, _ kayak: Kayak, _ swell: Swell, animals: [WakeField.Push]) {
         pushes = []
         spouts = []
         guard dt > 0 else { return }
+        pushes = animals
         for side in Side.allCases { blade(side, dt, kayak) }
         bow(dt, kayak, swell)
         tumble(dt, kayak, swell)
