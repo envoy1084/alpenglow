@@ -24,7 +24,7 @@ struct Hearing {
 final class Mixer {
     private static let block = 128
     /// Balance of the groups at full level, set so that calm paddling without music measures about -23 LUFS and a storm 8 above it.
-    private static let trim: [Float] = [0.5, 3.6, 0.6, 1]
+    private static let trim: [Float] = [0.54, 3.6, 0.6, 1]
     private struct Inbox {
         var hearing = Hearing()
         var textures: [Texture] = []

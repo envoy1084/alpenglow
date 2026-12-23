@@ -55,7 +55,7 @@ final class Valley {
         call(
             Shot(
                 clip: thunder.any(&board.noise), group: .nature, place: place, gain: 0.32 + 0.28 * power,
-                pace: board.noise.between(0.86, 1.08), near: 560, falloff: 0.9, spread: min(0.7, 900 / distance)),
+                pace: board.noise.between(0.86, 1.08), near: 1600, falloff: 0.9, spread: min(0.7, 900 / distance)),
             listener: listener, echo: 0.4)
     }
 

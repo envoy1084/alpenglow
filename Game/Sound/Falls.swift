@@ -35,7 +35,7 @@ final class Falls {
         func add(_ place: V3, _ weight: Float) {
             let emitter = board.add(
                 Emitter(
-                    .nature, near: 3 + 17 * weight, falloff: 0.95, spread: 0.15, recording: stream, grain: 0.9,
+                    .nature, near: 3 + 25 * weight, falloff: 0.8, spread: 0.15, recording: stream, grain: 0.9,
                     seed: 101 + UInt32(steps.count)))
             steps.append(Step(emitter: emitter, place: place, weight: weight))
         }

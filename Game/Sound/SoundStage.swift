@@ -71,7 +71,7 @@ final class SoundStage {
     func discover(_ name: String) {
         guard found.insert(name).inserted else { return }
         touch(.discover)
-        score.arrive()
+        score.arrive(grand: name == "Giessbach")
     }
 
     /// `waiting` lets an offline render wait for the disk.

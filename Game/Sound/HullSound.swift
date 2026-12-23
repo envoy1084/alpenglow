@@ -49,7 +49,7 @@ final class HullSound {
         board.play(
             Shot(
                 clip: (surface == .wood ? wood : rock).any(&dice), group: .water, place: place,
-                gain: min(0.9, 0.12 + speed * 0.5), pace: dice.between(0.88, 1.12), near: 1.5, falloff: 0.5))
+                gain: min(1.7, 0.16 + speed * 0.85), pace: dice.between(0.88, 1.12), near: 1.5, falloff: 0.5))
         board.noise = dice
     }
 
@@ -87,7 +87,8 @@ final class HullSound {
         guard panel.since > 0.35, closing > 0.18, rising <= 0, depth > -0.07, depth < 0.16 else { return }
         let normal = normalize(V3(-water.slope.x, 1, -water.slope.y))
         let along = pow(max(0, dot(normal, -out)), 2)
-        let force = min(1.1, pow((closing - 0.15) * 1.7, 1.5) * (0.25 + 0.75 * along) * board.noise.between(0.8, 1.2))
+        let force = min(
+            1.1, pow((closing - 0.15) * 1.7, 1.5) * (0.25 + 0.75 * along) * board.noise.between(0.8, 1.2))
         guard force > 0.04 else { return }
         panel.since = 0
         board.splash(
