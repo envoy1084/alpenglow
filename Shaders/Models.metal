@@ -37,9 +37,13 @@ fragment Shaded paintModel(ModelIn in [[stage_in]], bool front [[front_facing]],
     s.leaf = 0.;
     s.coat = item.finish.x;
     // Splashed up to a ragged line above the water.
-    float line = item.finish.y + (brokenNoise(in.uv * 37.) - .5) * .05;
-    float wet = smoothstep(line + .02, line - .02, world.y);
-    s.albedo *= mix(1., .8, wet);
+    float line = item.finish.y + (brokenNoise(in.uv * 37.) - .5) * .07;
+    float wet = smoothstep(line + .008, line - .008, world.y);
+    // Beads cling above the edge of the film.
+    float beads = smoothstep(.70, .78, valueNoise(in.uv * 610.)) * smoothstep(line + .12, line, world.y);
+    wet = max(wet, beads);
+    s.albedo *= mix(1., .7, wet);
+    s.roughness = mix(s.roughness, min(s.roughness, .12), wet);
     s.coat = max(s.coat, wet);
     float lit = farShadow(world, ridges).x * nearShadow(in.offset, n, in.clip.xy, f, shadow);
     // The lake throws light back up at anything close above it.

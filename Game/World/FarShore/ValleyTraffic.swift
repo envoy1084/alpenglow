@@ -87,6 +87,9 @@ struct ValleyTraffic {
         }
     }
 
+    /// Middle of each valley train, for its sound.
+    var trainPlaces: [V3] { trains.map { valley.place($0.distance) } }
+
     private func cars(_ weather: Weather) -> [(pose: Matrix, number: Int)] {
         let busy = simd_smoothstep(4.5, 7.5, weather.hour) * (1 - 0.75 * simd_smoothstep(20.5, 24, weather.hour))
         let count = Int(road.length / Self.spacing)

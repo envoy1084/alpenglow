@@ -16,11 +16,12 @@ final class TerrainRenderer {
     let basin, shore, falls: MTLTexture
     /// Shade of the mountains (height it reaches, openness) and of the clouds.
     let ridges: MTLTexture
-    let photo, cover, fallsCover, canopy, colors, reliefs: MTLTexture
+    let mountains: Mountains
+    let photo, cover, fallsCover, woods, colors, reliefs: MTLTexture
     /// Heights and cover, in the order the shore's shaders take them.
     var land: [MTLTexture] { [basin, shore, falls, cover, fallsCover] }
     private let grid, coarse: IndexedMesh
-    private let paint: MTLRenderPipelineState
+    private let paint, paintMountains: MTLRenderPipelineState
     private let cast: MTLComputePipelineState
     private var sun: V3?
     /// The mountain shade was traced again this frame, without its clouds.
@@ -39,17 +40,20 @@ final class TerrainRenderer {
         photo = try textures.load(lake.folder.appendingPathComponent("Basin.ktx"), color: true)
         cover = try textures.load(lake.folder.appendingPathComponent("Cover.png"), color: false)
         fallsCover = try textures.load(lake.folder.appendingPathComponent("FallsCover.png"), color: false)
-        canopy = try textures.load(assets.appendingPathComponent("Forest/Canopy.png"), color: false)
+        woods = try textures.load(lake.folder.appendingPathComponent("Woods.png"), color: false)
+        mountains = try Mountains(device, folder: assets.appendingPathComponent("Horizon"), queue: queue)
         let ground = assets.appendingPathComponent("Ground")
         colors = try textures.layers(ground.appendingPathComponent("Ground.png"), color: true, queue: queue)
         reliefs = try textures.layers(
             ground.appendingPathComponent("GroundRelief.png"), color: false, queue: queue)
         ridges = try device.computeTarget(.rgba16Float, 1024, 1024, label: "Mountain shade")
-        grid = try .terrainClipmap(device: device, halfCells: 128, spacing: 0.1, levels: 12)
-        coarse = try .terrainClipmap(device: device, halfCells: 64, spacing: 0.4, levels: 11)
-        paint = try library.pipeline("raiseGround", "paintGround") {
-            $0.colorAttachments[1].pixelFormat = .rg16Float
+        grid = try .terrainClipmap(device: device, halfCells: 128, spacing: 0.1, levels: 10)
+        coarse = try .terrainClipmap(device: device, halfCells: 64, spacing: 0.4, levels: 9)
+        func painted(_ vertex: String) throws -> MTLRenderPipelineState {
+            try library.pipeline(vertex, "paintGround") { $0.colorAttachments[1].pixelFormat = .rg16Float }
         }
+        paint = try painted("raiseGround")
+        paintMountains = try painted("raiseMountains")
         cast = try library.kernel("castRidges")
     }
 
@@ -60,23 +64,31 @@ final class TerrainRenderer {
         sun = towards
         try command.compute("Mountain shade") { encoder in
             encoder.set(frame, at: 0)
-            encoder.set(survey, at: 1)
-            encoder.setTextures([basin, ridges])
-            encoder.run(cast, over: ridges)
+            encoder.set(mountains.extent, at: 2)
+            for (extent, heights, shade) in [
+                (survey.basin, basin, ridges), (mountains.extent, mountains.heights, mountains.shade),
+            ] {
+                encoder.set(extent, at: 1)
+                encoder.setTextures([heights, mountains.heights, shade])
+                encoder.run(cast, over: shade)
+            }
         }
     }
 
-    func draw(_ encoder: MTLRenderCommandEncoder, sky: SkyLight, shadows: ShadowMaps, mirror: Bool) {
+    func draw(_ encoder: MTLRenderCommandEncoder, _ frame: Frame, sky: SkyLight, shadows: ShadowMaps, mirror: Bool)
+    {
         encoder.setRenderPipelineState(paint)
         encoder.setCullMode(.none)
         encoder.set(survey, at: 2)
         encoder.setFragmentBuffer(sky.ambient, offset: 0, index: 3)
-        encoder.setVertexTextures([basin, shore, falls, reliefs, cover, fallsCover])
+        encoder.setVertexTextures([basin, shore, falls, reliefs, cover, fallsCover, woods])
         encoder.setFragmentTextures([
             basin, shore, photo, cover, colors, reliefs, sky.sky, sky.air, ridges, shadows.map,
-            falls, fallsCover,
-            canopy,
+            falls, fallsCover, woods, mountains.photo, mountains.normals, mountains.shade,
+            sky.clouds.older, sky.clouds.newer,
         ])
         (mirror ? coarse : grid).draw(encoder)
+        encoder.setRenderPipelineState(paintMountains)
+        mountains.draw(encoder, frame)
     }
 }

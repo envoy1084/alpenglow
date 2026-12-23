@@ -64,6 +64,9 @@ final class Scene {
         restart()
     }
 
+    /// Waves the wake grid holds around the hull, read after a frame was drawn.
+    func hear(_ reading: Echo.Reading, over dt: Float) { swell.echo.hear(reading, over: dt) }
+
     func update(_ dt: Float) {
         if !frozen {
             for _ in 0..<clock.advance(dt) {

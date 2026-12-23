@@ -73,14 +73,19 @@ final class CloudLayer {
 
     func shade(_ command: MTLCommandBuffer, _ frame: Frame, terrain: TerrainRenderer, whole: Bool) throws {
         let all = whole || terrain.shadeIsNew
-        let ridges = terrain.ridges
-        let height = all ? ridges.height : ridges.height / Self.shadeSlices
+        let mountains = terrain.mountains
+        let height = all ? terrain.ridges.height : terrain.ridges.height / Self.shadeSlices
         try command.compute("Cloud shade") { encoder in
             encoder.set(frame, at: 0)
             encoder.set(SIMD2<UInt32>(0, all ? 0 : UInt32(shadeSlice * height)), at: 1)
-            encoder.set(terrain.survey.basin, at: 2)
-            encoder.setTextures([volume, terrain.basin, ridges])
-            encoder.run(cast, over: ridges, size: MTLSize(width: ridges.width, height: height, depth: 1))
+            for (extent, heights, shade) in [
+                (terrain.survey.basin, terrain.basin, terrain.ridges),
+                (mountains.extent, mountains.heights, mountains.shade),
+            ] {
+                encoder.set(extent, at: 2)
+                encoder.setTextures([volume, heights, shade])
+                encoder.run(cast, over: shade, size: MTLSize(width: shade.width, height: height, depth: 1))
+            }
         }
         shadeSlice = (shadeSlice + 1) % Self.shadeSlices
     }
