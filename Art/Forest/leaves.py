@@ -5,6 +5,7 @@ Writes two strips with one square per layer, in the order of LAYERS: colour with
 and normal XY, light let through, roughness.
 """
 
+import json
 import os
 import sys
 from pathlib import Path
@@ -17,7 +18,7 @@ LIBRARY = Path(os.environ.get("KAYAK_ASSETS", Path.home() / "Projects/kayak-asse
 OUT = Path(__file__).resolve().parents[2] / "Assets/Forest"
 SIZE = 1024
 DRAW = 2048
-LAYERS = ["spruce", "beech", "maple", "hazel", "spruce bark", "beech bark", "maple bark"]
+LAYERS = ["spruce", "beech", "maple", "hazel", "ash", "spruce bark", "beech bark", "maple bark"]
 
 
 class Sheet:
@@ -84,10 +85,10 @@ def outline(kind, u, v):
         angle, r = np.arctan2(y, x), np.hypot(x, y)
         reach = np.zeros_like(r)
         vein = np.zeros_like(r)
-        for centre, size, wide in [(0, 0.76, 0.56), (0.92, 0.66, 0.54), (-0.92, 0.66, 0.54), (1.9, 0.42, 0.62), (-1.9, 0.42, 0.62)]:
+        for centre, size, wide in [(0, 0.76, 0.50), (0.88, 0.68, 0.50), (-0.88, 0.68, 0.50), (1.85, 0.44, 0.60), (-1.85, 0.44, 0.60)]:
             d = (angle - centre + np.pi) % (2 * np.pi) - np.pi
-            tooth = 1 + 0.07 * np.sin(d * 34)
-            reach = np.maximum(reach, size * tooth * np.clip(1 - (np.abs(d) / wide) ** 1.5, 0.50, 1))
+            tooth = 1 + 0.035 * np.sin(np.abs(d) * 46)
+            reach = np.maximum(reach, size * tooth * np.clip(1 - 0.62 * (np.abs(d) / wide) ** 1.15, 0.30, 1))
             vein = np.maximum(vein, np.exp(-((d * r) / 0.011) ** 2) * (r < size * 0.95))
             branch = np.abs((r * 7 - np.abs(d) * r * 5) % 1 - 0.5)
             vein = np.maximum(vein, 0.45 * np.exp(-((branch / 0.09) ** 2)) * (np.abs(d) < wide * 0.6))
@@ -95,6 +96,9 @@ def outline(kind, u, v):
     if kind == "hazel":
         half = 0.46 * np.sin(np.pi * np.clip(u, 0, 1) ** 0.86) ** 0.62 * (1 + 0.05 * np.sin(u * 95))
         tilt, count = 0.62, 9
+    elif kind == "ash":
+        half = 0.19 * np.sin(np.pi * np.clip(u, 0, 1) ** 0.82) ** 0.85 * (1 + 0.03 * np.sin(u * 80))
+        tilt, count = 0.9, 11
     else:
         half = 0.33 * np.sin(np.pi * np.clip(u, 0, 1) ** 0.90) ** 0.80 * (1 + 0.02 * np.sin(u * 60))
         tilt, count = 0.80, 11
@@ -116,7 +120,8 @@ def leaf(sheet, rng, kind, at, angle, length, light):
     v = v + 0.10 * rng.uniform(-1, 1) * np.sin(np.pi * np.clip(u, 0, 1))
     inside, vein, ripple = outline(kind, u, v)
     cover = np.clip(inside * length + 0.5, 0, 1).astype(np.float32) * ((u > 0) & (u < 1) | (kind == "maple"))
-    base = {"beech": (0.052, 0.118, 0.016), "maple": (0.050, 0.105, 0.018), "hazel": (0.066, 0.132, 0.022)}[kind]
+    base = {"beech": (0.052, 0.118, 0.016), "maple": (0.050, 0.105, 0.018), "hazel": (0.066, 0.132, 0.022),
+            "ash": (0.054, 0.112, 0.020)}[kind]
     base = np.array(base) * light * rng.uniform(0.82, 1.2) * np.array([rng.uniform(0.85, 1.25), 1, rng.uniform(0.8, 1.2)])
     mottle = 1 + 0.10 * np.sin(px * 0.11 + rng.uniform(0, 6)) * np.sin(py * 0.13 + rng.uniform(0, 6))
     tone = base[None, None] * (mottle * (1 + 0.55 * vein))[..., None]
@@ -129,43 +134,86 @@ def leaf(sheet, rng, kind, at, angle, length, light):
     sheet.stamp(x0, y0, cover, tone.astype(np.float32), normal.astype(np.float32), rng.uniform(0.75, 1.0))
 
 
+# Leaf length in pixels, gap between leaves along a twig, spread of a side twig, how full the outline is.
+HABIT = {
+    "beech": (196, 84, 0.86, 0.40),
+    "maple": (310, 128, 0.90, 0.46),
+    "hazel": (262, 112, 0.90, 0.42),
+    "ash": (190, 330, 0.92, 0.66),
+}
+
+
 def broad(kind, seed):
-    """One flat spray, stalk at the bottom middle, tip at the top."""
+    """One flat spray, stalk at the bottom middle, tip at the top. Side twigs fill an egg-shaped outline."""
     rng = np.random.default_rng(seed)
     sheet = Sheet()
-    size = {"beech": 168, "maple": 285, "hazel": 232}[kind]
-    twigs, leaves = [], []
+    size, gap, spread, full = HABIT[kind]
+    twigs, leaves, taken = [], [], []
+
+    def add(spot, angle, length):
+        middle = spot + np.array([np.cos(angle), np.sin(angle)]) * length / 2
+        # Leaves of one spray turn aside from each other to share the light.
+        if any(np.hypot(*(middle - other)) < size * full for other in taken):
+            return
+        reach = spot + np.array([np.cos(angle), np.sin(angle)]) * length
+        if not (30 < reach[0] < DRAW - 30 and 30 < reach[1] < DRAW - 10):
+            return
+        taken.append(middle)
+        leaves.append((spot, angle, length))
+
+    def leaflets(spot, angle, length):
+        """An ash leaf: pairs of leaflets along a stalk, one at the end."""
+        steps = 6
+        spots = [spot + np.array([np.cos(angle + 0.05 * i), np.sin(angle + 0.05 * i)]) * length * i / steps for i in range(steps + 1)]
+        for i in range(steps):
+            twigs.append((spots[i], spots[i + 1], 3.5, 2.5))
+        for i in range(2, steps + 1):
+            for side in (1, -1):
+                leaves.append((spots[i], angle + side * rng.uniform(0.85, 1.15), size * rng.uniform(0.85, 1.1)))
+        leaves.append((spots[-1], angle + 0.2, size * 1.1))
 
     def twig(at, angle, length, width, depth):
         steps = max(3, int(length / 40))
-        spots = [np.array(at, float)]
-        for _ in range(steps):
-            angle += rng.normal(0, 0.07)
+        home, spots = angle, [np.array(at, float)]
+        for i in range(steps):
+            angle += rng.normal(0, 0.06) + (home - angle) * 0.25 + 0.05 * (-1) ** (i // 2)
             spots.append(spots[-1] + np.array([np.cos(angle), np.sin(angle)]) * length / steps)
         for i in range(steps):
             twigs.append((spots[i], spots[i + 1], width * (1 - i / steps * 0.7), width * (1 - (i + 1) / steps * 0.7)))
-        gap = size * (0.40 if kind != "maple" else 0.5)
-        count = int(length / gap)
-        for i in range(1, count + 1):
-            t = i / (count + 0.3)
-            spot = spots[min(steps - 1, int(t * steps))]
-            sides = [1, -1] if kind == "maple" else [1 if i % 2 else -1]
-            for side in sides:
-                if depth and 0.12 < t < 0.8 and rng.random() < 0.72:
-                    twig(spot, angle + side * rng.uniform(0.62, 0.95), length * (1 - t) * rng.uniform(0.34, 0.5) + size * 0.7,
-                         width * 0.6, depth - 1)
-                leaves.append((spot, angle + side * rng.uniform(0.7, 1.2), size * rng.uniform(0.7, 1.08)))
-        leaves.append((spots[-1], angle + rng.normal(0, 0.2), size * rng.uniform(0.85, 1.1)))
+        place = lambda t: spots[min(steps, int(round(t * steps)))]
+        if kind == "ash":
+            # Leaves stand in pairs, crowded towards the tip.
+            for t, turn, long in [(0.42, 1.25, 3.4), (0.62, 1.0, 4.0), (0.80, 0.72, 4.2), (0.96, 0.36, 3.8)]:
+                for s in (1, -1):
+                    leaflets(place(t), home + s * turn * rng.uniform(0.92, 1.08), size * long * rng.uniform(0.85, 1.05))
+            leaflets(spots[-1], home, size * 3.4)
+            return
+        if depth:
+            count = max(2, round(length / (gap * (2.1 if kind == "beech" else 1.35))))
+            for i in range(count):
+                t = 0.10 + 0.80 * i / count
+                side = 1 if i % 2 else -1
+                outline = np.sin(np.pi * (0.16 + 0.80 * t) ** 0.85) ** 0.7
+                reach = length * (0.50 if depth == 2 or kind != "beech" else 0.42) * outline * rng.uniform(0.85, 1.1)
+                for s in ([side, -side] if kind == "maple" else [side]):
+                    twig(place(t), home + s * spread * rng.uniform(0.8, 1.1), reach, width * 0.6, depth - 1)
+        add(spots[-1], home + rng.normal(0, 0.12), size * rng.uniform(0.9, 1.1))
+        count = max(1, int(length / gap))
+        for i in range(count, 0, -1):
+            t = i / (count + 0.4)
+            side = 1 if i % 2 else -1
+            for s in ([side, -side] if kind == "maple" else [side]):
+                add(place(t), home + s * rng.uniform(0.65, 1.05), size * rng.uniform(0.72, 1.05))
 
-    twig([DRAW / 2, DRAW - 6], -np.pi / 2, DRAW * 0.78, 8, 2 if kind == "beech" else 1)
+    twig([DRAW / 2, DRAW - 6], -np.pi / 2, DRAW * (0.52 if kind == "ash" else 0.86), 9, 2 if kind == "beech" else 1)
     order = rng.permutation(len(leaves))
-    half = len(order) // 3
-    for i in order[:half]:
-        leaf(sheet, rng, kind, *leaves[i][:2], leaves[i][2], 0.72)
+    low = len(order) // 3
+    for i in order[:low]:
+        leaf(sheet, rng, kind, *leaves[i], 0.74)
     for a, b, wa, wb in twigs:
         sheet.stick(a, b, wa, wb, (0.075, 0.055, 0.035))
-    for i in order[half:]:
-        leaf(sheet, rng, kind, *leaves[i][:2], leaves[i][2], 1.0)
+    for i in order[low:]:
+        leaf(sheet, rng, kind, *leaves[i], 1.0)
     print(kind, len(leaves), "leaves", round(float((sheet.alpha > 0.5).mean()), 2), "covered", flush=True)
     return sheet.finish()
 
@@ -234,16 +282,53 @@ def bark(folder, tone):
     return [Image.fromarray(np.round(v * 255).astype(np.uint8), "RGBA") for v in (color, relief)]
 
 
+def smooth_bark(seed):
+    """Beech: silver grey skin with faint rings, darker eyes and patches of lichen."""
+    rng = np.random.default_rng(seed)
+
+    def cloud(tall, wide):
+        field = ndimage.gaussian_filter(rng.normal(size=(SIZE, SIZE)), (tall, wide), mode="wrap")
+        return field / field.std()
+
+    broad_, rings, grain = cloud(60, 40), cloud(2.2, 46), cloud(1.2, 2.5)
+    lichen = np.clip((cloud(16, 14) + 0.5 * cloud(4, 4)) * 0.9 - 0.75, 0, 1)
+    pale = np.clip((cloud(24, 18) + 0.4 * cloud(3, 3)) * 0.9 - 0.8, 0, 1)
+    tone = 1 + 0.10 * broad_ + 0.055 * rings + 0.05 * grain
+    color = np.array([0.205, 0.205, 0.185])[None, None] * tone[..., None]
+    color += (np.array([0.135, 0.165, 0.095]) - color) * (lichen * 0.75)[..., None]
+    color += (np.array([0.40, 0.41, 0.37]) - color) * (pale * 0.6)[..., None]
+    height = rings * 0.5 + grain * 0.35 + lichen * 1.6 + broad_
+    slope = lambda axis: np.gradient(np.pad(height, 1, mode="wrap"), axis=axis)[1:-1, 1:-1]
+    relief = np.dstack([0.5 - slope(1) * 0.22, 0.5 + slope(0) * 0.22, np.zeros((SIZE, SIZE)), 0.78 + lichen * 0.15])
+    color = np.dstack([np.clip(color, 0, 1) ** (1 / 2.2), np.ones((SIZE, SIZE))])
+    return [Image.fromarray(np.round(np.clip(v, 0, 1) * 255).astype(np.uint8), "RGBA") for v in (color, relief)]
+
+
+def coverage(sprays):
+    """How much to raise the cut-out at each mip level so that a spray never thins out with distance."""
+    table = []
+    for color, _ in sprays:
+        alpha = np.asarray(color)[..., 3].astype(float) / 255
+        whole, row = (alpha > 0.5).mean(), []
+        while True:
+            row.append(round(float(0.5 / np.clip(np.quantile(alpha, 1 - whole), 0.12, 0.5)), 3))
+            if len(alpha) == 1:
+                break
+            alpha = alpha.reshape(len(alpha) // 2, 2, -1, 2).mean((1, 3))
+        table.append(row)
+    return table
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
-    layers = [spruce(3), broad("beech", 5), broad("maple", 8), broad("hazel", 13),
-              bark("pine_bark", (0.115, 0.088, 0.068)), bark("bark_willow_02", (0.17, 0.165, 0.145)),
-              bark("bark_brown_02", (0.13, 0.115, 0.09))]
+    sprays = [spruce(3), broad("beech", 5), broad("maple", 8), broad("hazel", 13), broad("ash", 17)]
+    layers = sprays + [bark("pine_bark", (0.105, 0.088, 0.072)), smooth_bark(6), bark("bark_brown_02", (0.13, 0.12, 0.10))]
     for index, name in enumerate(["Leaves.png", "LeavesRelief.png"]):
         strip = Image.new("RGBA", (SIZE, SIZE * len(layers)))
         for i, pair in enumerate(layers):
             strip.paste(pair[index], (0, i * SIZE))
         strip.save(OUT / name)
+    (OUT / "Leaves.json").write_text(json.dumps(coverage(sprays)))
 
 
 if __name__ == "__main__":

@@ -12,7 +12,7 @@ from pathlib import Path
 import numpy as np
 
 OUT = Path(__file__).resolve().parents[2] / "Assets/Forest"
-SPRUCE, BEECH, MAPLE, HAZEL, SPRUCE_BARK, BEECH_BARK, MAPLE_BARK = range(7)
+SPRUCE, BEECH, MAPLE, HAZEL, ASH, SPRUCE_BARK, BEECH_BARK, MAPLE_BARK = range(8)
 UP = np.array([0.0, 1.0, 0.0])
 
 
@@ -80,7 +80,7 @@ class Mesh:
     def finish(self, name, height, crown):
         place, normal = np.concatenate(self.place), np.concatenate(self.normal)
         uv, tag = np.concatenate(self.uv), np.concatenate(self.tag)
-        leaves = tag[:, 1] < 4
+        leaves = tag[:, 1] < SPRUCE_BARK
         if leaves.any():
             # Light fades from the skin of the crown to its heart.
             low, top, wide = crown
@@ -112,13 +112,13 @@ class Mesh:
         print(name, len(faces), "triangles", flush=True)
 
 
-def spruce(seed, level, height=30.0, skirt=0.10):
+def spruce(seed, level, height=30.0, skirt=0.10, spread=3.5):
     rng = np.random.default_rng(seed)
     mesh = Mesh()
     levels = np.linspace(0, height, 14)
     lean = rng.normal(0, 0.012, 2)
     trunk = np.stack([lean[0] * levels, levels, lean[1] * levels], 1)
-    radius = 0.30 * (1 - levels / height) ** 0.85 + 0.012
+    radius = 0.0098 * height * (1 - levels / height) ** 0.85 + 0.012
     radius[0] *= 1.35
     mesh.tube(trunk, radius, [14, 8, 5][level], SPRUCE_BARK, turns=2)
     y = height * skirt
@@ -127,7 +127,7 @@ def spruce(seed, level, height=30.0, skirt=0.10):
     grow = [1.0, 1.75, 2.9][level]
     while y < height - 0.35:
         t = y / height
-        reach = 0.5 + 3.5 * (1 - t) ** 0.82 * min(1, 0.55 + (t - skirt) * 4)
+        reach = 0.5 + spread * (1 - t) ** 0.82 * min(1, 0.55 + (t - skirt) * 4)
         count = int(rng.integers(5, 8))
         spin = rng.uniform(0, 2 * np.pi)
         for k in range(count):
@@ -163,10 +163,11 @@ def spruce(seed, level, height=30.0, skirt=0.10):
     for k in range(4):
         mesh.spray(np.array([lean[0] * height, height - 0.7, lean[1] * height]), UP + 0.12 * np.array([np.cos(k * 1.6), 0, np.sin(k * 1.6)]),
                    np.array([np.cos(k * 1.6), 0.2, np.sin(k * 1.6)]), 0.95, 0.5, SPRUCE, 0, 0.5)
-    return mesh, height, (low, height, 4.0)
+    return mesh, height, (low, height, spread + 0.5)
 
 
-def broadleaf(seed, level, height, layer, bark, bole, spread, stems=1, spray=0.62, dense=1.0):
+def broadleaf(seed, level, height, layer, bark, bole, spread, stems=1, spray=0.62, dense=1.0,
+              step=0.45, lean=0.0):
     """Limbs grow towards points scattered through the crown, then leaf out along their ends."""
     rng = np.random.default_rng(seed)
     mesh = Mesh()
@@ -184,22 +185,22 @@ def broadleaf(seed, level, height, layer, bark, bole, spread, stems=1, spray=0.6
         t = p[1] * 0.5 + 0.5
         wide = spread * np.sin(np.pi * (0.10 + 0.90 * t) ** 0.72) ** 0.55
         lump = 1 + 0.16 * np.sin(np.arctan2(p[2], p[0]) * 3 + seed) + 0.10 * np.sin(p[1] * 7 + seed * 2)
-        points.append([p[0] * wide * lump, low + t * (height - low), p[2] * wide * lump])
+        points.append([p[0] * wide * lump + lean * t, low + t * (height - low), p[2] * wide * lump])
     points = np.array(points)
     nodes, parent = [], []
     for k in range(stems):
         a = 2 * np.pi * k / stems + rng.uniform(-0.4, 0.4)
         foot = np.array([np.cos(a), 0, np.sin(a)]) * (0.16 if stems > 1 else 0)
-        way = unit(UP + np.array([np.cos(a), 0, np.sin(a)]) * (0.35 if stems > 1 else 0) + rng.normal(0, 0.04, 3))
+        way = unit(UP + np.array([np.cos(a), 0, np.sin(a)]) * (0.35 if stems > 1 else 0) + [lean / height, 0, 0]
+                   + rng.normal(0, 0.04, 3))
         nodes.append(foot)
         parent.append(-1)
         climb = low * 1.06 if stems == 1 else height * 0.32
-        for _ in range(max(2, int(climb / 0.45))):
+        for _ in range(max(2, int(climb / step))):
             way = unit(way + rng.normal(0, 0.035, 3))
-            nodes.append(nodes[-1] + way * 0.45)
+            nodes.append(nodes[-1] + way * step)
             parent.append(len(nodes) - 2)
     alive = np.ones(count, bool)
-    step, tips = 0.45, None
     for _ in range(110):
         if not alive.any():
             break
@@ -209,8 +210,8 @@ def broadleaf(seed, level, height, layer, bark, bole, spread, stems=1, spray=0.6
         close = gap[np.arange(len(near)), near]
         index = np.nonzero(alive)[0]
         grown = False
-        for node in np.unique(near[close < 9]):
-            pull = points[index[(near == node) & (close < 9)]] - tree[node]
+        for node in np.unique(near[close < step * 20]):
+            pull = points[index[(near == node) & (close < step * 20)]] - tree[node]
             way = (pull / np.linalg.norm(pull, axis=1, keepdims=True)).mean(0)
             back = tree[node] - tree[parent[node]] if parent[node] >= 0 else UP
             way = unit(unit(way) + unit(back) * 0.55 + UP * 0.10 + rng.normal(0, 0.10, 3))
@@ -218,7 +219,7 @@ def broadleaf(seed, level, height, layer, bark, bole, spread, stems=1, spray=0.6
             parent.append(int(node))
             grown = True
         gap = np.linalg.norm(points[alive][:, None] - np.array(nodes)[None], axis=2).min(1)
-        alive[index[gap < 0.62]] = False
+        alive[index[gap < step * 1.38]] = False
         if not grown:
             break
     nodes, parent = np.array(nodes), np.array(parent)
@@ -269,17 +270,24 @@ def broadleaf(seed, level, height, layer, bark, bole, spread, stems=1, spray=0.6
     return mesh, height, (low, height, spread)
 
 
+# In the order of `Forest.kinds` in Game/World/Forest.swift.
 KINDS = {
     "SpruceA": lambda l: spruce(11, l, 31, 0.14),
     "SpruceB": lambda l: spruce(12, l, 26, 0.05),
     "SpruceC": lambda l: spruce(13, l, 34, 0.32),
+    "SpruceYoung": lambda l: spruce(14, l, 8, 0.03, 1.35),
     "BeechA": lambda l: broadleaf(21, l, 24, BEECH, BEECH_BARK, 0.16, 5.4),
     "BeechB": lambda l: broadleaf(22, l, 27, BEECH, BEECH_BARK, 0.30, 4.6),
     "BeechC": lambda l: broadleaf(23, l, 19, BEECH, BEECH_BARK, 0.08, 4.9),
+    "BeechYoung": lambda l: broadleaf(24, l, 7, BEECH, BEECH_BARK, 0.10, 1.9, spray=0.52, dense=0.40, step=0.30),
     "MapleA": lambda l: broadleaf(31, l, 22, MAPLE, MAPLE_BARK, 0.15, 5.2, spray=0.78),
     "MapleB": lambda l: broadleaf(32, l, 17, MAPLE, MAPLE_BARK, 0.10, 4.4, spray=0.74, dense=0.8),
-    "HazelA": lambda l: broadleaf(41, l, 5.2, HAZEL, BEECH_BARK, 0.05, 2.3, stems=7, spray=0.50),
-    "HazelB": lambda l: broadleaf(42, l, 3.6, HAZEL, BEECH_BARK, 0.03, 1.9, stems=6, spray=0.44, dense=0.7),
+    "AshA": lambda l: broadleaf(51, l, 25, ASH, MAPLE_BARK, 0.24, 4.8, spray=0.86, dense=0.9),
+    "AshB": lambda l: broadleaf(52, l, 18, ASH, MAPLE_BARK, 0.14, 4.2, spray=0.82, dense=0.8),
+    "HazelA": lambda l: broadleaf(41, l, 5.2, HAZEL, BEECH_BARK, 0.05, 2.3, stems=7, spray=0.50, step=0.30),
+    "HazelB": lambda l: broadleaf(42, l, 3.6, HAZEL, BEECH_BARK, 0.03, 1.9, stems=6, spray=0.44, dense=0.7, step=0.26),
+    "Overhang": lambda l: broadleaf(43, l, 4.6, BEECH, BEECH_BARK, 0.05, 2.2, stems=5, spray=0.50, step=0.28, lean=3.4),
+    "Thicket": lambda l: broadleaf(44, l, 1.7, HAZEL, BEECH_BARK, 0.02, 1.4, stems=8, spray=0.34, dense=0.7, step=0.20),
 }
 
 if __name__ == "__main__":
