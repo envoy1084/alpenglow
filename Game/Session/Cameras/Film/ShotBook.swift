@@ -60,27 +60,28 @@ struct ShotBook {
         let seconds = 8 + seed.next() * 4
         let middle = boat.after(seconds / 2)
         var best: (place: V3, leaf: Float)?
-        for _ in 0..<14 {
+        for _ in 0..<12 {
             let way = CameraSubject.direction(middle.course + side * (0.5 + seed.next() * 2.1), 0)
-            let start = 16 + seed.next() * 12
-            // The first dry ground that way, and a few steps up from it.
+            // The first ground that way where a tripod can stand, if only in the shallows.
             guard
-                let edge = stride(from: start, through: 80, by: 2.5).first(where: {
+                let edge = stride(from: Float(14), through: 170, by: 2).first(where: {
                     let spot = middle.place + way * $0
-                    return subject.lake.height(spot.x, spot.z) > 0.15
+                    return subject.lake.height(spot.x, spot.z) > -0.5
                 })
             else { continue }
-            var spot = middle.place + way * (edge + seed.next() * 5)
-            spot.y = subject.lake.height(spot.x, spot.z) + 1.35
-            guard spot.y < 9, subject.around.clearance(spot) > 0.45 else { continue }
-            guard subject.around.sees(spot, middle.chest) else { continue }
-            let leaf = leaves(from: spot, to: middle.chest)
-            if best == nil || leaf > best?.leaf ?? 0 { best = (spot, leaf) }
+            for step in 0..<5 {
+                var spot = middle.place + way * (edge + Float(step) * 1.3 - 2.4)
+                spot.y = max(0, subject.lake.height(spot.x, spot.z)) + 1.3
+                guard spot.y < 7, subject.around.clearance(spot) > 0.45 else { continue }
+                guard subject.around.sees(spot, middle.chest) else { continue }
+                let leaf = leaves(from: spot, to: middle.chest)
+                if best == nil || leaf > best?.leaf ?? 0 { best = (spot, leaf) }
+            }
         }
         guard let best else { return nil }
         let far = distance(best.place, middle.chest)
         // Long enough that the hull fills a good third of the frame.
-        let millimetres = [70, 85, 100, 135, 180, 200].min { abs($0 - far * 3.4) < abs($1 - far * 3.4) } ?? 100
+        let millimetres = [70, 85, 100, 135, 200, 300, 400].min { abs($0 - far * 3.4) < abs($1 - far * 3.4) } ?? 100
         let framed = best.leaf > 0.3
         return FilmShot(
             kind: .bank, size: .medium, grip: .tripod, seconds: seconds, side: side, seen: framed ? 0.7 : 0.9
@@ -91,7 +92,7 @@ struct ShotBook {
             return Framing(
                 place: best.place, aim: boat.chest + V3(0, 0.15, 0),
                 focus: pull < 1 ? simd_mix(near, boat.chest, V3(repeating: pull * pull * pull)) : boat.chest,
-                millimetres: millimetres, aperture: 2.8)
+                millimetres: millimetres, aperture: millimetres > 200 ? 4 : 2.8)
         }
     }
 
@@ -130,41 +131,75 @@ struct ShotBook {
         let from = V3(ship.place.x, 0, ship.place.y)
         let ahead = V3(ship.ahead.x, 0, ship.ahead.y)
         let pace = ship.speed
-        let out = 21 + seed.next() * 7
+        let out = 30 + seed.next() * 9
         let middle: (Float) -> V3 = { from + ahead * (pace * $0) }
         var shot = FilmShot(kind: .steamer, size: .wide, grip: .gimbal, seconds: seconds) { age, _ in
-            let slide = mix(-14, 16, t: ease(age / (seconds + 1)))
+            let slide = mix(-30, 24, t: ease(age / (seconds + 1)))
             let place = middle(age) + ahead * slide + right * (side * out) + V3(0, 2.1, 0)
-            let aim = middle(age) + ahead * (slide * 0.55) + V3(0, 3.4, 0)
+            let aim = middle(age) + ahead * (slide * 0.25) + V3(0, 3.8, 0)
             return Framing(place: place, aim: aim, focus: aim, millimetres: 28, aperture: 5.6)
         }
         shot.subject = { _ in from + V3(0, 3.4, 0) }
         return shot
     }
 
-    /// From the water behind the boat, then up the whole height of the Giessbach.
+    /// The Giessbach: past the boat to its last fall, or up in the ravine from the foot of one of the high ones.
     private func falls(_ seed: inout Seed) -> FilmShot? {
-        let line = subject.around.falls
-        guard let mouth = line.last, distance(mouth, boat.place) < 420 else { return nil }
-        let low = boat.place + V3(0, 1, 0)
-        guard
-            let top = line.first(where: { $0.y < 190 && subject.around.sees(low, $0 + V3(0, 3, 0)) }),
-            top.y > 12
-        else { return nil }
-        let flat = V3(top.x - boat.place.x, 0, top.z - boat.place.z)
-        let away = normalize(flat)
-        let aside = V3(-away.z, 0, away.x) * (side * (1.2 + seed.next() * 1.4))
-        let seconds: Float = 11
-        let lens = length(flat) > 260 ? Float(50) : 35
+        guard let mouth = subject.around.falls.last, distance(mouth, boat.place) < 450 else { return nil }
+        return seed.next() < 0.5 ? lastFall(mouth, &seed) : highFall(&seed)
+    }
+
+    private func lastFall(_ mouth: V3, _ seed: inout Seed) -> FilmShot? {
+        let height: Float = 13
+        let away = normalize(V3(mouth.x - boat.place.x, 0, mouth.z - boat.place.z))
+        let far = distance(mouth, boat.place)
+        guard far > 70, subject.around.sees(boat.chest, mouth + V3(0, height, 0)) else { return nil }
+        // Long enough to bring the fall up behind the boat, which then needs room in front.
+        let millimetres = min(135, max(35, far * 0.62))
+        let back = 5 + millimetres * 0.13
+        let aside = V3(-away.z, 0, away.x) * (side * back * 0.10)
+        let seconds = 9 + seed.next() * 3
         return FilmShot(kind: .falls, size: .wide, grip: .gimbal, seconds: seconds, seen: 0.9) { age, boat in
-            let place = boat.place - away * (8.5 - age * 0.15) + aside + V3(0, 0.6 + age * 0.05, 0)
-            let tilt = ease((age - 1.6) / 6.5)
-            let start = normalize(boat.chest + V3(0, 0.6, 0) - place)
-            let end = normalize(top * V3(1, 0.62, 1) - place)
-            let way = normalize(simd_mix(start, end, V3(repeating: tilt)))
-            let focus = tilt < 0.35 ? boat.chest : top
-            return Framing(place: place, aim: place + way * 30, focus: focus, millimetres: lens, aperture: 4)
+            let place = boat.place - away * back + aside * (1 - age * 0.06) + V3(0, 0.7 + age * 0.05, 0)
+            let start = normalize(boat.chest - place)
+            let end = normalize(mouth + V3(0, height * 0.4, 0) - place)
+            let way = normalize(simd_mix(start, end, V3(repeating: 0.35 + 0.5 * ease((age - 1.5) / 5))))
+            // From the paddler to the white water, once.
+            let focus = age < seconds * 0.55 ? boat.chest : mouth
+            return Framing(place: place, aim: place + way * 30, focus: focus, millimetres: millimetres, aperture: 4)
         }
+    }
+
+    private func highFall(_ seed: inout Seed) -> FilmShot? {
+        let line = subject.around.falls
+        for _ in 0..<24 {
+            let index = Int(seed.next() * Float(line.count))
+            let spot = line[index] + V3(0, 2.4, 0)
+            guard index > 40, spot.y < 280, subject.around.clearance(spot) > 1.5 else { continue }
+            // The stream runs quietly up to the lens, so the fall stands well behind it.
+            guard line[index - 16].y - line[index].y < 3.5 else { continue }
+            let above = stride(from: max(0, index - 160), to: index, by: 3).map { line[$0] }
+            let top = above.first {
+                $0.y - spot.y > 20 && distance($0, spot) < 75 && subject.around.sees(spot, $0 + V3(0, 1.5, 0))
+            }
+            if let top, top.y - spot.y < 48 { return highFall(from: spot, to: top, &seed) }
+        }
+        return nil
+    }
+
+    private func highFall(from spot: V3, to top: V3, _ seed: inout Seed) -> FilmShot {
+        let rise = top.y - spot.y
+        let upstream = normalize(V3(top.x - spot.x, 0, top.z - spot.z))
+        let foot = V3(top.x, spot.y + rise * 0.25, top.z)
+        let seconds = 8 + seed.next() * 3
+        var shot = FilmShot(kind: .falls, size: .wide, grip: .gimbal, seconds: seconds) { age, _ in
+            let share = ease(age / (seconds + 1))
+            let place = spot + V3(0, share * 2.6, 0) + upstream * (share * 2)
+            let aim = simd_mix(foot, top - V3(0, rise * 0.22, 0), V3(repeating: share))
+            return Framing(place: place, aim: aim, focus: top, millimetres: 28, aperture: 5.6)
+        }
+        shot.subject = { _ in top }
+        return shot
     }
 
     /// Nobody touches the camera. The kayak comes, passes close and is gone.

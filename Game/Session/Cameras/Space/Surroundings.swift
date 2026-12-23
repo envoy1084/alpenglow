@@ -12,7 +12,7 @@ final class Surroundings {
         let wide, tall: Float
     }
 
-    /// Feet above this height stand too far up the slope for any camera.
+    /// Feet above this height stand too far up the slope for any camera, but for the ravine of the Giessbach.
     private static let ceiling: Float = 70
     /// A rock's own share of the ball around it.
     private static let rockShare: Float = 0.85
@@ -60,7 +60,8 @@ final class Surroundings {
                 func value(_ index: Int) -> Float {
                     raw.loadUnaligned(fromByteOffset: start + index * 4, as: Float.self)
                 }
-                guard value(1) < ceiling else { continue }
+                let ravine = simd_distance(SIMD2(value(0), value(2)), LakeSurvey.fallsCentre) < 560
+                guard value(1) < (ravine ? 330 : ceiling) else { continue }
                 let kind = Int(raw[start + 16])
                 let turn = Float(raw[start + 17]) / 255 * 2 * .pi
                 let tall = value(3) / shapes[kind].height
