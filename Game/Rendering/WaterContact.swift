@@ -29,7 +29,7 @@ final class WaterContact {
     private var blades = [Blade(), Blade()]
     private var bowWet = false
     /// Parts of a drop owed to later frames.
-    private var owed: [Float] = [0, 0, 0, 0, 0]
+    private var owed: [Float] = [0, 0, 0, 0, 0, 0]
 
     private func drops(_ rate: Float, _ dt: Float, _ line: Int) -> Int {
         owed[line] += rate * dt
@@ -44,6 +44,7 @@ final class WaterContact {
         guard dt > 0 else { return }
         for side in Side.allCases { blade(side, dt, kayak) }
         bow(dt, kayak, swell)
+        tumble(dt, kayak, swell)
         whirls = whirls.compactMap { whirl in
             var whirl = whirl
             whirl.age += dt
@@ -170,6 +171,25 @@ final class WaterContact {
                 .droplet, from: lowest + low * 0.4, to: mix(lowest, middle, t: 0.3 + 0.6 * flat) + low,
                 count: count,
                 speed: motion * 0.95, scatter: 0.05, radius: 0.0015...0.0034))
+    }
+
+    /// A deck and a trunk that turn over drag air down with them. It comes back up as bubbles and froth.
+    private func tumble(_ dt: Float, _ kayak: Kayak, _ swell: Swell) {
+        let churn = min(3, abs(kayak.spin.z)) * min(1, kayak.under * 3)
+        guard churn > 0.25 else { return }
+        let top = kayak.point([0, 0.45, 0])
+        let surface = swell.surface(top.x, top.z).height
+        pushes.append(
+            WakeField.Push(place: V4(top.x, top.z, 0.35, 0), force: V4(0.05 * churn, 0, 0, churn * 1.6)))
+        guard top.y < surface else { return }
+        let count = drops(churn * 420, dt, 5)
+        for z in [Float(-0.7), 0.1] where count > 0 {
+            spouts.append(
+                .init(
+                    .bubble, from: kayak.point([-0.3, 0.1, z]), to: kayak.point([0.3, 0.75, z + 0.6]),
+                    count: count / 2, speed: kayak.pointVelocity([0, 0.4, z]) * 0.4, scatter: 0.4,
+                    radius: 0.0006...0.004, life: 2.6))
+        }
     }
 
     private func bow(_ dt: Float, _ kayak: Kayak, _ swell: Swell) {

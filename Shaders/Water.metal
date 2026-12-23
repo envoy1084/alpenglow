@@ -86,8 +86,7 @@ inline float3 mirrored(float3 offset, float3 ray, float reach, float blur, const
     // The picture ends somewhere. Open sky goes on above it, and so do the trees of a bank.
     float2 rim = max(-uv, uv - 1.), held = clamp(uv, .001, .999);
     float3 c = mirror.sample(smooth_, held, level(blur)).rgb;
-    float outside = smoothstep(0., .12, rim.y);
-    outside *= outside > 0. && depths.sample(smooth_, held) > 0. ? .15 : 1.;
+    float outside = depths.sample(smooth_, held) > 0. ? 0. : smoothstep(0., .12, rim.y);
     return outside > 0. ? mix(c, sky.sample(around, skySpot(ray), level(1.)).rgb, outside) : c;
 }
 
@@ -218,8 +217,10 @@ fragment Shaded paintWater(WaterPoint in [[stage_in]], bool under [[front_facing
     // Right at the bank the picture has a gap where the lake cuts it off, so look a little past that.
     reach = reach != 0. ? max(abs(reach), .7) : 600.;
     // Unseen ripples smear a reflection towards the eye far more than sideways, so the samples stand in a line
-    // and a blurred copy of the picture fills the gaps between them.
-    float along = sqrt(dot(ahead * ahead, s.spread) + 1e-6), pixels = 2. * along / f.up.w;
+    // and a blurred copy of the picture fills the gaps between them. What stands close to the water smears
+    // less.
+    float along = sqrt(dot(ahead * ahead, s.spread) + 1e-6),
+          pixels = 2. * along / f.up.w * reach / (reach + range);
     float blur = clamp(log2(max(1., pixels * (.16 + .5 * nv))), 0., 6.);
     float3 image = 0.;
     const float normal[6] = {-1.38, -.67, -.21, .21, .67, 1.38};
