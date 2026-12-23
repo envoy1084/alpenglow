@@ -47,7 +47,7 @@ final class TerrainRenderer {
         reliefs = try textures.layers(
             ground.appendingPathComponent("GroundRelief.png"), color: false, queue: queue)
         ridges = try device.computeTarget(.rgba16Float, 1024, 1024, label: "Mountain shade")
-        grid = try .terrainClipmap(device: device, halfCells: 128, spacing: 0.2, levels: 9)
+        grid = try .terrainClipmap(device: device, halfCells: 128, spacing: 0.1, levels: 10)
         coarse = try .terrainClipmap(device: device, halfCells: 64, spacing: 0.4, levels: 9)
         func painted(_ vertex: String) throws -> MTLRenderPipelineState {
             try library.pipeline(vertex, "paintGround") { $0.colorAttachments[1].pixelFormat = .rg16Float }
