@@ -13,7 +13,7 @@ inline Pose pose(int turn, int tilt, Kind k) {
     p.toEye = float3(sin(a) * cos(e), sin(e), cos(a) * cos(e));
     p.right = float3(cos(a), 0., -sin(a));
     p.up = cross(p.toEye, p.right);
-    p.half_ = float2(k.radius, .5 * k.height * cos(e) + k.radius * abs(sin(e))) * 1.03;
+    p.half_ = float2(k.radius, .5 * k.height * cos(e) + k.radius * abs(sin(e))) * 1.08;
     return p;
 }
 
@@ -147,9 +147,11 @@ inline Look lookAt(int turn, int tilt, float3 local, float3 toEye, uint kind, Ki
     float2 inset = 4. / float2(colors.get_width(), colors.get_height());
     float2 dx = dfdx(float2(dot(local, p.right), dot(local, p.up))) / p.half_ * .5 * tile;
     float2 dy = dfdy(float2(dot(local, p.right), dot(local, p.up))) / p.half_ * .5 * tile;
+    bool beyond = false;
     auto spot = [&](float depth) {
         float3 q = local + toEye * ((depth - dot(local, p.toEye)) / slant);
         float2 at = float2(dot(q, p.right), -dot(q, p.up)) / p.half_ * .5 + .5;
+        beyond = any(abs(at - .5) > .5);
         return clamp((float2(turn, tilt) + at) * tile, float2(turn, tilt) * tile + inset,
                      float2(turn + 1, tilt + 1) * tile - inset);
     };
@@ -158,6 +160,8 @@ inline Look lookAt(int turn, int tilt, float3 local, float3 toEye, uint kind, Ki
     Look out;
     float2 at = spot(depth);
     out.color = colors.sample(flat_, at, kind, gradient2d(dx, dy));
+    // Past the edge of the picture there is no tree, whatever its last row shows.
+    out.color.a *= beyond ? 0. : 1.;
     out.relief = reliefs.sample(flat_, at, kind, gradient2d(dx, dy));
     out.depth = (out.relief.a * 2. - 1.) * deep;
     return out;
