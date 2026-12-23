@@ -47,8 +47,14 @@ struct Settler {
             return nil
         }
         let start = V3(place.x, 0, place.y)
-        return ways.filter { canStand($0, clear: 3.5) }.sorted { distance($0, start) < distance($1, start) }
-            .prefix(6).map { $0 }
+        // Settle for less room where the woods leave no open bank.
+        for clear in [Float(5.5), 4.5, 3.5, 2.5] {
+            let open = ways.filter { canStand($0, clear: clear) }
+            if !open.isEmpty {
+                return Array(open.sorted { distance($0, start) < distance($1, start) }.prefix(6))
+            }
+        }
+        return []
     }
 
     /// Flat enough to stand on, with no bough over it.
