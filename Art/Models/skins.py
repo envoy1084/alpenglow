@@ -22,7 +22,7 @@ def compress(image, target, color):
         image.save(file)
         space = ["--gamma_in=sRGB", "--gamma_out=sRGB"] if color else ["--gamma_in=1", "--gamma_out=1"]
         subprocess.run(["xcrun", "TextureConverter", "--compression_format=ASTC6x6" if color else
-                        "--compression_format=ASTC4x4", "--compression_quality=Normal", "--compressor=ISPC", *space,
+                        "--compression_format=ASTC4x4", "--compression_quality=Normal", "--compressor=ISPC", "--alpha_mode=Preserve", *space,
                         "--wrap_mode=Repeat", f"--output={target}", str(file)], check=True, stdout=subprocess.DEVNULL)
 
 

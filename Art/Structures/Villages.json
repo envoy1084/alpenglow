@@ -1,0 +1,3596 @@
+[
+ {
+  "model": "Hamlet0",
+  "position": [
+   -7900.0,
+   0.0,
+   2900.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet1",
+  "position": [
+   -7900.0,
+   0.0,
+   3100.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet2",
+  "position": [
+   -7900.0,
+   0.0,
+   3300.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet3",
+  "position": [
+   -7900.0,
+   0.0,
+   3500.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet4",
+  "position": [
+   -7900.0,
+   0.0,
+   3700.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet5",
+  "position": [
+   -7900.0,
+   0.0,
+   3900.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet6",
+  "position": [
+   -7700.0,
+   0.0,
+   2700.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet7",
+  "position": [
+   -7700.0,
+   0.0,
+   2900.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet8",
+  "position": [
+   -7700.0,
+   0.0,
+   3100.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet9",
+  "position": [
+   -7700.0,
+   0.0,
+   3300.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet10",
+  "position": [
+   -7700.0,
+   0.0,
+   3500.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet11",
+  "position": [
+   -7700.0,
+   0.0,
+   3700.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet12",
+  "position": [
+   -7700.0,
+   0.0,
+   3900.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet13",
+  "position": [
+   -7500.0,
+   0.0,
+   2700.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet14",
+  "position": [
+   -7500.0,
+   0.0,
+   2900.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet15",
+  "position": [
+   -7500.0,
+   0.0,
+   3100.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet16",
+  "position": [
+   -7500.0,
+   0.0,
+   3300.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet17",
+  "position": [
+   -7500.0,
+   0.0,
+   3500.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet18",
+  "position": [
+   -7500.0,
+   0.0,
+   3700.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet19",
+  "position": [
+   -7500.0,
+   0.0,
+   3900.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet20",
+  "position": [
+   -7300.0,
+   0.0,
+   2500.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet21",
+  "position": [
+   -7300.0,
+   0.0,
+   2700.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet22",
+  "position": [
+   -7300.0,
+   0.0,
+   3100.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet23",
+  "position": [
+   -7300.0,
+   0.0,
+   3300.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet24",
+  "position": [
+   -7300.0,
+   0.0,
+   3700.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet25",
+  "position": [
+   -7100.0,
+   0.0,
+   2500.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet26",
+  "position": [
+   -7100.0,
+   0.0,
+   2700.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet27",
+  "position": [
+   -7100.0,
+   0.0,
+   2900.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet28",
+  "position": [
+   -7100.0,
+   0.0,
+   3100.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet29",
+  "position": [
+   -7100.0,
+   0.0,
+   3300.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet30",
+  "position": [
+   -7100.0,
+   0.0,
+   3500.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet31",
+  "position": [
+   -6900.0,
+   0.0,
+   2500.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet32",
+  "position": [
+   -6900.0,
+   0.0,
+   2700.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet33",
+  "position": [
+   -6900.0,
+   0.0,
+   2900.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet34",
+  "position": [
+   -6900.0,
+   0.0,
+   3100.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet35",
+  "position": [
+   -6900.0,
+   0.0,
+   3300.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet36",
+  "position": [
+   -6900.0,
+   0.0,
+   3500.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet37",
+  "position": [
+   -6700.0,
+   0.0,
+   2500.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet38",
+  "position": [
+   -6700.0,
+   0.0,
+   3100.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet39",
+  "position": [
+   -6700.0,
+   0.0,
+   3300.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet40",
+  "position": [
+   -6700.0,
+   0.0,
+   3700.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet41",
+  "position": [
+   -6500.0,
+   0.0,
+   2100.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet42",
+  "position": [
+   -6500.0,
+   0.0,
+   2300.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet43",
+  "position": [
+   -6500.0,
+   0.0,
+   2900.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet44",
+  "position": [
+   -6500.0,
+   0.0,
+   3100.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet45",
+  "position": [
+   -6500.0,
+   0.0,
+   3300.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet46",
+  "position": [
+   -6500.0,
+   0.0,
+   3500.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet47",
+  "position": [
+   -6500.0,
+   0.0,
+   3700.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet48",
+  "position": [
+   -6300.0,
+   0.0,
+   2100.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet49",
+  "position": [
+   -6300.0,
+   0.0,
+   2300.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet50",
+  "position": [
+   -6300.0,
+   0.0,
+   2900.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet51",
+  "position": [
+   -6300.0,
+   0.0,
+   3100.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet52",
+  "position": [
+   -6300.0,
+   0.0,
+   3300.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet53",
+  "position": [
+   -6300.0,
+   0.0,
+   3500.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet54",
+  "position": [
+   -6300.0,
+   0.0,
+   3700.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet55",
+  "position": [
+   -6100.0,
+   0.0,
+   2900.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet56",
+  "position": [
+   -6100.0,
+   0.0,
+   3100.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet57",
+  "position": [
+   -6100.0,
+   0.0,
+   3300.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet58",
+  "position": [
+   -6100.0,
+   0.0,
+   3500.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet59",
+  "position": [
+   -6100.0,
+   0.0,
+   3700.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet60",
+  "position": [
+   -6100.0,
+   0.0,
+   3900.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet61",
+  "position": [
+   -5900.0,
+   0.0,
+   3100.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet62",
+  "position": [
+   -5900.0,
+   0.0,
+   3300.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet63",
+  "position": [
+   -5900.0,
+   0.0,
+   3500.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet64",
+  "position": [
+   -5900.0,
+   0.0,
+   3700.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet65",
+  "position": [
+   -5900.0,
+   0.0,
+   3900.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet66",
+  "position": [
+   -5700.0,
+   0.0,
+   3300.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet67",
+  "position": [
+   -5700.0,
+   0.0,
+   3500.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet68",
+  "position": [
+   -5700.0,
+   0.0,
+   3700.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet69",
+  "position": [
+   -5700.0,
+   0.0,
+   3900.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet70",
+  "position": [
+   -5500.0,
+   0.0,
+   3100.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet71",
+  "position": [
+   -5500.0,
+   0.0,
+   3300.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet72",
+  "position": [
+   -5500.0,
+   0.0,
+   3500.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet73",
+  "position": [
+   -5500.0,
+   0.0,
+   3700.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet74",
+  "position": [
+   -5500.0,
+   0.0,
+   3900.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet75",
+  "position": [
+   -5300.0,
+   0.0,
+   3100.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet76",
+  "position": [
+   -5300.0,
+   0.0,
+   3300.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet77",
+  "position": [
+   -5300.0,
+   0.0,
+   3500.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet78",
+  "position": [
+   -5300.0,
+   0.0,
+   3700.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet79",
+  "position": [
+   -5300.0,
+   0.0,
+   3900.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet80",
+  "position": [
+   -5100.0,
+   0.0,
+   3100.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet81",
+  "position": [
+   -5100.0,
+   0.0,
+   3300.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet82",
+  "position": [
+   -5100.0,
+   0.0,
+   3500.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet83",
+  "position": [
+   -5100.0,
+   0.0,
+   3700.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet84",
+  "position": [
+   -4900.0,
+   0.0,
+   3100.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet85",
+  "position": [
+   -4900.0,
+   0.0,
+   3300.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet86",
+  "position": [
+   -4900.0,
+   0.0,
+   3500.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet87",
+  "position": [
+   -4900.0,
+   0.0,
+   3700.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet88",
+  "position": [
+   -4700.0,
+   0.0,
+   3300.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet89",
+  "position": [
+   -4500.0,
+   0.0,
+   3300.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet90",
+  "position": [
+   -4300.0,
+   0.0,
+   3300.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet91",
+  "position": [
+   -4100.0,
+   0.0,
+   2900.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet92",
+  "position": [
+   -3900.0,
+   0.0,
+   2900.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet93",
+  "position": [
+   -3900.0,
+   0.0,
+   3100.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet94",
+  "position": [
+   -3700.0,
+   0.0,
+   2700.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet95",
+  "position": [
+   -3700.0,
+   0.0,
+   2900.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet96",
+  "position": [
+   -3500.0,
+   0.0,
+   2700.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet97",
+  "position": [
+   -3500.0,
+   0.0,
+   2900.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet98",
+  "position": [
+   -2900.0,
+   0.0,
+   2300.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet99",
+  "position": [
+   -2900.0,
+   0.0,
+   3100.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet100",
+  "position": [
+   -2500.0,
+   0.0,
+   2700.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet101",
+  "position": [
+   -2500.0,
+   0.0,
+   2900.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet102",
+  "position": [
+   -2300.0,
+   0.0,
+   1700.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet103",
+  "position": [
+   -2300.0,
+   0.0,
+   1900.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet104",
+  "position": [
+   -2300.0,
+   0.0,
+   2100.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet105",
+  "position": [
+   -2100.0,
+   0.0,
+   1500.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet106",
+  "position": [
+   -2100.0,
+   0.0,
+   1700.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet107",
+  "position": [
+   -2100.0,
+   0.0,
+   1900.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet108",
+  "position": [
+   -2100.0,
+   0.0,
+   2100.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet109",
+  "position": [
+   -1900.0,
+   0.0,
+   1300.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet110",
+  "position": [
+   -1900.0,
+   0.0,
+   1500.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet111",
+  "position": [
+   -1900.0,
+   0.0,
+   1700.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet112",
+  "position": [
+   -1900.0,
+   0.0,
+   1900.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet113",
+  "position": [
+   -1700.0,
+   0.0,
+   1100.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet114",
+  "position": [
+   -1700.0,
+   0.0,
+   1300.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet115",
+  "position": [
+   -1700.0,
+   0.0,
+   1500.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet116",
+  "position": [
+   -1700.0,
+   0.0,
+   1700.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet117",
+  "position": [
+   -1700.0,
+   0.0,
+   1900.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet118",
+  "position": [
+   -1500.0,
+   0.0,
+   1100.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet119",
+  "position": [
+   -1500.0,
+   0.0,
+   1300.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet120",
+  "position": [
+   -1500.0,
+   0.0,
+   1500.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet121",
+  "position": [
+   -1300.0,
+   0.0,
+   900.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet122",
+  "position": [
+   -1300.0,
+   0.0,
+   1100.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet123",
+  "position": [
+   -1300.0,
+   0.0,
+   1300.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet124",
+  "position": [
+   -1300.0,
+   0.0,
+   1500.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet125",
+  "position": [
+   -1100.0,
+   0.0,
+   700.0
+  ],
+  "heading": 0,
+  "members": [
+   {
+    "model": "House5254",
+    "position": [
+     -1018.467,
+     0.0,
+     764.392
+    ],
+    "heading": 0
+   },
+   {
+    "model": "Hamlet125Rest",
+    "position": [
+     -1100.0,
+     0.0,
+     700.0
+    ],
+    "heading": 0,
+    "farOnly": true
+   }
+  ]
+ },
+ {
+  "model": "Hamlet126",
+  "position": [
+   -1100.0,
+   0.0,
+   900.0
+  ],
+  "heading": 0,
+  "members": [
+   {
+    "model": "House5138",
+    "position": [
+     -1010.209,
+     0.0,
+     806.478
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5152",
+    "position": [
+     -1016.596,
+     0.0,
+     905.383
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5357",
+    "position": [
+     -1012.961,
+     0.0,
+     811.456
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5397",
+    "position": [
+     -1011.207,
+     0.0,
+     870.523
+    ],
+    "heading": 0
+   },
+   {
+    "model": "Hamlet126Rest",
+    "position": [
+     -1100.0,
+     0.0,
+     900.0
+    ],
+    "heading": 0,
+    "farOnly": true
+   }
+  ]
+ },
+ {
+  "model": "Hamlet127",
+  "position": [
+   -1100.0,
+   0.0,
+   1100.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet128",
+  "position": [
+   -1100.0,
+   0.0,
+   1300.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet129",
+  "position": [
+   -900.0,
+   0.0,
+   500.0
+  ],
+  "heading": 0,
+  "members": [
+   {
+    "model": "House5093",
+    "position": [
+     -846.098,
+     0.0,
+     551.789
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5136",
+    "position": [
+     -885.842,
+     0.0,
+     568.125
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5222",
+    "position": [
+     -805.271,
+     0.0,
+     522.123
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5239",
+    "position": [
+     -836.059,
+     0.0,
+     533.552
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5248",
+    "position": [
+     -809.064,
+     0.0,
+     541.916
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5249",
+    "position": [
+     -834.586,
+     0.0,
+     541.789
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5271",
+    "position": [
+     -836.203,
+     0.0,
+     520.568
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5292",
+    "position": [
+     -806.973,
+     0.0,
+     488.652
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5294",
+    "position": [
+     -808.83,
+     0.0,
+     507.481
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5333",
+    "position": [
+     -868.652,
+     0.0,
+     545.813
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5363",
+    "position": [
+     -836.957,
+     0.0,
+     527.614
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5400",
+    "position": [
+     -852.846,
+     0.0,
+     554.3
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5441",
+    "position": [
+     -857.01,
+     0.0,
+     544.336
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5459",
+    "position": [
+     -883.453,
+     0.0,
+     553.411
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5475",
+    "position": [
+     -819.541,
+     0.0,
+     581.387
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5509",
+    "position": [
+     -847.078,
+     0.0,
+     540.992
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5528",
+    "position": [
+     -910.768,
+     0.0,
+     569.376
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5540",
+    "position": [
+     -916.014,
+     0.0,
+     570.93
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5551",
+    "position": [
+     -819.299,
+     0.0,
+     544.636
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5556",
+    "position": [
+     -827.031,
+     0.0,
+     532.059
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5640",
+    "position": [
+     -851.295,
+     0.0,
+     542.588
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5656",
+    "position": [
+     -853.572,
+     0.0,
+     539.321
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5664",
+    "position": [
+     -904.742,
+     0.0,
+     577.945
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5676",
+    "position": [
+     -801.51,
+     0.0,
+     531.211
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5705",
+    "position": [
+     -840.264,
+     0.0,
+     549.935
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5716",
+    "position": [
+     -825.238,
+     0.0,
+     525.657
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5727",
+    "position": [
+     -903.809,
+     0.0,
+     568.33
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5764",
+    "position": [
+     -847.797,
+     0.0,
+     570.713
+    ],
+    "heading": 0
+   }
+  ]
+ },
+ {
+  "model": "Hamlet130",
+  "position": [
+   -900.0,
+   0.0,
+   700.0
+  ],
+  "heading": 0,
+  "members": [
+   {
+    "model": "House5086",
+    "position": [
+     -998.436,
+     0.0,
+     789.743
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5101",
+    "position": [
+     -977.77,
+     0.0,
+     796.793
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5102",
+    "position": [
+     -821.113,
+     0.0,
+     616.948
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5115",
+    "position": [
+     -949.373,
+     0.0,
+     704.967
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5157",
+    "position": [
+     -899.674,
+     0.0,
+     713.429
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5160",
+    "position": [
+     -919.951,
+     0.0,
+     718.02
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5175",
+    "position": [
+     -894.809,
+     0.0,
+     638.979
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5195",
+    "position": [
+     -822.67,
+     0.0,
+     633.047
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5215",
+    "position": [
+     -921.994,
+     0.0,
+     711.198
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5259",
+    "position": [
+     -864.846,
+     0.0,
+     651.043
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5274",
+    "position": [
+     -910.152,
+     0.0,
+     649.852
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5300",
+    "position": [
+     -926.498,
+     0.0,
+     756.238
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5316",
+    "position": [
+     -820.906,
+     0.0,
+     605.0
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5382",
+    "position": [
+     -901.676,
+     0.0,
+     615.884
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5418",
+    "position": [
+     -862.43,
+     0.0,
+     691.059
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5430",
+    "position": [
+     -968.65,
+     0.0,
+     725.214
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5452",
+    "position": [
+     -861.371,
+     0.0,
+     611.699
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5460",
+    "position": [
+     -946.158,
+     0.0,
+     677.697
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5546",
+    "position": [
+     -901.299,
+     0.0,
+     638.892
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5571",
+    "position": [
+     -923.016,
+     0.0,
+     766.047
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5589",
+    "position": [
+     -942.561,
+     0.0,
+     699.606
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5601",
+    "position": [
+     -935.631,
+     0.0,
+     765.897
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5602",
+    "position": [
+     -939.686,
+     0.0,
+     669.399
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5612",
+    "position": [
+     -898.533,
+     0.0,
+     665.355
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5632",
+    "position": [
+     -841.523,
+     0.0,
+     610.364
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5641",
+    "position": [
+     -944.104,
+     0.0,
+     674.675
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5661",
+    "position": [
+     -934.283,
+     0.0,
+     692.259
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5681",
+    "position": [
+     -889.656,
+     0.0,
+     741.047
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5706",
+    "position": [
+     -916.365,
+     0.0,
+     725.372
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5723",
+    "position": [
+     -881.367,
+     0.0,
+     613.09
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5805",
+    "position": [
+     -982.639,
+     0.0,
+     761.212
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5809",
+    "position": [
+     -903.197,
+     0.0,
+     631.048
+    ],
+    "heading": 0
+   },
+   {
+    "model": "Hamlet130Rest",
+    "position": [
+     -900.0,
+     0.0,
+     700.0
+    ],
+    "heading": 0,
+    "farOnly": true
+   }
+  ]
+ },
+ {
+  "model": "Hamlet131",
+  "position": [
+   -900.0,
+   0.0,
+   900.0
+  ],
+  "heading": 0,
+  "members": [
+   {
+    "model": "House5238",
+    "position": [
+     -995.984,
+     0.0,
+     807.067
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5258",
+    "position": [
+     -986.646,
+     0.0,
+     820.098
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5659",
+    "position": [
+     -979.4,
+     0.0,
+     829.389
+    ],
+    "heading": 0
+   },
+   {
+    "model": "Hamlet131Rest",
+    "position": [
+     -900.0,
+     0.0,
+     900.0
+    ],
+    "heading": 0,
+    "farOnly": true
+   }
+  ]
+ },
+ {
+  "model": "Hamlet132",
+  "position": [
+   -900.0,
+   0.0,
+   1100.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet133",
+  "position": [
+   -900.0,
+   0.0,
+   1300.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet134",
+  "position": [
+   -900.0,
+   0.0,
+   1500.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet135",
+  "position": [
+   -900.0,
+   0.0,
+   1700.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet136",
+  "position": [
+   -700.0,
+   0.0,
+   500.0
+  ],
+  "heading": 0,
+  "members": [
+   {
+    "model": "House5081",
+    "position": [
+     -775.211,
+     0.0,
+     504.279
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5088",
+    "position": [
+     -669.85,
+     0.0,
+     435.502
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5098",
+    "position": [
+     -782.248,
+     0.0,
+     509.538
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5113",
+    "position": [
+     -784.225,
+     0.0,
+     562.579
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5116",
+    "position": [
+     -715.619,
+     0.0,
+     436.616
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5148",
+    "position": [
+     -734.174,
+     0.0,
+     442.899
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5178",
+    "position": [
+     -797.943,
+     0.0,
+     484.223
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5186",
+    "position": [
+     -785.08,
+     0.0,
+     585.582
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5189",
+    "position": [
+     -787.123,
+     0.0,
+     557.129
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5229",
+    "position": [
+     -787.955,
+     0.0,
+     540.242
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5272",
+    "position": [
+     -766.072,
+     0.0,
+     499.329
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5314",
+    "position": [
+     -763.043,
+     0.0,
+     591.338
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5335",
+    "position": [
+     -789.215,
+     0.0,
+     513.966
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5344",
+    "position": [
+     -762.416,
+     0.0,
+     451.82
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5345",
+    "position": [
+     -772.807,
+     0.0,
+     479.769
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5348",
+    "position": [
+     -771.82,
+     0.0,
+     578.452
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5366",
+    "position": [
+     -705.027,
+     0.0,
+     462.533
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5469",
+    "position": [
+     -783.66,
+     0.0,
+     466.689
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5485",
+    "position": [
+     -793.598,
+     0.0,
+     498.617
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5518",
+    "position": [
+     -752.818,
+     0.0,
+     508.022
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5531",
+    "position": [
+     -756.848,
+     0.0,
+     516.861
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5545",
+    "position": [
+     -777.809,
+     0.0,
+     536.891
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5591",
+    "position": [
+     -736.658,
+     0.0,
+     432.173
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5647",
+    "position": [
+     -789.047,
+     0.0,
+     549.341
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5698",
+    "position": [
+     -770.883,
+     0.0,
+     566.132
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5699",
+    "position": [
+     -786.688,
+     0.0,
+     569.522
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5711",
+    "position": [
+     -755.041,
+     0.0,
+     565.906
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5712",
+    "position": [
+     -756.402,
+     0.0,
+     492.62
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5725",
+    "position": [
+     -751.801,
+     0.0,
+     475.807
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5757",
+    "position": [
+     -739.643,
+     0.0,
+     501.526
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5769",
+    "position": [
+     -781.205,
+     0.0,
+     548.087
+    ],
+    "heading": 0
+   }
+  ]
+ },
+ {
+  "model": "Hamlet137",
+  "position": [
+   -700.0,
+   0.0,
+   700.0
+  ],
+  "heading": 0,
+  "members": [
+   {
+    "model": "House5108",
+    "position": [
+     -771.66,
+     0.0,
+     605.573
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5111",
+    "position": [
+     -711.217,
+     0.0,
+     655.767
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5124",
+    "position": [
+     -675.209,
+     0.0,
+     699.923
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5223",
+    "position": [
+     -692.447,
+     0.0,
+     656.698
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5250",
+    "position": [
+     -684.873,
+     0.0,
+     660.847
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5267",
+    "position": [
+     -735.246,
+     0.0,
+     640.06
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5290",
+    "position": [
+     -643.691,
+     0.0,
+     720.624
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5326",
+    "position": [
+     -705.855,
+     0.0,
+     647.756
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5352",
+    "position": [
+     -634.863,
+     0.0,
+     716.347
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5358",
+    "position": [
+     -688.092,
+     0.0,
+     710.895
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5372",
+    "position": [
+     -769.238,
+     0.0,
+     652.435
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5385",
+    "position": [
+     -794.361,
+     0.0,
+     606.888
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5391",
+    "position": [
+     -794.809,
+     0.0,
+     638.874
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5392",
+    "position": [
+     -618.52,
+     0.0,
+     671.884
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5404",
+    "position": [
+     -742.732,
+     0.0,
+     613.096
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5425",
+    "position": [
+     -650.695,
+     0.0,
+     644.051
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5434",
+    "position": [
+     -658.647,
+     0.0,
+     695.643
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5504",
+    "position": [
+     -758.33,
+     0.0,
+     616.16
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5569",
+    "position": [
+     -699.105,
+     0.0,
+     654.038
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5574",
+    "position": [
+     -752.141,
+     0.0,
+     605.606
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5588",
+    "position": [
+     -625.822,
+     0.0,
+     673.63
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5670",
+    "position": [
+     -650.309,
+     0.0,
+     671.869
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5671",
+    "position": [
+     -763.279,
+     0.0,
+     622.195
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5742",
+    "position": [
+     -633.627,
+     0.0,
+     660.932
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5783",
+    "position": [
+     -782.902,
+     0.0,
+     610.318
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5803",
+    "position": [
+     -664.928,
+     0.0,
+     722.207
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5804",
+    "position": [
+     -638.043,
+     0.0,
+     670.714
+    ],
+    "heading": 0
+   },
+   {
+    "model": "Hamlet137Rest",
+    "position": [
+     -700.0,
+     0.0,
+     700.0
+    ],
+    "heading": 0,
+    "farOnly": true
+   }
+  ]
+ },
+ {
+  "model": "Hamlet138",
+  "position": [
+   -700.0,
+   0.0,
+   900.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet139",
+  "position": [
+   -700.0,
+   0.0,
+   1100.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet140",
+  "position": [
+   -700.0,
+   0.0,
+   1300.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet141",
+  "position": [
+   -700.0,
+   0.0,
+   1500.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet142",
+  "position": [
+   -500.0,
+   0.0,
+   500.0
+  ],
+  "heading": 0,
+  "members": [
+   {
+    "model": "House5085",
+    "position": [
+     -469.754,
+     0.0,
+     591.137
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5099",
+    "position": [
+     -493.92,
+     0.0,
+     599.754
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5298",
+    "position": [
+     -466.982,
+     0.0,
+     554.754
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5501",
+    "position": [
+     -451.83,
+     0.0,
+     526.394
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5616",
+    "position": [
+     -412.521,
+     0.0,
+     505.333
+    ],
+    "heading": 0
+   }
+  ]
+ },
+ {
+  "model": "Hamlet143",
+  "position": [
+   -500.0,
+   0.0,
+   700.0
+  ],
+  "heading": 0,
+  "members": [
+   {
+    "model": "House5118",
+    "position": [
+     -567.111,
+     0.0,
+     669.097
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5142",
+    "position": [
+     -511.658,
+     0.0,
+     652.101
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5197",
+    "position": [
+     -535.361,
+     0.0,
+     630.742
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5203",
+    "position": [
+     -467.408,
+     0.0,
+     608.47
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5208",
+    "position": [
+     -459.633,
+     0.0,
+     616.546
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5322",
+    "position": [
+     -540.861,
+     0.0,
+     667.247
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5508",
+    "position": [
+     -558.959,
+     0.0,
+     653.825
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5538",
+    "position": [
+     -550.193,
+     0.0,
+     651.422
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5563",
+    "position": [
+     -587.547,
+     0.0,
+     705.576
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5576",
+    "position": [
+     -521.154,
+     0.0,
+     625.032
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5586",
+    "position": [
+     -541.211,
+     0.0,
+     633.787
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5631",
+    "position": [
+     -572.955,
+     0.0,
+     657.509
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5668",
+    "position": [
+     -545.432,
+     0.0,
+     635.566
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5710",
+    "position": [
+     -581.461,
+     0.0,
+     700.029
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5749",
+    "position": [
+     -509.143,
+     0.0,
+     622.375
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5782",
+    "position": [
+     -539.228,
+     0.0,
+     620.185
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5806",
+    "position": [
+     -451.48,
+     0.0,
+     600.946
+    ],
+    "heading": 0
+   },
+   {
+    "model": "Hamlet143Rest",
+    "position": [
+     -500.0,
+     0.0,
+     700.0
+    ],
+    "heading": 0,
+    "farOnly": true
+   }
+  ]
+ },
+ {
+  "model": "Hamlet144",
+  "position": [
+   -500.0,
+   0.0,
+   900.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet145",
+  "position": [
+   -500.0,
+   0.0,
+   1100.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet146",
+  "position": [
+   -500.0,
+   0.0,
+   1300.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet147",
+  "position": [
+   -300.0,
+   0.0,
+   500.0
+  ],
+  "heading": 0,
+  "members": [
+   {
+    "model": "House5097",
+    "position": [
+     -272.447,
+     0.0,
+     477.097
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5109",
+    "position": [
+     -354.41,
+     0.0,
+     488.003
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5114",
+    "position": [
+     -253.666,
+     0.0,
+     452.382
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5139",
+    "position": [
+     -351.828,
+     0.0,
+     548.214
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5369",
+    "position": [
+     -363.305,
+     0.0,
+     517.65
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5408",
+    "position": [
+     -374.547,
+     0.0,
+     489.4
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5450",
+    "position": [
+     -313.154,
+     0.0,
+     482.239
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5474",
+    "position": [
+     -347.713,
+     0.0,
+     551.155
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5530",
+    "position": [
+     -333.391,
+     0.0,
+     484.651
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5630",
+    "position": [
+     -282.873,
+     0.0,
+     509.783
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5728",
+    "position": [
+     -391.334,
+     0.0,
+     490.921
+    ],
+    "heading": 0
+   },
+   {
+    "model": "House5796",
+    "position": [
+     -294.916,
+     0.0,
+     479.793
+    ],
+    "heading": 0
+   }
+  ]
+ },
+ {
+  "model": "Hamlet148",
+  "position": [
+   -300.0,
+   0.0,
+   900.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet149",
+  "position": [
+   -300.0,
+   0.0,
+   1100.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet150",
+  "position": [
+   -100.0,
+   0.0,
+   100.0
+  ],
+  "heading": 0,
+  "members": [
+   {
+    "model": "House5409",
+    "position": [
+     -199.719,
+     0.0,
+     61.067
+    ],
+    "heading": 0
+   }
+  ]
+ },
+ {
+  "model": "Hamlet151",
+  "position": [
+   -100.0,
+   0.0,
+   700.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet152",
+  "position": [
+   -100.0,
+   0.0,
+   900.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet153",
+  "position": [
+   -100.0,
+   0.0,
+   1100.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet154",
+  "position": [
+   100.0,
+   0.0,
+   300.0
+  ],
+  "heading": 0,
+  "members": [
+   {
+    "model": "House5621",
+    "position": [
+     23.67,
+     0.0,
+     277.647
+    ],
+    "heading": 0
+   }
+  ]
+ },
+ {
+  "model": "Hamlet155",
+  "position": [
+   100.0,
+   0.0,
+   500.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet156",
+  "position": [
+   100.0,
+   0.0,
+   700.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet157",
+  "position": [
+   300.0,
+   0.0,
+   300.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet158",
+  "position": [
+   300.0,
+   0.0,
+   500.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet159",
+  "position": [
+   300.0,
+   0.0,
+   700.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet160",
+  "position": [
+   500.0,
+   0.0,
+   100.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet161",
+  "position": [
+   500.0,
+   0.0,
+   300.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet162",
+  "position": [
+   500.0,
+   0.0,
+   500.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet163",
+  "position": [
+   700.0,
+   0.0,
+   -100.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet164",
+  "position": [
+   700.0,
+   0.0,
+   100.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet165",
+  "position": [
+   700.0,
+   0.0,
+   300.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet166",
+  "position": [
+   700.0,
+   0.0,
+   500.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet167",
+  "position": [
+   900.0,
+   0.0,
+   -300.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet168",
+  "position": [
+   900.0,
+   0.0,
+   -100.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet169",
+  "position": [
+   900.0,
+   0.0,
+   100.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet170",
+  "position": [
+   900.0,
+   0.0,
+   300.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet171",
+  "position": [
+   1100.0,
+   0.0,
+   -500.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet172",
+  "position": [
+   1100.0,
+   0.0,
+   -300.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet173",
+  "position": [
+   1100.0,
+   0.0,
+   -100.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet174",
+  "position": [
+   1100.0,
+   0.0,
+   100.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet175",
+  "position": [
+   1100.0,
+   0.0,
+   300.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet176",
+  "position": [
+   1300.0,
+   0.0,
+   -500.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet177",
+  "position": [
+   1300.0,
+   0.0,
+   -100.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet178",
+  "position": [
+   1300.0,
+   0.0,
+   100.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet179",
+  "position": [
+   1500.0,
+   0.0,
+   -500.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet180",
+  "position": [
+   1500.0,
+   0.0,
+   -300.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet181",
+  "position": [
+   1500.0,
+   0.0,
+   -100.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet182",
+  "position": [
+   1700.0,
+   0.0,
+   -700.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet183",
+  "position": [
+   1700.0,
+   0.0,
+   -500.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet184",
+  "position": [
+   1700.0,
+   0.0,
+   -300.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet185",
+  "position": [
+   1900.0,
+   0.0,
+   -900.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet186",
+  "position": [
+   1900.0,
+   0.0,
+   -700.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet187",
+  "position": [
+   1900.0,
+   0.0,
+   -500.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet188",
+  "position": [
+   2100.0,
+   0.0,
+   -1100.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet189",
+  "position": [
+   2100.0,
+   0.0,
+   -900.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet190",
+  "position": [
+   2100.0,
+   0.0,
+   -700.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet191",
+  "position": [
+   2300.0,
+   0.0,
+   -1300.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet192",
+  "position": [
+   2300.0,
+   0.0,
+   -1100.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet193",
+  "position": [
+   2300.0,
+   0.0,
+   -900.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet194",
+  "position": [
+   2500.0,
+   0.0,
+   -1300.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet195",
+  "position": [
+   2500.0,
+   0.0,
+   -1100.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet196",
+  "position": [
+   2500.0,
+   0.0,
+   -900.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet197",
+  "position": [
+   3100.0,
+   0.0,
+   -1100.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet198",
+  "position": [
+   3300.0,
+   0.0,
+   -1100.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet199",
+  "position": [
+   3500.0,
+   0.0,
+   -2100.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet200",
+  "position": [
+   3500.0,
+   0.0,
+   -1500.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet201",
+  "position": [
+   3500.0,
+   0.0,
+   -1300.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet202",
+  "position": [
+   3700.0,
+   0.0,
+   -2100.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet203",
+  "position": [
+   3700.0,
+   0.0,
+   -1900.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet204",
+  "position": [
+   3700.0,
+   0.0,
+   -1700.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet205",
+  "position": [
+   3700.0,
+   0.0,
+   -1500.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet206",
+  "position": [
+   3700.0,
+   0.0,
+   -1300.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet207",
+  "position": [
+   3900.0,
+   0.0,
+   -2100.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet208",
+  "position": [
+   3900.0,
+   0.0,
+   -1900.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet209",
+  "position": [
+   3900.0,
+   0.0,
+   -1500.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet210",
+  "position": [
+   4300.0,
+   0.0,
+   -2300.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet211",
+  "position": [
+   4300.0,
+   0.0,
+   -2100.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet212",
+  "position": [
+   4300.0,
+   0.0,
+   -1700.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet213",
+  "position": [
+   4500.0,
+   0.0,
+   -2500.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet214",
+  "position": [
+   4500.0,
+   0.0,
+   -2300.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet215",
+  "position": [
+   4500.0,
+   0.0,
+   -2100.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet216",
+  "position": [
+   4500.0,
+   0.0,
+   -1900.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet217",
+  "position": [
+   4500.0,
+   0.0,
+   -1700.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet218",
+  "position": [
+   4700.0,
+   0.0,
+   -2500.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet219",
+  "position": [
+   4700.0,
+   0.0,
+   -2300.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet220",
+  "position": [
+   4700.0,
+   0.0,
+   -2100.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet221",
+  "position": [
+   4900.0,
+   0.0,
+   -2700.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet222",
+  "position": [
+   4900.0,
+   0.0,
+   -2500.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet223",
+  "position": [
+   4900.0,
+   0.0,
+   -2300.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet224",
+  "position": [
+   4900.0,
+   0.0,
+   -1900.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet225",
+  "position": [
+   5100.0,
+   0.0,
+   -2500.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet226",
+  "position": [
+   5100.0,
+   0.0,
+   -2300.0
+  ],
+  "heading": 0
+ },
+ {
+  "model": "Hamlet227",
+  "position": [
+   5100.0,
+   0.0,
+   -2100.0
+  ],
+  "heading": 0
+ }
+]

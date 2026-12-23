@@ -24,7 +24,7 @@ private func attitude(yaw: Float, pitch: Float, roll: Float) -> simd_quatf {
 struct SeatedCamera {
     static let millimetres: Float = 20
     /// Looks a little down, so that the deck and the hands are in view.
-    private static let ease: Float = -0.16
+    private static let ease: Float = -0.21
 
     private var sense = CourseSense()
     private var place: Glide<V3>?

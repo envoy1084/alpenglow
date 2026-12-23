@@ -9,6 +9,7 @@ final class Scene {
     let moorings: Moorings
     private let around: Surroundings
     private(set) var steamer = Steamer()
+    private(set) var body: Body
     var controls = Controls()
     var camera = CameraRig()
     var days = DayCycle()
@@ -48,6 +49,7 @@ final class Scene {
         kayak = Kayak(
             try HullShape(assets.appendingPathComponent("Models/Kayak.hull")), at: Start.all[0].place,
             heading: Start.all[0].heading)
+        body = Body(try Skeleton(assets.appendingPathComponent("Models/Paddler.person")))
         swell = Swell(wind: weather.windSpeed, direction: weather.windDirection)
         eye = look(0)
     }
@@ -55,7 +57,7 @@ final class Scene {
     var subject: CameraSubject {
         CameraSubject(
             kayak: kayak, swell: swell, lake: lake, around: around, steamer: steamer,
-            wind: weather.windDirection * weather.windSpeed, time: time)
+            wind: weather.windDirection * weather.windSpeed, time: time, eyes: body.eyes)
     }
 
     /// The film camera sets its own lens. Everywhere else the player's settings hold.
@@ -96,6 +98,7 @@ final class Scene {
             airPath += weather.windDirection * weather.windSpeed * 0.6 * dt
             days.advance(dt, &weather)
             farShore.update(dt, weather)
+            body.update(dt, kayak)
         }
         eye = look(dt)
     }

@@ -8,7 +8,7 @@ import simd
 /// Alpenglow --capture out.png [--eye x,y,z --look x,y,z --fov 48 | --view 0] [--drive 1] [--after 4] [--hour 17.4]
 /// [--weather clear|fair|breezy|mist|overcast|rain]
 /// [--rain 0] [--shot crane, with --view 3] [--beside x,y,z --at x,y,z]
-/// [--size 3024x1964] [--frames 60]
+/// [--script "drive=1:6 slide=1:0.8"] [--size 3024x1964] [--frames 60]
 enum Capture {
     static func value(_ name: String) -> String? {
         let all = CommandLine.arguments
@@ -72,6 +72,7 @@ enum Capture {
         if let spot = vector("lantern") { scene.lantern = SIMD2(spot.x, spot.z) }
         // Let the boat find its stroke before the first frame.
         for _ in 0..<Int((value("after").flatMap(Float.init) ?? 0) * 60) { scene.update(1.0 / 60) }
+        if let script = value("script") { try ControlScript(script).play(scene) }
         return scene
     }
 
@@ -102,6 +103,12 @@ enum Capture {
         for index in 0..<count {
             ride(scene)
             scene.update(1.0 / 60)
+            if let place = vector("aboard") {
+                let from = scene.kayak.point(place)
+                scene.fixedEye = Eye(
+                    position: from, forward: normalize(scene.kayak.point(vector("at") ?? [0, 0.6, 0]) - from),
+                    fov: value("fov").flatMap(Float.init) ?? 30)
+            }
             let command = try renderer.draw(scene, dt: 1.0 / 60, output: output, whole: index == 0)
             command.waitUntilCompleted()
             if let error = command.error { throw error }
