@@ -24,7 +24,7 @@ final class ForestRenderer {
     }
 
     /// Metres at which the next level takes over, for a tree of 24 m through a lens of 48 degrees.
-    private static let swaps = V4(34, 60, 120, 240)
+    private static let swaps = V4(34, 48, 95, 190)
     private static let pictureLevel = Float(Forest.levels)
     /// Squares of shadow fine enough to show single leaves. In the wider ones a texel is larger than a picture's.
     private static let meshShadows = 2
@@ -172,7 +172,7 @@ final class ForestRenderer {
                 far: V4(0.0009, 0, Self.pictureLevel, 0.06), lens: lens),
             // The lake breaks up what it reflects, so it can do with less.
             Sight(
-                planes: Self.sides(mirror.clip), near: Self.swaps * V4(0.6, 0.6, 0.6, 0.4),
+                planes: Self.sides(mirror.clip), near: Self.swaps * V4(0.6, 0.6, 0.6, 0.5),
                 far: V4(0.003, 3, Self.pictureLevel, 0.06), lens: lens),
         ]
         for (index, view) in shadows.enumerated() {
