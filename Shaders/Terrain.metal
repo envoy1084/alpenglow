@@ -196,8 +196,12 @@ inline Sample bank(float3 world, float footprint, float3 n, float3 fine, float2 
         float shoots = mix(valueNoise(at * 310.), .5, smoothstep(.0015, .005, footprint));
         float tuft = saturate(.18 + (pile.relief.z - .5) * .4 + brokenNoise(at * 23.) * .28 +
                               brokenNoise(at * 97.) * .22 + shoots * .3);
-        ground.color = mix(ground.color,
-                           mix(float3(.012, .022, .004), float3(.044, .064, .012), tuft * tuft * 1.7), mossy);
+        // Cushions a hand or a pace wide, dark where they meet.
+        float lumps =
+            .45 + .75 * smoothstep(.3, .62, brokenNoise(at * 4.3 + 9.)) * smoothstep(.2, .6, broad + .15);
+        ground.color =
+            mix(ground.color,
+                mix(float3(.010, .018, .003), float3(.040, .058, .010), tuft * tuft * 1.7) * lumps, mossy);
         ground.relief.z = mix(ground.relief.z, .45 + tuft * .6, mossy);
         ground.relief.xy =
             mix(ground.relief.xy,
