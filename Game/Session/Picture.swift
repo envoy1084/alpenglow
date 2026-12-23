@@ -9,10 +9,18 @@ struct LensSettings: Equatable {
     /// Blur of the whole view behind menus, as a share of the picture's height.
     var veil: Float = 0
 
+    /// Height of the picture on a full frame sensor, in metres.
+    static let sensor: Float = 0.024
+
+    /// Vertical angle of view in degrees through a lens of this many millimetres.
+    static func angle(_ millimetres: Float) -> Float {
+        2 * atan(sensor * 500 / millimetres) * 180 / .pi
+    }
+
     /// Diameter of the blur of a point infinitely far away, as a share of the picture's height.
     func blur(fov: Float) -> Float {
         guard let aperture else { return 0 }
-        let sensor: Float = 0.024
+        let sensor = Self.sensor
         let length = sensor * 0.5 / tan(fov * .pi / 360)
         return length * length / (aperture * max(0.05, focus - length) * sensor)
     }

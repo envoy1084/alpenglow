@@ -13,7 +13,9 @@ struct LensBlur {
 inline float circle(float depth, constant LensBlur &lens, float height) {
     float far = depth > 0. ? .05 / depth : 1e7;
     float r = .5 * height * lens.blur * (1. - lens.focus / max(far, .05));
-    r = max(r, .5 * height * lens.veil);
+    float veil = .5 * height * lens.veil;
+    if (abs(r) < veil)
+        r = veil;
     return clamp(r, -lens.largest, lens.largest);
 }
 
@@ -27,14 +29,14 @@ kernel void gatherLight(texture2d<float> scene [[texture(0)]], depth2d<float> de
     to.write(float4(min(scene.sample(smooth_, uv, level(0)).rgb, 400.), circle(d, lens, size.y)), at);
 }
 
-// How far the foreground spreads over each block of 16 pixels.
+// How far the foreground spreads over each block. A block is as wide as the largest blur.
 kernel void spreadNear(texture2d<float> from [[texture(0)]], texture2d<float, access::write> to [[texture(1)]],
-                       uint2 at [[thread_position_in_grid]]) {
+                       constant uint &block [[buffer(0)]], uint2 at [[thread_position_in_grid]]) {
     float most = 0.;
-    for (int y = 0; y < 16; y += 2)
-        for (int x = 0; x < 16; x += 2)
-            most = max(
-                most, -from.read(min(at * 16 + uint2(x, y), uint2(from.get_width(), from.get_height()) - 1)).a);
+    uint2 last = uint2(from.get_width(), from.get_height()) - 1;
+    for (uint y = 0; y < block; y += 2)
+        for (uint x = 0; x < block; x += 2)
+            most = max(most, -from.read(min(at * block + uint2(x, y), last)).a);
     to.write(float4(most), at);
 }
 
@@ -52,29 +54,32 @@ kernel void blurLight(texture2d<float> from [[texture(0)]], texture2d<float> nea
         to.write(float4(own.rgb, 0.), at);
         return;
     }
-    int count = clamp(int(r * r * 1.2), 20, 96);
+    int count = clamp(int(r * r * 1.2), 20, 128);
     float start = hash(float2(at)) * 6.283;
-    float3 back = own.rgb, front = 0.;
-    float backWeight = 1., frontWeight = 0.;
+    // What is in front of the focus is a layer of its own, thin at its edges on both sides, over what is behind
+    // it.
+    bool before = own.a < -.5;
+    float3 back = before ? 0. : own.rgb, front = 0.;
+    float backWeight = before ? 0. : 1., frontWeight = 0.;
     for (int i = 0; i < count; ++i) {
         float share = sqrt((float(i) + .5) / float(count)), angle = float(i) * 2.399963 + start;
         float2 o = float2(cos(angle), sin(angle)) * share * r;
-        float4 s = from.sample(smooth_, uv + o / size, level(log2(max(1., r / 24.))));
+        float4 s = from.sample(smooth_, uv + o / size, level(log2(max(1., r / 16.))));
         float distance = share * r;
         // Light from behind may not spill over something sharper in front of it.
         float spread = s.a > own.a ? min(abs(s.a), max(abs(own.a), .5)) : abs(s.a);
-        if (s.a < 0. && s.a < own.a - 1.) {
+        if (s.a < -.5) {
             float w = saturate(abs(s.a) - distance + .5) / max(1., s.a * s.a);
             front += s.rgb * w;
             frontWeight += w;
         } else {
-            float w = saturate(spread - distance + .5);
+            float w = before ? 1. : saturate(spread - distance + .5);
             back += s.rgb * w;
             backWeight += w;
         }
     }
-    back /= backWeight;
-    float cover = saturate(frontWeight * r * r / float(count) * 1.2);
+    back /= max(backWeight, 1.);
+    float cover = backWeight > 0. ? saturate(frontWeight * r * r / float(count)) : 1.;
     float3 c = mix(back, front / max(frontWeight, 1e-5), cover);
     to.write(float4(c, max(saturate(abs(own.a) - .5), cover)), at);
 }

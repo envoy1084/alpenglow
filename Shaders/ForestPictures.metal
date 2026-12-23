@@ -129,9 +129,10 @@ vertex CardPoint placeCard(uint id [[vertex_id]], uint instance [[instance_id]],
     out.turn = c.turn;
     out.tilt = c.tilt;
     float3 local = (c.local + middle) * t.scale.xyx, spot = t.offset + t.out(local);
-    out.offset = spot + sway(local, 0., p, t, f.eye.w, f);
+    float3 past, moved = sway(local, 0., p, t, f, past);
+    out.offset = spot + moved;
     out.clip = f.clip * float4(out.offset, 1.);
-    out.before = f.previous * float4(spot + sway(local, 0., p, t, f.eye.w - f.wake.w, f), 1.);
+    out.before = f.previous * float4(spot + past, 1.);
     out.share = one.share;
     out.plant = one.plant;
     out.above[0] = f.air.z > 0. ? out.offset.y + f.eye.y + .01 : 1.;
@@ -194,8 +195,10 @@ fragment Shaded paintCard(CardIn in [[stage_in]], constant Frame &f [[buffer(0)]
     float swap = .5 + (noise - .5) * .16;
     int turn = int(in.turn + 1. - swap), tilt = min(tilts - 1, int(in.tilt + 1. - swap));
     Look a = lookAt(turn, tilt, in.local, in.toEye, p.kind, k, colors, reliefs);
-    if (notMine(in.share, noise) || a.color.a < .42)
+    if (notMine(in.share, noise) || a.color.a < .42) {
         discard_fragment();
+        return {};
+    }
     constexpr sampler smooth(filter::linear, mip_filter::linear, address::clamp_to_edge);
     Stance t = stand(p, k, f);
     Foliage leaf;

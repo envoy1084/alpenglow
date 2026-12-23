@@ -199,7 +199,7 @@ final class Shoal: Band {
         var v = fish[i].velocity + want * dt * (1.2 + 6 * fish[i].fright)
         let most = calm * 1.5 + (habit.burst * size - calm) * fish[i].fright + (fish[i].rise > 0 ? size * 2.5 : 0)
         let speed = length(v)
-        let cruising = max(calm * 0.6, speed)
+        let cruising = max(calm * 0.6, speed, fish[i].rise > 0 ? size * 2 : 0)
         v *= min(most, cruising) / max(speed, 1e-4)
         // Fish keep nearly level unless they flee or go up for a fly.
         let steep = (fish[i].rise > 0 ? 0.8 : 0.16 + 0.5 * min(1, fish[i].fright)) * length(SIMD2(v.x, v.z)) + 0.01
@@ -245,7 +245,7 @@ final class Shoal: Band {
         guard habit.kind != .pike, habit.kind != .burbot, middle.y > -3.2 else { return }
         let evening = 1 + 4 * max(0, 1 - around.sunHeight * 3)
         guard seed.chance(dt * 0.035 * evening), !fish.isEmpty else { return }
-        fish[seed.pick(0...(fish.count - 1))].rise = 4
+        fish[seed.pick(0...(fish.count - 1))].rise = 7
     }
 
     private func fall(_ i: Int, _ dt: Float) {
@@ -255,7 +255,7 @@ final class Shoal: Band {
         fish[i].roll += 3.2 * dt
         fish[i].pitch = atan2(fish[i].velocity.y, 1.3)
         guard fish[i].place.y < -0.1, fish[i].velocity.y < 0 else { return }
-        ripples.drop(fish[i].place.x, fish[i].place.z, radius: 0.16, strength: 0.75)
+        ripples.drop(fish[i].place.x, fish[i].place.z, radius: 0.16, strength: 1.3)
         fish[i].airborne = false
         fish[i].velocity.y = -0.6
         fish[i].roll = 0

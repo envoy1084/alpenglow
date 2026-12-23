@@ -64,6 +64,8 @@ final class Raft: Band {
         var landing = SIMD2<Float>.zero
         var print: Float = 0
         let scale: Float
+        /// Keeps its small movements out of step with the others.
+        let phase: Float
     }
 
     private let home: SIMD2<Float>
@@ -97,7 +99,7 @@ final class Raft: Band {
                     member: member, post: post,
                     place: home + way * post.x + SIMD2(-way.y, way.x) * post.y, yaw: yaw,
                     clock: self.seed.between(1, 8), step: self.seed.next() * 6,
-                    scale: self.seed.between(0.94, 1.05)))
+                    scale: self.seed.between(0.94, 1.05), phase: self.seed.next() * 60))
         }
     }
 
@@ -122,7 +124,7 @@ final class Raft: Band {
     var pushes: [WakeField.Push] {
         ripples.pushes
             + birds.flatMap { bird -> [WakeField.Push] in
-                guard bird.flight == nil, bird.depth < 0.1, bird.speed > 0.08 else { return [] }
+                guard bird.flight == nil, bird.act != .run, bird.depth < 0.1, bird.speed > 0.08 else { return [] }
                 let way = ahead(bird.yaw)
                 let half = bird.member.habit.length * 0.28
                 let force = bird.speed * min(1.2, bird.member.habit.length * 2) * 0.35
@@ -285,7 +287,7 @@ final class Raft: Band {
         // Small birds paddle faster.
         let rate = (bird.speed > 0.03 ? 1.1 + haste * 0.8 : 0.15) * sqrt(0.5 / bird.member.habit.length)
         bird.step += rate * 2 * .pi * dt
-        let t = around.time + Float(bird.id)
+        let t = around.time + bird.phase
         follow(
             &bird.pose.reach,
             bird.act == .dabble
@@ -338,7 +340,7 @@ final class Raft: Band {
         let away = distance(SIMD2(flight.place.x, flight.place.z), spot)
         if bird.act == .fly {
             let circling = bird.clock > 0
-            let a = around.time * 0.2 + Float(bird.id)
+            let a = around.time * 0.2 + bird.phase
             let goal = circling ? V3(home.x + cos(a) * 70, 14, home.y + sin(a) * 70) : V3(spot.x, 1.5, spot.y)
             flight.fly(dt, to: goal, habit, seed: &seed)
             flight.place.y = max(

@@ -21,9 +21,9 @@ inline float foamCover(float foam, float2 at, float seen) {
     float2 curl = float2(brokenNoise(at * 7. + stir * 3.), brokenNoise(at * 7. + 31.)) - .47;
     float2 bent = at + stir * .7 + curl * .16;
     // Rafts of many sizes: what is low in this sum keeps its foam longest.
-    float wide = mix(foamHoles(bent * 2.3), .33, smoothstep(.08, .3, seen));
-    float middle = mix(foamHoles(bent * 6.7 + 3.), .33, smoothstep(.03, .1, seen));
-    float fine = mix(foamHoles(bent * 21.), .33, smoothstep(.01, .035, seen));
+    float wide = seen > .3 ? .33 : mix(foamHoles(bent * 2.3), .33, smoothstep(.08, .3, seen));
+    float middle = seen > .1 ? .33 : mix(foamHoles(bent * 6.7 + 3.), .33, smoothstep(.03, .1, seen));
+    float fine = seen > .035 ? .33 : mix(foamHoles(bent * 21.), .33, smoothstep(.01, .035, seen));
     float age = brokenNoise(at * .9 + 7.) - .47;
     float field = wide * .42 + middle * .34 + fine * .24 + age * .55 + .1 +
                   (valueNoise(at * 95.) - .5) * .16 * smoothstep(.012, .004, seen);
@@ -35,6 +35,8 @@ inline float3 foamed(float3 c, float foam, float2 at, float seen, float3 day, fl
     if (foam < .015)
         return c;
     float cover = foamCover(foam, at, seen);
+    if (cover <= 0.)
+        return c;
     // Thick foam stands up from the water, so one side of each raft is in shade.
     float2 from = at + sunward * (.02 + seen);
     float shade = saturate(1. - .8 * (foamCover(foam, from, seen) - cover));

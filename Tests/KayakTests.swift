@@ -52,7 +52,10 @@ enum Trials {
 
     static func main() throws {
         try input()
+        check("help keeps a wild beginner upright", try mashed(.natural), 0...65, "degrees")
+        check("without help the boat goes over", try mashed(.full), 80...180, "degrees")
         try tour()
+        try cameras()
         let scene = try calm()
         let boat = scene.kayak
         run(scene, 6)

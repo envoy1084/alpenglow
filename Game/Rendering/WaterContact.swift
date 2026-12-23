@@ -29,7 +29,8 @@ final class WaterContact {
     private var blades = [Blade(), Blade()]
     private var bowWet = false
     /// Parts of a drop owed to later frames.
-    private var owed: [Float] = [0, 0, 0, 0, 0, 0]
+    private var owed: [Float] = [0, 0, 0, 0, 0, 0, 0, 0]
+    private var pumping: Float = 0
 
     private func drops(_ rate: Float, _ dt: Float, _ line: Int) -> Int {
         owed[line] += rate * dt
@@ -45,6 +46,7 @@ final class WaterContact {
         pushes = animals
         for side in Side.allCases { blade(side, dt, kayak) }
         bow(dt, kayak, swell)
+        pump(dt, kayak)
         tumble(dt, kayak, swell)
         whirls = whirls.compactMap { whirl in
             var whirl = whirl
@@ -174,6 +176,29 @@ final class WaterContact {
                 speed: motion * 0.95, scatter: 0.05, radius: 0.0015...0.0034))
     }
 
+    /// A hand pump throws half a litre over the side on each pull, one pull a second.
+    private func pump(_ dt: Float, _ kayak: Kayak) {
+        guard kayak.bilge.isPumping else { return pumping = 0 }
+        pumping = (pumping + dt).truncatingRemainder(dividingBy: 1)
+        let push = sin(pumping / 0.55 * .pi)
+        guard pumping < 0.55, push > 0.1 else { return }
+        // The outlet sits in the deck beside the knee.
+        let outlet = V3(0.27, 0.285, -0.42)
+        let spout = kayak.point(outlet)
+        let throwing =
+            kayak.attitude.act([2.1 * push, 1.5 * push, -0.2]) + kayak.pointVelocity(outlet)
+        // One frame of flight, so the drops of two frames join into one jet.
+        let end = spout + throwing * dt
+        spouts.append(
+            .init(
+                .droplet, from: spout, to: end, count: drops(6000 * push, dt, 6), speed: throwing, scatter: 0.09,
+                radius: 0.0012...0.0045))
+        spouts.append(
+            .init(
+                .sheet, from: spout, to: end, count: 2, speed: throwing, scatter: 0.04, radius: 0.007...0.013,
+                life: 0.4))
+    }
+
     /// A deck and a trunk that turn over drag air down with them. It comes back up as bubbles and froth.
     private func tumble(_ dt: Float, _ kayak: Kayak, _ swell: Swell) {
         let churn = min(3, abs(kayak.spin.z)) * min(1, kayak.under * 3)
@@ -183,13 +208,18 @@ final class WaterContact {
         pushes.append(
             WakeField.Push(place: V4(top.x, top.z, 0.35, 0), force: V4(0.05 * churn, 0, 0, churn * 1.6)))
         guard top.y < surface else { return }
-        let count = drops(churn * 420, dt, 5)
-        for z in [Float(-0.7), 0.1] where count > 0 {
+        let count = drops(churn * 1100, dt, 5), clouds = drops(churn * 17, dt, 7)
+        for z in [Float(-0.7), 0.1] {
             spouts.append(
                 .init(
                     .bubble, from: kayak.point([-0.3, 0.1, z]), to: kayak.point([0.3, 0.75, z + 0.6]),
                     count: count / 2, speed: kayak.pointVelocity([0, 0.4, z]) * 0.4, scatter: 0.4,
-                    radius: 0.0006...0.004, life: 2.6))
+                    radius: 0.0012...0.009, life: 3.2))
+            spouts.append(
+                .init(
+                    .plume, from: kayak.point([-0.3, 0.1, z]), to: kayak.point([0.3, 0.75, z + 0.6]),
+                    count: clouds, speed: kayak.pointVelocity([0, 0.4, z]) * 0.4, scatter: 0.25,
+                    radius: 0.05...0.16, life: 2.8))
         }
     }
 
@@ -204,8 +234,11 @@ final class WaterContact {
         let line = V3(place.x, surface.height, place.z)
         // Water climbs the stem by its stagnation height and rolls off to both sides.
         if depth > -0.12, speed > 0.5 {
-            // The shoulders behind it keep pushing the water aside.
-            for (back, out, share) in [(Float(-0.02), Float(0.05), Float(1)), (0.42, 0.17, 0.42)] {
+            // The shoulders behind it keep pushing the water aside, at a sprint until it folds over.
+            let lift = min(0.35, max(0, speed - 1.5) * 0.45)
+            for (back, out, share) in [
+                (Float(-0.02), Float(0.05), Float(1)), (0.22, 0.11, lift), (0.42, 0.17, 0.42),
+            ] {
                 for side in [Float(-1), 1] {
                     let at = line - ahead * back + right * side * out
                     pushes.append(
@@ -236,7 +269,7 @@ final class WaterContact {
             }
         }
         bowWet = wet
-        let count = drops(max(0, speed - 1.5) * 60, dt, 4)
+        let count = drops(max(0, speed - 1.5) * 150, dt, 4)
         if count > 0 {
             for side in [Float(-1), 1] {
                 let from = line - ahead * 0.02 + right * side * 0.03
