@@ -84,8 +84,8 @@ def paint(folder):
     m = np.stack([x, y, z], -1)
     face = head * step(0.02, -0.02, z)
 
-    blood = 0.16 + 0.12 * cloud(0.022, 1) + 0.10 * cloud(0.007, 2) + 0.04 * cloud(0.0025, 3)
-    pigment = 0.17 + 0.05 * cloud(0.030, 4) + 0.03 * cloud(0.006, 5)
+    blood = 0.19 + 0.045 * cloud(0.022, 1) + 0.045 * cloud(0.007, 2) + 0.03 * cloud(0.0025, 3)
+    pigment = 0.15 + 0.02 * cloud(0.030, 4) + 0.015 * cloud(0.006, 5)
     # Sun and wind on the nose, cheeks, ears and chin.
     blood += head * (0.34 * blob(m, [0.0, 0.747, -0.066], [0.016, 0.014, 0.02])
                      + 0.24 * blob(m, [0.045, 0.752, -0.028], [0.020, 0.018, 0.03])
@@ -97,7 +97,7 @@ def paint(folder):
     # Thin skin round the eyes.
     ring = blob(m, [0.034, 0.777, -0.03], [0.018, 0.008, 0.03])
     blood += head * 0.16 * ring
-    pigment += head * 0.13 * ring
+    pigment += head * 0.05 * ring
     lid = blob(m, [0.034, 0.794, -0.03], [0.017, 0.006, 0.03])
     blood += head * 0.15 * lid
     inner = blob(m, [0.0185, 0.7835, -0.033], [0.004, 0.004, 0.015])
@@ -109,7 +109,7 @@ def paint(folder):
     lips = head * step(-0.036, -0.044, z) * step(0.0275, 0.0245, x) * step(0.0012, -0.0012, y - upper) * step(
         -0.0014, 0.0014, y - lower)
     blood += lips * (0.36 + 0.12 * cloud(0.004, 8))
-    pigment += lips * 0.10
+    pigment += lips * 0.02
     crack = head * step(-0.03, -0.044, z) * np.exp(-(((y - 0.7052) / 0.0011) ** 2)) * step(0.030, 0.026, x)
     blood += crack * 0.8
     pigment += crack * 0.5
@@ -134,7 +134,7 @@ def paint(folder):
         sag = 0.7835 - drop + 0.35 * np.abs(x - 0.034) ** 1.5 * 6
         lines += head * 0.6 * np.exp(-(((y + 0.4 * waver - sag) / 0.0006) ** 2)) * step(0.018, 0.008, np.abs(x - 0.034)) * step(0.01, -0.01, z)
     side = np.interp(y, [0.695, 0.715, 0.735, 0.748], [0.0350, 0.0315, 0.0245, 0.0180])
-    lines += head * 0.6 * np.exp(-(((x + waver - side) / 0.0011) ** 2)) * step(0.692, 0.712, y) * step(0.750, 0.738, y) * step(-0.01, -0.03, z)
+    lines += head * 0.35 * np.exp(-(((x + waver - side) / 0.0014) ** 2)) * step(0.692, 0.712, y) * step(0.750, 0.738, y) * step(-0.01, -0.03, z)
     lines = np.clip(lines, 0, 1.2)
     blood += lines * 0.05
     pigment += lines * 0.03
@@ -170,7 +170,7 @@ def paint(folder):
     color = color * (1 - 0.88 * hair[..., None]) + 0.88 * hair[..., None] * np.array([0.052, 0.033, 0.021])
 
     brow_hair = head * step(1.25, 0.35, np.abs(brow_offset(p))) * step(0.060, 0.054, x) * step(0.010, 0.014, x) * step(0, -0.02, z)
-    color *= 1 - brow_hair[..., None] * np.array([0.50, 0.52, 0.52])
+    color *= 1 - brow_hair[..., None] * np.array([0.24, 0.26, 0.27])
 
     def large(a):
         return zoom(a, 2, order=1)

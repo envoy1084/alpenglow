@@ -12,7 +12,8 @@ NAMES = ["eye.L", "eye.R", "lid.L", "lid.R", "jaw", "deck"]
 EYE, LID, JAW, DECK = len(sk.NAMES), len(sk.NAMES) + 2, len(sk.NAMES) + 4, len(sk.NAMES) + 5
 HINGE = np.array([0, 0.748, 0.045])
 DECK_MIDDLE = np.array([0, 0.265, -0.14])
-MOUTH = 0.7052
+# Where the lips meet, from the middle of the mouth to its corner.
+MOUTH = ([0, 0.012, 0.020, 0.026], [0.7050, 0.7052, 0.7042, 0.7038])
 
 
 def step(a, b, v):
@@ -43,18 +44,21 @@ def lid_share(q):
     return step(31, 9, rise) * (rise > -16) * step(0.0185, 0.0160, r) * wide * (q[:, 2] < 0)
 
 
-def jaw_share(p):
+def jaw_share(p, facing):
+    """How far each point follows the jaw. `facing` is the height of its normal."""
     x, y, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]
     # Lips part along a sharp line. Cheeks stretch.
-    blend = 0.0007 + 0.024 * step(0.023, 0.046, x) + 0.02 * step(-0.034, 0.0, z)
-    return step(blend, -blend, y - MOUTH) * step(0.055, 0.0, z) * step(0.658, 0.682, y)
+    blend = 0.0003 + 0.024 * step(0.023, 0.046, x) + 0.02 * step(-0.034, 0.0, z)
+    # The lips touch, so only the way they face tells the upper from the lower.
+    above = y - np.interp(x, *MOUTH) - 0.0015 * facing * step(0.026, 0.021, x) * step(-0.034, -0.044, z)
+    return step(blend, -blend, above) * step(0.055, 0.0, z) * step(0.658, 0.682, y)
 
 
 def rig_skin(face, eyes):
     face.weights = widen(face.weights)
     for k, eye in enumerate(eyes):
         hand_over(face.weights, LID + k, lid_share(face.place - eye))
-    hand_over(face.weights, JAW, jaw_share(face.place))
+    hand_over(face.weights, JAW, jaw_share(face.place, face.tags["normals"][:, 1]))
 
 
 def rig_lash(lash, eye, k, upper):

@@ -96,7 +96,7 @@ inline float3 eyeColor(float2 spot, float2 slant, thread float &rough) {
     float2 q = spot - slant * .13 * smoothstep(.50, .30, r);
     float d = length(q), turn = atan2(q.y, q.x);
     float fibre = brokenNoise(float2(turn * 9., d * 5.)) * .6 + valueNoise(float2(turn * 34., d * 9.)) * .4;
-    float3 iris = mix(float3(.055, .085, .085), float3(.20, .25, .22), fibre);
+    float3 iris = mix(float3(.050, .058, .055), float3(.17, .175, .150), fibre);
     iris = mix(float3(.17, .10, .035), iris, smoothstep(.17, .30, d + fibre * .06));
     iris *= mix(1., .16, smoothstep(.38, .465, d));
     iris *= smoothstep(.155, .185, d);
@@ -277,7 +277,7 @@ fragment Shaded paintPerson(PersonIn in [[stage_in]], constant Frame &f [[buffer
         c += sun * s.albedo * .96 / pi * (spread - nl) * cast;
         // Ears and fingertips glow with the sun behind them.
         float behind = saturate(dot(-smoothNormal, l) * .7 + .3) * saturate(dot(-toEye, l) * .6 + .4);
-        c += sun * float3(.42, .075, .028) * in.more.z * behind * farShadow(world, ridges).x * .35;
+        c += sun * float3(.42, .075, .028) * in.more.z * behind * farShadow(world, ridges).x * .20;
         c += skylight(-smoothNormal, sh) * float3(.05, .009, .004) * in.more.z;
         // Hollows of a face are lit by the skin around them.
         c += skylight(smoothNormal, sh) * (1. - s.open) * s.albedo * s.albedo * .35 / pi;

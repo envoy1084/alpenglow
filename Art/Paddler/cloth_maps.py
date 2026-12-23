@@ -34,9 +34,9 @@ def plain(x, y, count):
 def weaves():
     rng = np.random.default_rng(2)
     x, y = np.meshgrid((np.arange(SIDE) + 0.5) / SIDE, (np.arange(SIDE) + 0.5) / SIDE)
-    crease = -np.abs(field(rng, 26)) * 0.9 - np.abs(field(rng, 11)) * 0.35
+    crease = field(rng, 34)
     rib = np.maximum(np.exp(-(((x * 22) % 1 - 0.5) / 0.09) ** 2), np.exp(-(((y * 22) % 1 - 0.5) / 0.09) ** 2))
-    yield "Ripstop", crease * 9 + rib * 1.6 + plain(x, y, 256) * 0.5, 0.35
+    yield "Ripstop", crease * 3 + rib * 1.6 + plain(x, y, 256) * 0.5, 0.35
     yield "Cordura", plain(x, y, 64) * 5 * (1 + 0.12 * field(rng, 5)) + field(rng, 40) * 1.5, 0.9
     slope = np.abs((y * 24) % 2 - 1)
     yield "Webbing", np.abs(np.sin((x * 24 + slope * 0.5) * np.pi)) * 7 + plain(x, y, 96) * 1.2, 0.9
