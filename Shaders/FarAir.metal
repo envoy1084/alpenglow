@@ -37,7 +37,8 @@ vertex Ball placePuff(uint v [[vertex_id]], uint id [[instance_id]], constant Fr
 
 fragment float4 paintPuff(Ball in [[stage_in]], constant Frame &f [[buffer(0)]],
                           device const float4 *sh [[buffer(3)]], texture3d<float> air [[texture(1)]],
-                          texture3d<float> noise [[texture(4)]]) {
+                          texture3d<float> noise [[texture(4)]], constant Survey &survey [[buffer(2)]],
+                          texture2d<float> basin [[texture(3)]]) {
     float r = dot(in.q, in.q);
     if (r >= 1.)
         discard_fragment();
@@ -48,8 +49,16 @@ fragment float4 paintPuff(Ball in [[stage_in]], constant Frame &f [[buffer(0)]],
     float4 n = noise.sample(tiled, at, level(0)), m = noise.sample(tiled, at * 2.7 + .31, level(0));
     float body = (1. - r) * (1. - r) * 1.15 + (n.r - .5) * .9 + (m.b - .5) * .55 - .12;
     if (in.cloud > 0.)
-        body = (1. - r) * .75 + (n.r - .5) * 1.1 + (m.b - .5) * .5 - .16;
+        body = (1. - r) * .95 + (n.r - .5) * 1.5 + (m.b - .5) * .9 +
+               (noise.sample(tiled, at * 6.7 + .13, level(0)).g - .5) * .5 - .20;
     float hides = saturate(body * 1.7) * smoothstep(1., .55, r) * in.look.x;
+    if (in.cloud > 0.) {
+        // Cloud thins out to nothing at its rim and where it touches the slope behind it.
+        float3 world = in.offset + f.eye.xyz;
+        float ground = groundHeight(world.xz, 12., survey, Land{basin, basin, basin});
+        hides = (1. - exp(-max(0., body) * 2.6)) * smoothstep(1., .25, r) *
+                smoothstep(-10., 45., world.y - ground) * in.look.x;
+    }
     float3 d = normalize(in.offset);
     float3 out = normalize(float3(-d.z, 0., d.x) * in.q.x + float3(0., in.q.y, 0.) - d * sqrt(1. - r) +
                            (m.gbr - .5) * .7);
