@@ -25,6 +25,9 @@ inline float sunk(float range) {
 // Things that stand on it move with it.
 inline float settle(float2 at, constant Frame &f, constant Survey &s, Land land) {
     float2 away = abs(at - f.eye.xz);
+    // Mountains.mesh takes over there and follows the survey closely.
+    if (max(away.x, away.y) > 6300.)
+        return 0.;
     float step = .2 * exp2(max(0., ceil(log2(max(away.x, away.y) / 21.2))));
     return max(groundHeight(at, step, s, land), .3) - max(groundHeight(at, 1., s, land), .3);
 }

@@ -60,8 +60,8 @@ inline float nearShadow(float3 offset, float3 normal, float2 pixel, constant Fra
 constant float farSpan = 24576.;
 
 // Shade of mountains and clouds, and how open the sky is.
-inline float2 farShadow(float3 world, texture2d<float> ridges) {
-    float4 r = ridges.sample(smooth_, world.xz / farSpan + .5, level(0));
+inline float2 farShadow(float3 world, texture2d<float> ridges, float span = farSpan) {
+    float4 r = ridges.sample(smooth_, world.xz / span + .5, level(0));
     return float2(smoothstep(-12., 12., world.y - r.r) * r.b, r.g);
 }
 

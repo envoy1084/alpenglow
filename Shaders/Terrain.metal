@@ -1,5 +1,7 @@
 #include "Caustics.h"
 #include "FarGround.h"
+#include "Mountains.h"
+#include "Slopes.h"
 #include "Water.h"
 
 inline float cliffShare(float up, float grain) {
@@ -27,7 +29,8 @@ vertex GroundPoint raiseGround(uint id [[vertex_id]], constant Frame &f [[buffer
                                texture2d<float> falls [[texture(2)]],
                                texture2d_array<float> reliefs [[texture(3)]],
                                texture2d<float> cover [[texture(4)]],
-                               texture2d<float> fallsCover [[texture(5)]]) {
+                               texture2d<float> fallsCover [[texture(5)]],
+                               texture2d<float> woods [[texture(6)]]) {
     Land land{basin, shore, falls};
     float4 g = grid[id];
     float step = g.z, half_ = g.w;
@@ -51,11 +54,28 @@ vertex GroundPoint raiseGround(uint id [[vertex_id]], constant Frame &f [[buffer
         at += n.xz * stands;
         h += n.y * stands * .4;
     }
+    h += woodsLift(at, step, range, woods);
     out.offset = float3(at.x, h - range * range / 1.272e7, at.y) - f.eye.xyz;
     out.lift = h;
     out.clip = f.clip * float4(out.offset, 1.);
     out.before = f.previous * float4(out.offset, 1.);
     out.above[0] = f.air.z > 0. ? h + .02 : 1.;
+    return out;
+}
+
+// Mountains past the rings of ground. A triangle that reaches in under the rings is cut off there.
+vertex GroundPoint raiseMountains(uint id [[vertex_id]], constant Frame &f [[buffer(0)]],
+                                  constant packed_float3 *points [[buffer(1)]],
+                                  texture2d<float> woods [[texture(6)]]) {
+    float3 p = points[id];
+    float2 away = abs(p.xz - f.eye.xz);
+    float range = length(away);
+    GroundPoint out;
+    out.lift = p.y + woodsLift(p.xz, 50., range, woods);
+    out.offset = float3(p.x, out.lift - range * range / 1.272e7, p.z) - f.eye.xyz;
+    out.clip = f.clip * float4(out.offset, 1.);
+    out.before = f.previous * float4(out.offset, 1.);
+    out.above[0] = max(away.x, away.y) - ringReach;
     return out;
 }
 
@@ -117,7 +137,7 @@ inline Sample bank(float3 world, float3 n, float pick, float3 seen, thread Cover
         Sample open = matter(grass, at / 2.1, at, colors, reliefs);
         // The photograph sets the broad colour of open ground and the scan its grain.
         float3 mean = colors.sample(tiled, at, int(grass), level(12)).rgb;
-        float bare = smoothstep(.02, -.03, seen.g - max(seen.r, seen.b * 1.08));
+        float bare = smoothstep(.08, -.15, 1. - max(seen.r, seen.b * 1.08) / max(seen.g, .01));
         open.color *= mix(float3(1.), clamp(seen / max(mean, .02), .35, 2.4), .8);
         open = blend(open, matter(path, at / 1.7, at, colors, reliefs), bare);
         ground = on.wood > .02 ? blend(open, ground, on.wood) : open;
@@ -164,9 +184,11 @@ fragment Shaded paintGround(GroundIn in [[stage_in]], constant Frame &f [[buffer
                             texture2d_array<float> reliefs [[texture(5)]], texture2d<float> sky [[texture(6)]],
                             texture3d<float> air [[texture(7)]], texture2d<float> ridges [[texture(8)]],
                             depth2d_array<float> shadow [[texture(9)]], texture2d<float> falls [[texture(10)]],
-                            texture2d<float> fallsCover [[texture(11)]],
-                            texture2d<float> canopy [[texture(12)]],
-                            texture2d<float> caustics [[texture(20)]]) {
+                            texture2d<float> fallsCover [[texture(11)]], texture2d<float> woods [[texture(12)]],
+                            texture2d<float> widePhoto [[texture(13)]],
+                            texture2d<float> wideNormals [[texture(14)]],
+                            texture2d<float> wideShade [[texture(15)]], texture2d<float> older [[texture(16)]],
+                            texture2d<float> newer [[texture(17)]], texture2d<float> caustics [[texture(20)]]) {
     Land land{basin, shore, falls};
     float3 world = in.offset + f.eye.xyz;
     world.y = in.lift;
@@ -174,10 +196,19 @@ fragment Shaded paintGround(GroundIn in [[stage_in]], constant Frame &f [[buffer
     float range = length(in.offset);
     float footprint = range * f.up.w;
     float3 n = groundNormal(at, footprint, survey, land), broad = n;
-    float3 seen = photo.sample(tiled, at / (3. * 8192.) + .5).rgb;
+    float3 seen = photo.sample(smooth_, at / farSpan + .5).rgb;
+    float2 across = dfdx(at) / mountainSpan, down = dfdy(at) / mountainSpan;
+    float beyond = outsideBasin(at);
+    n = woodsNormal(n, at, footprint, range, woods);
+    if (beyond > 0.) {
+        seen =
+            mix(seen, widePhoto.sample(smooth_, at / mountainSpan + .5, gradient2d(across, down)).rgb, beyond);
+        n = normalize(mix(n, mountainNormal(at, footprint, wideNormals), beyond));
+    }
+    seen = fields(seen, world, broad, range, footprint);
     float2 here = standing(at, survey, cover, fallsCover);
     // Woods too far for single trees: the lidar's canopy, dark where the photograph shows conifers.
-    here.x = max(here.x, smoothstep(3., 9., 40. * canopy.sample(smooth_, at / farSpan + .5).r));
+    here.x = max(here.x, smoothstep(3., 9., 40. * woods.sample(smooth_, at / farSpan + .5).r) * (1. - beyond));
     float3 leaves =
         mix(float3(.012, .026, .009), float3(.034, .060, .012), smoothstep(.03, .13, luminance(seen)));
     float grain = brokenNoise(at * .31);
@@ -189,13 +220,16 @@ fragment Shaded paintGround(GroundIn in [[stage_in]], constant Frame &f [[buffer
         saturate(smoothstep(.95, .2, world.y + (grain - .5) * 1.1) * smoothstep(.55, .3, 1. - n.y) * 1.6);
     Surface s;
     s.albedo = mix(seen * .9, leaves, saturate(here.x));
+    float bare = max(on.cliff, stony(seen, broad)) * (1. - saturate(here.x));
+    if (bare > 0.)
+        s.albedo = mix(s.albedo, limestone(seen, world, broad, footprint, colors), bare);
     s.roughness = .92;
     s.metal = 0.;
     s.leaf = 0.;
     s.coat = 0.;
     s.open = 1.;
-    if (on.cliff > 0. && range < 6000.)
-        n = normalize(mix(n, cliffNormal(world, n, footprint, reliefs), on.cliff));
+    if (bare > 0. && range < 6000.)
+        n = normalize(mix(n, cliffNormal(world, n, footprint, reliefs), bare));
     float far_ = smoothstep(500., 1400., range);
     if (far_ > 0. && footprint < 6.) {
         float leafy = smoothstep(.13, .07, luminance(seen)) * smoothstep(.0, .012, seen.g - seen.r) * far_;
@@ -204,7 +238,8 @@ fragment Shaded paintGround(GroundIn in [[stage_in]], constant Frame &f [[buffer
         s.open *= mix(1., .45 + .75 * crown.z, leafy * smoothstep(6., 2., footprint));
     }
     s.normal = n;
-    float near = smoothstep(1500., 500., range), roof = overhung(at, survey, cover, fallsCover);
+    float near = smoothstep(1500., 500., range) * (1. - bare * smoothstep(150., 450., range)),
+          roof = overhung(at, survey, cover, fallsCover);
     if (near > 0.) {
         Sample ground =
             bank(world, broad, dither(floor(in.clip.xy * .5), f.jitter.w), seen, on, colors, reliefs);
@@ -232,10 +267,12 @@ fragment Shaded paintGround(GroundIn in [[stage_in]], constant Frame &f [[buffer
     }
     // Gaps between crowns and gullies in rock see less of the sky than what stands above them.
     float hollow = groundHeight(at, max(footprint, 5.), survey, land) -
-                   groundHeight(at, max(footprint * 4., 28.), survey, land);
+                   groundHeight(at, max(footprint * 4., 28.), survey, land) +
+                   woodsLift(at, max(footprint, 5.), range, woods) -
+                   woodsLift(at, max(footprint * 4., 28.), range, woods);
     s.open *= mix(1., clamp(.72 + hollow * .055, .22, 1.), smoothstep(300., 1200., range));
     detailFarGround(s, world, seen, saturate(here.x), range, footprint, f);
-    float2 far = farShadow(world, ridges);
+    float2 far = mix(farShadow(world, ridges), farShadow(world, wideShade, mountainSpan), beyond);
     float lit = far.x * nearShadow(in.offset, broad, in.clip.xy, f, shadow);
     s.open *= far.y;
     Shaded out;
@@ -246,39 +283,47 @@ fragment Shaded paintGround(GroundIn in [[stage_in]], constant Frame &f [[buffer
     // Light reaching the bed has crossed the water above it. Water.metal takes off the way back.
     if (world.y < 0.)
         c *= exp(float3(.30, .115, .105) * world.y);
-    out.color = float4(world.y < 0. ? c : throughAir(c, in.offset, air), 1.);
+    c = world.y < 0. ? c : behindClouds(throughAir(c, in.offset, air), in.offset, older, newer, f);
+    out.color = float4(c, 1.);
     out.motion = screenMotion(f.clip * float4(in.offset, 1.), in.before, f);
     return out;
 }
 
-// Trace every place towards the sun and around the horizon, over the whole basin.
-kernel void castRidges(constant Frame &f [[buffer(0)]], constant Survey &survey [[buffer(1)]],
-                       texture2d<float> basin [[texture(0)]],
-                       texture2d<float, access::write> out [[texture(1)]],
+// Trace every place of a square survey towards the sun and around the horizon. `wide` takes over at its edge.
+// Extents are lowest height, range, width and texel.
+kernel void castRidges(constant Frame &f [[buffer(0)]], constant float4 &extent [[buffer(1)]],
+                       constant float4 &wideExtent [[buffer(2)]], texture2d<float> survey [[texture(0)]],
+                       texture2d<float> wide [[texture(1)]], texture2d<float, access::write> out [[texture(2)]],
                        uint2 at [[thread_position_in_grid]]) {
     float2 uv = (float2(at) + .5) / float2(out.get_width(), out.get_height());
-    auto height = [&](float2 p, float lod) {
-        return basin.sample(smooth_, p, level(lod)).r * survey.basin.y + survey.basin.x;
+    // `blur` is the width of a sample in metres.
+    auto height = [&](float2 p, float blur) {
+        return survey.sample(smooth_, p, level(log2(max(1., blur / extent.w)))).r * extent.y + extent.x;
     };
-    float here = height(uv, 2.);
-    float2 way = f.sun.xz / max(.001, length(f.sun.xz)) / farSpan;
-    float climb = f.sun.y / max(.001, length(f.sun.xz)), ceiling = -1000., t = 40.;
-    for (int i = 0; i < 160 && t < 14000.; ++i) {
+    float first = extent.z / 600.;
+    float here = height(uv, 24.);
+    float2 way = f.sun.xz / max(.001, length(f.sun.xz)) / extent.z;
+    float climb = f.sun.y / max(.001, length(f.sun.xz)), ceiling = -1000., t = first;
+    for (int i = 0; i < 170 && t < 36000.; ++i) {
         float2 p = uv + way * t;
-        if (any(p < 0.) || any(p > 1.))
-            break;
-        ceiling = max(ceiling, height(p, clamp(log2(t / 400.), 1., 4.)) - climb * t);
-        t *= 1.036;
+        float blur = clamp(t / 66., 12., 96.);
+        if (any(p < 0.) || any(p > 1.)) {
+            p = (p - .5) * extent.z / wideExtent.z + .5;
+            float h = wide.sample(smooth_, p, level(1.)).r * wideExtent.y + wideExtent.x;
+            ceiling = max(ceiling, h - climb * t);
+        } else
+            ceiling = max(ceiling, height(p, blur) - climb * t);
+        t *= 1.041;
     }
     // Once the sun is below the horizon, the Earth's own shadow climbs the slopes.
     float dip = min(0., f.sun.y + .004);
     ceiling = max(ceiling, dip * dip * .5 * 6.36e6 - (dip < 0. ? 0. : 1000.));
     float open = 0.;
     for (int k = 0; k < 12; ++k) {
-        float a = (float(k) + .5) * pi / 6., most = 0., r = 40.;
-        float2 step = float2(cos(a), sin(a)) / farSpan;
+        float a = (float(k) + .5) * pi / 6., most = 0., r = first;
+        float2 step = float2(cos(a), sin(a)) / extent.z;
         for (int i = 0; i < 18; ++i, r *= 1.35)
-            most = max(most, (height(uv + step * r, clamp(log2(r / 200.), 1., 5.)) - here) / r);
+            most = max(most, (height(uv + step * r, clamp(r / 33., 12., 192.)) - here) / r);
         open += 1. / (1. + most * most);
     }
     out.write(float4(ceiling, open / 12., 1., 1.), at);
