@@ -32,6 +32,14 @@ inline bool notMine(float share, float noise) {
 // Layers of the leaf map from here on are bark.
 constant uint firstBark = 5;
 
+// Cut-out that keeps the same share of a spray at every size: one row of `cover` per layer, one value per mip
+// level.
+inline float wholeLeaf(float alpha, float lod, uint layer, constant float *cover) {
+    float at = clamp(lod, 0., 10.);
+    int low = int(at);
+    return alpha * mix(cover[layer * 11 + low], cover[layer * 11 + min(low + 1, 10)], at - float(low));
+}
+
 struct Kind {
     float height, radius;
     float conifer, spare;
@@ -82,7 +90,7 @@ inline float3 sway(float3 p, float limb, Plant plant, Stance t, float time, cons
 
 // No two trees are the same green, nor two limbs of one tree.
 inline float3 leafTint(Plant p, Kind k, float limb) {
-    float h = float(p.hue) / 255. + (limb - .5) * .16, l = float(p.light) / 255.;
+    float h = float(p.hue) / 255. + (limb - .5) * .34, l = float(p.light) / 255.;
     float3 broad = mix(float3(.45, .53, .50), float3(.78, .66, .46), h);
     float3 dark = mix(float3(.60, .70, .82), float3(.92, .82, .60), h);
     return mix(broad, dark, k.conifer) * mix(.68, 1.32, l);

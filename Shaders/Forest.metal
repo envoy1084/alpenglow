@@ -37,7 +37,7 @@ kernel void findPlants(uint id [[thread_position_in_grid]], constant Frame &f [[
     float away = max(length(middle) - reach * .5, .1) * sight.near.w;
     if (p.height / away < sight.far.x)
         return;
-    away /= clamp(p.height / 24., .35, 1.3);
+    away /= clamp(p.height / 24., .75, 1.3);
     int level = int(sight.far.y), last = int(sight.far.z);
     while (level < last && away > sight.near[level])
         ++level;
@@ -115,12 +115,9 @@ vertex LeafPoint placeLeaf(uint id [[vertex_id]], uint instance [[instance_id]],
     return out;
 }
 
-// Cut-out that keeps the same share of a spray at every size, with its edge spread over jittered frames.
+// Whether a pixel falls outside the leaves, with their edges spread over jittered frames.
 inline bool cutLeaf(float alpha, float lod, uint layer, float noise, constant float *cover) {
-    float at = clamp(lod, 0., 10.);
-    int low = int(at);
-    float raise = mix(cover[layer * 11 + low], cover[layer * 11 + min(low + 1, 10)], at - float(low));
-    float a = alpha * raise;
+    float a = wholeLeaf(alpha, lod, layer, cover);
     // Needles and leaves finer than a texel become a veil that jittered frames average.
     return (a - .5) / max(fwidth(a), mix(.02, .55, saturate(lod / 4.))) + .5 < noise;
 }
@@ -139,7 +136,7 @@ fragment Shaded paintLeaf(LeafIn in [[stage_in]], constant Frame &f [[buffer(0)]
     float4 relief = reliefs.sample(tiled, in.uv, in.layer);
     Foliage a;
     a.albedo = color.rgb * in.tint;
-    a.normal = mapNormal(normalize(in.normal), in.offset, in.uv, (relief.xy * 2. - 1.) * .8);
+    a.normal = mapNormal(normalize(in.normal), in.offset, in.uv, (relief.xy * 2. - 1.) * 1.15);
     a.open = in.open;
     a.leafy = leaf ? relief.b : 0.;
     if (!leaf) {

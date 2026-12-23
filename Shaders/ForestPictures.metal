@@ -13,7 +13,7 @@ inline Pose pose(int turn, int tilt, Kind k) {
     p.toEye = float3(sin(a) * cos(e), sin(e), cos(a) * cos(e));
     p.right = float3(cos(a), 0., -sin(a));
     p.up = cross(p.toEye, p.right);
-    p.half_ = float2(k.radius, .5 * k.height * cos(e) + k.radius * abs(sin(e))) * 1.03;
+    p.half_ = float2(k.radius, .5 * k.height * cos(e) + k.radius * abs(sin(e))) * 1.08;
     return p;
 }
 
@@ -50,10 +50,12 @@ struct Picture {
     float4 relief [[color(1)]]; // folded normal, openness, depth
 };
 
-fragment Picture paintSitter(SitterPoint in [[stage_in]], texture2d_array<float> colors [[texture(0)]]) {
-    float4 c = colors.sample(tiled, in.uv, in.layer, bias(-1.));
+fragment Picture paintSitter(SitterPoint in [[stage_in]], constant float *cover [[buffer(1)]],
+                             texture2d_array<float> colors [[texture(0)]]) {
+    float4 c = colors.sample(tiled, in.uv, in.layer);
+    float lod = colors.calculate_unclamped_lod(tiled, in.uv);
     bool leaf = in.layer < firstBark;
-    if (leaf && c.a < .45)
+    if (leaf && wholeLeaf(c.a, lod, in.layer, cover) < .5)
         discard_fragment();
     Picture out;
     out.color = float4(leaf ? c.rgb * in.color : c.rgb, 1.);
@@ -145,9 +147,11 @@ inline Look lookAt(int turn, int tilt, float3 local, float3 toEye, uint kind, Ki
     float2 inset = 4. / float2(colors.get_width(), colors.get_height());
     float2 dx = dfdx(float2(dot(local, p.right), dot(local, p.up))) / p.half_ * .5 * tile;
     float2 dy = dfdy(float2(dot(local, p.right), dot(local, p.up))) / p.half_ * .5 * tile;
+    bool beyond = false;
     auto spot = [&](float depth) {
         float3 q = local + toEye * ((depth - dot(local, p.toEye)) / slant);
         float2 at = float2(dot(q, p.right), -dot(q, p.up)) / p.half_ * .5 + .5;
+        beyond = any(abs(at - .5) > .5);
         return clamp((float2(turn, tilt) + at) * tile, float2(turn, tilt) * tile + inset,
                      float2(turn + 1, tilt + 1) * tile - inset);
     };
@@ -156,6 +160,8 @@ inline Look lookAt(int turn, int tilt, float3 local, float3 toEye, uint kind, Ki
     Look out;
     float2 at = spot(depth);
     out.color = colors.sample(flat_, at, kind, gradient2d(dx, dy));
+    // Past the edge of the picture there is no tree, whatever its last row shows.
+    out.color.a *= beyond ? 0. : 1.;
     out.relief = reliefs.sample(flat_, at, kind, gradient2d(dx, dy));
     out.depth = (out.relief.a * 2. - 1.) * deep;
     return out;
@@ -176,7 +182,7 @@ fragment Shaded paintCard(CardIn in [[stage_in]], constant Frame &f [[buffer(0)]
     float wa = (1. - w) * a.color.a + 1e-4, wb = w * b.color.a + 1e-4,
           alpha = (1. - w) * a.color.a + w * b.color.a;
     w = wb / (wa + wb);
-    if (notMine(in.share, noise) || alpha < mix(.28, .5, fract(noise * 7.13)))
+    if (notMine(in.share, noise) || alpha < mix(.22, .46, fract(noise * 7.13)))
         discard_fragment();
     Stance t = stand(p, k, f);
     float4 relief = mix(a.relief, b.relief, w);

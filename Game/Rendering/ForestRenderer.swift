@@ -19,7 +19,7 @@ final class ForestRenderer {
     }
 
     /// Metres at which the next level takes over, for a tree of 24 m through a lens of 48 degrees.
-    private static let swaps = V3(34, 105, 220)
+    private static let swaps = V3(44, 125, 230)
     private static let pictureLevel: Float = 3
     private static let scene = 0
     private static let mirror = 1
@@ -48,7 +48,7 @@ final class ForestRenderer {
         ).flatMap { $0 }
         let meshes = try TreeMeshes(device, forest)
         self.meshes = meshes
-        pictures = try TreePictures(device, library, meshes: meshes, leaves: leaves, queue: queue)
+        pictures = try TreePictures(device, library, meshes: meshes, leaves: leaves, cover: cover, queue: queue)
         count = forest.count
         guard
             let plants = forest.plants.withUnsafeBytes({
