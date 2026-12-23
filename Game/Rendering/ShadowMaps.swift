@@ -24,8 +24,9 @@ final class ShadowMaps {
     private var kept: [Int: (centre: V3, sun: V3)] = [:]
     private var stale: Set<Int> = []
 
-    init(_ device: MTLDevice) throws {
-        map = try device.renderTarget(.depth32Float, 2048, 2048, label: "Sun shadow", layers: Self.widths.count)
+    init(_ device: MTLDevice, texels: Int) throws {
+        map = try device.renderTarget(
+            .depth32Float, texels, texels, label: "Sun shadow", layers: Self.widths.count)
         test = try device.depthTest(write: true)
     }
 

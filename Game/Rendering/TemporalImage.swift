@@ -6,9 +6,8 @@ import simd
 
 /// Rebuilds the full picture from successive jittered frames with MetalFX. Every surface writes
 /// its own motion. The rebuild costs more than the scene on a Retina panel, so it stops at
-/// `rebuiltWidth` and the film stage carries it to the panel with a bicubic step.
+/// `GraphicsQuality.rebuiltWidth` and the film stage carries it to the panel with a bicubic step.
 final class TemporalImage {
-    private static let rebuiltWidth: Float = 2304
     private let device: MTLDevice
     private var scaler: MTLFXTemporalScaler?
     private var phase = 0
@@ -31,8 +30,8 @@ final class TemporalImage {
     }
 
     /// True when the size changed and the history is gone.
-    func prepare(width: Int, height: Int, output: MTLTexture) throws -> Bool {
-        let share = min(1, max(Self.rebuiltWidth, Float(width)) / Float(output.width))
+    func prepare(width: Int, height: Int, output: MTLTexture, rebuiltWidth: Int) throws -> Bool {
+        let share = min(1, Float(max(rebuiltWidth, width)) / Float(output.width))
         let full = SIMD2(
             max(width, Int(Float(output.width) * share)), max(height, Int(Float(output.height) * share)))
         if let scaler, scaler.inputWidth == width, scaler.inputHeight == height, scaler.outputWidth == full.x,
