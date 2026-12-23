@@ -1,0 +1,214 @@
+"""Decide what grows where: the lidar's trees, those it could not tell apart, the understorey and the bank.
+
+Run Art/Lake/bake.py first. Writes Assets/Forest/Plants.bin, 24 bytes a plant: x, y, z, height as floats, then kind,
+heading, hue, brightness, how far up neighbours close it in, width and two spare bytes. Also Assets/Forest/Canopy.png:
+canopy height over the whole basin, 6 m a texel, 40 m at white.
+"""
+
+import sys
+from pathlib import Path
+
+import numpy as np
+from PIL import Image
+from scipy import ndimage
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "Lake"))
+import bake  # noqa: E402
+import survey  # noqa: E402
+
+import grow  # noqa: E402
+
+OUT = grow.OUT
+KIND = {name: i for i, name in enumerate(grow.KINDS)}
+# Crown radius over height, as grown.
+WIDE = {"Spruce": 0.125, "Beech": 0.20, "Maple": 0.24, "Ash": 0.20}
+# Past the grove the canopy is part of the ground. Separate trees stand in it out to here.
+REACH = 4600.0
+SPACING = 0.5
+SIZE = int(2 * bake.GROVE / SPACING) + 200
+RECORD = np.dtype([("place", "<f4", 3), ("height", "<f4"), ("kind", "u1"), ("heading", "u1"), ("hue", "u1"),
+                   ("light", "u1"), ("closed", "u1"), ("wide", "u1"), ("spare", "u1", 2)])
+
+
+def cell(x, spacing, size):
+    return np.clip((x / spacing + size / 2).astype(int), 0, size - 1)
+
+
+def noise(shape, sigma, rng):
+    field = ndimage.gaussian_filter(rng.normal(size=shape).astype(np.float32), sigma)
+    return field / field.std()
+
+
+def pick(rng, count, choices):
+    names, weights = zip(*choices.items())
+    odds = np.array(weights) / sum(weights)
+    return np.array([KIND[n] for n in names])[rng.choice(len(names), count, p=odds)]
+
+
+def species(rng, conifer, height, wet, stand):
+    """`wet` is 1 at the lake. `stand` drifts slowly, so kinds gather in groups."""
+    n = len(height)
+    beech = pick(rng, n, {"BeechA": 3, "BeechB": 3, "BeechC": 2})
+    mixed = pick(rng, n, {"MapleA": 3, "MapleB": 2, "AshA": 3, "AshB": 2})
+    broad = np.where(rng.random(n) < np.clip(0.34 + 0.25 * stand + 0.35 * wet, 0.08, 0.9), mixed, beech)
+    broad = np.where(height < 9, pick(rng, n, {"BeechYoung": 4, "HazelA": 2, "AshB": 1}), broad)
+    spruce = pick(rng, n, {"SpruceA": 3, "SpruceB": 3, "SpruceC": 2})
+    spruce = np.where(height < 11, KIND["SpruceYoung"], spruce)
+    return np.where(conifer, spruce, broad)
+
+
+def record(rng, x, y, z, height, kind, closed, heading=None, light=None):
+    out = np.zeros(len(x), RECORD)
+    out["place"], out["height"], out["kind"] = np.stack([x, y, z], 1), height, kind
+    byte = lambda v: np.round(np.clip(v, 0, 1) * 255).astype(np.uint8)
+    out["heading"] = byte(rng.random(len(x)) if heading is None else (heading / (2 * np.pi)) % 1)
+    out["hue"], out["closed"] = byte(rng.beta(2, 2, len(x))), byte(closed)
+    out["light"] = byte(0.5 + rng.normal(0, 0.16, len(x)) if light is None else light)
+    out["wide"] = byte(rng.beta(2.5, 2.5, len(x)))
+    return out
+
+
+class Grove:
+    """Half-metre surveys around the origin."""
+
+    def __init__(self):
+        self.ground = bake.holes(survey.tiles("ground-fine", SIZE, SPACING)[0] - survey.LEVEL)
+        surface = bake.holes(survey.tiles("surface", SIZE, SPACING)[0] - survey.LEVEL)
+        self.canopy = ndimage.gaussian_filter(np.clip(surface - self.ground, 0, 50), 1.1)
+        photo = np.stack([bake.holes(b) for b in survey.tiles("photo", SIZE, SPACING)], -1).astype(np.float32) / 255
+        soft = np.stack([ndimage.uniform_filter(photo[..., k], 7) for k in range(3)], -1)
+        self.green = soft[..., 1] - 0.5 * (soft[..., 0] + soft[..., 2]) > 0.004
+        bed = survey.bed(SIZE, SPACING)
+        plate = ndimage.binary_opening(np.abs(self.ground) < 0.30, iterations=6)
+        self.lake = (~np.isnan(bed) & (bed < 0.1)) | plate
+        self.shore = ndimage.distance_transform_edt(~self.lake) * SPACING
+        self.mean = ndimage.uniform_filter(self.canopy, 41)
+        x, z = bake.axes(SIZE, SPACING)
+        self.inside = np.hypot(x, z) < bake.GROVE
+
+    def at(self, grid, x, z):
+        return grid[cell(z, SPACING, SIZE), cell(x, SPACING, SIZE)]
+
+    def scatter(self, rng, mask, area):
+        """One random spot per `area` square metres of the mask."""
+        j, i = np.nonzero(mask & self.inside)
+        take = rng.permutation(len(j))[: int(len(j) * SPACING**2 / area)]
+        jitter = lambda v: ((v[take] + rng.random(len(take))) - SIZE / 2) * SPACING
+        return jitter(i), jitter(j)
+
+
+def crowns(rng, g, stand):
+    """Every top the lidar saw, then more trees wherever the canopy is closed but no top was found."""
+    seen = np.fromfile(OUT.parent / "Lake/Trees.bin", "<f4").reshape(-1, 8)
+    x, z, height, conifer = seen[:, 0], seen[:, 2], seen[:, 3], seen[:, 4] > 0.5
+    cx, cz = g.scatter(rng, (g.canopy > 5) & g.green & ~g.lake, 7)
+    covered = np.zeros((SIZE // 2, SIZE // 2), bool)
+
+    def stamp(x, z, radius):
+        r = max(1, int(radius))
+        j, i = int(z + SIZE / 4), int(x + SIZE / 4)
+        covered[max(0, j - r) : j + r + 1, max(0, i - r) : i + r + 1] = True
+
+    for a, b, h, c in zip(x, z, height, conifer):
+        stamp(a, b, h * (0.10 if c else 0.15))
+    added = []
+    tall = g.at(ndimage.maximum_filter(g.canopy, 7), cx, cz)
+    for k in range(len(cx)):
+        if not covered[int(cz[k] + SIZE / 4), int(cx[k] + SIZE / 4)]:
+            added.append(k)
+            stamp(cx[k], cz[k], tall[k] * 0.12)
+    near = np.array(added)
+    # A new tree takes after the nearest one that was seen.
+    from scipy.spatial import cKDTree
+
+    kin = cKDTree(np.stack([x, z], 1)).query(np.stack([cx[near], cz[near]], 1))[1]
+    ax, az = np.concatenate([x, cx[near]]), np.concatenate([z, cz[near]])
+    high = np.concatenate([height, tall[near] * rng.uniform(0.82, 1.0, len(near))])
+    cone = np.concatenate([conifer, np.where(rng.random(len(near)) < 0.75, conifer[kin], rng.random(len(near)) < 0.3)])
+    wet = np.clip(1 - g.at(g.shore, ax, az) / 40, 0, 1)
+    kind = species(rng, cone, high, wet, g.at(stand, ax, az))
+    print("seen", len(x), "added", len(near), flush=True)
+    return record(rng, ax, g.at(g.ground, ax, az), az, high, kind, g.at(g.mean, ax, az) / high)
+
+
+def understorey(rng, g):
+    """Saplings and shrubs under the trees and at the wood's edge."""
+    steep = np.hypot(*np.gradient(ndimage.gaussian_filter(g.ground, 2), SPACING))
+    x, z = bake.axes(SIZE, SPACING)
+    near = np.hypot(x + 60, z - 30) < 1100
+    wood = ndimage.uniform_filter((g.canopy > 4).astype(np.float32), 13) > 0.45
+    parts = []
+    for mask, area, low, high, mix in [
+        (wood & near & (steep < 1.9), 26, 1.4, 6.5,
+         {"BeechYoung": 4, "HazelA": 3, "HazelB": 3, "Thicket": 4, "SpruceYoung": 1.6}),
+        ((g.canopy > 1.0) & (g.canopy < 5) & g.green, 14, None, None, {"HazelA": 3, "HazelB": 3, "Thicket": 2, "BeechYoung": 1}),
+        # Slopes near the lake show their floor between the trunks.
+        (wood & (g.shore < 26), 9, 0.9, 4.5, {"HazelA": 3, "HazelB": 4, "Thicket": 6, "BeechYoung": 2}),
+    ]:
+        px, pz = g.scatter(rng, mask & ~g.lake & (g.shore > 0.8), area)
+        height = g.at(g.canopy, px, pz) * 1.15 if low is None else rng.beta(1.6, 3, len(px)) * (high - low) + low
+        kind = pick(rng, len(px), mix)
+        height = np.where(kind == KIND["Thicket"], np.minimum(height, rng.uniform(0.9, 2.2, len(px))), height)
+        parts.append(record(rng, px, g.at(g.ground, px, pz), pz, height, kind, g.at(g.mean, px, pz) / 14))
+        print("understorey", len(px), flush=True)
+    return np.concatenate(parts)
+
+
+def bank(rng, g):
+    """Shrubs crowd to the light at the water's edge and lean out over it."""
+    wood = ndimage.uniform_filter((g.canopy > 3).astype(np.float32), 25) > 0.30
+    x, z = g.scatter(rng, wood & (g.shore > 0.2) & (g.shore < 2.0), 2.2)
+    slope = np.gradient(ndimage.gaussian_filter(np.minimum(g.shore, 12), 5))
+    out = np.arctan2(g.at(slope[0], x, z), -g.at(slope[1], x, z)) + rng.normal(0, 0.35, len(x))
+    kind = pick(rng, len(x), {"Overhang": 7, "HazelA": 2, "HazelB": 2, "Thicket": 5})
+    height = rng.uniform(2.6, 6.4, len(x))
+    height = np.where(kind == KIND["Thicket"], rng.uniform(0.8, 1.9, len(x)), height)
+    print("bank", len(x), flush=True)
+    return record(rng, x, g.at(g.ground, x, z) - 0.05, z, height, kind, np.full(len(x), 0.45), heading=out,
+                  light=0.36 + rng.normal(0, 0.13, len(x)))
+
+
+def beyond(rng, stand):
+    """Trees that stand out of the canopy surface past the grove, thinner with distance."""
+    size, spacing = 4096, 6.0
+    ground = bake.holes(survey.tiles("ground", size, spacing)[0] - survey.LEVEL)
+    surface = survey.tiles("surface-4m", size, spacing)[0] - survey.LEVEL
+    canopy = np.clip(np.where(np.isnan(surface), 0, surface - ground), 0, 45)
+    photo = np.stack([bake.holes(b) for b in survey.tiles("photo", size, spacing)], -1).astype(np.float32) / 255
+    luma = ndimage.uniform_filter(photo @ np.array([0.21, 0.72, 0.07], np.float32), 3)
+    green = photo[..., 1] - 0.5 * (photo[..., 0] + photo[..., 2])
+    # Roofs stand as high as trees but are not green.
+    canopy *= ndimage.uniform_filter(green, 3) > 0.0
+    Image.fromarray(np.round(np.clip(canopy / 40, 0, 1) * 255).astype(np.uint8)).save(OUT / "Canopy.png")
+    x, z = bake.axes(size, spacing)
+    reach = np.hypot(x, z)
+    odds = np.interp(reach, [bake.GROVE - 60, bake.GROVE, 2400, REACH], [0, 0.95, 0.62, 0.22]) * (reach < REACH)
+    # The distant ground is drawn coarsely and cuts off sharp crests, where trees would be left in the air.
+    crest = ground - ndimage.uniform_filter(ground, 15)
+    odds[crest > 7] = 0
+    parts = []
+    for _ in range(2):
+        j, i = np.nonzero((canopy > 6) & (rng.random(canopy.shape) < odds * 0.5))
+        px = (i + rng.random(len(i)) - size / 2) * spacing
+        pz = (j + rng.random(len(j)) - size / 2) * spacing
+        high = canopy[j, i] * rng.uniform(1.0, 1.32, len(i)) + 5
+        dark = luma[j, i] + 0.05 * rng.normal(size=len(i)) < np.quantile(luma[canopy > 6], 0.42)
+        drift = stand[(j // 2) % len(stand), (i // 2) % len(stand)]
+        kind = species(rng, dark, np.maximum(high, 12), np.zeros(len(i)), drift)
+        parts.append(record(rng, px, ground[j, i] - 3, pz, high, kind, np.full(len(i), 0.7)))
+    parts = np.concatenate(parts)
+    print("beyond", len(parts), flush=True)
+    return parts
+
+
+def main():
+    rng = np.random.default_rng(1084)
+    grove = Grove()
+    stand = noise((SIZE, SIZE), 70, rng)
+    plants = np.concatenate([crowns(rng, grove, stand), understorey(rng, grove), bank(rng, grove), beyond(rng, stand)])
+    plants.tofile(OUT / "Plants.bin")
+    print("Plants.bin", len(plants), "plants", {n: int((plants["kind"] == k).sum()) for n, k in KIND.items()})
+
+
+if __name__ == "__main__":
+    sys.exit(main())

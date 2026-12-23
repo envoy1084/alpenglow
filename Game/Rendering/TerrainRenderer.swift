@@ -12,12 +12,15 @@ final class TerrainRenderer {
 
     let survey: Survey
     let basin, shore: MTLTexture
+    /// Shade of the mountains (height it reaches, openness) and of the clouds.
     let ridges: MTLTexture
-    private let photo, cover, colors, reliefs: MTLTexture
+    private let photo, cover, canopy, colors, reliefs: MTLTexture
     private let grid, coarse: IndexedMesh
     private let paint: MTLRenderPipelineState
     private let cast: MTLComputePipelineState
     private var sun: V3?
+    /// The mountain shade was traced again this frame, without its clouds.
+    private(set) var shadeIsNew = false
 
     init(_ device: MTLDevice, _ library: MTLLibrary, lake: LakeSurvey, assets: URL, queue: MTLCommandQueue) throws
     {
@@ -29,6 +32,7 @@ final class TerrainRenderer {
         shore = try textures.heights(lake.shore, float: true, queue: queue)
         photo = try textures.load(lake.folder.appendingPathComponent("Basin.ktx"), color: true)
         cover = try textures.load(lake.folder.appendingPathComponent("Cover.png"), color: false)
+        canopy = try textures.load(assets.appendingPathComponent("Forest/Canopy.png"), color: false)
         let ground = assets.appendingPathComponent("Ground")
         colors = try textures.layers(ground.appendingPathComponent("Ground.png"), color: true, queue: queue)
         reliefs = try textures.layers(
@@ -44,7 +48,8 @@ final class TerrainRenderer {
 
     func update(_ command: MTLCommandBuffer, _ frame: Frame) throws {
         let towards = simd_make_float3(frame.sun)
-        guard sun.map({ distance($0, towards) > 0.004 }) ?? true else { return }
+        shadeIsNew = sun.map { distance($0, towards) > 0.004 } ?? true
+        guard shadeIsNew else { return }
         sun = towards
         try command.compute("Mountain shade") { encoder in
             encoder.set(frame, at: 0)
@@ -62,6 +67,7 @@ final class TerrainRenderer {
         encoder.setVertexTextures([basin, shore])
         encoder.setFragmentTextures([
             basin, shore, photo, cover, colors, reliefs, sky.sky, sky.air, ridges, shadows.map,
+            canopy,
         ])
         (mirror ? coarse : grid).draw(encoder)
     }

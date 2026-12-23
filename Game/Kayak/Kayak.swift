@@ -24,6 +24,8 @@ final class Kayak {
     private(set) var handForce = [V3.zero, V3.zero]
     private(set) var grounding = Grounding()
     private(set) var wetted: Float = 0
+    /// Leaves the person and the paddle out of the picture.
+    var unmanned = false
     /// Share of the paddler's trunk under water.
     private(set) var under: Float = 0
     private var hipLoad: Float = 0

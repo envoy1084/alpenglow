@@ -5,118 +5,68 @@ import simd
 
 /// The lake surface: swell shared with the physics, wind ripples, and the waves the boat makes.
 final class WaterRenderer {
-    static let wakeWidth: Float = 25.6
-
-    /// Water pushed by a blade or a splash. Mirrors `Push` in Shaders/Wake.metal.
-    struct Push {
-        var place: V4
-        var force: V4
-    }
-
-    /// Where the hull presses on the lake: centre and heading, then half length, half beam, draft and load.
-    struct Footprint {
-        var place: V4
-        var shape: V4
-    }
+    private static let ripplePoints = 512
 
     private let raise, seed, rows, columns, store: MTLComputePipelineState
-    private let disturb, forwardRows, forwardColumns, backRows, backColumns, move, keep: MTLComputePipelineState
     private let paint: MTLRenderPipelineState
     private let grid: IndexedMesh
-    private let shape, slope, ripples, ripple, square, pool, spectrum, moved, wake: MTLTexture
+    private let slope, ripples, ripple, square: MTLTexture
+    /// Sideways and upward shift of the swell, and the foam on its crests.
+    let shape: MTLTexture
+    let wake: WakeField
+    let caustics: CausticMap
+    let spray: SprayRenderer
     private(set) var behind: MTLTexture?
     private(set) var bed: MTLTexture?
+    /// Where the picture is lake, for the temporal rebuild.
+    private(set) var restless: MTLTexture?
+    private let mark: MTLComputePipelineState
 
     init(_ device: MTLDevice, _ library: MTLLibrary) throws {
-        func transform(_ points: Int32, columns: Bool, inverse: Bool) throws -> MTLComputePipelineState {
-            let values = MTLFunctionConstantValues()
-            var (points, columns, inverse) = (points, columns, inverse)
-            values.setConstantValue(&points, type: .int, index: 0)
-            values.setConstantValue(&columns, type: .bool, index: 1)
-            values.setConstantValue(&inverse, type: .bool, index: 2)
-            return try library.kernel("transformWaves", constants: values)
-        }
+        let n = Self.ripplePoints
         raise = try library.kernel("raiseSwell")
         seed = try library.kernel("seedRipples")
-        rows = try transform(256, columns: false, inverse: true)
-        columns = try transform(256, columns: true, inverse: true)
+        rows = try library.waves(n, columns: false, inverse: true)
+        columns = try library.waves(n, columns: true, inverse: true)
         store = try library.kernel("storeRipples")
-        disturb = try library.kernel("disturbWater")
-        forwardRows = try transform(512, columns: false, inverse: false)
-        forwardColumns = try transform(512, columns: true, inverse: false)
-        backRows = try transform(512, columns: false, inverse: true)
-        backColumns = try transform(512, columns: true, inverse: true)
-        move = try library.kernel("moveWake")
-        keep = try library.kernel("storeWake")
+        mark = try library.kernel("markWater")
         paint = try library.pipeline("raiseWater", "paintWater") {
             $0.colorAttachments[1].pixelFormat = .rg16Float
         }
-        grid = try .terrainClipmap(device: device, halfCells: 96, spacing: 0.06, levels: 13)
+        grid = try .terrainClipmap(device: device, halfCells: 128, spacing: 0.04, levels: 13)
         shape = try device.computeTarget(.rgba16Float, 512, 512, label: "Swell", mipmaps: true)
         slope = try device.computeTarget(.rgba16Float, 512, 512, label: "Swell slope", mipmaps: true)
-        ripples = try device.computeTarget(.rgba32Float, 256, 256, label: "Ripple spectrum")
-        ripple = try device.computeTarget(.rgba16Float, 256, 256, label: "Ripple slope", mipmaps: true)
-        square = try device.computeTarget(.rgba16Float, 256, 256, label: "Ripple slope squared", mipmaps: true)
-        pool = try device.computeTarget(.rgba32Float, 512, 512, label: "Wake state")
-        spectrum = try device.computeTarget(.rgba32Float, 512, 512, label: "Wake spectrum")
-        moved = try device.computeTarget(.rgba32Float, 512, 512, label: "Wake moved on")
-        wake = try device.computeTarget(.rgba16Float, 512, 512, label: "Wake")
+        ripples = try device.computeTarget(.rgba32Float, n, n, label: "Ripple spectrum")
+        ripple = try device.computeTarget(.rgba16Float, n, n, label: "Ripple slope", mipmaps: true)
+        square = try device.computeTarget(.rgba16Float, n, n, label: "Ripple slope squared", mipmaps: true)
+        wake = try WakeField(device, library)
+        caustics = try CausticMap(device, library)
+        spray = try SprayRenderer(device, library)
     }
 
     func update(
-        _ command: MTLCommandBuffer, _ frame: Frame, swell: Swell, footprint: Footprint, pushes: [Push]
+        _ command: MTLCommandBuffer, _ frame: Frame, swell: Swell, hull: WakeField.Hull, contact: WaterContact,
+        terrain: TerrainRenderer
     ) throws {
         try command.compute("Waves") { encoder in
-            swell.packed.withUnsafeBytes { encoder.setBytes($0.baseAddress!, length: $0.count, index: 0) }
-            encoder.set(Int32(Swell.count), at: 1)
+            let waves = swell.packed
+            encoder.setList(waves, at: 0)
+            encoder.set(Int32(waves.count), at: 1)
+            encoder.set(frame.wake.w, at: 2)
             encoder.setTextures([shape, slope])
             encoder.run(raise, over: shape)
             encoder.set(frame, at: 0)
             encoder.setTexture(ripples, index: 0)
             encoder.run(seed, over: ripples)
-            Self.transform(encoder, rows, ripples)
-            Self.transform(encoder, columns, ripples)
+            encoder.transform(rows, ripples)
+            encoder.transform(columns, ripples)
             encoder.setTextures([ripples, ripple, square])
             encoder.run(store, over: ripple)
-            guard frame.wake.w > 0 else { return }
-            encoder.set(footprint, at: 1)
-            var some = pushes
-            if some.isEmpty { some = [Push(place: V4(0, 0, 1, 0), force: .zero)] }
-            some.withUnsafeBytes { encoder.setBytes($0.baseAddress!, length: $0.count, index: 2) }
-            encoder.set(Int32(pushes.count), at: 3)
-            encoder.setTexture(pool, index: 0)
-            encoder.run(disturb, over: pool)
         }
-        if frame.wake.w > 0 { try advanceWake(command, frame) }
         try command.mipmaps(shape, slope, ripple, square)
-    }
-
-    private func advanceWake(_ command: MTLCommandBuffer, _ frame: Frame) throws {
-        guard let blit = command.makeBlitCommandEncoder() else { throw MetalFailure.encoding("wake") }
-        blit.copy(from: pool, to: spectrum)
-        blit.endEncoding()
-        try command.compute("Wake") { encoder in
-            encoder.set(frame, at: 0)
-            Self.transform(encoder, forwardRows, spectrum)
-            Self.transform(encoder, forwardColumns, spectrum)
-            encoder.setTextures([spectrum, moved])
-            encoder.run(move, over: moved)
-            Self.transform(encoder, backRows, moved)
-            Self.transform(encoder, backColumns, moved)
-            encoder.setTextures([pool, moved, wake])
-            encoder.run(keep, over: wake)
-        }
-    }
-
-    private static func transform(
-        _ encoder: MTLComputeCommandEncoder, _ kernel: MTLComputePipelineState, _ grid: MTLTexture
-    ) {
-        encoder.setComputePipelineState(kernel)
-        encoder.setTexture(grid, index: 0)
-        for index in 0..<2 { encoder.setThreadgroupMemoryLength(grid.width * 16, index: index) }
-        encoder.dispatchThreadgroups(
-            MTLSize(width: grid.width, height: 1, depth: 1),
-            threadsPerThreadgroup: MTLSize(width: grid.width / 2, height: 1, depth: 1))
+        try spray.update(command, frame, spouts: contact.spouts, shape: shape, wake: wake)
+        try wake.advance(command, frame, hull: hull, contact: contact, terrain: terrain)
+        try caustics.update(command, frame, waves: [slope, ripple, square, wake.shape, wake.trail])
     }
 
     /// The water bends light from what lies under it, so it needs a copy of the picture so far.
@@ -126,6 +76,7 @@ final class WaterRenderer {
                 color.pixelFormat, color.width, color.height, label: "Under water")
             bed = try color.device.renderTarget(
                 depth.pixelFormat, depth.width, depth.height, label: "Under water depth")
+            restless = try color.device.computeTarget(.r8Unorm, color.width, color.height, label: "Restless")
         }
         guard let blit = command.makeBlitCommandEncoder(), let behind, let bed else {
             throw MetalFailure.encoding("water copy")
@@ -135,15 +86,25 @@ final class WaterRenderer {
         blit.endEncoding()
     }
 
+    func markSurface(_ command: MTLCommandBuffer, depth: MTLTexture) throws {
+        guard let restless else { return }
+        try command.compute("Restless") { encoder in
+            encoder.setTextures([bed, depth, restless])
+            encoder.run(mark, over: restless)
+        }
+    }
+
     func draw(
-        _ encoder: MTLRenderCommandEncoder, sky: SkyLight, shadows: ShadowMaps, ridges: MTLTexture,
-        mirror: MTLTexture
+        _ encoder: MTLRenderCommandEncoder, sky: SkyLight, shadows: ShadowMaps, terrain: TerrainRenderer,
+        mirror: MTLTexture, mirrorDepth: MTLTexture
     ) {
         encoder.setRenderPipelineState(paint)
-        encoder.setVertexTextures([shape, wake])
+        encoder.set(terrain.survey, at: 2)
+        encoder.setVertexTextures([shape, wake.shape, terrain.basin, terrain.shore])
         encoder.setFragmentBuffer(sky.ambient, offset: 0, index: 3)
         encoder.setFragmentTextures([
-            slope, wake, ripple, square, mirror, behind, bed, sky.sky, sky.air, ridges, shadows.map,
+            slope, wake.shape, ripple, square, mirror, behind, bed, sky.sky, sky.air, terrain.ridges, shadows.map,
+            wake.trail, terrain.basin, terrain.shore, shape, mirrorDepth,
         ])
         grid.draw(encoder)
     }

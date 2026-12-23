@@ -1,16 +1,16 @@
-import CoreGraphics
 import EngineCore
 import EngineMetal
 import Foundation
-import ImageIO
 import Metal
-import UniformTypeIdentifiers
+import simd
 
 /// Draws stills and measures frames without a window:
 /// Alpenglow --capture out.png [--eye x,y,z --look x,y,z --fov 48 | --view 0] [--drive 1] [--after 4] [--hour 17.4]
+/// [--weather clear|fair|breezy|mist|overcast|rain]
+/// [--rain 0] [--beside x,y,z --at x,y,z]
 /// [--script "drive=1:6 slide=1:0.8"] [--size 3024x1964] [--frames 60]
 enum Capture {
-    private static func value(_ name: String) -> String? {
+    static func value(_ name: String) -> String? {
         let all = CommandLine.arguments
         guard let index = all.firstIndex(of: "--" + name), index + 1 < all.count else { return nil }
         return all[index + 1]
@@ -23,16 +23,36 @@ enum Capture {
         return V3(parts[0], parts[1], parts[2])
     }
 
-    static func runIfAsked(resources: URL) throws -> Bool {
-        guard let path = value("capture") else { return false }
-        guard let device = MTLCreateSystemDefaultDevice() else { throw BuildError.resource("No Metal GPU.") }
-        let size = (value("size") ?? "3024x1964").split(separator: "x").compactMap { Int($0) }
-        let lake = try LakeSurvey(assets: resources.appendingPathComponent("Assets"))
+    /// A camera that rides beside the kayak: metres right, up and ahead of the cockpit, aimed at another such point.
+    private static func ride(_ scene: Scene) {
+        guard let from = vector("beside") else { return }
+        let kayak = scene.kayak
+        let ahead = normalize(kayak.forward * V3(1, 0, 1))
+        func place(_ p: V3) -> V3 {
+            V3(kayak.position.x, 0, kayak.position.z) + V3(-ahead.z, 0, ahead.x) * p.x + V3(0, p.y, 0) + ahead
+                * p.z
+        }
+        let eye = place(from)
+        scene.fixedEye = Eye(
+            position: eye, forward: normalize(place(vector("at") ?? .zero) - eye),
+            fov: value("fov").flatMap(Float.init) ?? 48)
+    }
+
+    /// The lake as the arguments describe it.
+    static func scene(_ lake: LakeSurvey, resources: URL) throws -> Scene {
         let scene = try Scene(lake, assets: resources.appendingPathComponent("Assets"))
         if let hour = value("hour").flatMap(Float.init) { scene.weather.hour = hour }
+        if let kind = value("weather").flatMap(Weather.Kind.init) {
+            scene.weather = Weather(kind, hour: scene.weather.hour)
+        }
         if let wind = value("wind").flatMap(Float.init) { scene.weather.windSpeed = wind }
         if let clouds = value("clouds").flatMap(Float.init) { scene.weather.clouds = clouds }
+        if let age = value("moon").flatMap(Float.init) { scene.weather.moonAge = age }
+        if let cirrus = value("cirrus").flatMap(Float.init) { scene.weather.cirrus = cirrus }
+        if let mist = value("mist").flatMap(Float.init) { scene.weather.mist = mist }
+        if let rain = value("rain").flatMap(Float.init) { scene.weather.rain = rain }
         if let haze = value("haze").flatMap(Float.init) { scene.weather.haze = haze }
+        scene.days.pace = value("pace").flatMap(Float.init) ?? 0
         if let eye = vector("eye") {
             scene.fixedEye = Eye(
                 position: eye, forward: vector("look") ?? [0, 0, -1], fov: value("fov").flatMap(Float.init) ?? 48)
@@ -42,9 +62,29 @@ enum Capture {
         if let turn = value("turn").flatMap(Float.init) { scene.controls.turn = turn }
         if let edge = value("edge").flatMap(Float.init) { scene.controls.edge = edge }
         if let turn = vector("orbit") { scene.camera.turn(SIMD2(turn.x, turn.y)) }
+        if let name = value("start") { scene.begin(at: Start.all.first { $0.name == name } ?? Start.all[0]) }
+        if let look = value("film").flatMap(Int.init).flatMap(FilmLook.init) { scene.grade = look.grade }
+        if let aperture = value("aperture").flatMap(Float.init) { scene.lens.aperture = aperture }
+        if let focus = value("focus").flatMap(Float.init) { scene.lens.focus = focus }
+        if let veil = value("veil").flatMap(Float.init) { scene.lens.veil = veil }
+        if let spot = vector("lantern") { scene.lantern = SIMD2(spot.x, spot.z) }
         // Let the boat find its stroke before the first frame.
         for _ in 0..<Int((value("after").flatMap(Float.init) ?? 0) * 60) { scene.update(1.0 / 60) }
         if let script = value("script") { try ControlScript(script).play(scene) }
+        return scene
+    }
+
+    @MainActor static func runIfAsked(resources: URL) throws -> Bool {
+        guard let path = value("capture") else { return false }
+        if let screen = value("screen") {
+            try ScreenCapture.run(screen, to: URL(fileURLWithPath: path), resources: resources)
+            return true
+        }
+        guard let device = MTLCreateSystemDefaultDevice() else { throw BuildError.resource("No Metal GPU.") }
+        let size = (value("size") ?? "3024x1964").split(separator: "x").compactMap { Int($0) }
+        let lake = try LakeSurvey(assets: resources.appendingPathComponent("Assets"))
+        let scene = try scene(lake, resources: resources)
+        ride(scene)
         let renderer = try Renderer(
             device, resources: resources, lake: lake, output: .bgra8Unorm,
             scale: value("scale").flatMap(Float.init) ?? 0.5)
@@ -52,13 +92,19 @@ enum Capture {
             pixelFormat: .bgra8Unorm, width: size[0], height: size[1], mipmapped: false)
         spec.usage = [.renderTarget, .shaderRead]
         guard let output = device.makeTexture(descriptor: spec) else { throw MetalFailure.allocation("capture") }
+        // A name ending in .mp4 records every frame after the picture has settled.
+        let movie =
+            path.hasSuffix(".mp4")
+            ? try MovieFile(URL(fileURLWithPath: path), width: size[0], height: size[1], rate: 60) : nil
         var times: [Double] = []
         let count = value("frames").flatMap(Int.init) ?? 48
         for index in 0..<count {
+            ride(scene)
             scene.update(1.0 / 60)
             let command = try renderer.draw(scene, dt: 1.0 / 60, output: output, whole: index == 0)
             command.waitUntilCompleted()
             if let error = command.error { throw error }
+            if index >= 8 { try movie?.add(output) }
             if index >= 8 { times.append((command.gpuEndTime - command.gpuStartTime) * 1000) }
         }
         times.sort()
@@ -68,26 +114,11 @@ enum Capture {
                     format: "GPU ms at %dx%d: median %.2f, 95th percentile %.2f", size[0], size[1],
                     times[times.count / 2], times[min(times.count - 1, times.count * 95 / 100)]))
         }
-        try write(output, to: URL(fileURLWithPath: path))
+        if let movie {
+            try movie.finish()
+        } else {
+            try PictureFile.write(PictureFile.image(output), to: URL(fileURLWithPath: path))
+        }
         return true
-    }
-
-    private static func write(_ texture: MTLTexture, to url: URL) throws {
-        let row = texture.width * 4
-        var pixels = [UInt8](repeating: 0, count: row * texture.height)
-        texture.getBytes(
-            &pixels, bytesPerRow: row, from: MTLRegionMake2D(0, 0, texture.width, texture.height), mipmapLevel: 0)
-        let info = CGImageAlphaInfo.noneSkipFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue
-        guard let provider = CGDataProvider(data: Data(pixels) as CFData),
-            let image = CGImage(
-                width: texture.width, height: texture.height, bitsPerComponent: 8, bitsPerPixel: 32,
-                bytesPerRow: row,
-                space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGBitmapInfo(rawValue: info),
-                provider: provider,
-                decode: nil, shouldInterpolate: false, intent: .defaultIntent),
-            let sink = CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil)
-        else { throw BuildError.resource("Could not write \(url.path).") }
-        CGImageDestinationAddImage(sink, image, nil)
-        guard CGImageDestinationFinalize(sink) else { throw BuildError.resource("Could not write \(url.path).") }
     }
 }
