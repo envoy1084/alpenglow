@@ -118,8 +118,9 @@ enum Capture {
         if !times.isEmpty {
             print(
                 String(
-                    format: "GPU ms at %dx%d: median %.2f, 95th percentile %.2f", size[0], size[1],
-                    times[times.count / 2], times[min(times.count - 1, times.count * 95 / 100)]))
+                    format: "GPU ms at %dx%d: median %.2f, 95th percentile %.2f, %d MB held", size[0], size[1],
+                    times[times.count / 2], times[min(times.count - 1, times.count * 95 / 100)],
+                    device.currentAllocatedSize >> 20))
         }
         if let movie {
             try movie.finish()

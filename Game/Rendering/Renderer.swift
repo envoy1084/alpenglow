@@ -162,7 +162,7 @@ final class Renderer {
         let craftObjects = craft.objects(scene.kayak, eye: scene.eye.position, moved: frame.forward.w > 0)
         frame.boat = craftObjects[0].now.inverse
         let objects =
-            craftObjects + settlement.objects(eye: scene.eye.position, lamp: scene.warning.lamp(scene.time))
+            try craftObjects + settlement.objects(eye: scene.eye.position, lamp: scene.warning.lamp(scene.time))
             + fleet.objects(scene, moved: frame.forward.w > 0)
         lantern.prepare(
             scene.lantern, swell: scene.swell, eye: scene.eye.position, time: scene.time,
