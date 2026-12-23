@@ -56,7 +56,7 @@ inline float2 farShadow(float3 world, texture2d<float> ridges) {
 
 // At dusk the summits stand in light the lake has already lost: their own, redder, sun.
 inline float3 heightLight(float altitude, constant Frame &f) {
-    return powr(f.high.rgb, saturate(altitude / 3000.));
+    return powr(max(f.high.rgb, 1e-6), saturate(altitude / 3000.));
 }
 
 inline float3 skylight(float3 n, device const float4 *sh) {

@@ -13,7 +13,7 @@ struct Frame {
     float4 forward;    // w: 1 once there is a previous frame
     float4 size;       // pixels, then their inverse
     float4 jitter;     // clip offset, share of the interval the shutter is open, frame number
-    float4 sun;        // direction towards the sun
+    float4 sun;        // direction towards the sun, or the moon at night
     float4 sunlight;   // illuminance at the lake
     float4 wind;       // direction towards which it blows on XZ, speed, seconds of cloud drift
     float4 air;        // haze, cloud cover, mirror pass, rain
@@ -23,6 +23,8 @@ struct Frame {
     float4 wake;   // centre XZ, width, seconds in this step
     float4 cloud;  // seconds since each cloud painting, blend from older to newer, cirrus
     float4 high;   // sunlight three kilometres up over that at the lake
+    float4 night;  // share of night, turn of the stars, spare
+    float4 day;    // direction of the real sun, which lights the moon
     float4x4 boat; // metres relative to the eye to kayak axes
 };
 

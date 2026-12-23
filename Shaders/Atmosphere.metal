@@ -40,6 +40,8 @@ inline Scatter gather(float3 origin, float3 d, float reach, int steps, constant 
         s.through *= pass;
     }
     s.light *= f.sunlight.w;
+    // The upper air glows by itself, so no night is black.
+    s.light += float3(.42, .60, 1.) * .0007 * f.night.x * (1. - s.through.b);
     return s;
 }
 
@@ -143,6 +145,51 @@ vertex Screen fullscreen(uint id [[vertex_id]]) {
     return {float4(p * 2. - 1., 0., 1.), float2(p.x, 1. - p.y)};
 }
 
+// Stars on a grid over the faces of a cube, turning about the pole.
+inline float3 starlight(float3 d, constant Frame &f) {
+    float3 pole = float3(0., .7280, -.6856);
+    float s = sin(-f.night.y), c = cos(f.night.y);
+    float3 q = d * c + cross(pole, d) * s + pole * dot(pole, d) * (1. - c);
+    float3 a = abs(q);
+    int face = a.x > a.y && a.x > a.z ? 0 : a.y > a.z ? 1 : 2;
+    float3 r = face == 0 ? q.yzx : face == 1 ? q.zxy : q;
+    float2 p = r.xy / abs(r.z);
+    float side = float(face * 2) + step(0., r.z);
+    float3 sum = 0.;
+    for (int k = 0; k < 3; ++k) {
+        float grid = k == 0 ? 14. : k == 1 ? 42. : 110.;
+        float2 g = p * grid, id = floor(g);
+        float2 spot = hash2(id + side * 31. + float(k) * 57.) * .7 + .15;
+        float bright = hash(id * 1.3 + side * 11. + float(k) * 5.);
+        float away = length(g - id - spot) / grid, size = f.up.w * 1.1;
+        float power = (k == 0 ? 2.4 : k == 1 ? .7 : .2) * pow(bright, k == 0 ? 9. : 16.);
+        float warmth = hash(id + 71.);
+        sum += power * exp(-away * away / (size * size)) *
+               mix(float3(.75, .86, 1.2), float3(1.2, .95, .7), warmth);
+    }
+    // The Milky Way, with its dust.
+    float3 axis = normalize(float3(-.48, .46, .75));
+    float band = dot(q, axis), along = atan2(q.x, q.y);
+    float dust = brokenNoise(float2(along * 5., band * 13.) + 4.);
+    float glow = exp(-band * band * 28.) * (.35 + .65 * smoothstep(-1., 1., cos(along - 1.2)));
+    sum += float3(.80, .86, 1.) * .020 * glow * smoothstep(.12, .75, dust) *
+           (.7 + .6 * brokenNoise(float2(along, band) * 34.));
+    return sum;
+}
+
+inline float3 moonFace(float3 d, constant Frame &f) {
+    float3 m = f.sun.xyz, x = normalize(cross(float3(0., 1., 0.), m)), y = cross(m, x);
+    float2 p = float2(dot(d, x), dot(d, y)) / .00455;
+    float r2 = dot(p, p), edge = f.up.w / .00455;
+    if (r2 > 1.3)
+        return 0.;
+    float3 n = x * p.x + y * p.y - m * sqrt(max(0., 1. - r2));
+    float lit = smoothstep(-.03, .25, dot(n, f.day.xyz));
+    float seas = smoothstep(.42, .62, brokenNoise(p * 1.3 + 2.4)) * .45;
+    float pits = brokenNoise(p * 7.) * .3;
+    return float3(1., .96, .88) * lit * (1.05 - seas - pits) * smoothstep(1. + edge, 1. - edge, sqrt(r2));
+}
+
 fragment Backdrop drawSky(Screen in [[stage_in]], constant Frame &f [[buffer(0)]],
                           texture2d<float> blue [[texture(0)]], texture2d<float> older [[texture(1)]],
                           texture2d<float> newer [[texture(2)]]) {
@@ -156,6 +203,12 @@ fragment Backdrop drawSky(Screen in [[stage_in]], constant Frame &f [[buffer(0)]
     float limb = sqrt(saturate(1. - away * away / (radius * radius))) * .6 + .4;
     // The disk keeps the sun's true size, so its radiance is its illuminance over its solid angle.
     float solid = pi * radius * radius;
+    if (f.night.x > 0.) {
+        float high = saturate(d.y * 4.) * cloud.a * cloud.a * f.night.x;
+        c += starlight(d, f) * high * f.night.x * .013;
+        c += moonFace(d, f) * cloud.a * f.night.x * .22;
+        disk = 0.;
+    }
     c += disk * limb * cloud.a * cloud.a * min(f.sunlight.rgb / solid, 60000.);
     Backdrop out;
     out.color = float4(c, 1.);

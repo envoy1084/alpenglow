@@ -18,34 +18,69 @@ struct Weather: Equatable {
     /// Low mist on the lake, 0 to 1.
     var mist: Float = 0
     var rain: Float = 0
+    /// Share of the month since new moon.
+    var moonAge: Float = 0.62
 
     /// Stops of compensation. Grey days are meant to look grey.
-    var exposure: Float { 0.35 - 0.75 * simd_smoothstep(0.7, 1.15, clouds) }
+    var exposure: Float { 0.35 - 0.75 * simd_smoothstep(0.7, 1.15, clouds) - 1.7 * night }
 
     var windDirection: SIMD2<Float> {
         let a = windFrom * .pi / 180
         return SIMD2(-sin(a), cos(a))
     }
 
-    /// Unit vector towards the sun (Spencer's series, good to about 0.3 degrees).
-    var sun: V3 {
+    /// Unit vector towards a body at this declination and hour angle.
+    private func towards(declination: Float, angle: Float) -> V3 {
         let latitude: Float = 46.717 * .pi / 180
-        let longitude: Float = 7.975
-        let year = 2 * Float.pi * (dayOfYear - 1 + (hour - 12) / 24) / 365
-        let declination =
-            0.006918 - 0.399912 * cos(year) + 0.070257 * sin(year) - 0.006758 * cos(2 * year)
-            + 0.000907 * sin(2 * year)
+        let up = sin(latitude) * sin(declination) + cos(latitude) * cos(declination) * cos(angle)
+        let east = -cos(declination) * sin(angle)
+        let north = cos(latitude) * sin(declination) - sin(latitude) * cos(declination) * cos(angle)
+        return normalize([east, up, -north])
+    }
+
+    private var year: Float { 2 * Float.pi * (dayOfYear - 1 + (hour - 12) / 24) / 365 }
+
+    private var solarAngle: Float {
+        let year = year
         let drift =
             229.18
             * (0.000075 + 0.001868 * cos(year) - 0.032077 * sin(year) - 0.014615 * cos(2 * year)
                 - 0.040849 * sin(2 * year))
         // Summer time runs two hours ahead of UTC.
-        let solar = hour - 2 + longitude / 15 + drift / 60
-        let angle = (solar - 12) * .pi / 12
-        let up = sin(latitude) * sin(declination) + cos(latitude) * cos(declination) * cos(angle)
-        let east = -cos(declination) * sin(angle)
-        let north = cos(latitude) * sin(declination) - sin(latitude) * cos(declination) * cos(angle)
-        return normalize([east, up, -north])
+        return (hour - 2 + 7.975 / 15 + drift / 60 - 12) * .pi / 12
+    }
+
+    /// Unit vector towards the sun (Spencer's series, good to about 0.3 degrees).
+    var sun: V3 {
+        let year = year
+        let declination =
+            0.006918 - 0.399912 * cos(year) + 0.070257 * sin(year) - 0.006758 * cos(2 * year)
+            + 0.000907 * sin(2 * year)
+        return towards(declination: declination, angle: solarAngle)
+    }
+
+    /// Unit vector towards the moon, taken to run along the ecliptic.
+    var moon: V3 {
+        let tilt: Float = 0.4091
+        let sunLongitude = 2 * Float.pi * (dayOfYear - 80 + hour / 24) / 365.25
+        let longitude = sunLongitude + moonAge * 2 * .pi
+        func ascension(_ l: Float) -> Float { atan2(cos(tilt) * sin(l), cos(l)) }
+        return towards(
+            declination: asin(sin(tilt) * sin(longitude)),
+            angle: solarAngle + ascension(sunLongitude) - ascension(longitude))
+    }
+
+    /// 0 by day, 1 once the moon and stars are the only light.
+    var night: Float { simd_smoothstep(0.09, 0.17, -sun.y) }
+
+    /// The body that lights the lake now. It changes in the darkest minute of dusk.
+    var light: V3 { sun.y > -0.17 ? sun : moon }
+
+    /// Illuminance above the air. The moon is brighter than life, so that the picture keeps its precision.
+    var lightPower: Float {
+        sun.y > -0.17
+            ? Self.sunPower * (1 - simd_smoothstep(0.14, 0.17, -sun.y))
+            : Self.sunPower * 0.0035 * simd_smoothstep(0.17, 0.20, -sun.y)
     }
 
     /// Illuminance of the sun above the air. Everything else in the picture is relative to it.
@@ -58,7 +93,7 @@ struct Weather: Equatable {
     func sunlight(above height: Float) -> V3 {
         let earth: Float = 6360
         let lake: Float = 0.564
-        let sun = sun
+        let sun = light
         guard sun.y > -0.06 else { return .zero }
         let origin = V3(0, earth + lake + height, 0)
         let b = dot(origin, sun)
@@ -74,7 +109,7 @@ struct Weather: Equatable {
             depth += (rayleigh + V3(repeating: mie) + ozone) * (t - from)
             from = t
         }
-        return V3(exp(-depth.x), exp(-depth.y), exp(-depth.z)) * Self.sunPower
+        return V3(exp(-depth.x), exp(-depth.y), exp(-depth.z)) * lightPower
     }
 }
 

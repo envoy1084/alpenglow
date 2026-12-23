@@ -36,6 +36,7 @@ enum Capture {
         }
         if let wind = value("wind").flatMap(Float.init) { scene.weather.windSpeed = wind }
         if let clouds = value("clouds").flatMap(Float.init) { scene.weather.clouds = clouds }
+        if let age = value("moon").flatMap(Float.init) { scene.weather.moonAge = age }
         if let cirrus = value("cirrus").flatMap(Float.init) { scene.weather.cirrus = cirrus }
         if let mist = value("mist").flatMap(Float.init) { scene.weather.mist = mist }
         if let rain = value("rain").flatMap(Float.init) { scene.weather.rain = rain }

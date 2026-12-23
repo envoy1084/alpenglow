@@ -87,9 +87,11 @@ final class Renderer {
         frame.size = V4(Float(width), Float(height), 1 / Float(width), 1 / Float(height))
         frame.jitter = V4(jitter.x, jitter.y, frame.jitter.z, count)
         let weather = scene.weather
-        frame.sun = V4(weather.sun, 0)
+        frame.sun = V4(weather.light, 0)
         let low = weather.sunlight
-        frame.sunlight = V4(low, Weather.sunPower)
+        frame.sunlight = V4(low, weather.lightPower)
+        frame.night = V4(weather.night, weather.hour * .pi / 12, 0, 0)
+        frame.day = V4(weather.sun, 0)
         frame.high = V4(weather.sunlight(above: 3) / simd_max(low, V3(repeating: 1e-6)), 1)
         let wind = weather.windDirection
         frame.wind = V4(wind.x, wind.y, weather.windSpeed, 4000 + scene.time * 3)
