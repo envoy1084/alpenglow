@@ -35,7 +35,9 @@ struct Skeleton {
             let eyes: [Float]
         }
         let head = try JSONDecoder().decode(Head.self, from: PersonFile(url).header)
-        self.init(joints: head.joints.map { V3($0[0], $0[1], $0[2]) }, eyes: V3(head.eyes[0], head.eyes[1], head.eyes[2]))
+        self.init(
+            joints: head.joints.map { V3($0[0], $0[1], $0[2]) }, eyes: V3(head.eyes[0], head.eyes[1], head.eyes[2])
+        )
     }
 
     static func index(_ side: Side, _ bone: Arm) -> Int {
