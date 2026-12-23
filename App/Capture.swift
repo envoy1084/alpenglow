@@ -42,6 +42,12 @@ enum Capture {
         if let turn = value("turn").flatMap(Float.init) { scene.controls.turn = turn }
         if let edge = value("edge").flatMap(Float.init) { scene.controls.edge = edge }
         if let turn = vector("orbit") { scene.camera.turn(SIMD2(turn.x, turn.y)) }
+        if let name = value("start") { scene.begin(at: Start.all.first { $0.name == name } ?? Start.all[0]) }
+        if let look = value("film").flatMap(Int.init).flatMap(FilmLook.init) { scene.grade = look.grade }
+        if let aperture = value("aperture").flatMap(Float.init) { scene.lens.aperture = aperture }
+        if let focus = value("focus").flatMap(Float.init) { scene.lens.focus = focus }
+        if let veil = value("veil").flatMap(Float.init) { scene.lens.veil = veil }
+        if let spot = vector("lantern") { scene.lantern = SIMD2(spot.x, spot.z) }
         // Let the boat find its stroke before the first frame.
         for _ in 0..<Int((value("after").flatMap(Float.init) ?? 0) * 60) { scene.update(1.0 / 60) }
         let renderer = try Renderer(

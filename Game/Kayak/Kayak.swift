@@ -29,6 +29,8 @@ final class Kayak {
     private(set) var bladeSpeed = [V3.zero, V3.zero]
     private(set) var aground = false
     private(set) var wetted: Float = 0
+    /// Leaves the person and the paddle out of the picture.
+    var unmanned = false
     private var bladePlace: [V3?] = [nil, nil]
     private var load: Float = 0
 

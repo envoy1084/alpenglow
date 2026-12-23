@@ -1,0 +1,11 @@
+[
+  { "title": "Alpenglow", "lines": ["A kayak on Lake Brienz", "Made with its own engine in Swift and Metal"] },
+  { "title": "The lake and the mountains", "lines": [
+    "© swisstopo",
+    "swissALTI3D, swissBATHY3D, swissSURFACE3D, SWISSIMAGE and swissNAMES3D",
+    "Federal Office of Topography, Open Government Data" ] },
+  { "title": "Type", "lines": [
+    "Jost, The Jost Project Authors, SIL Open Font License 1.1",
+    "Newsreader, The Newsreader Project Authors, SIL Open Font License 1.1" ] },
+  { "title": "Film response", "lines": ["AgX by Troy Sobotka", "Curve fit by Benjamin Wrensch"] }
+]

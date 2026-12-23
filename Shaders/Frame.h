@@ -13,7 +13,7 @@ struct Frame {
     float4 forward;    // w: 1 once there is a previous frame
     float4 size;       // pixels, then their inverse
     float4 jitter;     // clip offset, share of the interval the shutter is open, frame number
-    float4 sun;        // direction towards the sun
+    float4 sun;        // direction towards the sun, seconds since the last frame
     float4 sunlight;   // illuminance at the lake
     float4 wind;       // direction towards which it blows on XZ, speed, seconds of cloud drift
     float4 air;        // haze, cloud cover, mirror pass, spare

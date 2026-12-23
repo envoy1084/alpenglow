@@ -17,9 +17,11 @@ final class Renderer {
     private let models: ModelRenderer
     private let craft: CraftView
     private let settlement: Settlement
+    private let lantern: LanternRenderer
+    private let bokeh: Bokeh
     private let backdrop: MTLRenderPipelineState
     private let solid, still: MTLDepthStencilState
-    private let governor: ResolutionGovernor
+    let governor: ResolutionGovernor
     private var color, motion, depth, mirror, mirrorMotion, mirrorDepth: MTLTexture?
     private var last: (matrix: Matrix, eye: V3, shot: Int, time: Float)?
     private var count: Float = 0
@@ -40,6 +42,8 @@ final class Renderer {
         models = try ModelRenderer(device, library, assets: lake.folder.deletingLastPathComponent())
         craft = try CraftView(models)
         settlement = try Settlement(models, assets: lake.folder.deletingLastPathComponent())
+        lantern = try LanternRenderer(device, library)
+        bokeh = try Bokeh(library)
         backdrop = try library.pipeline("fullscreen", "drawSky") {
             $0.colorAttachments[1].pixelFormat = .rg16Float
         }
@@ -60,7 +64,9 @@ final class Renderer {
             .depth32Float, width / 2, height / 2, label: "Mirror depth", transient: true)
     }
 
-    private func compose(_ scene: Scene, dt: Float, width: Int, height: Int, output: MTLTexture) throws -> Frame {
+    private func compose(_ scene: Scene, dt: Float, elapsed: Float, width: Int, height: Int, output: MTLTexture)
+        throws -> Frame
+    {
         let resized = try temporal.prepare(width: width, height: height, output: output)
         let eye = scene.eye
         let aspect = Float(width) / Float(height)
@@ -85,7 +91,7 @@ final class Renderer {
         frame.size = V4(Float(width), Float(height), 1 / Float(width), 1 / Float(height))
         frame.jitter = V4(jitter.x, jitter.y, frame.jitter.z, count)
         let weather = scene.weather
-        frame.sun = V4(weather.sun, 0)
+        frame.sun = V4(weather.sun, elapsed)
         frame.sunlight = V4(weather.sunlight, Weather.sunPower)
         let wind = weather.windDirection
         frame.wind = V4(wind.x, wind.y, weather.windSpeed, 4000 + scene.time * 5)
@@ -94,10 +100,11 @@ final class Renderer {
         return frame
     }
 
-    func draw(_ scene: Scene, dt: Float, output: MTLTexture, drawable: CAMetalDrawable? = nil, whole: Bool = false)
-        throws
-        -> MTLCommandBuffer
-    {
+    /// `dt` moves the water and `elapsed` the light meter, which keeps running while the world stands still.
+    func draw(
+        _ scene: Scene, dt: Float, elapsed: Float? = nil, output: MTLTexture, drawable: CAMetalDrawable? = nil,
+        whole: Bool = false
+    ) throws -> MTLCommandBuffer {
         governor.update()
         let width = Int(Float(output.width) * governor.fraction / 2) * 2
         let height = Int(Float(output.height) * governor.fraction / 2) * 2
@@ -105,12 +112,16 @@ final class Renderer {
         guard let color, let motion, let depth, let mirror, let mirrorMotion, let mirrorDepth else {
             throw MetalFailure.allocation("scene targets")
         }
-        var frame = try compose(scene, dt: dt, width: width, height: height, output: output)
+        var frame = try compose(
+            scene, dt: dt, elapsed: elapsed ?? dt, width: width, height: height, output: output)
         let views = shadows.prepare(
             &frame, eye: scene.eye.position, forward: scene.eye.forward, focus: scene.kayak.position)
         let craftObjects = craft.objects(scene.kayak, eye: scene.eye.position, moved: frame.forward.w > 0)
         frame.boat = craftObjects[0].now.inverse
         let objects = craftObjects + settlement.objects(eye: scene.eye.position)
+        lantern.prepare(
+            scene.lantern, swell: scene.swell, eye: scene.eye.position, time: scene.time,
+            moved: frame.forward.w > 0)
         let command = try frames.submit(presenting: drawable) { command, _ in
             try sky.update(command, frame, weather: scene.weather, whole: whole)
             try terrain.update(command, frame)
@@ -142,11 +153,15 @@ final class Renderer {
                 encoder.setDepthStencilState(solid)
                 encoder.set(frame, at: 0)
                 water.draw(encoder, sky: sky, shadows: shadows, ridges: terrain.ridges, mirror: mirror)
+                lantern.drawHalo(encoder)
             }
             temporal.resolve(command, color: color, depth: depth, motion: motion, fresh: frame.forward.w == 0)
             guard let resolved = temporal.resolved else { throw MetalFailure.encoding("temporal upscaler") }
-            try lens.measure(command, frame, scene: resolved)
-            try lens.develop(command, frame, scene: resolved, motion: motion, output: output)
+            let focused = try bokeh.apply(
+                command, scene: resolved, depth: depth, lens: scene.lens, fov: scene.eye.fov)
+            try lens.measure(command, frame, scene: focused)
+            try lens.develop(
+                command, frame, scene: focused, grade: scene.grade, motion: motion, output: output)
             governor.watch(command)
         }
         return command
@@ -159,6 +174,7 @@ final class Renderer {
         encoder.set(frame, at: 0)
         terrain.draw(encoder, sky: sky, shadows: shadows, mirror: mirror)
         models.draw(encoder, objects, sky: sky, shadows: shadows, ridges: terrain.ridges, far: mirror)
+        lantern.draw(encoder, sky: sky, shadows: shadows, ridges: terrain.ridges)
     }
 
     /// Sky fills whatever nothing else covered.

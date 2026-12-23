@@ -25,13 +25,14 @@ final class CraftView {
         last = present
         let shift = translation(-eye)
         let drop = rotation(-kayak.skeg * 1.0 + 1.0, [1, 0, 0])
-        return [
+        let objects = [
             ModelRenderer.Placed(
                 model: hull, far: hullFar, now: shift * boat, before: shift * before.hull,
                 moves: ["SM_Kayak_Skeg": drop], wetLine: 0.06),
             ModelRenderer.Placed(
                 model: paddle, far: paddleFar, now: shift * shaft, before: shift * before.paddle, wetLine: 0.03),
         ]
+        return kayak.unmanned ? [objects[0]] : objects
     }
 
     func footprint(_ kayak: Kayak) -> WaterRenderer.Footprint {
