@@ -58,7 +58,8 @@ fragment float4 paintPuff(Ball in [[stage_in]], constant Frame &f [[buffer(0)]],
     float wrap = saturate(dot(out, f.sun.xyz) * .5 + .5);
     float3 c = f.sunlight.rgb * in.lit.x * wrap * forward * .24;
     c += skylight(float3(0., .8, 0.) + out * .3, sh) * in.lit.y * .30 * (.75 + .25 * out.y);
-    c *= in.look.w;
+    // Thin wood smoke scatters the blue. Steam and cloud, all white, do not.
+    c *= in.look.w * mix(float3(.82, .97, 1.2), 1., step(.99, in.look.w));
     return float4(throughAir(c, in.offset, air) * hides, hides);
 }
 
