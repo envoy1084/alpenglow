@@ -6,7 +6,7 @@ import QuartzCore
 import simd
 
 final class Renderer {
-    private let device: MTLDevice
+    let device: MTLDevice
     private let frames: FrameQueue
     private let sky: SkyLight
     private let terrain: TerrainRenderer

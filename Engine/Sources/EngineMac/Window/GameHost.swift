@@ -30,7 +30,8 @@ public final class GameHost: NSObject, NSApplicationDelegate, NSWindowDelegate {
     ) {
         precondition(aspect > 0)
         let app = NSApplication.shared
-        let host = GameHost(title: title, aspect: aspect, minimum: minimum, fullScreen: fullScreen, makeSurface: makeSurface)
+        let host = GameHost(
+            title: title, aspect: aspect, minimum: minimum, fullScreen: fullScreen, makeSurface: makeSurface)
         app.setActivationPolicy(.regular)
         app.delegate = host
         withExtendedLifetime(host) { app.run() }

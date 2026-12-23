@@ -3,7 +3,7 @@ import EngineMac
 /// Everything a key can do on the water.
 enum Action: String, CaseIterable, Codable {
     case forward, back, left, right, leanLeft, leanRight, drawLeft, drawRight
-    case sternRudder, bowRudder, brace, braceLeft, braceRight, sprint, skeg
+    case sternRudder, bowRudder, brace, braceLeft, braceRight, roll, exit, sprint, skeg
     case lookLeft, lookRight, lookUp, lookDown, ahead, camera, photo, readouts, restart
 
     enum Group: String, CaseIterable {
@@ -15,7 +15,8 @@ enum Action: String, CaseIterable, Codable {
     var group: Group {
         switch self {
         case .forward, .back, .left, .right, .drawLeft, .drawRight, .sprint: .paddling
-        case .leanLeft, .leanRight, .sternRudder, .bowRudder, .brace, .braceLeft, .braceRight, .skeg: .steering
+        case .leanLeft, .leanRight, .sternRudder, .bowRudder, .brace, .braceLeft, .braceRight, .roll, .exit, .skeg:
+            .steering
         default: .view
         }
     }
@@ -35,6 +36,8 @@ enum Action: String, CaseIterable, Codable {
         case .brace: "Brace"
         case .braceLeft: "Brace left"
         case .braceRight: "Brace right"
+        case .roll: "Roll up (hold)"
+        case .exit: "Leave the boat"
         case .sprint: "Paddle hard"
         case .skeg: "Skeg up or down"
         case .lookLeft: "Look left"
@@ -64,6 +67,8 @@ enum Action: String, CaseIterable, Codable {
         case .brace: .space
         case .braceLeft: .one
         case .braceRight: .three
+        case .roll: .t
+        case .exit: .b
         case .sprint: .shift
         case .skeg: .x
         case .lookLeft: .left

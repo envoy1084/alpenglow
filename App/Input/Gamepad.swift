@@ -65,6 +65,8 @@ final class Gamepad: NSObject {
         wish.sternRudder = pad.buttonX.isPressed
         wish.bowRudder = pad.leftThumbstickButton?.isPressed ?? false
         wish.brace = pad.buttonB.isPressed
+        wish.roll = pad.leftShoulder.isPressed && pad.rightShoulder.isPressed
+        wish.exit = pad.buttonOptions?.isPressed ?? false
         wish.sprint = pad.buttonA.isPressed
         return wish
     }
@@ -111,6 +113,8 @@ extension Action {
         case .brace: name(pad.buttonB)
         case .braceLeft: name(pad.buttonB) + name(pad.leftShoulder)
         case .braceRight: name(pad.buttonB) + name(pad.rightShoulder)
+        case .roll: name(pad.leftShoulder) + name(pad.rightShoulder)
+        case .exit: name(pad.buttonOptions)
         case .sprint: name(pad.buttonA)
         case .skeg: name(pad.dpad.down)
         case .lookLeft, .lookRight, .lookUp, .lookDown: name(pad.rightThumbstick)

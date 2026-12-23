@@ -12,6 +12,8 @@ struct Wish: Equatable {
     var brace = false
     var braceLeft = false
     var braceRight = false
+    var roll = false
+    var exit = false
     var sprint = false
 
     var atRest: Bool { self == Wish() }
@@ -24,7 +26,8 @@ struct Wish: Equatable {
             lean: stronger(lean, other.lean), slide: stronger(slide, other.slide),
             sternRudder: sternRudder || other.sternRudder, bowRudder: bowRudder || other.bowRudder,
             brace: brace || other.brace, braceLeft: braceLeft || other.braceLeft,
-            braceRight: braceRight || other.braceRight, sprint: sprint || other.sprint)
+            braceRight: braceRight || other.braceRight, roll: roll || other.roll,
+            exit: exit || other.exit, sprint: sprint || other.sprint)
     }
 }
 
@@ -71,6 +74,13 @@ struct StrokeInput {
         controls.edge = lean
         controls.sprint = wish.sprint && wish.drive != 0
         controls.skeg = skeg ? 1 : 0
+        controls.assist = assist.amount
+        if kayak.capsized {
+            // Upside down, the brace is the natural thing to reach for. It rolls the boat up.
+            controls = Controls(edge: lean, roll: wish.roll || wish.brace, exit: wish.exit, assist: assist.amount)
+            return controls
+        }
+        controls.roll = wish.roll
         steer(wish, &controls)
         support(wish, kayak, &controls)
         help(assist, wish, kayak, &controls)

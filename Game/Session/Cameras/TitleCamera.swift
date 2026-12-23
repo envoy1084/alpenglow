@@ -14,7 +14,7 @@ struct TitleCamera {
     private static let seconds: Float = 34
     private static let fade: Float = 1.6
     private static let moves = [
-        Move(from: [-68, 0.85, 42], to: [-65.5, 1.15, 38], yaw: [10, 17], pitch: [5, 6], fov: 40),
+        Move(from: [-68, 0.85, 42], to: [-65.5, 1.15, 38], yaw: [15, 23], pitch: [5, 6], fov: 40),
         Move(from: [-135, 24, 74], to: [-105, 30, 58], yaw: [66, 52], pitch: [-6, -3], fov: 44),
         Move(from: [-52, 0.55, 22], to: [-50, 0.75, 26], yaw: [268, 256], pitch: [2, 4], fov: 36),
     ]

@@ -1,0 +1,48 @@
+import AppKit
+import EngineMac
+
+/// Plays keys into the real window, to try the game without hands on it:
+/// Alpenglow --windowed --rehearse "wait:6 return:0.1 w:4 w+d:2 escape:0.1"
+/// Each step holds its keys for that many seconds. The window's number is printed for `screencapture -l`.
+@MainActor
+enum Rehearsal {
+    private static let names: [String: Key] = [
+        "return": .enter, "escape": .escape, "space": .space, "tab": .tab, "shift": .shift, "up": .up,
+        "down": .down, "left": .left, "right": .right, "w": .w, "a": .a, "s": .s, "d": .d, "q": .q, "e": .e,
+        "z": .z, "c": .c, "f": .f, "g": .g, "x": .x, "v": .v, "p": .p, "h": .h, "r": .r, "t": .t,
+    ]
+
+    static func startIfAsked(_ view: GameView) {
+        let all = CommandLine.arguments
+        guard let index = all.firstIndex(of: "--rehearse"), index + 1 < all.count else { return }
+        let steps = all[index + 1].split(separator: " ").map { step -> ([Key], Double) in
+            let parts = step.split(separator: ":")
+            let keys = parts[0].split(separator: "+").compactMap { names[String($0)] }
+            return (keys, parts.count > 1 ? Double(parts[1]) ?? 0.1 : 0.1)
+        }
+        Task {
+            while view.director.world == nil { try? await Task.sleep(for: .milliseconds(100)) }
+            print("window \(view.window?.windowNumber ?? 0)")
+            fflush(stdout)
+            for (keys, seconds) in steps {
+                keys.forEach { send($0, down: true, to: view) }
+                try? await Task.sleep(for: .seconds(seconds))
+                keys.forEach { send($0, down: false, to: view) }
+                try? await Task.sleep(for: .milliseconds(120))
+            }
+            let boat = view.director.scene?.kayak
+            print("done, speed \(boat?.speed ?? 0) m/s, strokes \(boat?.paddler.strokes ?? 0)")
+            fflush(stdout)
+        }
+    }
+
+    private static func send(_ key: Key, down: Bool, to view: GameView) {
+        guard let window = view.window else { return }
+        let flags: NSEvent.ModifierFlags = key == .shift && down ? .shift : []
+        let event = NSEvent.keyEvent(
+            with: key == .shift ? .flagsChanged : down ? .keyDown : .keyUp, location: .zero, modifierFlags: flags,
+            timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil,
+            characters: "", charactersIgnoringModifiers: "", isARepeat: false, keyCode: key.rawValue)
+        if let event { window.sendEvent(event) }
+    }
+}

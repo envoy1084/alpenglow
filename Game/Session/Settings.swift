@@ -28,7 +28,18 @@ struct Settings: Codable, Equatable {
     enum Units: String, Codable, CaseIterable { case metric, nautical }
 
     /// How much the boat helps.
-    enum Assist: String, Codable, CaseIterable { case steady, natural, full }
+    enum Assist: String, Codable, CaseIterable {
+        case steady, natural, full
+
+        /// 1 the most help with balance, 0 none.
+        var amount: Float {
+            switch self {
+            case .steady: 1
+            case .natural: 0.6
+            case .full: 0
+            }
+        }
+    }
 
     enum Readouts: String, Codable, CaseIterable { case fading, always, hidden }
 
@@ -45,6 +56,7 @@ struct Settings: Codable, Equatable {
     }
 
     var volumes = Volumes()
+    var outing = Outing()
     var sharpness = Sharpness.automatic
     var framesPerSecond = 60
     var fullScreen = true
@@ -71,6 +83,7 @@ struct Settings: Codable, Equatable {
             if let saved = try? box.decode(Value.self, forKey: key) { value = saved }
         }
         read(.volumes, &volumes)
+        read(.outing, &outing)
         read(.sharpness, &sharpness)
         read(.framesPerSecond, &framesPerSecond)
         read(.fullScreen, &fullScreen)

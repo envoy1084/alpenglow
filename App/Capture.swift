@@ -1,17 +1,14 @@
-import CoreGraphics
 import EngineCore
 import EngineMetal
 import Foundation
-import ImageIO
 import Metal
-import UniformTypeIdentifiers
 
 /// Draws stills and measures frames without a window:
 /// Alpenglow --capture out.png [--eye x,y,z --look x,y,z --fov 48 | --view 0] [--drive 1] [--after 4] [--hour 17.4]
 /// [--weather clear|fair|breezy|mist|overcast|rain]
 /// [--size 3024x1964] [--frames 60]
 enum Capture {
-    private static func value(_ name: String) -> String? {
+    static func value(_ name: String) -> String? {
         let all = CommandLine.arguments
         guard let index = all.firstIndex(of: "--" + name), index + 1 < all.count else { return nil }
         return all[index + 1]
@@ -24,8 +21,12 @@ enum Capture {
         return V3(parts[0], parts[1], parts[2])
     }
 
-    static func runIfAsked(resources: URL) throws -> Bool {
+    @MainActor static func runIfAsked(resources: URL) throws -> Bool {
         guard let path = value("capture") else { return false }
+        if let screen = value("screen") {
+            try ScreenCapture.run(screen, to: URL(fileURLWithPath: path), resources: resources)
+            return true
+        }
         guard let device = MTLCreateSystemDefaultDevice() else { throw BuildError.resource("No Metal GPU.") }
         let size = (value("size") ?? "3024x1964").split(separator: "x").compactMap { Int($0) }
         let lake = try LakeSurvey(assets: resources.appendingPathComponent("Assets"))
@@ -87,26 +88,11 @@ enum Capture {
                     format: "GPU ms at %dx%d: median %.2f, 95th percentile %.2f", size[0], size[1],
                     times[times.count / 2], times[min(times.count - 1, times.count * 95 / 100)]))
         }
-        if let movie { try movie.finish() } else { try write(output, to: URL(fileURLWithPath: path)) }
+        if let movie {
+            try movie.finish()
+        } else {
+            try PictureFile.write(PictureFile.image(output), to: URL(fileURLWithPath: path))
+        }
         return true
-    }
-
-    private static func write(_ texture: MTLTexture, to url: URL) throws {
-        let row = texture.width * 4
-        var pixels = [UInt8](repeating: 0, count: row * texture.height)
-        texture.getBytes(
-            &pixels, bytesPerRow: row, from: MTLRegionMake2D(0, 0, texture.width, texture.height), mipmapLevel: 0)
-        let info = CGImageAlphaInfo.noneSkipFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue
-        guard let provider = CGDataProvider(data: Data(pixels) as CFData),
-            let image = CGImage(
-                width: texture.width, height: texture.height, bitsPerComponent: 8, bitsPerPixel: 32,
-                bytesPerRow: row,
-                space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGBitmapInfo(rawValue: info),
-                provider: provider,
-                decode: nil, shouldInterpolate: false, intent: .defaultIntent),
-            let sink = CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil)
-        else { throw BuildError.resource("Could not write \(url.path).") }
-        CGImageDestinationAddImage(sink, image, nil)
-        guard CGImageDestinationFinalize(sink) else { throw BuildError.resource("Could not write \(url.path).") }
     }
 }

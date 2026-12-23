@@ -51,7 +51,8 @@ struct CameraRig {
 
     mutating func select(_ view: View) {
         self.view = view
-        cut()
+        // The photo camera starts from the picture on screen.
+        if view != .photo { cut() }
     }
 
     /// Starts the current view afresh, after the boat was put somewhere else.
