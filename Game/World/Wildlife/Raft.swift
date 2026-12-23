@@ -125,7 +125,7 @@ final class Raft: Band {
                 guard bird.flight == nil, bird.depth < 0.1, bird.speed > 0.08 else { return [] }
                 let way = ahead(bird.yaw)
                 let half = bird.member.habit.length * 0.28
-                let force = bird.speed * min(1.2, bird.member.habit.length * 2) * 0.9
+                let force = bird.speed * min(1.2, bird.member.habit.length * 2) * 0.35
                 let radius = max(0.07, bird.member.habit.length * 0.16)
                 return [(1, force), (-1, -force)].map { end, rate in
                     let p = bird.place + way * half * Float(end)
@@ -255,9 +255,9 @@ final class Raft: Band {
         } else if habit.dives, roll < 0.30 {
             (bird.act, bird.clock) = (.dive, seed.between(7, 16))
             ripples.drop(bird.place.x, bird.place.y, radius: habit.length * 0.28, strength: 0.4)
-        } else if habit.dabbles, roll < 0.35 {
+        } else if habit.dabbles, roll < (bird.member.kind == .duckling ? 0.14 : 0.35) {
             (bird.act, bird.clock) = (.dabble, seed.between(2, 5))
-        } else if roll < 0.50 {
+        } else if roll < 0.50, bird.member.kind != .duckling {
             (bird.act, bird.clock) = (.preen, seed.between(4, 9))
         } else if roll < 0.58, bird.member.kind != .duckling {
             (bird.act, bird.clock) = (.sleep, seed.between(12, 30))
@@ -287,7 +287,10 @@ final class Raft: Band {
         bird.step += rate * 2 * .pi * dt
         let t = around.time + Float(bird.id)
         follow(
-            &bird.pose.reach, bird.act == .dabble ? 0.8 + 0.12 * sin(t * 7) : bird.act == .preen ? 0.32 : 0, 3.5,
+            &bird.pose.reach,
+            bird.act == .dabble
+                ? (bird.member.kind == .duckling ? 0.45 : 0.8) + 0.12 * sin(t * 7) : bird.act == .preen ? 0.32 : 0,
+            3.5,
             dt)
         follow(&bird.pose.tuck, bird.act == .sleep ? 1 : 0, 1.5, dt)
         follow(&bird.pose.stretch, bird.act == .run ? 0.75 : bird.act == .dive ? 0.8 : worried ? -0.10 : 0, 4, dt)

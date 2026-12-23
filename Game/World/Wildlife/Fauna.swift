@@ -17,6 +17,7 @@ final class Fauna {
     private let greeters: [Band]
     private var bladeWasIn = [false, false]
     private(set) var creatures: [Creature] = []
+    private(set) var swarms: [V4] = []
     private(set) var pushes: [WakeField.Push] = []
 
     init(_ lake: LakeSurvey, _ forest: Forest) {
@@ -42,11 +43,13 @@ final class Fauna {
         let motion = kayak.attitude.act(kayak.velocity)
         let around = Surroundings(
             lake: scene.lake, swell: scene.swell, time: scene.time, sunHeight: scene.weather.sun.y,
-            wind: scene.weather.windDirection * scene.weather.windSpeed, kayak: kayak.position,
+            wind: scene.weather.windDirection * scene.weather.windSpeed, rain: scene.weather.rain,
+            kayak: kayak.position,
             kayakAhead: normalize(SIMD2(ahead.x, ahead.z) + SIMD2(0, 1e-5)),
             kayakVelocity: SIMD2(motion.x, motion.z),
             splashes: splashes(kayak))
         creatures.removeAll(keepingCapacity: true)
+        swarms.removeAll(keepingCapacity: true)
         var near: [(Float, WakeField.Push)] = []
         let eye = scene.eye.position
         for band in greeters + squares.values.joined() + highlands.values.joined() {
@@ -55,6 +58,7 @@ final class Fauna {
             guard gap < band.range else { continue }
             band.update(dt, around)
             creatures += band.creatures
+            swarms += band.swarms
             for push in band.pushes {
                 let gap = distance(SIMD2(push.place.x, push.place.y), here)
                 if gap < WakeField.width / 2 { near.append((gap, push)) }

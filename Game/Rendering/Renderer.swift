@@ -19,6 +19,7 @@ final class Renderer {
     private let craft: CraftView
     private let settlement: Settlement
     private let wildlife: WildlifeRenderer
+    private let motes: MoteRenderer
     private let lantern: LanternRenderer
     private let bokeh: Bokeh
     private let depths: DepthsRenderer
@@ -52,6 +53,7 @@ final class Renderer {
             device, library, forest: Forest(assets: lake.folder.deletingLastPathComponent()), queue: setup)
         mist = try MistRenderer(library)
         settlement = try Settlement(models, assets: lake.folder.deletingLastPathComponent())
+        motes = try MoteRenderer(library)
         wildlife = try WildlifeRenderer(
             device, library, assets: lake.folder.deletingLastPathComponent(), copies: frames.capacity)
         lantern = try LanternRenderer(device, library)
@@ -202,6 +204,9 @@ final class Renderer {
             guard let resolved = temporal.resolved else { throw MetalFailure.encoding("temporal upscaler") }
             try water.spray.draw(
                 command, frame, over: resolved, depth: depth, sky: sky, shadows: shadows, ridges: terrain.ridges)
+            try motes.draw(
+                command, frame, swarms: scene.wildlife.swarms, over: resolved, depth: depth, sky: sky,
+                shadows: shadows, ridges: terrain.ridges)
             try mist.drawRain(command, frame, over: resolved, depth: depth, sky: sky)
             let focused = try bokeh.apply(
                 command, scene: resolved, depth: depth, lens: scene.lens, fov: scene.eye.fov)

@@ -162,7 +162,9 @@ fragment Shaded paintAnimal(AnimalIn in [[stage_in]], bool front [[front_facing]
     float4 paint = color.sample(tiled, in.uv), map = surface.sample(tiled, in.uv);
     float thin = in.look.z, shine = thin > .5 ? 0. : paint.a;
     // Feather edges and fin skin let part of the picture through. The temporal pass evens out the grain.
-    if (thin > .5 && paint.a < dither(in.clip.xy, f.jitter.w) * .92 + .04)
+    // Seen through the lake the grain would dance with the ripples, so fins get a clean edge there.
+    bool through = f.eye.y > 0. && in.offset.y + f.eye.y < -.05;
+    if (thin > .5 && paint.a < (through ? .4 : dither(in.clip.xy, f.jitter.w) * .92 + .04))
         discard_fragment();
     float3 n = normalize(in.normal), toEye = normalize(-in.offset);
     if (thin > .5 && dot(n, toEye) < 0.)

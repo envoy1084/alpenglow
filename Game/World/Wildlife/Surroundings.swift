@@ -10,6 +10,7 @@ struct Surroundings {
     /// Sine of the sun's height.
     let sunHeight: Float
     let wind: SIMD2<Float>
+    let rain: Float
     let kayak: V3
     let kayakAhead: SIMD2<Float>
     let kayakVelocity: SIMD2<Float>
@@ -39,7 +40,13 @@ protocol Band: AnyObject {
     var range: Float { get }
     var creatures: [Creature] { get }
     var pushes: [WakeField.Push] { get }
+    /// Places where midges dance, with the share on the wing.
+    var swarms: [V4] { get }
     func update(_ dt: Float, _ around: Surroundings)
+}
+
+extension Band {
+    var swarms: [V4] { [] }
 }
 
 /// Hands out numbers that keep each animal apart from every other.

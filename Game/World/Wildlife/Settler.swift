@@ -7,14 +7,20 @@ struct Settler {
     let lake: LakeSurvey
     let woods: Woods
 
-    /// A hen with ducklings, a pair of grebes and a shoal of whitefish in front of a boat that sets out.
+    /// A hen with ducklings, a pair of grebes, a heron, a kite and a shoal of whitefish in front of a boat that sets out.
     func launchLife(_ place: SIMD2<Float>, _ course: Float) -> [Band] {
         let way = ahead(course)
         func spot(_ along: Float, _ right: Float) -> SIMD2<Float> {
             place + way * along + SIMD2(-way.y, way.x) * right
         }
         let shoal = spot(7, 2)
-        return [
+        let banks = openBank(around: place)
+        let heron = banks.isEmpty ? [] : [heron(on: banks, Seed(value: 21))]
+        let sky = spot(40, 35)
+        return heron + [
+            Skyfarers(
+                .kite, model: "Kite", .kite, .soar, count: 1, at: V3(sky.x, 12, sky.y), ceiling: 40, range: 900,
+                seed: Seed(value: 9)),
             Raft(
                 [Raft.Member(kind: .mallard, model: "MallardHen", habit: .mother)]
                     + Array(repeating: Raft.Member(kind: .duckling, model: "Duckling", habit: .duckling), count: 7),
@@ -25,6 +31,35 @@ struct Settler {
                 seed: Seed(value: 5)),
             Shoal(.whitefish, count: 34, at: shoal, bed: lake.height(shoal.x, shoal.y), seed: Seed(value: 3)),
         ]
+    }
+
+    /// The closest places to land where a tall bird can stand in the open, nearest first.
+    private func openBank(around place: SIMD2<Float>) -> [V3] {
+        let ways = (0..<72).compactMap { turn -> V3? in
+            let way = ahead(Float(turn) / 72 * 2 * .pi)
+            var last = V3(place.x, -1, place.y)
+            for step in 1...90 {
+                let p = place + way * Float(step) * 4
+                let next = V3(p.x, lake.height(p.x, p.y), p.y)
+                if next.y > -0.1 { return edge(last, next, at: -0.12) }
+                last = next
+            }
+            return nil
+        }
+        let start = V3(place.x, 0, place.y)
+        return ways.filter { canStand($0, clear: 3.5) }.sorted { distance($0, start) < distance($1, start) }
+            .prefix(6).map { $0 }
+    }
+
+    /// Flat enough to stand on, with no bough over it.
+    private func canStand(_ p: V3, clear: Float) -> Bool {
+        lake.normal(p.x, p.z).y > 0.88 && woods.open(SIMD2(p.x, p.z), clear)
+    }
+
+    private func heron(on perches: [V3], _ seed: Seed) -> Band {
+        BankBird(
+            .heron, model: "Heron", .stalk, .heron, stand: 0.476, wary: 17, perches: perches, range: 320,
+            seed: seed)
     }
 
     /// Life along the lake, for a square of `size` metres.
@@ -69,7 +104,6 @@ struct Settler {
         }
         add(.whitefish, 0.55, 22...46, 8, 400)
         add(.perch, 0.85, 14...34, 1.2, 6)
-        add(.minnow, 0.8, 50...90, 0.3, 1.4)
         add(.trout, 0.4, 1...3, 2, 14)
         add(.pike, 0.35, 1...1, 1.2, 5)
         add(.burbot, 0.35, 1...2, 4, 25)
@@ -84,7 +118,7 @@ struct Settler {
         }
         let hen = Raft.Member(kind: .mallard, model: "MallardHen", habit: .mallard)
         let drake = Raft.Member(kind: .mallard, model: "MallardDrake", habit: .mallard)
-        add(0.30, 0.6, 12) { seed in
+        add(0.14, 0.6, 12) { seed in
             [Raft.Member(kind: .mallard, model: "MallardHen", habit: .mother)]
                 + Array(
                     repeating: Raft.Member(kind: .duckling, model: "Duckling", habit: .duckling),
@@ -115,13 +149,28 @@ struct Settler {
 
     private func bank(_ seed: inout Seed, _ wet: [V3], _ dry: [V3]) -> [Band] {
         var bands: [Band] = []
-        // Only where the bank is flat enough to stand on.
-        func shore(_ height: Float) -> [V3] {
-            Array(
-                zip(wet, dry).map { edge($0, $1, at: height) }.filter { lake.normal($0.x, $0.z).y > 0.93 }.prefix(
-                    4))
+        func shore(_ height: Float, clear: Float) -> [V3] {
+            var places: [V3] = []
+            for w in wet.prefix(12) {
+                for d in dry.prefix(4) where places.count < 4 {
+                    let p = edge(w, d, at: height)
+                    if canStand(p, clear: clear) { places.append(p) }
+                }
+            }
+            return places
         }
-        let near = shore(-0.12)
+        for _ in 0..<seed.pick(1...3) {
+            let p = edge(wet[seed.pick(0...(wet.count - 1))], dry[seed.pick(0...(dry.count - 1))], at: -0.1)
+            bands.append(MidgeDance(at: V3(p.x, 0.9, p.z)))
+        }
+        if seed.chance(0.8) {
+            let shallows = edge(wet[0], dry[0], at: -0.7)
+            bands.append(
+                Shoal(
+                    .minnow, count: seed.pick(50...90), at: SIMD2(shallows.x, shallows.z), bed: shallows.y,
+                    seed: seed))
+        }
+        let near = shore(-0.12, clear: 3)
         if seed.chance(0.40), !near.isEmpty {
             // Off to the next stretch of bank when disturbed.
             let far = near.map { p -> V3 in
@@ -130,12 +179,9 @@ struct Settler {
                 let q = SIMD2(p.x, p.z) + way * 60
                 return V3(q.x, lake.height(q.x, q.y), q.y)
             }.filter { $0.y > -0.4 && $0.y < 3 }
-            bands.append(
-                BankBird(
-                    .heron, model: "Heron", .stalk, .heron, stand: 0.476, wary: 17, perches: near + far,
-                    range: 320, seed: seed))
+            bands.append(heron(on: near + far, seed))
         }
-        let stones = shore(0.15)
+        let stones = shore(0.15, clear: 1.6)
         if seed.chance(0.6), !stones.isEmpty {
             bands.append(
                 BankBird(
@@ -167,7 +213,7 @@ struct Settler {
             p.y > 3 && lake.normal(p.x, p.z).y > 0.90 && woods.trees(near: SIMD2(p.x, p.z), 16).isEmpty
         }
         if let meadow {
-            if seed.chance(0.55) {
+            if seed.chance(0.25) {
                 let goats = seed.chance(0.3)
                 let cows = [["CowRed"], ["CowBrown"], ["CowRed", "CowBrown"]][seed.pick(0...2)]
                 bands.append(
