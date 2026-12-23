@@ -33,32 +33,29 @@ def solid(meshes, low, shape):
     return grid
 
 
-def bake(meshes, vertices, ground):
+def bake(meshes, points, normals, ground):
     everything = np.concatenate([p for p, _ in meshes])
     low = everything.min(0) - 2 * CELL
     shape = tuple(((everything.max(0) - low) / CELL + 4).astype(int))
     grid = solid(meshes, low, shape)
     ways = directions(40)
-    out = []
-    for points, normals in vertices:
-        seen = np.zeros(len(points), np.float32)
-        weight = np.zeros(len(points), np.float32)
-        start = points + normals * CELL * 0.9
-        for way in ways:
-            facing = normals @ way
-            live = np.flatnonzero(facing > 0.05)
-            if not len(live):
-                continue
-            clear = np.ones(len(live), np.float32)
-            for step in STEPS:
-                p = start[live] + way * step
-                i = ((p - low) / CELL).astype(int)
-                inside = np.all((i >= 0) & (i < shape), axis=1)
-                hit = np.zeros(len(live), bool)
-                hit[inside] = grid[i[inside, 0], i[inside, 1], i[inside, 2]]
-                hit |= (step < 1) & (p[:, 1] < ground)
-                clear[hit] = np.minimum(clear[hit], 0.0 if step < 4 else 0.35)
-            seen[live] += clear * facing[live]
-            weight[live] += facing[live]
-        out.append(np.clip(seen / np.maximum(weight, 1e-6), 0.04, 1))
-    return out
+    seen = np.zeros(len(points), np.float32)
+    weight = np.zeros(len(points), np.float32)
+    start = points + normals * CELL * 0.9
+    for way in ways:
+        facing = normals @ way
+        live = np.flatnonzero(facing > 0.05)
+        if not len(live):
+            continue
+        clear = np.ones(len(live), np.float32)
+        for step in STEPS:
+            p = start[live] + way * step
+            i = ((p - low) / CELL).astype(int)
+            inside = np.all((i >= 0) & (i < shape), axis=1)
+            hit = np.zeros(len(live), bool)
+            hit[inside] = grid[i[inside, 0], i[inside, 1], i[inside, 2]]
+            hit |= (step < 1) & (p[:, 1] < ground)
+            clear[hit] = np.minimum(clear[hit], 0.0 if step < 4 else 0.35)
+        seen[live] += clear * facing[live]
+        weight[live] += facing[live]
+    return np.clip(seen / np.maximum(weight, 1e-6), 0.04, 1)

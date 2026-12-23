@@ -58,7 +58,7 @@ class Mesh:
         n = len(points)
         if n == 0 or len(faces) == 0:
             return
-        look = np.zeros((n, 6), np.float32)
+        look = np.ones((n, 7), np.float32)
         look[:, :3], look[:, 3], look[:, 4] = tint, moss, grime
         look[:, 5] = self.random.random() if seed is None else seed
         self.blocks.setdefault(skin, []).append(
@@ -149,6 +149,8 @@ class Mesh:
                      p / REACH.get(skin, (1, 1)), f[:, ::-1], **look)
         across, up = REACH.get(skin, (1, 1))
         for part in shapely.get_parts(shape):
+            if part.geom_type != "Polygon":
+                continue
             for ring in [part.exterior, *part.interiors]:
                 ccw = shapely.is_ccw(ring) == (ring is part.exterior)
                 line = np.array(ring.coords)[:, :2]
@@ -203,7 +205,16 @@ class Mesh:
     def count(self):
         return sum(len(b[3]) for blocks in self.blocks.values() for b in blocks)
 
-    def write(self, target, shade=True, ground=0.0):
+    def shade(self, ground):
+        """Bake how much sky each vertex sees. `ground` is the level that hides the sky from below."""
+        blocks = [(skin, b) for skin, parts in self.blocks.items() for b in parts]
+        solid = [(b[0], b[3]) for skin, b in blocks if skin != "Built_Leaf"]
+        points, normals = (np.concatenate([b[k] for _, b in blocks]) for k in (0, 1))
+        seen = occlusion.bake(solid, points, normals, ground)
+        for (_, b), part in zip(blocks, np.split(seen, np.cumsum([len(b[0]) for _, b in blocks])[:-1])):
+            b[4][:, 6] = part
+
+    def write(self, target):
         skins = sorted(self.blocks)
         merged = []
         for skin in skins:
@@ -211,15 +222,13 @@ class Mesh:
             base = np.cumsum([0] + [len(b[0]) for b in parts[:-1]])
             merged.append([np.concatenate([b[k] for b in parts]) for k in (0, 1, 2)]
                           + [np.concatenate([b[3] + s for b, s in zip(parts, base)]), np.concatenate([b[4] for b in parts])])
-        everything = [(m[0], m[3]) for m, s in zip(merged, skins) if s != "Built_Leaf"]
-        open_ = occlusion.bake(everything, [(m[0], m[1]) for m in merged], ground) if shade else [np.ones(len(m[0])) for m in merged]
         vertices, dressing, indices, parts, base, start = [], [], [], [], 0, 0
-        for skin, (p, n, uv, faces, look), seen in zip(skins, merged, open_):
+        for skin, (p, n, uv, faces, look) in zip(skins, merged):
             table = np.zeros(len(p), [("p", "<f4", 3), ("n", "<i2", 2), ("t", "<f4", 2), ("d", "u1", 8)])
             table["p"], table["n"], table["t"] = p, octahedral(n), np.stack([uv[:, 0], -uv[:, 1]], 1)
             table["d"][:, :3] = np.clip(np.sqrt(look[:, :3] / 2) * 255, 0, 255)
-            table["d"][:, 3] = np.clip(seen * 255, 0, 255)
-            table["d"][:, 4:7] = np.clip(look[:, 3:] * 255, 0, 255)
+            table["d"][:, 3] = np.clip(look[:, 6] * 255, 0, 255)
+            table["d"][:, 4:7] = np.clip(look[:, 3:6] * 255, 0, 255)
             unique, inverse = np.unique(table.view("V32"), return_inverse=True)
             unique = unique.view(table.dtype)
             packed = np.zeros(len(unique), [("p", "<f4", 3), ("n", "<i2", 2), ("t", "<f4", 2)])

@@ -20,7 +20,7 @@ class Wall:
         self.origin = plane.origin.copy()
         self.origin[1] = 0
         self.axes = np.stack([self.u, UP, self.n])
-        self.shape = shapely.transform(plane.shape, lambda p: np.stack([(plane.at(p) - self.origin) @ self.u, plane.at(p)[:, 1]], 1))
+        self.shape = shapely.transform(plane.shape, lambda p: np.stack([(plane.at(p) - self.origin) @ self.u, plane.at(p)[:, 1]], 1)).buffer(0)
         self.holes = []
 
     def at(self, u, v, d=0.0):
@@ -42,6 +42,8 @@ class Wall:
 def rail(wall, skin, tint, a, b, wide, d):
     """A flat bar between two points of the wall's plane, from depth d[0] to d[1]."""
     a, b = np.asarray(a, float), np.asarray(b, float)
+    if np.linalg.norm(b - a) < 1e-3:
+        return
     along = (b - a) / np.linalg.norm(b - a)
     side = np.array([-along[1], along[0]])
     axes = np.stack([wall.u * along[0] + UP * along[1], wall.u * side[0] + UP * side[1], wall.n])

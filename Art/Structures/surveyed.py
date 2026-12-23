@@ -69,7 +69,7 @@ def planes(faces, upward):
         left &= ~near
         plane = Plane((normals[near] * area[near, None]).sum(0), np.average(faces[near].mean(1), 0, area[near]))
         pieces = [shapely.Polygon(plane.flat(f)).buffer(0.02, join_style="mitre") for f in faces[near]]
-        shape = shapely.union_all(pieces).buffer(-0.02, join_style="mitre").simplify(0.06)
+        shape = shapely.union_all(pieces).buffer(-0.02, join_style="mitre").simplify(0.06).buffer(0)
         if shape.area > 0.15:
             plane.shape = shape
             out.append(plane)
@@ -98,20 +98,23 @@ class Building:
                 continue
             spot = wall.at(np.array(wall.shape.representative_point().coords)[0])
             front, back = (self.foot.contains(shapely.Point(*(spot + s * 0.35 * wall.n)[[0, 2]])) for s in (1, -1))
-            if front and not back:
+            if front == back:
+                # Dormers, towers and upper storeys stand on a roof, inside the footprint.
+                front, back = (not self.open(wall, side) for side in (1, -1))
+                if front == back:
+                    continue
+            if front:
                 turned = Plane(-wall.n, wall.origin)
                 turned.shape = shapely.transform(wall.shape, lambda p, w=wall, t=turned: t.flat(w.at(p)))
                 wall = turned
-            elif front == back and not self.above(wall, spot):
-                continue
             kept.append(wall)
         return kept
 
-    def above(self, wall, spot):
-        """Dormer and tower walls stand on a roof, inside the footprint. Turn them away from the building's middle."""
+    def open(self, wall, side):
+        """Whether the roof on one side of a wall, past its own eaves, lies well below its top."""
         top = wall.at(np.array([[wall.shape.centroid.x, wall.shape.bounds[3]]]))[0]
-        ahead = top + 0.5 * wall.n
-        return self.roof_height(ahead[0], ahead[2]) < top[1] - 0.6
+        ahead = [top + reach * side * wall.n for reach in (0.5, 1.3, 2.1)]
+        return min(self.roof_height(p[0], p[2]) for p in ahead) < top[1] - 0.9
 
     def roof_height(self, x, z):
         """Highest roof above a place, or -100 beside the building."""

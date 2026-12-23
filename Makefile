@@ -74,7 +74,7 @@ test: $(OUT)/Tests
 check: lint test app
 
 # Rebuild everything in Assets from its sources. Needs Blender, about 6 GB of disk for the surveys, and:
-#   PYTHON         a Python with numpy, scipy, pillow and rasterio
+#   PYTHON         a Python with numpy, scipy, pillow, rasterio, shapely and matplotlib
 #   KAYAK_SOURCES  the kayak and paddle project
 #   KAYAK_ASSETS   the material library
 PYTHON ?= research/scratchpad/venv/bin/python
@@ -87,10 +87,13 @@ EXPORT := --python Art/Models/export_model.py --
 assets:
 	mkdir -p Assets/Models
 	$(PYTHON) Art/Lake/fetch.py
+	$(PYTHON) Art/Structures/surveyed.py
 	$(PYTHON) Art/Lake/bake.py
 	xcrun TextureConverter --compression_format=ASTC6x6 --compression_quality=Normal --compressor=ISPC \
 		--gamma_in=sRGB --gamma_out=sRGB --output=Assets/Lake/Basin.ktx Assets/Lake/Basin.png
 	$(PYTHON) Art/Materials/ground.py
+	$(PYTHON) Art/Structures/skins.py
+	$(PYTHON) Art/Structures/build.py
 	$(PYTHON) Art/Forest/leaves.py
 	$(PYTHON) Art/Forest/grow.py
 	$(PYTHON) Art/Models/skins.py $(KAYAK_SOURCES)/assets/kayak/textures T_Kayak_

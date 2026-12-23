@@ -15,10 +15,12 @@ final class Settlement {
         var wetLine: Float?
         /// What this one model stands for from afar, such as the houses of a hamlet.
         var members: [Place]?
+        /// It never comes near enough to the water to need more than its distant version.
+        var farOnly: Bool?
     }
 
     private struct Standing {
-        /// Missing for a hamlet, which only has a distant version.
+        /// Missing for hamlets and for what is only seen from afar.
         let near: Model?
         let far: Model
         let place: Matrix
@@ -30,7 +32,7 @@ final class Settlement {
     }
 
     /// A hamlet breaks up into its houses when the eye comes this near to its edge.
-    private static let mergeBeyond: Float = 420
+    private static let mergeBeyond: Float = 170
 
     private var standing: [Standing] = []
 
@@ -51,7 +53,8 @@ final class Settlement {
                 translation(V3(place.position[0], place.position[1], place.position[2]))
                 * rotation(-place.heading * .pi / 180, [0, 1, 0])
             return Standing(
-                near: place.members == nil ? try model(place.model) : nil, far: far, place: matrix,
+                near: place.members == nil && place.farOnly != true ? try model(place.model) : nil, far: far,
+                place: matrix,
                 middle: simd_make_float3(matrix * V4(far.middle, 1)), wetLine: place.wetLine ?? -10,
                 members: try (place.members ?? []).map(stand))
         }
