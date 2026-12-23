@@ -17,6 +17,7 @@ struct Weather: Equatable {
     var cirrus: Float = 0.5
     /// Low mist on the lake, 0 to 1.
     var mist: Float = 0
+    /// 0 is dry, 1 a downpour.
     var rain: Float = 0
     /// Share of the month since new moon.
     var moonAge: Float = 0.62

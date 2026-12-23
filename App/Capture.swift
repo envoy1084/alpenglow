@@ -5,10 +5,12 @@ import Foundation
 import ImageIO
 import Metal
 import UniformTypeIdentifiers
+import simd
 
 /// Draws stills and measures frames without a window:
 /// Alpenglow --capture out.png [--eye x,y,z --look x,y,z --fov 48 | --view 0] [--drive 1] [--after 4] [--hour 17.4]
 /// [--weather clear|fair|breezy|mist|overcast|rain]
+/// [--rain 0] [--beside x,y,z --at x,y,z]
 /// [--size 3024x1964] [--frames 60]
 enum Capture {
     private static func value(_ name: String) -> String? {
@@ -46,6 +48,20 @@ enum Capture {
             scene.fixedEye = Eye(
                 position: eye, forward: vector("look") ?? [0, 0, -1], fov: value("fov").flatMap(Float.init) ?? 48)
         }
+        // A camera that rides beside the kayak: metres right, up and ahead of the cockpit, aimed at another such point.
+        func ride() {
+            guard let from = vector("beside") else { return }
+            let kayak = scene.kayak
+            let ahead = normalize(kayak.forward * V3(1, 0, 1))
+            func place(_ p: V3) -> V3 {
+                V3(kayak.position.x, 0, kayak.position.z) + V3(-ahead.z, 0, ahead.x) * p.x + V3(0, p.y, 0) + ahead
+                    * p.z
+            }
+            let eye = place(from)
+            scene.fixedEye = Eye(
+                position: eye, forward: normalize(place(vector("at") ?? .zero) - eye),
+                fov: value("fov").flatMap(Float.init) ?? 48)
+        }
         if let view = value("view").flatMap(Int.init).flatMap(CameraRig.View.init) { scene.camera.select(view) }
         if let drive = value("drive").flatMap(Float.init) { scene.controls.drive = drive }
         if let turn = value("turn").flatMap(Float.init) { scene.controls.turn = turn }
@@ -53,6 +69,7 @@ enum Capture {
         if let turn = vector("orbit") { scene.camera.turn(SIMD2(turn.x, turn.y)) }
         // Let the boat find its stroke before the first frame.
         for _ in 0..<Int((value("after").flatMap(Float.init) ?? 0) * 60) { scene.update(1.0 / 60) }
+        ride()
         let renderer = try Renderer(
             device, resources: resources, lake: lake, output: .bgra8Unorm,
             scale: value("scale").flatMap(Float.init) ?? 0.5)
@@ -67,6 +84,7 @@ enum Capture {
         var times: [Double] = []
         let count = value("frames").flatMap(Int.init) ?? 48
         for index in 0..<count {
+            ride()
             scene.update(1.0 / 60)
             let command = try renderer.draw(scene, dt: 1.0 / 60, output: output, whole: index == 0)
             command.waitUntilCompleted()
