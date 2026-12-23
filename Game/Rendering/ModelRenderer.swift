@@ -142,7 +142,7 @@ final class ModelRenderer {
         return Item(
             now: placed.now * local, before: placed.before * earlier, tint: V4(part.tint, look.metal),
             finish: V4(look.coat, placed.wetLine, 1, 1),
-            glow: V4(repeating: part.name == "Lamp" ? placed.lamp * 60 : 0))
+            glow: V4(repeating: part.name == "Lamp" ? placed.lamp * 14 : 0))
     }
 
     func draw(

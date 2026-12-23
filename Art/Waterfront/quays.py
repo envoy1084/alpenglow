@@ -59,6 +59,11 @@ def steps(m):
             m.box("Wall" if y < 0.35 else "Concrete", -0.8 + 1.6 * k, y - rise * 0.75, z + tread / 2, 1.59, rise * 1.5, tread + 0.05,
                   np.array(COPING) * m.rng.uniform(0.86, 1.05), 0.02)
         m.solid(0, y - rise, z + tread / 2, 3.2, rise * 2, tread)
+    # The whole head stands out from the wall, so its sides show too.
+    for side in (-1, 1):
+        with m.at(shift(side * 4, 0, 1.65), spin(side * -90)):
+            face(m, -1.65, 1.65, top - 0.14)
+        m.box("Concrete", side * 3.82, top - 0.075, 1.75, 0.40, 0.16, 3.4, COPING, 0.016)
     # Cheeks beside the flight.
     for side in (-1, 1):
         with m.at(shift(side * 1.6, 0, 1.55), spin(side * 90)):
@@ -73,3 +78,5 @@ def steps(m):
         m.box("Timber", -2.6, 0.32, 0.03, 0.15, 1.8, 0.04)
     bollard(m, 3.0, top, 0.32)
     m.box("Concrete", 0, top - 0.10, 4.0, 8, 0.12, 1.8, (0.8, 0.8, 0.78), 0)
+    for side in (-1, 1):
+        m.box("Concrete", side * 2.8, top - 0.10, 1.75, 2.0, 0.12, 3.1, (0.8, 0.8, 0.78), 0)

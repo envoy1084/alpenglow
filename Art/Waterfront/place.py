@@ -88,18 +88,25 @@ def walls(line, stairs):
     count = int(round(along[-1] / 7.9))
     marks = np.linspace(0, along[-1], count + 1)
     points = np.stack([np.interp(marks, along, line[:, k]) for k in (0, 1)], 1)
+    way = np.gradient(points, axis=0)
+    water = np.stack([way[:, 1], -way[:, 0]], 1) / np.linalg.norm(way, axis=1, keepdims=True)
+    if ground(*(points[1] + water[1] * 4)) > ground(*(points[1] - water[1] * 4)):
+        water = -water
+    reach = np.arange(-4, 4, 0.1)
+    shore = [next((s for s in reach if ground(*(p + w * s)) < 0.6), 0.0) for p, w in zip(points, water)]
+    # Neighbours share their corners, set out as far as the shore bulges between them.
+    shore = [max(shore[max(0, i - 1) : i + 2]) for i in range(len(shore))]
+    points = points + water * (np.array(shore) + 0.4)[:, None]
     out = []
     for i, (a, b) in enumerate(zip(points, points[1:])):
-        middle, way = (a + b) / 2, (b - a) / np.linalg.norm(b - a)
-        # Towards the water, on the left of the way for a line with land on the right.
-        water = np.array([way[1], -way[0]])
-        if ground(*(middle + water * 4)) > ground(*(middle - water * 4)):
-            water = -water
-        steps = np.arange(-4, 4, 0.1)
-        levels = [ground(*(middle + water * s)) for s in steps]
-        shore = next((s for s, h in zip(steps, levels) if h < 0.6), 0.0)
-        place = middle + water * (shore + 0.35)
-        out.append(("QuaySteps" if i in stairs else "QuayWall", *place, heading(*water), 0, None))
+        front = water[i] + water[i + 1]
+        front = front - (b - a) * (front @ (b - a)) / ((b - a) @ (b - a))
+        front /= np.linalg.norm(front)
+        # A stair head stands out into the lake.
+        place = (a + b) / 2 + front * (3.0 if i in stairs else 0)
+        out.append(("QuaySteps" if i in stairs else "QuayWall", *place, heading(*front), 0, None))
+        if i in stairs:
+            out.append(("QuayWall", *((a + b) / 2), heading(*front), 0, None))
     return out
 
 

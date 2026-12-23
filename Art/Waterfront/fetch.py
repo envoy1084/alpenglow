@@ -9,8 +9,8 @@ import urllib.request
 from pathlib import Path
 
 CACHE = Path(__file__).resolve().parents[2] / "research/scratchpad/polyhaven"
-SETS = ["brown_planks_09", "wood_planks_grey", "weathered_brown_planks", "old_planks_02", "worn_planks", "rough_wood",
-        "rock_wall_08", "mossy_stone_wall", "concrete_wall_008", "concrete_moss", "grey_roof_01", "rusty_metal_02",
+SETS = ["brown_planks_09", "wood_planks_grey", "weathered_brown_planks", "old_planks_02", "rough_wood",
+        "rock_wall_08", "concrete_wall_008", "concrete_moss", "rusty_metal_02",
         "rough_linen", "bark_brown_02"]
 MAPS = {"Diffuse": "color", "nor_gl": "normal", "arm": "arm"}
 AGENT = {"User-Agent": "Mozilla/5.0 texture-fetch"}
