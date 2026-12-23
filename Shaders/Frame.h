@@ -28,6 +28,7 @@ struct Frame {
     float4x4 boat;  // metres relative to the eye to kayak axes
     float4 steamer; // stem XZ, way ahead XZ
     float4 wash;    // her speed, radians turned per metre, height and shift of the mirror's picture
+    float4x4 mirror; // from metres relative to the eye, below the lake, to the mirror's last picture
 };
 
 struct Screen {

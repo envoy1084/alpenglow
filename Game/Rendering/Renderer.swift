@@ -93,6 +93,8 @@ final class Renderer {
     }
 
     private static let mirrorShare: Float = 0.7
+    /// From where the mirror was last drawn.
+    private var pictured: (clip: Matrix, eye: V3, jitter: V4)?
 
     private func allocate(_ width: Int, _ height: Int) throws {
         guard color?.width != width || color?.height != height else { return }
@@ -105,6 +107,7 @@ final class Renderer {
         mirrorMotion = try device.renderTarget(
             .rg16Float, wide, high, label: "Mirror motion", transient: true)
         mirrorDepth = try device.renderTarget(.depth32Float, wide, high, label: "Mirror depth")
+        pictured = nil
     }
 
     private func compose(_ scene: Scene, dt: Float, elapsed: Float, width: Int, height: Int, output: MTLTexture)
@@ -183,8 +186,23 @@ final class Renderer {
         var frame = try compose(
             scene, dt: dt, elapsed: elapsed ?? dt, width: width, height: height, output: output)
         sky.clouds.prepare(&frame, cirrus: scene.weather.cirrus, whole: whole)
+        // The mirror and the shade on the bank take turns, each every other frame.
+        let anew = frame.forward.w == 0 || whole || pictured == nil
+        let mirrors = anew || Int(count) % 2 == 1
         let views = shadows.prepare(
-            &frame, eye: scene.eye.position, forward: scene.eye.forward, focus: scene.kayak.position)
+            &frame, eye: scene.eye.position, forward: scene.eye.forward, focus: scene.kayak.position,
+            bank: anew || Int(count) % 2 == 0)
+        let shift = translation([frame.jitter.x, frame.jitter.y, 0])
+        let fit =
+            shift
+            * Matrix([1, 0, 0, 0], [0, frame.wash.z, 0, 0], [0, 0, 1, 0], [0, frame.wash.w, 0, 1])
+            * shift.inverse
+        if mirrors { pictured = (fit * frame.clip, scene.eye.position, frame.jitter) }
+        if let pictured {
+            let late = frame.jitter - pictured.jitter
+            frame.mirror =
+                translation([late.x, late.y, 0]) * pictured.clip * translation(scene.eye.position - pictured.eye)
+        }
         let craftObjects = craft.objects(
             scene.kayak, deck: contact.deck, eye: scene.eye.position, moved: frame.forward.w > 0)
         frame.boat = craftObjects[0].now.inverse
@@ -211,14 +229,10 @@ final class Renderer {
 
             var below = frame
             let turn = Matrix([1, 0, 0, 0], [0, -1, 0, 0], [0, 0, 1, 0], [0, -2 * scene.eye.position.y, 0, 1])
-            let fit =
-                translation([frame.jitter.x, frame.jitter.y, 0])
-                * Matrix(
-                    [1, 0, 0, 0], [0, frame.wash.z, 0, 0], [0, 0, 1, 0], [0, frame.wash.w, 0, 1])
-                * translation([-frame.jitter.x, -frame.jitter.y, 0])
             below.clip = fit * frame.clip * turn
             below.air.z = 1
-            try forest.find(command, frame, mirror: below, shadows: views, redrawn: shadows.redraws)
+            try forest.find(
+                command, frame, mirror: mirrors ? below : nil, shadows: views, redrawn: shadows.redraws)
             try shadows.draw(command, frame, views: views) { encoder, index in
                 models.castShadows(encoder, objects, view: views[index])
                 if index < 2 {
@@ -230,17 +244,18 @@ final class Renderer {
                 scatter.castShadows(encoder, index)
             }
 
-            try command.render("Mirror", color: mirror, depth: mirrorDepth, secondary: mirrorMotion) { encoder in
-                try solids(encoder, below, objects, mirror: true)
-                backdrop(
-                    encoder,
-                    frame: {
-                        var f = frame; f.air.z = 1; return f
-                    }())
-                encoder.set(below, at: 0)
-                farShore.drawAir(encoder, below, sky: sky, terrain: terrain, shadows: shadows, mirror: true)
+            if mirrors {
+                try command.render("Mirror", color: mirror, depth: mirrorDepth, secondary: mirrorMotion) {
+                    encoder in
+                    try solids(encoder, below, objects, mirror: true)
+                    var upright = frame
+                    upright.air.z = 1
+                    backdrop(encoder, frame: upright)
+                    encoder.set(below, at: 0)
+                    farShore.drawAir(encoder, below, sky: sky, terrain: terrain, shadows: shadows, mirror: true)
+                }
+                try command.mipmaps(mirror)
             }
-            try command.mipmaps(mirror)
             try command.render("Scene", color: color, depth: depth, secondary: motion) { encoder in
                 try solids(encoder, frame, objects, mirror: false)
                 backdrop(encoder, frame: frame)

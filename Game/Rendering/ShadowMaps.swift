@@ -18,8 +18,9 @@ final class ShadowMaps {
 
     let map: MTLTexture
     private let test: MTLDepthStencilState
-    /// The two wide squares hold only trees and are kept until the sun moves or the view has drifted this far from them.
-    private static let drift: [Int: Float] = [2: 22, 3: 260]
+    private static let bank = 1
+    /// All but the first are kept for a while: the two wide squares hold only trees and stay until the sun moves or the view has drifted this far from them.
+    private static let drift: [Int: Float] = [bank: 2, 2: 22, 3: 260]
     private var kept: [Int: (centre: V3, sun: V3)] = [:]
     private var stale: Set<Int> = []
 
@@ -28,8 +29,8 @@ final class ShadowMaps {
         test = try device.depthTest(write: true)
     }
 
-    /// `focus` is what the sharpest square should hold, usually the kayak.
-    func prepare(_ frame: inout Frame, eye: V3, forward: V3, focus: V3) -> [View] {
+    /// `focus` is what the sharpest square should hold, usually the kayak. `bank` draws the second square anew.
+    func prepare(_ frame: inout Frame, eye: V3, forward: V3, focus: V3, bank: Bool) -> [View] {
         let sun = simd_make_float3(frame.sun)
         let right = normalize(cross([0, 1, 0.001], sun))
         let up = cross(sun, right)
@@ -40,7 +41,9 @@ final class ShadowMaps {
         let views = Self.widths.enumerated().map { index, width in
             var centre = index == 0 ? focus + V3(0, 0.4, 0) : index == 3 ? eye : eye + flat * width * 0.72
             if let drift = Self.drift[index] {
-                if let old = kept[index], distance(old.centre, centre) < drift, distance(old.sun, sun) < 0.003 {
+                if let old = kept[index], !(index == Self.bank && bank), distance(old.centre, centre) < drift,
+                    distance(old.sun, sun) < 0.003
+                {
                     centre = old.centre
                 } else {
                     kept[index] = (centre, sun)

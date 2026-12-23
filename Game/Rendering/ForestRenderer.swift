@@ -159,9 +159,9 @@ final class ForestRenderer {
     }
 
     /// List what each view of this frame shows. The shadow views come in the order of `ShadowMaps.widths`,
-    /// and those that are not `redrawn` keep the picture they have.
+    /// and those that are not `redrawn` keep the picture they have. So does a missing mirror.
     func find(
-        _ command: MTLCommandBuffer, _ frame: Frame, mirror: Frame, shadows: [ShadowMaps.View],
+        _ command: MTLCommandBuffer, _ frame: Frame, mirror: Frame?, shadows: [ShadowMaps.View],
         redrawn: (Int) -> Bool
     ) throws {
         // Half the height of the view at one metre, against that of the lens the distances are meant for.
@@ -172,7 +172,7 @@ final class ForestRenderer {
                 far: V4(0.0009, 0, Self.pictureLevel, 0.06), lens: lens),
             // The lake breaks up what it reflects, so it can do with less.
             Sight(
-                planes: Self.sides(mirror.clip), near: Self.swaps * V4(0.6, 0.6, 0.6, 0.5),
+                planes: Self.sides(mirror?.clip ?? frame.clip), near: Self.swaps * V4(0.6, 0.6, 0.6, 0.5),
                 far: V4(0.003, 3, Self.pictureLevel, 0.06), lens: lens),
         ]
         for (index, view) in shadows.enumerated() {
@@ -194,7 +194,7 @@ final class ForestRenderer {
             meshes.kinds.withUnsafeBytes { encoder.setBytes($0.baseAddress!, length: $0.count, index: 2) }
             encoder.setBuffer(bounds, offset: 0, index: 7)
             for (index, (sight, finding)) in zip(sights, findings).enumerated()
-            where index < Self.shadow || redrawn(index - Self.shadow) {
+            where index < Self.shadow ? index == Self.scene || mirror != nil : redrawn(index - Self.shadow) {
                 encoder.set(sight, at: 3)
                 encoder.setBuffer(finding.draws, offset: 0, index: 4)
                 encoder.setBuffer(finding.draws, offset: picturesAt, index: 5)

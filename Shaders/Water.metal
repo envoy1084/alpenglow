@@ -50,12 +50,6 @@ inline float2 screenPlace(float4 clip, constant Frame &f) {
     return (clip.xy / max(clip.w, .001) - f.jitter.xy) * float2(.5, -.5) + .5;
 }
 
-// The mirror's picture reaches further down than the screen, because waves show what stands high above it.
-inline float4 inMirror(float4 clip, constant Frame &f) {
-    clip.y = (clip.y - f.jitter.y * clip.w) * f.wash.z + (f.wash.w + f.jitter.y) * clip.w;
-    return clip;
-}
-
 // Follow a ray through a depth picture until it goes behind something there. Metres, or 0 for nothing.
 // A thin thing, like a paddle, only counts while the ray is close behind it. A ray that slips behind something
 // and never comes out gives minus the metres where it went in.
@@ -92,7 +86,7 @@ inline float3 mirrored(float3 offset, float3 ray, float reach, float blur, const
                        texture2d<float> mirror, depth2d<float> depths, texture2d<float> sky) {
     float3 hit = offset + ray * reach;
     hit.y = -(hit.y + f.eye.y) - f.eye.y;
-    float2 uv = screenPlace(inMirror(f.clip * float4(hit, 1.), f), f);
+    float2 uv = screenPlace(f.mirror * float4(hit, 1.), f);
     // The picture ends somewhere. Open sky goes on above it, and so do the trees of a bank.
     float2 rim = max(-uv, uv - 1.), held = clamp(uv, .001, .999);
     float3 c = mirror.sample(smooth_, held, level(blur)).rgb;
@@ -244,8 +238,8 @@ fragment Shaded paintWater(WaterPoint in [[stage_in]], bool under [[front_facing
     middle.y = abs(middle.y) + .003;
     middle = normalize(middle);
     float reach =
-        meet(inMirror(f.clip * float4(in.offset.x, -(in.offset.y + f.eye.y) - f.eye.y, in.offset.z, 1.), f),
-             inMirror(f.clip * float4(middle.x, -middle.y, middle.z, 0.), f), .06, 1.75, 16, f, mirrorDepth);
+        meet(f.mirror * float4(in.offset.x, -(in.offset.y + f.eye.y) - f.eye.y, in.offset.z, 1.),
+             f.mirror * float4(middle.x, -middle.y, middle.z, 0.), .06, 1.75, 16, f, mirrorDepth);
     // Right at the bank the picture has a gap where the lake cuts it off, so look a little past that.
     reach = reach != 0. ? max(abs(reach), .7) : 600.;
     // Unseen ripples smear a reflection towards the eye far more than sideways, so the samples stand in a line
