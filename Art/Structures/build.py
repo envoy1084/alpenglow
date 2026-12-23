@@ -125,11 +125,12 @@ def across(x, z):
     return (right - left) * (z - top) - (bottom - top) * (x - left) < 0
 
 
-def thin_far_shore(cells):
+def thin_far_shore(cells, stands):
     """Take the houses that stand here in full out of what Art/FarShore/bake.py wrote."""
     file = ROOT / "Assets/FarShore/Houses.bin"
     records = np.fromfile(file, "<f4").reshape(-1, 12)
     kept = np.array([across(x, z) or (int(x // CELL), int(z // CELL)) not in cells for x, z in records[:, [0, 2]]])
+    kept &= np.hypot(*(records[:, None, [0, 2]] - stands[None]).transpose(2, 0, 1)).min(1) > 3
     records[kept].tofile(file)
     print("Houses.bin", len(records), "to", kept.sum())
 
@@ -175,7 +176,7 @@ def build_villages(found, ground):
             save(specks, f"Hamlet{k}Far")
             places.append(place(f"Hamlet{k}", middle))
     publish("Villages", places)
-    thin_far_shore(set(cells))
+    thin_far_shore(set(cells), np.array([found[k].centre[[0, 2]] for k in known]))
 
 
 def main():
