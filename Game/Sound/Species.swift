@@ -36,7 +36,7 @@ struct Species {
             bout: 2...4, near: 4),
         Species(
             clip: "Kite", place: .sky, days: 82...225, dawn: 0.2, day: 0.8, dusk: 0.3, pause: 9...26, bout: 2...4,
-            near: 16),
+            near: 10),
         Species(
             clip: "Coot", place: .shallows, days: 1...365, dawn: 0.5, day: 0.5, dusk: 0.6, night: 0.12,
             pause: 6...22,
