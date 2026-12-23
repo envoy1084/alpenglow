@@ -1,4 +1,5 @@
-"""Mark the ground that stands under leaves, once everything is planted, in the red of Cover.png and FallsCover.png.
+"""Mark the ground that stands under leaves, once everything is planted, in the red of Cover.png and FallsCover.png, and the
+forest floor between the trunks in their blue.
 
 Run Art/Lake/falls.py and plant.py first. Without this the ground, the stones and the moss under shrubs on the bank would
 be lit by the whole sky.
@@ -41,6 +42,9 @@ def main():
         cover = np.array(Image.open(file).convert("RGB"))
         shade = under_leaves(plants, len(cover), spacing, centre)
         cover[..., 0] = np.maximum(cover[..., 0], np.round(shade * 230).astype(np.uint8))
+        # Under a loose stand the floor is still litter and fern. Meadows with a few trees stay meadow.
+        stand = ndimage.gaussian_filter(np.maximum(shade, cover[..., 0] / 255), 7 / spacing)
+        cover[..., 2] = np.round(np.clip((stand - 0.14) / 0.16, 0, 1) * 255).astype(np.uint8)
         Image.fromarray(cover).save(file)
         print(name, f"{shade.mean():.0%} under leaves")
 
