@@ -17,6 +17,7 @@ final class Renderer {
     private let models: ModelRenderer
     private let craft: CraftView
     private let settlement: Settlement
+    private let fleet: Fleet
     private let backdrop: MTLRenderPipelineState
     private let solid, still: MTLDepthStencilState
     private let governor: ResolutionGovernor
@@ -40,6 +41,7 @@ final class Renderer {
         models = try ModelRenderer(device, library, assets: lake.folder.deletingLastPathComponent())
         craft = try CraftView(models)
         settlement = try Settlement(models, assets: lake.folder.deletingLastPathComponent())
+        fleet = try Fleet(models)
         backdrop = try library.pipeline("fullscreen", "drawSky") {
             $0.colorAttachments[1].pixelFormat = .rg16Float
         }
@@ -91,6 +93,9 @@ final class Renderer {
         frame.wind = V4(wind.x, wind.y, weather.windSpeed, 4000 + scene.time * 5)
         frame.air = V4(weather.haze, weather.clouds, 0, 0)
         frame.wake = V4(scene.kayak.position.x, scene.kayak.position.z, WaterRenderer.wakeWidth, dt)
+        let wash = scene.steamer.wash
+        frame.steamer = V4(wash.stem.x, wash.stem.y, wash.ahead.x, wash.ahead.y)
+        frame.wash = V4(wash.speed, wash.bend, 0, 0)
         return frame
     }
 
@@ -110,7 +115,9 @@ final class Renderer {
             &frame, eye: scene.eye.position, forward: scene.eye.forward, focus: scene.kayak.position)
         let craftObjects = craft.objects(scene.kayak, eye: scene.eye.position, moved: frame.forward.w > 0)
         frame.boat = craftObjects[0].now.inverse
-        let objects = craftObjects + settlement.objects(eye: scene.eye.position)
+        let objects =
+            craftObjects + settlement.objects(eye: scene.eye.position, lamp: scene.warning.lamp(scene.time))
+            + fleet.objects(scene, moved: frame.forward.w > 0)
         let command = try frames.submit(presenting: drawable) { command, _ in
             try sky.update(command, frame, weather: scene.weather, whole: whole)
             try terrain.update(command, frame)

@@ -12,6 +12,7 @@ struct Item {
     float4x4 before; // last frame, relative to this frame's eye
     float4 tint;     // w: metal
     float4 finish;   // coat, wet line height, roughness scale, normal strength
+    float4 glow;     // light it gives off, times its colour
 };
 
 struct ShadowView {
@@ -97,7 +98,7 @@ fragment Shaded paintModel(ModelIn in [[stage_in]], bool front [[front_facing]],
     float3 c = shade(s, toEye, lit, f, sh, sky);
     float3 bounce = float3(.020, .092, .100) / pi *
                     (f.sunlight.rgb * saturate(f.sun.y) * .9 + skylight(float3(0., 1., 0.), sh));
-    c += s.albedo * (1. - s.metal) * bounce * saturate(.5 - .5 * n.y) * s.open;
+    c += s.albedo * (1. - s.metal) * bounce * saturate(.5 - .5 * n.y) * s.open + s.albedo * item.glow.rgb;
     Shaded out;
     out.color = float4(throughAir(c, in.offset, air), 1.);
     out.motion = screenMotion(f.clip * float4(in.offset, 1.), in.before, f);

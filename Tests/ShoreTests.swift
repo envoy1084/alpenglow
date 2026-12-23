@@ -1,0 +1,60 @@
+import EngineCore
+import Foundation
+import simd
+
+/// What stands and floats along the shore, met by the kayak.
+extension Trials {
+    static func shore() throws {
+        let scene = try calm()
+        let boat = scene.kayak
+        boat.reset(at: [-949, 611], heading: .pi / 2)
+        scene.controls.drive = 1
+        run(scene, 14)
+        check("stops at the jetty", boat.position.x, -944.5 ... -941.5, "m east")
+
+        guard let index = scene.moorings.bodies.firstIndex(where: { $0.model == "RowLake" }) else {
+            return check("finds a rowing boat", 0, 1...1, "")
+        }
+        let rowing = scene.moorings.bodies[index]
+        let side = rowing.attitude.act([1, 0, 0])
+        let start = rowing.position + side * 5
+        boat.reset(at: [start.x, start.z], heading: atan2(-side.x, side.z))
+        var shoved: Float = 0
+        var sunk: Float = 0
+        run(scene, 9) { _ in
+            shoved = max(shoved, dot(scene.moorings.bodies[index].position - rowing.position, -side))
+            let now = scene.moorings.bodies[index]
+            for z in stride(from: Float(-2), through: 2, by: 0.5) {
+                let local = now.attitude.inverse.act(boat.point([0, 0.1, z]) - now.position)
+                guard abs(local.z) < now.hull.long * 0.7 else { continue }
+                sunk = max(sunk, now.hull.wide * 0.94 - abs(local.x))
+            }
+        }
+        check("shoves a rowing boat", shoved, 0.15...4, "m")
+        check("bow sinks into it", sunk, -0.1...0.12, "m")
+
+        scene.controls = Controls()
+        scene.weather.windSpeed = 8
+        run(scene, 90)
+        var stray: Float = 0
+        var tilt: Float = 0
+        for body in scene.moorings.bodies where !body.hull.round {
+            // A swinging boat reaches its own length, its line and its buoy's chain from where it was laid.
+            stray = max(stray, distance(body.home, [body.position.x, body.position.z]) - 2 * body.hull.long)
+            tilt = max(tilt, acos(min(1, body.attitude.act([0, 1, 0]).y)) * 180 / .pi)
+        }
+        check("moorings hold in a fresh wind", stray, -8...8, "m")
+        check("moored boats stay upright", tilt, 0...25, "degrees")
+
+        var steamer = Steamer()
+        var shallow: Float = 99
+        for second in stride(from: Float(0), to: 2400, by: 2) {
+            steamer.advance(to: second)
+            for along in stride(from: Float(-26), through: 26, by: 13) {
+                let place = steamer.place + steamer.ahead * along
+                shallow = min(shallow, -scene.lake.height(place.x, place.y))
+            }
+        }
+        check("the steamer has water under her", shallow, 2.5...300, "m")
+    }
+}

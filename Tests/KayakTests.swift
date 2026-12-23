@@ -96,6 +96,7 @@ enum Trials {
         scene.controls = Controls()
         run(scene, 4)
         check("comes back upright", abs(boat.heel) * 180 / .pi, 0...2, "degrees")
+        try shore()
         if failures > 0 { exit(1) }
     }
 }

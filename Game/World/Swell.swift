@@ -16,6 +16,8 @@ struct Swell {
     }
 
     let waves: [Wave]
+    /// What the steamer adds.
+    var wash = Wash()
     private(set) var time: Float = 0
 
     /// JONSWAP waves for the wind and the open water upwind (Hasselmann 1973).
@@ -90,6 +92,7 @@ struct Swell {
             }
             if pass == 0 { at = SIMD2(x, z) - shift }
         }
+        wash.add(to: &result, x, z)
         return result
     }
 }

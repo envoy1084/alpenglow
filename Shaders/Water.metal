@@ -1,3 +1,4 @@
+#include "Wash.h"
 #include "Water.h"
 
 struct WaterPoint {
@@ -22,6 +23,7 @@ vertex WaterPoint raiseWater(uint id [[vertex_id]], constant Frame &f [[buffer(0
     if (f.air.z > 0.)
         move = 0.;
     move.y += wakeAt(at, f, wake).x * saturate(1.5 - step * 2.);
+    move.y += washAt(at, f).height * (1. - smoothstep(200., 420., range));
     WaterPoint out;
     out.rest = at;
     out.offset = float3(at.x, -range * range / 1.272e7, at.y) + move - f.eye.xyz;
@@ -71,7 +73,8 @@ fragment Shaded paintWater(WaterPoint in [[stage_in]], constant Frame &f [[buffe
     slope += float2x2(.8, -.6, .6, .8) * fine * gust;
     spread += extra * gust * gust;
     float4 w = wakeAt(at, f, wake);
-    slope += w.yz;
+    Wash wash = washAt(at, f);
+    slope += w.yz + wash.slope;
     float variance = clamp(spread.x + spread.y, 2e-5, .25);
     float3 n = normalize(float3(-slope.x, 1., -slope.y));
     // A wave facing away from the eye cannot be seen, so tilt it back to edge on.
@@ -136,7 +139,7 @@ fragment Shaded paintWater(WaterPoint in [[stage_in]], constant Frame &f [[buffe
     float3 below = body + floor_;
 
     float3 c = mix(below, image, fresnel) + min(glitter, 4000.);
-    float foam = saturate(w.w);
+    float foam = saturate(w.w + wash.foam);
     if (foam > .01) {
         float bubbles =
             smoothstep(1. - foam, 1.25 - foam * .6, brokenNoise(at * 26.) * .6 + valueNoise(at * 90.) * .4);
