@@ -41,9 +41,9 @@ final class TerrainRenderer {
         fallsCover = try textures.load(lake.folder.appendingPathComponent("FallsCover.png"), color: false)
         canopy = try textures.load(assets.appendingPathComponent("Forest/Canopy.png"), color: false)
         let ground = assets.appendingPathComponent("Ground")
-        colors = try textures.layers(ground.appendingPathComponent("Ground.png"), color: true, queue: queue)
+        colors = try textures.layers(ground.appendingPathComponent("Ground"), color: true, queue: queue)
         reliefs = try textures.layers(
-            ground.appendingPathComponent("GroundRelief.png"), color: false, queue: queue)
+            ground.appendingPathComponent("GroundRelief"), color: false, queue: queue)
         ridges = try device.computeTarget(.rgba16Float, 1024, 1024, label: "Mountain shade")
         grid = try .terrainClipmap(device: device, halfCells: 128, spacing: 0.1, levels: 12)
         coarse = try .terrainClipmap(device: device, halfCells: 64, spacing: 0.4, levels: 11)
