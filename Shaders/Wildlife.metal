@@ -1,3 +1,4 @@
+#include "Caustics.h"
 #include "Water.h"
 
 // Birds, grazers and insects bend with bones. Fish bend with a wave that runs down the body.
@@ -22,10 +23,6 @@ struct Creature {
 
 struct Bone {
     float4 x, y, z; // rows, to metres relative to the eye
-};
-
-struct ShadowSquare {
-    float4 right, up, sun, centre;
 };
 
 struct AnimalPoint {
@@ -160,7 +157,8 @@ fragment Shaded paintAnimal(AnimalIn in [[stage_in]], bool front [[front_facing]
                             device const float4 *sh [[buffer(3)]], texture2d<float> color [[texture(0)]],
                             texture2d<float> surface [[texture(1)]], texture2d<float> sky [[texture(2)]],
                             texture3d<float> air [[texture(3)]], texture2d<float> ridges [[texture(4)]],
-                            depth2d_array<float> shadow [[texture(5)]]) {
+                            depth2d_array<float> shadow [[texture(5)]],
+                            texture2d<float> caustics [[texture(20)]]) {
     float4 paint = color.sample(tiled, in.uv), map = surface.sample(tiled, in.uv);
     float thin = in.look.z, shine = thin > .5 ? 0. : paint.a;
     // Feather edges and fin skin let part of the picture through. The temporal pass evens out the grain.
@@ -179,7 +177,8 @@ fragment Shaded paintAnimal(AnimalIn in [[stage_in]], bool front [[front_facing]
     s.leaf = thin > .5 ? s.albedo * kind.x : float3(0.);
     s.coat = 0.;
     float sun = farShadow(world, ridges).x * nearShadow(in.offset, n, in.clip.xy, f, shadow);
-    float depth = max(0., -world.y);
+    float depth = max(0., -world.y), range = length(in.offset);
+    sun *= causticSun(world, range, f, caustics);
     float3 day = f.sunlight.rgb * saturate(f.sun.y) * sun + skylight(float3(0., 1., 0.), sh);
     float3 c;
     if (depth > 0.) {
@@ -214,6 +213,7 @@ fragment Shaded paintAnimal(AnimalIn in [[stage_in]], bool front [[front_facing]
         c = shade(s, toEye, sun * heightLight(world.y, f), f, sh, sky);
         // The lake or the meadow throws light up at the belly.
         float3 up = f.sunlight.rgb * saturate(f.sun.y) * .9 + skylight(float3(0., 1., 0.), sh);
+        c += s.albedo * sun * rippleLight(world, s.normal, range, f, caustics);
         c += (s.albedo + s.leaf * .5) * float3(.035, .075, .07) / pi * up * saturate(.5 - .5 * n.y) * s.open;
         // Loose tips of down and hair light up at the outline.
         c += s.albedo * kind.z * pow(1. - saturate(dot(s.normal, toEye)), 3.) *
@@ -227,8 +227,6 @@ fragment Shaded paintAnimal(AnimalIn in [[stage_in]], bool front [[front_facing]
 
 vertex float4 castAnimal(uint id [[vertex_id]], uint which [[instance_id]],
                          const device AnimalVertex *points [[buffer(1)]], constant Creature *all [[buffer(2)]],
-                         constant ShadowSquare &view [[buffer(4)]], device const Bone *palette [[buffer(5)]]) {
-    float3 q = posed(points[id], all[which], palette, false).place - view.centre.xyz;
-    float3 p = float3(dot(q, view.right.xyz), dot(q, view.up.xyz), dot(q, view.sun.xyz)) / view.centre.w;
-    return float4(p.xy, p.z * view.right.w + .5, 1.);
+                         constant ShadowView &view [[buffer(4)]], device const Bone *palette [[buffer(5)]]) {
+    return onShadow(posed(points[id], all[which], palette, false).place - view.centre.xyz, view);
 }

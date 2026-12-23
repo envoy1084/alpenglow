@@ -96,7 +96,7 @@ final class Shoal: Band {
         }
     }
 
-    var pushes: [WaterRenderer.Push] { ripples.pushes }
+    var pushes: [WakeField.Push] { ripples.pushes }
 
     var creatures: [Creature] {
         fish.map {

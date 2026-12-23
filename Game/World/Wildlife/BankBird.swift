@@ -48,7 +48,7 @@ final class BankBird: Band {
     }
 
     var middle: V3 { flight?.place ?? place }
-    var pushes: [WaterRenderer.Push] { ripples.pushes }
+    var pushes: [WakeField.Push] { ripples.pushes }
 
     var creatures: [Creature] {
         var creature = Creature(

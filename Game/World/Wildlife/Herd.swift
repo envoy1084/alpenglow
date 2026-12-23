@@ -50,7 +50,7 @@ final class Herd: Band {
         }
     }
 
-    let pushes: [WaterRenderer.Push] = []
+    let pushes: [WakeField.Push] = []
 
     var creatures: [Creature] {
         zip(beasts, ground).map { beast, height in

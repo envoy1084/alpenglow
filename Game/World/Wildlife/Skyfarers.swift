@@ -50,7 +50,7 @@ final class Skyfarers: Band {
         }
     }
 
-    var pushes: [WaterRenderer.Push] { ripples.pushes }
+    var pushes: [WakeField.Push] { ripples.pushes }
 
     var creatures: [Creature] {
         birds.enumerated().map { index, bird in

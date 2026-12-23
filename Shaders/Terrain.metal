@@ -1,4 +1,5 @@
-#include "Ground.h"
+#include "Caustics.h"
+#include "Water.h"
 
 struct GroundPoint {
     float4 clip [[position]];
@@ -80,7 +81,8 @@ fragment Shaded paintGround(GroundIn in [[stage_in]], constant Frame &f [[buffer
                             texture2d_array<float> colors [[texture(4)]],
                             texture2d_array<float> reliefs [[texture(5)]], texture2d<float> sky [[texture(6)]],
                             texture3d<float> air [[texture(7)]], texture2d<float> ridges [[texture(8)]],
-                            depth2d_array<float> shadow [[texture(9)]]) {
+                            depth2d_array<float> shadow [[texture(9)]], texture2d<float> canopy [[texture(10)]],
+                            texture2d<float> caustics [[texture(20)]]) {
     float3 world = in.offset + f.eye.xyz;
     world.y = in.lift;
     float2 at = world.xz;
@@ -91,8 +93,12 @@ fragment Shaded paintGround(GroundIn in [[stage_in]], constant Frame &f [[buffer
     float trees = cover.sample(smooth_, at / 4096. + .5).r;
     if (max(abs(at.x), abs(at.y)) > 2040.)
         trees = 0.;
+    // Woods too far for single trees: the lidar's canopy, dark where the photograph shows conifers.
+    trees = max(trees, smoothstep(3., 9., 40. * canopy.sample(smooth_, at / farSpan + .5).r));
     Surface s;
-    s.albedo = seen * .9;
+    float3 leaves =
+        mix(float3(.012, .026, .009), float3(.034, .060, .012), smoothstep(.03, .13, luminance(seen)));
+    s.albedo = mix(seen * .9, leaves, trees);
     s.normal = n;
     s.roughness = .92;
     s.metal = 0.;
@@ -114,11 +120,17 @@ fragment Shaded paintGround(GroundIn in [[stage_in]], constant Frame &f [[buffer
         if (wood <= .5)
             ground.color *= mix(float3(1.), clamp(seen / max(mean, .02), .35, 2.4), .75);
         else
-            ground.color *= .8;
+            ground.color = mix(ground.color * float3(.42, .46, .5), float3(.020, .032, .009),
+                               smoothstep(.35, .65, brokenNoise(at * .21 + 5.)) * .8);
         Sample stones = matter(shingle, at / 1.3, at, colors, reliefs);
         Sample crag = matter(rock, side / 5.5, side, colors, reliefs);
         float3 moss = float3(.035, .055, .014);
+        crag.color = mix(float3(luminance(crag.color)), crag.color, .35) * float3(.29, .30, .305);
+        // Water has drawn dark streaks down the walls.
+        crag.color *= mix(.55, 1.1, smoothstep(.3, .6, brokenNoise(side * float2(.35, .035) + 3.)));
         crag.color = mix(crag.color, moss, saturate(n.y * 1.5 - .55 + (grain - .5)) * .7);
+        // Where the wood comes down to the lake, the stones are dark with moss and fallen leaves.
+        stones.color *= mix(1., .42, wood);
         beach = saturate(beach * 1.6 + (stones.relief.z - ground.relief.z) * beach * (1. - beach) * 3.);
         ground.color = mix(ground.color, stones.color, beach);
         ground.relief = mix(ground.relief, stones.relief, beach);
@@ -127,7 +139,9 @@ fragment Shaded paintGround(GroundIn in [[stage_in]], constant Frame &f [[buffer
         ground.relief = mix(ground.relief, crag.relief, cliff);
         ground.roughness = mix(ground.roughness, crag.roughness, cliff);
         // Stones darken and shine where the lake keeps them wet. Algae green the bed below.
-        float wet = smoothstep(.16, .02, world.y);
+        // The wash climbs with the wind. Above its reach the stones dry in a ragged line.
+        float reach = .03 + .045 * f.wind.z * .55 + f.air.w * 3.;
+        float wet = smoothstep(reach + .05, reach - .02, world.y + (stones.relief.z - .5) * .05 - grain * .04);
         ground.color *= mix(1., .48, wet);
         ground.color = mix(ground.color, float3(.10, .10, .045), smoothstep(-.1, -1.2, world.y) * .5);
         ground.roughness = mix(ground.roughness, .28, wet * step(0., world.y));
@@ -146,7 +160,9 @@ fragment Shaded paintGround(GroundIn in [[stage_in]], constant Frame &f [[buffer
     float lit = far.x * nearShadow(in.offset, n, in.clip.xy, f, shadow);
     s.open *= far.y;
     Shaded out;
-    float3 c = shade(s, normalize(-in.offset), lit * heightLight(world.y, f), f, sh, sky);
+    float3 c = shade(s, normalize(-in.offset),
+                     lit * heightLight(world.y, f) * causticSun(world, range, f, caustics), f, sh, sky);
+    c += s.albedo * lit * rippleLight(world, s.normal, range, f, caustics);
     // Light reaching the bed has crossed the water above it. Water.metal takes off the way back.
     if (world.y < 0.)
         c *= exp(float3(.30, .115, .105) * world.y);

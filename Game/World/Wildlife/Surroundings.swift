@@ -38,7 +38,7 @@ protocol Band: AnyObject {
     /// Metres at which it starts to live.
     var range: Float { get }
     var creatures: [Creature] { get }
-    var pushes: [WaterRenderer.Push] { get }
+    var pushes: [WakeField.Push] { get }
     func update(_ dt: Float, _ around: Surroundings)
 }
 
@@ -72,11 +72,11 @@ struct Ripples {
         drops.removeAll { $0.age > 0.24 }
     }
 
-    var pushes: [WaterRenderer.Push] {
+    var pushes: [WakeField.Push] {
         drops.map { drop in
             // Down first, then the hole closes and throws a hump up.
             let rate = drop.age < 0.12 ? -drop.strength : drop.strength
-            return WaterRenderer.Push(
+            return WakeField.Push(
                 place: V4(drop.place.x, drop.place.y, drop.radius, 0),
                 force: V4(rate * 9, 0, 0, max(0, drop.strength - 0.15) * 6))
         }

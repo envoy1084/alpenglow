@@ -119,9 +119,9 @@ final class Raft: Band {
     }
 
     /// Breast and stern of a moving bird lift and drop the water a little, which makes its narrow wake.
-    var pushes: [WaterRenderer.Push] {
+    var pushes: [WakeField.Push] {
         ripples.pushes
-            + birds.flatMap { bird -> [WaterRenderer.Push] in
+            + birds.flatMap { bird -> [WakeField.Push] in
                 guard bird.flight == nil, bird.depth < 0.1, bird.speed > 0.08 else { return [] }
                 let way = ahead(bird.yaw)
                 let half = bird.member.habit.length * 0.28
@@ -129,7 +129,7 @@ final class Raft: Band {
                 let radius = max(0.07, bird.member.habit.length * 0.16)
                 return [(1, force), (-1, -force)].map { end, rate in
                     let p = bird.place + way * half * Float(end)
-                    return WaterRenderer.Push(place: V4(p.x, p.y, radius, 0), force: V4(rate, 0, 0, 0))
+                    return WakeField.Push(place: V4(p.x, p.y, radius, 0), force: V4(rate, 0, 0, 0))
                 }
             }
     }

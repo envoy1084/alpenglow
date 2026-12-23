@@ -8,7 +8,10 @@ final class ResolutionGovernor {
     private let load = OSAllocatedUnfairLock<Double>(initialState: 0)
     private var step = 2
     private var settled = 0
-    private let fixed: Float?
+    /// A share the player chose. Nil follows the frame time.
+    var fixed: Float?
+    /// Seconds between two frames on the display.
+    var interval = 1.0 / 60
 
     /// A fixed fraction makes captures repeatable.
     init(fixed: Float? = nil) { self.fixed = fixed }
@@ -30,10 +33,10 @@ final class ResolutionGovernor {
     func update() {
         settled += 1
         let time = load.withLock { $0 }
-        if time > 0.0146, step > 0, settled > 45 {
+        if time > interval * 0.876, step > 0, settled > 45 {
             step -= 1
             settled = 0
-        } else if time > 0, time < 0.0105, step < Self.steps.count - 1, settled > 240 {
+        } else if time > 0, time < interval * 0.63, step < Self.steps.count - 1, settled > 240 {
             step += 1
             settled = 0
         }

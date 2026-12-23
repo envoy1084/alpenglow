@@ -2,24 +2,21 @@ import EngineCore
 import Foundation
 import simd
 
-/// Where the surveyed trees stand, for birds that perch and herds that keep to open ground.
+/// Where the trees stand, for birds that perch and herds that keep to open ground.
 struct Woods {
     private static let cell: Float = 16
     private let cells: [SIMD2<Int32>: [V4]]
 
-    /// Records of eight floats: position, height, then what the forest renderer needs.
-    init(_ lake: LakeSurvey) {
+    init(_ forest: Forest) {
+        let shrubs = Forest.kinds.firstIndex(of: "HazelA") ?? Forest.kinds.count
         var cells: [SIMD2<Int32>: [V4]] = [:]
-        if let data = try? Data(contentsOf: lake.folder.appendingPathComponent("Trees.bin")) {
-            data.withUnsafeBytes { raw in
-                for start in stride(from: 0, to: raw.count - 31, by: 32) {
-                    let tree = V4(
-                        raw.loadUnaligned(fromByteOffset: start, as: Float.self),
-                        raw.loadUnaligned(fromByteOffset: start + 4, as: Float.self),
-                        raw.loadUnaligned(fromByteOffset: start + 8, as: Float.self),
-                        raw.loadUnaligned(fromByteOffset: start + 12, as: Float.self))
-                    cells[Self.key(tree.x, tree.z), default: []].append(tree)
+        forest.plants.withUnsafeBytes { raw in
+            for start in stride(from: 0, to: raw.count, by: Forest.stride) where raw[start + 16] < shrubs {
+                func value(_ index: Int) -> Float {
+                    raw.loadUnaligned(fromByteOffset: start + index * 4, as: Float.self)
                 }
+                let tree = V4(value(0), value(1), value(2), value(3))
+                cells[Self.key(tree.x, tree.z), default: []].append(tree)
             }
         }
         self.cells = cells

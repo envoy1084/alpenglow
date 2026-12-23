@@ -86,7 +86,13 @@ open class GameSurface: MTKView {
         keyboard.release(key)
     }
 
-    public final override func flagsChanged(with event: NSEvent) { keyboard.modifiers = event.modifierFlags }
+    public final override func flagsChanged(with event: NSEvent) {
+        keyboard.modifiers = event.modifierFlags
+        guard !isPaused, let key = Key(rawValue: event.keyCode), keyboard.change(key, event.modifierFlags) else {
+            return
+        }
+        pressed(key)
+    }
 
     public final override func draw(_ dirtyRect: NSRect) {
         synchronizePointer()

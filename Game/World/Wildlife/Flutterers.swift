@@ -22,7 +22,7 @@ final class Flutterers: Band {
     private var seed: Seed
     let range: Float = 40
     var middle: V3 { home }
-    let pushes: [WaterRenderer.Push] = []
+    let pushes: [WakeField.Push] = []
 
     init(_ kind: AnimalKind, models: [String], count: Int, at home: V3, seed: Seed) {
         self.kind = kind

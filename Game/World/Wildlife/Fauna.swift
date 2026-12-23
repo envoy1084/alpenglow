@@ -4,7 +4,7 @@ import simd
 
 /// All animals of the lake. The shore is divided into squares, each settled from its own seed when the player
 /// comes near, so the same bay always holds the same life.
-final class Wildlife {
+final class Fauna {
     private static let square: Float = 80
     private static let reach: Int32 = 4
     /// The lake draws this many disturbances at once.
@@ -17,11 +17,11 @@ final class Wildlife {
     private let greeters: [Band]
     private var bladeWasIn = [false, false]
     private(set) var creatures: [Creature] = []
-    private(set) var pushes: [WaterRenderer.Push] = []
+    private(set) var pushes: [WakeField.Push] = []
 
-    init(_ lake: LakeSurvey) {
-        settler = Settler(lake: lake, woods: Woods(lake))
-        greeters = settler.launchLife(Scene.launch.place, Scene.launch.heading)
+    init(_ lake: LakeSurvey, _ forest: Forest) {
+        settler = Settler(lake: lake, woods: Woods(forest))
+        greeters = settler.launchLife(Start.all[0].place, Start.all[0].heading)
     }
 
     /// For the sound of the world.
@@ -47,7 +47,7 @@ final class Wildlife {
             kayakVelocity: SIMD2(motion.x, motion.z),
             splashes: splashes(kayak))
         creatures.removeAll(keepingCapacity: true)
-        var near: [(Float, WaterRenderer.Push)] = []
+        var near: [(Float, WakeField.Push)] = []
         let eye = scene.eye.position
         for band in greeters + squares.values.joined() + highlands.values.joined() {
             // A camera away from the boat wakes what it looks at, too.
@@ -57,7 +57,7 @@ final class Wildlife {
             creatures += band.creatures
             for push in band.pushes {
                 let gap = distance(SIMD2(push.place.x, push.place.y), here)
-                if gap < WaterRenderer.wakeWidth / 2 { near.append((gap, push)) }
+                if gap < WakeField.width / 2 { near.append((gap, push)) }
             }
         }
         pushes = near.sorted { $0.0 < $1.0 }.prefix(Self.mostPushes).map(\.1)

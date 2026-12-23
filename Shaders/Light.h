@@ -21,14 +21,25 @@ constant float2 disc[12] = {{-.326, -.406}, {-.840, -.074}, {-.696, .457},  {-.2
                             {.962, -.195},  {.473, -.480},  {.519, .767},   {.185, -.893},
                             {.507, .064},   {.896, .412},   {-.322, -.933}, {-.792, -.598}};
 
+struct ShadowView {
+    float4 right, up, sun, centre;
+};
+
+// `q` is metres from the centre of the view.
+inline float4 onShadow(float3 q, constant ShadowView &view) {
+    float3 p = float3(dot(q, view.right.xyz), dot(q, view.up.xyz), dot(q, view.sun.xyz)) / view.centre.w;
+    return float4(p.xy, p.z * view.right.w + .5, 1.);
+}
+
 // The sun seen past boats, people, trees and rocks. Offsets are metres from the eye.
 inline float nearShadow(float3 offset, float3 normal, float2 pixel, constant Frame &f,
                         depth2d_array<float> map) {
     constexpr sampler compare(filter::linear, compare_func::greater_equal, address::clamp_to_edge);
     float turn = dither(pixel, f.jitter.w) * 2. * pi, s = sin(turn), c = cos(turn);
-    for (int i = 0; i < 3; ++i) {
+    for (int i = 0; i < 4; ++i) {
         float width = f.cascade[i].w, texel = 2. * width / float(map.get_width());
-        float3 q = offset + normal * texel * 1.6 - f.cascade[i].xyz;
+        // Across the slopes a texel is metres wide, and a whole one would step clear of the crown.
+        float3 q = offset + normal * texel * (i == 3 ? .5 : 1.6) - f.cascade[i].xyz;
         float3 p = float3(dot(q, f.sunRight.xyz), dot(q, f.sunUp.xyz), dot(q, f.sun.xyz)) / width;
         if (max(abs(p.x), abs(p.y)) > .97)
             continue;
@@ -56,7 +67,7 @@ inline float2 farShadow(float3 world, texture2d<float> ridges) {
 
 // At dusk the summits stand in light the lake has already lost: their own, redder, sun.
 inline float3 heightLight(float altitude, constant Frame &f) {
-    return powr(f.high.rgb, saturate(altitude / 3000.));
+    return powr(max(f.high.rgb, 1e-6), saturate(altitude / 3000.));
 }
 
 inline float3 skylight(float3 n, device const float4 *sh) {
