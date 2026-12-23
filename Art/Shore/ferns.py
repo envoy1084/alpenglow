@@ -86,7 +86,7 @@ def main():
         leaflet(p, cell, color)
     p.finish("Fronds")
     rng = np.random.default_rng(12)
-    levels = [fern(rng, 12, 8, 22, 1), fern(rng, 11, 5, 15, 1.4), fern(rng, 8, 4, 0, 1.15)]
+    levels = [fern(rng, 12, 8, 22, 1), fern(rng, 9, 4, 9, 2.0), fern(rng, 8, 4, 0, 1.15)]
     stock.write_model("Malefern", levels, "Fronds")
 
 
