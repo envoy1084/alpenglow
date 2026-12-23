@@ -81,7 +81,8 @@ struct ShotBook {
         guard let best else { return nil }
         let far = distance(best.place, middle.chest)
         // Long enough that the hull fills a good third of the frame.
-        let millimetres = [70, 85, 100, 135, 200, 300, 400].min { abs($0 - far * 3.4) < abs($1 - far * 3.4) } ?? 100
+        let millimetres =
+            [70, 85, 100, 135, 200, 300, 400].min { abs($0 - far * 3.4) < abs($1 - far * 3.4) } ?? 100
         let framed = best.leaf > 0.3
         return FilmShot(
             kind: .bank, size: .medium, grip: .tripod, seconds: seconds, side: side, seen: framed ? 0.7 : 0.9
@@ -166,7 +167,8 @@ struct ShotBook {
             let way = normalize(simd_mix(start, end, V3(repeating: 0.35 + 0.5 * ease((age - 1.5) / 5))))
             // From the paddler to the white water, once.
             let focus = age < seconds * 0.55 ? boat.chest : mouth
-            return Framing(place: place, aim: place + way * 30, focus: focus, millimetres: millimetres, aperture: 4)
+            return Framing(
+                place: place, aim: place + way * 30, focus: focus, millimetres: millimetres, aperture: 4)
         }
     }
 
@@ -177,10 +179,13 @@ struct ShotBook {
             let spot = line[index] + V3(0, 2.4, 0)
             guard index > 40, spot.y < 280, subject.around.clearance(spot) > 1.5 else { continue }
             // The stream runs quietly up to the lens, so the fall stands well behind it.
-            guard line[index - 16].y - line[index].y < 3.5 else { continue }
+            guard line[index - 16].y - line[index].y < 2.5 else { continue }
             let above = stride(from: max(0, index - 160), to: index, by: 3).map { line[$0] }
             let top = above.first {
-                $0.y - spot.y > 20 && distance($0, spot) < 75 && subject.around.sees(spot, $0 + V3(0, 1.5, 0))
+                let rise = $0.y - spot.y
+                // From right below, a fall is a wall of foam without a shape.
+                return rise > 20 && rise < distance($0, spot) * 0.55 && distance($0, spot) < 90
+                    && subject.around.sees(spot, $0 + V3(0, 1.5, 0))
             }
             if let top, top.y - spot.y < 48 { return highFall(from: spot, to: top, &seed) }
         }
