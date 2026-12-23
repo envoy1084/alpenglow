@@ -10,7 +10,8 @@ struct HullDrag {
 
     /// `skeg` runs from 0, up, to 1, down.
     func apply(_ kayak: Kayak, _ water: WaterPatch, skeg: Float, _ push: (_ world: V3, _ local: V3) -> Void) {
-        let right = kayak.attitude.act([1, 0, 0])
+        // Level even when the boat lies on its side, where deck and bottom meet the flow.
+        let right = normalize(cross(kayak.forward, [0, 1, 0]))
         let down = kayak.attitude.act([0, 1, 0]).y
         let stream = kayak.attitude.inverse.act(water.flow(.zero))
         let along = kayak.motion.velocity.z - stream.z
