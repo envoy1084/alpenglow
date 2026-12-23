@@ -55,7 +55,8 @@ final class ForestRenderer {
         ).flatMap { $0 }
         let meshes = try TreeMeshes(device, forest)
         self.meshes = meshes
-        pictures = try TreePictures(device, library, meshes: meshes, leaves: leaves, cover: cover, queue: queue)
+        pictures = try TreePictures(
+            device, library, meshes: meshes, leaves: leaves, surfaces: reliefs, cover: cover, queue: queue)
         count = forest.count
         guard
             let plants = forest.plants.withUnsafeBytes({

@@ -2,24 +2,26 @@ import EngineMetal
 import Metal
 import simd
 
-/// Pictures of each kind of tree from all around, drawn from its mesh of whole sprays when the game starts.
+/// Pictures of each kind of tree from all around, drawn from the finest mesh when the game starts.
 struct TreePictures {
     /// Mirror `turns` and `tilts` in Shaders/Forest.h.
     private static let turns = 16
     private static let tilts = 4
-    private static let tile = SIMD2(128, 256)
+    private static let tile = SIMD2(192, 384)
     /// Drawn this much larger, then averaged down, so that cut-outs become smooth coverage.
-    private static let finer = 4
+    private static let finer = 2
     private static let levels = 4
 
     let colors, reliefs, views: MTLTexture
 
     init(
-        _ device: MTLDevice, _ library: MTLLibrary, meshes: TreeMeshes, leaves: MTLTexture, cover: [Float],
+        _ device: MTLDevice, _ library: MTLLibrary, meshes: TreeMeshes, leaves: MTLTexture, surfaces: MTLTexture,
+        cover: [Float],
         queue: MTLCommandQueue
     ) throws {
         let width = Self.turns * Self.tile.x
-        let height = Self.tilts * Self.tile.y
+        // The two elevated rows share one strip. The lake is below most crowns.
+        let height = (Self.tilts - 1) * Self.tile.y
         func map(_ format: MTLPixelFormat, _ label: String, fine: Bool) throws -> MTLTexture {
             let scale = fine ? Self.finer : 1
             let spec = MTLTextureDescriptor.texture2DDescriptor(
@@ -29,7 +31,7 @@ struct TreePictures {
             spec.arrayLength = fine ? 1 : meshes.kinds.count
             spec.usage = fine ? [.renderTarget, .shaderRead] : .shaderRead
             spec.storageMode = .private
-            // Halves some 500 MB. The pictures are averaged down from larger ones, so the loss does not show.
+            // The atlas competes with the landscape for unified memory.
             if !fine, device.supportsFamily(.apple8) { spec.compressionType = .lossy }
             guard let texture = device.makeTexture(descriptor: spec) else { throw MetalFailure.allocation(label) }
             texture.label = label
@@ -50,14 +52,11 @@ struct TreePictures {
         let test = try device.depthTest(write: true)
         for (index, kind) in meshes.kinds.enumerated() {
             guard let command = queue.makeCommandBuffer() else { throw MetalFailure.encoding("tree pictures") }
-            // Empty texels hold the mean of the crown, so that averaging does not darken its rim.
-            let mean =
-                kind.conifer > 0
-                ? MTLClearColor(red: 0.022, green: 0.048, blue: 0.015, alpha: 0)
-                : MTLClearColor(red: 0.050, green: 0.105, blue: 0.018, alpha: 0)
+            // Zero coverage contributes no pigment, normal, thickness or light to a mip.
+            let mean = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 0)
             let pass = MTLRenderPassDescriptor()
-            let empty = MTLClearColor(red: 0.5, green: 1, blue: 0.6, alpha: 0.5)
-            let shut = MTLClearColor(red: 0.5, green: 0.6, blue: 0.5, alpha: 0.2)
+            let empty = MTLClearColor(red: 0.5, green: 0.5, blue: 0, alpha: 0.5)
+            let shut = MTLClearColor(red: 0.5, green: 0.5, blue: 0.5, alpha: 0)
             for (slot, texture, clear) in [(0, color, mean), (1, relief, empty), (2, view, shut)] {
                 pass.colorAttachments[slot].texture = texture
                 pass.colorAttachments[slot].loadAction = .clear
@@ -76,15 +75,18 @@ struct TreePictures {
             encoder.setCullMode(.none)
             encoder.setVertexBuffer(meshes.vertices, offset: 0, index: 1)
             encoder.set(kind, at: 2)
-            encoder.setFragmentTexture(leaves, index: 0)
+            encoder.setFragmentTextures([leaves, surfaces])
             cover.withUnsafeBytes { encoder.setFragmentBytes($0.baseAddress!, length: $0.count, index: 1) }
-            let part = meshes.part(index, 1)
+            let part = meshes.part(index, 0)
             let side = SIMD2<Double>(Self.tile &* Self.finer)
-            for turn in 0..<Self.turns {
-                for tilt in 0..<Self.tilts {
+            for tilt in 0..<Self.tilts {
+                let count = tilt < 2 ? Self.turns : Self.turns / 2
+                for turn in 0..<count {
+                    let column = tilt == 3 ? count + turn : turn
                     encoder.setViewport(
                         MTLViewport(
-                            originX: Double(turn) * side.x, originY: Double(tilt) * side.y, width: side.x,
+                            originX: Double(column) * side.x, originY: Double(min(tilt, 2)) * side.y,
+                            width: side.x,
                             height: side.y, znear: 0, zfar: 1))
                     encoder.set(SIMD2<Int32>(Int32(turn), Int32(tilt)), at: 3)
                     encoder.drawIndexedPrimitives(

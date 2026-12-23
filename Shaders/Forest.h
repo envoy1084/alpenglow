@@ -31,7 +31,7 @@ inline bool notMine(float share, float noise) {
 }
 
 // Layers of the leaf map from here on are bark.
-constant uint firstBark = 18;
+constant uint firstBark = 27;
 
 // Cut-out that keeps the same share of a spray at every size: one row of `cover` per layer, one value per mip
 // level.

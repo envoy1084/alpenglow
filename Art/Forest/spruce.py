@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from foliage import FIR, LARCH, SPRUCE, SPRUCE_BARK, TWIG, UP, Mesh, unit
+from foliage import FIR, FIR_BARK, LARCH, SNAG, SPRUCE, SPRUCE_BARK, TWIG, UP, Mesh, unit
 
 # At each level: share of the sprays kept and how much larger they are. The first is made of single shoots.
 DETAIL = [(2.2, 0.64), (0.76, 1.06), (0.34, 1.53), (0.13, 2.08)]
@@ -12,12 +12,13 @@ def conifer(seed, level, height, skirt, spread, layer=SPRUCE, dead=False):
     fir, larch = layer == FIR, layer == LARCH
     shape, dress = np.random.default_rng(seed), np.random.default_rng(seed + 1000)
     mesh = Mesh()
+    bark = SNAG if dead else FIR_BARK if fir else SPRUCE_BARK
     levels = height * np.linspace(0, 1, 26 if level == 0 else 14)**1.4
     lean = shape.normal(0, 0.012, 2)
     trunk = np.stack([lean[0] * levels, levels, lean[1] * levels], 1)
     radius = 0.0098 * height * (1 - levels / height) ** 0.85 + 0.012
     radius[0] *= 1.35
-    mesh.tube(trunk, radius, [20, 14, 8, 5][level], SPRUCE_BARK, turns=2)
+    mesh.tube(trunk, radius, [20, 14, 8, 5][level], bark, turns=2)
     keep, grow = DETAIL[level]
     spread *= 1.16 if fir else 1.18 if larch else 1.07
     small = min(1, height / 16) ** 0.5
@@ -37,7 +38,7 @@ def conifer(seed, level, height, skirt, spread, layer=SPRUCE, dead=False):
         if dead:
             thick *= 1.8
         if dead or level < 2 or (level == 2 and length > 1.6):
-            mesh.tube(spots, thick, [7, 4, 3, 3][level], SPRUCE_BARK, 0.4)
+            mesh.tube(spots, thick, [7, 4, 3, 3][level], bark, 0.4)
         hue = shape.random()
         across = np.cross(UP, out)
 
@@ -46,7 +47,7 @@ def conifer(seed, level, height, skirt, spread, layer=SPRUCE, dead=False):
                 for j, foot in enumerate(spots[1:-1]):
                     way = out * 0.6 + across * (-1)**j + dress.normal(0, 0.4, 3)
                     end = foot + way * length * 0.19
-                    mesh.tube([foot, end], [0.014, 0.002], 3, SPRUCE_BARK)
+                    mesh.tube([foot, end], [0.014, 0.002], 3, bark)
             return
         mesh.group += 1
 

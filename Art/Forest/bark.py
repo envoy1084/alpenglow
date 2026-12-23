@@ -1,18 +1,16 @@
 """Bark, its relief and height in the same array as the leaf surfaces."""
 
-import os
-from pathlib import Path
-
 import numpy as np
 from PIL import Image
 from scipy import ndimage
 
-LIBRARY = Path(os.environ.get("KAYAK_ASSETS", Path.home() / "Projects/kayak-assets")) / "Poly Haven"
+from scans import CACHE
+
 SIZE = 2048
 
 
 def bark(folder, tone):
-    base = LIBRARY / "Bark and soil" / folder
+    base = CACHE / folder
     find = lambda name: next(p for p in base.iterdir() if p.stem.lower() == name)
     fit = lambda name, mode: Image.open(find(name)).convert(mode).resize((SIZE, SIZE), Image.LANCZOS)
     color = np.asarray(fit("diffuse", "RGB")).astype(float) / 255
@@ -22,7 +20,9 @@ def bark(folder, tone):
     color = np.dstack([np.clip(linear, 0, 1) ** (1 / 2.2), np.ones((SIZE, SIZE))])
     normal = np.asarray(fit("nor_gl", "RGB")).astype(float) / 255
     # Blue holds the scan depth where a leaf map would hold transmission.
-    relief = np.dstack([normal[..., :2], np.asarray(fit("displacement", "L")) / 255, np.asarray(fit("arm", "RGB"))[..., 1] / 255])
+    depth = np.asarray(fit("displacement", "L")) / 255
+    roughness = np.asarray(fit("arm", "RGB"))[..., 1] / 255
+    relief = np.dstack([normal[..., :2], depth, np.clip(roughness, 0.42, 1)])
     return [Image.fromarray(np.round(v * 255).astype(np.uint8), "RGBA") for v in (color, relief)]
 
 

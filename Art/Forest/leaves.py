@@ -11,16 +11,16 @@ from pathlib import Path
 
 import numpy as np
 from PIL import Image
+from scipy import ndimage
 
 from bark import SIZE, bark, smooth_bark
-from scipy import ndimage
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "Models"))
 from skins import compress  # noqa: E402
 
 OUT = Path(__file__).resolve().parents[2] / "Assets/Forest"
 DRAW = 2048
-# Mirrors the order in foliage.py. Each layer has a single twig after the sprays.
+# Mirrors the order in foliage.py. Two sets of twigs follow the sprays.
 SEEDS = {"spruce": 3, "beech": 5, "maple": 8, "hazel": 13, "ash": 17, "willow": 19, "alder": 23, "fir": 29, "larch": 31}
 
 
@@ -74,7 +74,7 @@ class Sheet:
             grid[fill] = grid[tuple(near)][fill]
         encode = lambda v: np.round(np.clip(v, 0, 1) * 255).astype(np.uint8)
         color = np.dstack([np.clip(self.color, 0, 1) ** (1 / 2.2), self.alpha])
-        relief = np.dstack([self.normal * 0.5 + 0.5, self.glow, np.full_like(self.glow, 0.44)])
+        relief = np.dstack([self.normal * 0.5 + 0.5, self.glow, 0.66 - self.glow * 0.27 + self.normal[..., 0] * 0.08])
         fit = lambda v: Image.fromarray(encode(v), "RGBA").resize((SIZE, SIZE), Image.BOX)
         return fit(color), fit(relief)
 
@@ -333,20 +333,26 @@ def coverage(color):
 
 
 def layers():
-    for close in (False, True):
+    for variant in range(3):
         for kind, seed in SEEDS.items():
             paint = needles_on if kind in ("spruce", "fir", "larch") else broad
-            yield paint(kind, seed + int(close), close)
+            yield paint(kind, seed + variant, variant != 0)
     yield bark("pine_bark", (0.098, 0.086, 0.076))
     yield smooth_bark(6)
     yield bark("bark_brown_02", (0.13, 0.12, 0.10))
+    yield bark("knotted_pine_bark", (0.145, 0.143, 0.133))
+    yield bark("bark_brown_01", (0.124, 0.117, 0.105))
+    yield bark("bark_willow_02", (0.103, 0.092, 0.077))
+    yield bark("tree_bark_03", (0.162, 0.147, 0.130))
+    yield bark("bark_willow", (0.075, 0.069, 0.059))
+    yield bark("moss_wood", (0.19, 0.17, 0.14))
 
 
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     table = []
     for i, (color, relief) in enumerate(layers()):
-        if i < 2 * len(SEEDS):
+        if i < 3 * len(SEEDS):
             table.append(coverage(color))
         compress(color, OUT / f"Leaves.{i}.ktx", True, True)
         compress(relief, OUT / f"LeavesRelief.{i}.ktx", False, True)

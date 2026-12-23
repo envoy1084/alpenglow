@@ -15,7 +15,7 @@ OUT = Path(__file__).resolve().parents[2] / "Assets/Forest"
 SPRUCE, BEECH, MAPLE, HAZEL, ASH, WILLOW, ALDER, FIR, LARCH = range(9)
 # Each spray has a single twig of it, painted for close by, this many layers on.
 CLOSE = 9
-SPRUCE_BARK, BEECH_BARK, MAPLE_BARK = range(18, 21)
+SPRUCE_BARK, BEECH_BARK, MAPLE_BARK, FIR_BARK, ASH_BARK, WILLOW_BARK, HAZEL_BARK, ALDER_BARK, SNAG = range(27, 36)
 # Metres one map of a single twig spans, and the part of its width that holds leaves.
 TWIG = {SPRUCE: (0.42, 0.06, 0.94), BEECH: (0.30, 0.18, 0.86), MAPLE: (0.40, 0.18, 0.86), HAZEL: (0.33, 0.20, 0.84),
         ASH: (0.46, 0.02, 1.0), WILLOW: (0.38, 0.14, 0.86), ALDER: (0.33, 0.14, 0.86),
@@ -111,7 +111,10 @@ class Mesh:
         bulge *= np.exp(-np.maximum(spots[:, 1:2], 0) * 0.95) * np.clip((r - 0.04) * 10, 0, 1)
         place = spots[:, None] + ring * (r * (1 + bulge))[:, :, None]
         run = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(spots, axis=0), axis=1))])
-        uv = np.stack(np.broadcast_arrays(np.linspace(0, turns, sides + 1)[None], run[:, None] / 1.6), -1)
+        # Keep the grain at about the same scale on a twig and the trunk. A whole turn closes the seam.
+        span = np.clip(2 * np.pi * np.max(radii) / turns, 0.18, 1.65)
+        uv = np.stack(np.broadcast_arrays(np.linspace(0, turns, sides + 1)[None], run[:, None] / span), -1)
+        uv += np.mod(spots[0, [0, 2]] * [1.18, 2.61], 1)
         tag = np.zeros((n, sides + 1, 4))
         tag[..., 1] = layer
         tag[..., 2] = np.linspace(sway * 0.3, sway, n)[:, None]
@@ -158,8 +161,9 @@ class Mesh:
         normal = np.concatenate(normal)
         self.middles.append(stem.mean(0))
         self.areas.append(span * span * (right - left) * 0.3)
+        variant = 1 + (self.count // 6) % 2
         self.add(np.concatenate(place), normal / np.linalg.norm(normal, axis=1, keepdims=True), np.concatenate(uv),
-                 np.tile([0, layer + CLOSE, 1.0, hue], (6, 1)), faces)
+                 np.tile([0, layer + variant * CLOSE, 1.0, hue], (6, 1)), faces)
 
     def finish(self, name, height, clump, crown=None):
         """Only the finest model casts local shade. Every level looks up light in that same volume."""
