@@ -76,6 +76,8 @@ def basin():
     canopy *= np.clip((reach - GROVE) / 60, 0, 1)
     lake = ~np.isnan(bed) & (bed < 0.3)
     canopy[ndimage.binary_dilation(lake)] = 0
+    # Houses and tracks across the lake are drawn on their own. Art/FarShore/bake.py marks where they stand.
+    canopy[np.array(Image.open(survey.CACHE / "open-ground.png")) > 0] = 0
     write_height("Basin.height", (shoreline(ground, bed) + canopy).astype(np.float32), spacing)
 
 
