@@ -1,0 +1,92 @@
+import EngineCore
+import EngineMetal
+import Metal
+import MetalFX
+import simd
+
+/// Rebuilds the full picture from successive jittered frames with MetalFX. Every surface writes
+/// its own motion. The rebuild costs more than the scene on a Retina panel, so it stops at
+/// `rebuiltWidth` and the film stage carries it to the panel with a bicubic step.
+final class TemporalImage {
+    private static let rebuiltWidth: Float = 2304
+    private let device: MTLDevice
+    private var scaler: MTLFXTemporalScaler?
+    private var phase = 0
+    private var offset = SIMD2<Float>.zero
+    private(set) var resolved: MTLTexture?
+
+    init(_ device: MTLDevice) { self.device = device }
+
+    // Halton points in bases 2 and 3 cover the pixel evenly at any prefix.
+    private static func halton(_ index: Int, _ base: Int) -> Float {
+        var i = index
+        var fraction: Float = 1
+        var value: Float = 0
+        while i > 0 {
+            fraction /= Float(base)
+            value += fraction * Float(i % base)
+            i /= base
+        }
+        return value
+    }
+
+    /// True when the size changed and the history is gone.
+    func prepare(width: Int, height: Int, output: MTLTexture) throws -> Bool {
+        let share = min(1, max(Self.rebuiltWidth, Float(width)) / Float(output.width))
+        let full = SIMD2(
+            max(width, Int(Float(output.width) * share)), max(height, Int(Float(output.height) * share)))
+        if let scaler, scaler.inputWidth == width, scaler.inputHeight == height, scaler.outputWidth == full.x,
+            scaler.outputHeight == full.y
+        {
+            return false
+        }
+        let spec = MTLFXTemporalScalerDescriptor()
+        spec.colorTextureFormat = .rgba16Float
+        spec.depthTextureFormat = .depth32Float
+        spec.motionTextureFormat = .rg16Float
+        spec.outputTextureFormat = .rgba16Float
+        spec.inputWidth = width
+        spec.inputHeight = height
+        spec.outputWidth = full.x
+        spec.outputHeight = full.y
+        spec.isAutoExposureEnabled = true
+        guard let made = spec.makeTemporalScaler(device: device) else {
+            throw MetalFailure.allocation("temporal upscaler \(width)x\(height)")
+        }
+        made.motionVectorScaleX = Float(width)
+        made.motionVectorScaleY = Float(height)
+        made.isDepthReversed = true
+        scaler = made
+        let target = MTLTextureDescriptor.texture2DDescriptor(
+            pixelFormat: .rgba16Float, width: full.x, height: full.y, mipmapped: false)
+        target.storageMode = .private
+        target.usage = [.renderTarget, .shaderRead, .shaderWrite]
+        guard let texture = device.makeTexture(descriptor: target) else { throw MetalFailure.allocation("resolved image") }
+        texture.label = "Resolved image"
+        resolved = texture
+        return true
+    }
+
+    /// Offset for this frame in clip space.
+    func jitter(width: Int, height: Int) -> SIMD2<Float> {
+        let ratio = Float(resolved?.width ?? width) / Float(width)
+        // Each rebuilt pixel needs about eight samples from the smaller grid.
+        phase = (phase + 1) % max(8, Int(8 * ratio * ratio))
+        offset = SIMD2(Self.halton(phase + 1, 2) - 0.5, Self.halton(phase + 1, 3) - 0.5)
+        return SIMD2(2 * offset.x / Float(width), -2 * offset.y / Float(height))
+    }
+
+    func resolve(_ command: MTLCommandBuffer, color: MTLTexture, depth: MTLTexture, motion: MTLTexture, fresh: Bool) {
+        guard let scaler, let resolved else { return }
+        scaler.colorTexture = color
+        scaler.depthTexture = depth
+        scaler.motionTexture = motion
+        scaler.outputTexture = resolved
+        scaler.inputContentWidth = color.width
+        scaler.inputContentHeight = color.height
+        scaler.jitterOffsetX = offset.x
+        scaler.jitterOffsetY = offset.y
+        scaler.reset = fresh
+        scaler.encode(commandBuffer: command)
+    }
+}

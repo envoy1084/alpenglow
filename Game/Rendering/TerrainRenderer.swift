@@ -1,0 +1,66 @@
+import EngineCore
+import EngineMetal
+import Metal
+import simd
+
+/// The lake bed, the banks and the mountains.
+final class TerrainRenderer {
+    struct Survey {
+        var basin: V4
+        var shore: V4
+    }
+
+    let survey: Survey
+    let basin, shore: MTLTexture
+    let ridges: MTLTexture
+    private let photo, cover, colors, reliefs: MTLTexture
+    private let grid, coarse: IndexedMesh
+    private let paint: MTLRenderPipelineState
+    private let cast: MTLComputePipelineState
+    private var sun: V3?
+
+    init(_ device: MTLDevice, _ library: MTLLibrary, lake: LakeSurvey, assets: URL, queue: MTLCommandQueue) throws {
+        let textures = TextureLibrary(device)
+        survey = Survey(
+            basin: V4(lake.basin.low, lake.basin.range, lake.basin.width, lake.basin.spacing),
+            shore: V4(lake.shore.low, lake.shore.range, lake.shore.width, lake.shore.spacing))
+        basin = try textures.heights(lake.basin, float: false, queue: queue)
+        shore = try textures.heights(lake.shore, float: true, queue: queue)
+        photo = try textures.load(lake.folder.appendingPathComponent("Basin.ktx"), color: true)
+        cover = try textures.load(lake.folder.appendingPathComponent("Cover.png"), color: false)
+        let ground = assets.appendingPathComponent("Ground")
+        colors = try textures.layers(ground.appendingPathComponent("Ground.png"), color: true, queue: queue)
+        reliefs = try textures.layers(ground.appendingPathComponent("GroundRelief.png"), color: false, queue: queue)
+        ridges = try device.computeTarget(.rgba16Float, 1024, 1024, label: "Mountain shade")
+        grid = try .terrainClipmap(device: device, halfCells: 128, spacing: 0.2, levels: 11)
+        coarse = try .terrainClipmap(device: device, halfCells: 64, spacing: 0.4, levels: 11)
+        paint = try library.pipeline("raiseGround", "paintGround") {
+            $0.colorAttachments[1].pixelFormat = .rg16Float
+        }
+        cast = try library.kernel("castRidges")
+    }
+
+    func update(_ command: MTLCommandBuffer, _ frame: Frame) throws {
+        let towards = simd_make_float3(frame.sun)
+        guard sun.map({ distance($0, towards) > 0.004 }) ?? true else { return }
+        sun = towards
+        try command.compute("Mountain shade") { encoder in
+            encoder.set(frame, at: 0)
+            encoder.set(survey, at: 1)
+            encoder.setTextures([basin, ridges])
+            encoder.run(cast, over: ridges)
+        }
+    }
+
+    func draw(_ encoder: MTLRenderCommandEncoder, sky: SkyLight, shadows: ShadowMaps, mirror: Bool) {
+        encoder.setRenderPipelineState(paint)
+        encoder.setCullMode(.none)
+        encoder.set(survey, at: 2)
+        encoder.setFragmentBuffer(sky.ambient, offset: 0, index: 3)
+        encoder.setVertexTextures([basin, shore])
+        encoder.setFragmentTextures([
+            basin, shore, photo, cover, colors, reliefs, sky.sky, sky.air, ridges, shadows.map,
+        ])
+        (mirror ? coarse : grid).draw(encoder)
+    }
+}

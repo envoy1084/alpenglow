@@ -1,0 +1,41 @@
+import Metal
+import os
+
+/// Picks the internal render size that fits the display's frame budget. The
+/// temporal upscaler always rebuilds the same picture, so a step is hard to see.
+final class ResolutionGovernor {
+    private static let steps: [Float] = [0.42, 0.46, 0.5, 0.55, 0.6, 0.67, 0.75]
+    private let load = OSAllocatedUnfairLock<Double>(initialState: 0)
+    private var step = 2
+    private var settled = 0
+    private let fixed: Float?
+
+    /// A fixed fraction makes captures repeatable.
+    init(fixed: Float? = nil) { self.fixed = fixed }
+
+    var fraction: Float { fixed ?? Self.steps[step] }
+
+    func watch(_ command: MTLCommandBuffer) {
+        guard fixed == nil else { return }
+        command.addCompletedHandler { [load] buffer in
+            let time = buffer.gpuEndTime - buffer.gpuStartTime
+            // A long hitch says nothing about the usual cost of a frame.
+            guard time > 0, time < 0.1 else { return }
+            load.withLock { $0 = $0 == 0 ? time : $0 + (time - $0) * 0.06 }
+        }
+    }
+
+    /// Falls quickly when frames run late and climbs back with care, so the
+    /// size does not hunt between two neighbouring steps.
+    func update() {
+        settled += 1
+        let time = load.withLock { $0 }
+        if time > 0.0146, step > 0, settled > 45 {
+            step -= 1
+            settled = 0
+        } else if time > 0, time < 0.0105, step < Self.steps.count - 1, settled > 240 {
+            step += 1
+            settled = 0
+        }
+    }
+}

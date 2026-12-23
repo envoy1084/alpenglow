@@ -1,0 +1,83 @@
+#pragma once
+#include <metal_stdlib>
+using namespace metal;
+
+// World axes: X east, Y up, Z south, metres. Y = 0 is the lake at rest.
+// Mirrors Game/Rendering/Frame.swift field for field.
+struct Frame {
+    float4x4 clip;     // from metres relative to the eye, with jitter
+    float4x4 previous; // last frame's, from metres relative to this frame's eye
+    float4 eye;        // position, seconds
+    float4 right;      // scaled to the half width of the view at one metre; w: exposure compensation
+    float4 up;         // the same for height; w: radians per pixel
+    float4 forward;    // w: 1 once there is a previous frame
+    float4 size;       // pixels, then their inverse
+    float4 jitter;     // clip offset, share of the interval the shutter is open, frame number
+    float4 sun;        // direction towards the sun
+    float4 sunlight;   // illuminance at the lake
+    float4 wind;       // direction towards which it blows on XZ, speed, seconds of cloud drift
+    float4 air;        // haze, cloud cover, mirror pass, spare
+    float4 cascade[3]; // centre relative to the eye, half width
+    float4 sunRight;
+    float4 sunUp;
+    float4 wake;       // centre XZ, width, seconds in this step
+    float4x4 boat;     // kayak to metres relative to the eye
+};
+
+struct Screen {
+    float4 clip [[position]];
+    float2 uv;
+};
+
+constant float pi = 3.14159265;
+constexpr sampler smooth_(filter::linear, mip_filter::linear, address::clamp_to_edge);
+constexpr sampler tiled(filter::linear, mip_filter::linear, address::repeat, max_anisotropy(8));
+constexpr sampler around(filter::linear, mip_filter::linear, s_address::repeat, t_address::clamp_to_edge);
+
+inline float3 cameraRay(float2 uv, constant Frame &f) {
+    float2 ndc = (uv * 2. - 1.) * float2(1., -1.) - f.jitter.xy;
+    return f.forward.xyz + f.right.xyz * ndc.x + f.up.xyz * ndc.y;
+}
+
+inline float2 screenMotion(float4 now, float4 before, constant Frame &f) {
+    if (f.forward.w == 0.)
+        return 0.;
+    float2 a = now.xy / now.w - f.jitter.xy, b = before.xy / before.w;
+    return (b - a) * float2(.5, -.5);
+}
+
+inline float hash(float2 p) {
+    float3 q = fract(float3(p.xyx) * .1031);
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.x + q.y) * q.z);
+}
+
+inline float2 hash2(float2 p) {
+    float3 q = fract(float3(p.xyx) * float3(.1031, .1030, .0973));
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.xx + q.yz) * q.zy);
+}
+
+inline float valueNoise(float2 p) {
+    float2 i = floor(p), t = fract(p);
+    t = t * t * (3. - 2. * t);
+    return mix(mix(hash(i), hash(i + float2(1, 0)), t.x), mix(hash(i + float2(0, 1)), hash(i + 1.), t.x), t.y);
+}
+
+inline float brokenNoise(float2 p) {
+    float sum = 0., weight = .5;
+    for (int i = 0; i < 4; ++i, weight *= .5) {
+        sum += weight * valueNoise(p);
+        p = float2x2(1.6, 1.2, -1.2, 1.6) * p + 7.3;
+    }
+    return sum;
+}
+
+// A fresh, well spread number for each pixel and frame. The temporal upscaler averages it away.
+inline float dither(float2 pixel, float frame) {
+    return fract(52.9829189 * fract(dot(pixel + 5.588238 * fmod(frame, 64.), float2(.06711056, .00583715))));
+}
+
+inline float luminance(float3 c) {
+    return dot(c, float3(.2126, .7152, .0722));
+}

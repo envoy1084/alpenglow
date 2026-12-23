@@ -1,0 +1,92 @@
+#include "Film.h"
+
+// Log average of the picture, weighted to the middle, with the brightest and darkest parts held back.
+kernel void meterLight(constant Frame &f [[buffer(0)]], device float4 &reading [[buffer(1)]],
+                       texture2d<float> scene [[texture(0)]], uint2 at [[thread_position_in_grid]],
+                       uint i [[thread_index_in_threadgroup]], threadgroup float *logs [[threadgroup(0)]],
+                       threadgroup float *weights [[threadgroup(1)]]) {
+    float2 uv = (float2(at) + .5) / 32.;
+    float2 d = uv - float2(.5, .55);
+    float l = log2(max(1e-4, luminance(scene.sample(smooth_, uv, level(0)).rgb)));
+    logs[i] = l;
+    weights[i] = exp(-dot(d, d) * 3.);
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    if (i != 0)
+        return;
+    float mean = 0., total = 0.;
+    for (int k = 0; k < 1024; ++k) {
+        mean += logs[k] * weights[k];
+        total += weights[k];
+    }
+    mean /= total;
+    float held = 0., share = 0.;
+    for (int k = 0; k < 1024; ++k) {
+        float w = weights[k] * exp(-pow((logs[k] - mean) / 2.2, 2.));
+        held += logs[k] * w;
+        share += w;
+    }
+    float target = log2(.165) - held / max(share, 1e-3) + f.right.w;
+    bool fresh = f.forward.w == 0. || !isfinite(reading.x);
+    reading.x = fresh ? target : mix(reading.x, target, 1. - exp(-f.wake.w * 1.6));
+}
+
+kernel void spreadGlow(texture2d<float> from [[texture(0)]], texture2d<float, access::write> to [[texture(1)]],
+                       constant int &first [[buffer(0)]], device const float4 &reading [[buffer(1)]],
+                       uint2 at [[thread_position_in_grid]]) {
+    float2 texel = 1. / float2(to.get_width(), to.get_height()), uv = (float2(at) + .5) * texel;
+    float3 sum = 0.;
+    float total = 0.;
+    for (int y = -1; y < 2; ++y)
+        for (int x = -1; x < 2; ++x) {
+            float3 c = from.sample(smooth_, uv + float2(x, y) * texel * .75, level(0)).rgb;
+            float w = (2. - abs(x)) * (2. - abs(y));
+            // Weigh down single hot pixels so that glitter does not flash.
+            if (first) {
+                c = min(c * exp2(reading.x), 60.);
+                w /= 1. + luminance(c) * .35;
+            }
+            sum += c * w;
+            total += w;
+        }
+    to.write(float4(sum / total, 1.), at);
+}
+
+inline float3 bicubic(texture2d<float> t, float2 uv) {
+    constexpr sampler s(filter::linear, address::clamp_to_edge);
+    float2 size = float2(t.get_width(), t.get_height()), p = uv * size - .5, i = floor(p), x = p - i;
+    float2 a = x * (-.5 + x * (1. - .5 * x)), b = 1. + x * x * (-2.5 + 1.5 * x), c = x * (.5 + x * (2. - 1.5 * x)),
+           d = x * x * (-.5 + .5 * x);
+    float2 m = b + c, q0 = (i - .5) / size, q1 = (i + .5 + c / m) / size, q2 = (i + 2.5) / size;
+    float3 sum = t.sample(s, float2(q1.x, q0.y)).rgb * m.x * a.y + t.sample(s, float2(q0.x, q1.y)).rgb * a.x * m.y +
+                 t.sample(s, q1).rgb * m.x * m.y + t.sample(s, float2(q2.x, q1.y)).rgb * d.x * m.y +
+                 t.sample(s, float2(q1.x, q2.y)).rgb * m.x * d.y;
+    float w = m.x * a.y + a.x * m.y + m.x * m.y + d.x * m.y + m.x * d.y;
+    return max(sum / w, 0.);
+}
+
+fragment float4 develop(Screen in [[stage_in]], constant Frame &f [[buffer(0)]], device const float4 &reading [[buffer(1)]],
+                        texture2d<float> scene [[texture(0)]], texture2d<float> motion [[texture(1)]],
+                        array<texture2d<float>, 5> glow [[texture(2)]]) {
+    float gain = exp2(reading.x);
+    float2 move = motion.sample(smooth_, in.uv, level(0)).xy * f.jitter.z;
+    move *= min(1., .03 / max(1e-6, length(move)));
+    float3 c = bicubic(scene, in.uv);
+    if (length(move * f.size.xy) > 1.) {
+        float start = dither(in.clip.xy, f.jitter.w) - .5;
+        float3 sum = 0.;
+        for (int i = 0; i < 7; ++i)
+            sum += scene.sample(smooth_, in.uv + move * ((float(i) + start - 3.) / 7.), level(0)).rgb;
+        c = sum / 7.;
+    }
+    c *= gain;
+    float3 haze = 0.;
+    const float weight[5] = {.30, .25, .2, .15, .10};
+    for (int i = 0; i < 5; ++i)
+        haze += glow[i].sample(smooth_, in.uv, level(0)).rgb * weight[i];
+    c = mix(c, haze, .045);
+    float2 q = (in.uv - .5) * float2(f.size.x / f.size.y, 1.);
+    c *= 1. - .16 * dot(q, q);
+    c = saturate(filmColor(c));
+    c += (hash(in.clip.xy + fmod(f.jitter.w, 97.)) - .5) / 255.;
+    return float4(c, 1.);
+}

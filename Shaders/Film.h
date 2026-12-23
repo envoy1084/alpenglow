@@ -1,0 +1,23 @@
+#pragma once
+#include "Frame.h"
+
+// AgX by Troy Sobotka, using Benjamin Wrensch's polynomial for the curve.
+// Bright colours lose saturation the way film does.
+inline float3 agxCurve(float3 x) {
+    float3 x2 = x * x, x4 = x2 * x2;
+    return 15.5 * x4 * x2 - 40.14 * x4 * x + 31.96 * x4 - 6.868 * x2 * x + .4298 * x2 + .1191 * x - .00232;
+}
+
+inline float3 filmColor(float3 light) {
+    const float3x3 toLog = float3x3(float3(.842479062253094, .0423282422610123, .0423756549057051),
+                                    float3(.0784335999999992, .878468636469772, .0784336),
+                                    float3(.0792237451477643, .0791661274605434, .879142973793104));
+    const float3x3 toDisplay = float3x3(float3(1.19687900512017, -.0528968517574562, -.0529716355144438),
+                                        float3(-.0980208811401368, 1.15190312990417, -.0980434501171241),
+                                        float3(-.0990297440797205, -.0989611768448433, 1.15107367264116));
+    float3 c = log2(max(toLog * max(light, 0.), 1.e-6));
+    c = agxCurve(saturate((c + 12.47393) / 16.5));
+    c = powr(max(c * 1.03, 0.), float3(1.22));
+    c = luminance(c) + (c - luminance(c)) * 1.22;
+    return toDisplay * c;
+}

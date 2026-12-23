@@ -1,0 +1,75 @@
+#pragma once
+#include "Frame.h"
+
+// Distances in this file are kilometres. The lake lies 0.564 km above the sea.
+constant float earth = 6360., airTop = 6440., lakeHeight = .564;
+constant float3 rayleigh = float3(.005802, .013558, .0331);
+constant float3 ozone = float3(.00065, .001881, .000085);
+constant float mieScatter = .003996, mieLoss = .00444;
+
+struct Medium {
+    float3 rayleigh;
+    float mie;
+    float3 loss;
+};
+
+inline Medium medium(float altitude, float haze) {
+    Medium m;
+    m.rayleigh = rayleigh * exp(-altitude / 8.);
+    float aerosol = haze * exp(-max(0., altitude - lakeHeight) / 1.2);
+    m.mie = mieScatter * aerosol;
+    m.loss = m.rayleigh + mieLoss * aerosol + ozone * max(0., 1. - abs(altitude - 25.) / 15.);
+    return m;
+}
+
+inline float sphere(float3 p, float3 d, float radius) {
+    float b = dot(p, d), c = dot(p, p) - radius * radius, q = b * b - c;
+    if (q < 0.)
+        return -1.;
+    q = sqrt(q);
+    return -b - q > 0. ? -b - q : -b + q;
+}
+
+inline float2 transmittanceSpot(float altitude, float rise) {
+    return float2(saturate(rise * .5 + .5), sqrt(saturate(altitude / (airTop - earth))));
+}
+
+inline float phaseRayleigh(float c) {
+    return 3. / (16. * pi) * (1. + c * c);
+}
+
+inline float phaseMie(float c) {
+    const float g = .78, g2 = g * g;
+    return 3. / (8. * pi) * (1. - g2) * (1. + c * c) / ((2. + g2) * powr(1. + g2 - 2. * g * c, 1.5));
+}
+
+// Panorama of the sky. Rows crowd towards the horizon, where the colour changes fastest.
+inline float2 skySpot(float3 d) {
+    float rise = asin(clamp(d.y, -1., 1.)) / (pi * .5);
+    return float2(atan2(d.x, -d.z) / (2. * pi) + .5, .5 - .5 * sign(rise) * sqrt(abs(rise)));
+}
+
+inline float3 skyDirection(float2 uv) {
+    float a = (uv.x - .5) * 2. * pi, r = (.5 - uv.y) * 2.;
+    float e = sign(r) * r * r * pi * .5;
+    return float3(sin(a) * cos(e), sin(e), -cos(a) * cos(e));
+}
+
+// Clouds only need the upper half of that panorama.
+inline float4 cloudAt(float3 d, texture2d<float> clouds, sampler s) {
+    float2 uv = skySpot(d);
+    return d.y > .012 ? clouds.sample(s, float2(uv.x, uv.y * 2.), level(0)) : float4(0., 0., 0., 1.);
+}
+
+// Air between the eye and a point: light scattered in, and the share that gets through.
+constant float airReach = 40.;
+inline float3 airSpot(float3 d, float km) {
+    float rise = asin(clamp(d.y, -1., 1.)) / (pi * .5);
+    return float3(atan2(d.x, -d.z) / (2. * pi) + .5, .5 - .5 * sign(rise) * sqrt(abs(rise)), sqrt(saturate(km / airReach)));
+}
+
+inline float3 throughAir(float3 color, float3 offset, texture3d<float> air) {
+    float range = length(offset);
+    float4 a = air.sample(around, airSpot(offset / max(range, .001), range * .001), level(0));
+    return color * a.a + a.rgb;
+}

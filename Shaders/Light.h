@@ -1,0 +1,103 @@
+#pragma once
+#include "Sky.h"
+
+// What the scene passes write.
+struct Shaded {
+    float4 color [[color(0)]];
+    float2 motion [[color(1)]];
+};
+
+struct Surface {
+    float3 albedo;
+    float3 normal;
+    float roughness;
+    float metal;
+    float open;    // share of the sky it can see
+    float3 leaf;   // light let through from behind
+    float coat;    // clear film on top, as on wet things and lacquer
+};
+
+
+constant float2 disc[12] = {{-.326, -.406}, {-.840, -.074}, {-.696, .457}, {-.203, .621}, {.962, -.195}, {.473, -.480},
+                            {.519, .767},   {.185, -.893},  {.507, .064},  {.896, .412},  {-.322, -.933}, {-.792, -.598}};
+
+// The sun seen past boats, people, trees and rocks. Offsets are metres from the eye.
+inline float nearShadow(float3 offset, float3 normal, float2 pixel, constant Frame &f, depth2d_array<float> map) {
+    constexpr sampler compare(filter::linear, compare_func::greater_equal, address::clamp_to_edge);
+    float turn = dither(pixel, f.jitter.w) * 2. * pi, s = sin(turn), c = cos(turn);
+    for (int i = 0; i < 3; ++i) {
+        float width = f.cascade[i].w, texel = 2. * width / float(map.get_width());
+        float3 q = offset + normal * texel * 1.6 - f.cascade[i].xyz;
+        float3 p = float3(dot(q, f.sunRight.xyz), dot(q, f.sunUp.xyz), dot(q, f.sun.xyz)) / width;
+        if (max(abs(p.x), abs(p.y)) > .97)
+            continue;
+        float2 uv = p.xy * float2(.5, -.5) + .5;
+        float z = p.z * f.sunRight.w + .5;
+        // The sun is half a degree wide, so shadows soften with distance from what casts them.
+        float spread = max(1.3 / float(map.get_width()), i == 0 ? .0022 : .0009);
+        float lit = 0.;
+        for (int k = 0; k < 6; ++k) {
+            float2 o = float2x2(c, s, -s, c) * disc[k * 2] * spread;
+            lit += map.sample_compare(compare, uv + o, uint(i), z);
+        }
+        return lit / 6.;
+    }
+    return 1.;
+}
+
+constant float farSpan = 24576.;
+
+// Mountain shade: how high above the lake the shadow reaches at each place, and how open the sky is.
+inline float2 farShadow(float3 world, texture2d<float> ridges) {
+    float4 r = ridges.sample(smooth_, world.xz / farSpan + .5, level(0));
+    return float2(smoothstep(-12., 12., world.y - r.r), r.g);
+}
+
+inline float3 skylight(float3 n, device const float4 *sh) {
+    float3 e = sh[0].rgb * .282095 + .488603 * (sh[1].rgb * n.y + sh[2].rgb * n.z + sh[3].rgb * n.x);
+    e += 1.092548 * (sh[4].rgb * n.x * n.y + sh[5].rgb * n.y * n.z + sh[7].rgb * n.x * n.z) +
+         sh[6].rgb * .315392 * (3. * n.z * n.z - 1.) + sh[8].rgb * .546274 * (n.x * n.x - n.y * n.y);
+    return max(e, 0.);
+}
+
+inline float2 splitSum(float roughness, float view) {
+    float4 r = roughness * float4(-1., -.0275, -.572, .022) + float4(1., .0425, 1.04, -.04);
+    float a = min(r.x * r.x, exp2(-9.28 * view)) * r.x + r.y;
+    return float2(-1.04, 1.04) * a + r.zw;
+}
+
+inline float glint(float roughness, float nl, float nv, float nh) {
+    float a = max(roughness * roughness, .0016), a2 = a * a;
+    float d = nh * nh * (a2 - 1.) + 1.;
+    float v = .5 / max(1e-4, nl * sqrt(nv * nv * (1. - a2) + a2) + nv * sqrt(nl * nl * (1. - a2) + a2));
+    return a2 / (pi * d * d) * v;
+}
+
+inline float3 shade(Surface s, float3 toEye, float sunShare, constant Frame &f, device const float4 *sh,
+                    texture2d<float> sky) {
+    float3 n = s.normal, l = f.sun.xyz, h = normalize(l + toEye);
+    float nl = saturate(dot(n, l)), nv = max(.02, dot(n, toEye)), nh = saturate(dot(n, h)), vh = saturate(dot(toEye, h));
+    float3 f0 = mix(float3(.04), s.albedo, s.metal), base = s.albedo * (1. - s.metal);
+    float fresnel = pow(1. - vh, 5.);
+    float3 sun = f.sunlight.rgb * sunShare;
+    float3 c = sun * nl * (base / pi * (1. - f0) + (f0 + (1. - f0) * fresnel) * glint(s.roughness, nl, nv, nh));
+    // Leaves glow when the sun is behind them.
+    c += sun * s.leaf / pi * (saturate(dot(-n, l)) * .8 + .2 * saturate(dot(-toEye, l)));
+    c += skylight(n, sh) * s.open * (base + s.leaf * .5) / pi;
+    float3 r = reflect(-toEye, n);
+    float2 split = splitSum(s.roughness, nv);
+    float3 mirror = sky.sample(around, skySpot(r), level(s.roughness * 6.)).rgb;
+    float hidden = saturate(pow(nv + s.open, exp2(-16. * s.roughness - 1.)) - 1. + s.open);
+    c += mirror * (f0 * split.x + split.y) * hidden;
+    if (s.coat > 0.) {
+        float edge = .04 + .96 * pow(1. - nv, 5.);
+        float3 film = sky.sample(around, skySpot(r), level(.6)).rgb * edge * hidden + sun * nl * .04 * glint(.09, nl, nv, nh);
+        c = mix(c, c * (1. - edge) + film, s.coat);
+    }
+    return c;
+}
+
+inline float3 bend(float3 n, float3 tangent, float2 slope, float side) {
+    float3 t = normalize(tangent - n * dot(n, tangent)), b = cross(n, t) * side;
+    return normalize(n * sqrt(max(.05, 1. - dot(slope, slope))) + t * slope.x + b * slope.y);
+}

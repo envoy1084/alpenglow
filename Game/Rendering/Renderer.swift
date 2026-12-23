@@ -1,0 +1,147 @@
+import EngineCore
+import EngineMetal
+import Foundation
+import Metal
+import QuartzCore
+import simd
+
+final class Renderer {
+    private let device: MTLDevice
+    private let frames: FrameQueue
+    private let sky: SkyLight
+    private let terrain: TerrainRenderer
+    private let water: WaterRenderer
+    private let shadows: ShadowMaps
+    private let lens: LensStage
+    private let temporal: TemporalImage
+    private let backdrop: MTLRenderPipelineState
+    private let solid, still: MTLDepthStencilState
+    private let governor: ResolutionGovernor
+    private var color, motion, depth, mirror, mirrorMotion, mirrorDepth: MTLTexture?
+    private var last: (matrix: Matrix, eye: V3, shot: Int, time: Float)?
+    private var count: Float = 0
+
+    init(_ device: MTLDevice, resources: URL, lake: LakeSurvey, output: MTLPixelFormat, scale: Float? = nil) throws {
+        self.device = device
+        let library = try device.makeLibrary(URL: resources.appendingPathComponent("Alpenglow.metallib"))
+        guard let setup = device.makeCommandQueue() else { throw MetalFailure.allocation("setup queue") }
+        frames = try FrameQueue(device: device)
+        sky = try SkyLight(device, library)
+        terrain = try TerrainRenderer(
+            device, library, lake: lake, assets: lake.folder.deletingLastPathComponent(), queue: setup)
+        water = try WaterRenderer(device, library)
+        shadows = try ShadowMaps(device)
+        lens = try LensStage(device, library, output: output)
+        temporal = TemporalImage(device)
+        backdrop = try library.pipeline("fullscreen", "drawSky") { $0.colorAttachments[1].pixelFormat = .rg16Float }
+        solid = try device.depthTest(write: true)
+        still = try device.depthTest(write: false)
+        governor = ResolutionGovernor(fixed: scale)
+    }
+
+    private func allocate(_ width: Int, _ height: Int) throws {
+        guard color?.width != width || color?.height != height else { return }
+        color = try device.renderTarget(.rgba16Float, width, height, label: "Scene")
+        motion = try device.renderTarget(.rg16Float, width, height, label: "Motion")
+        depth = try device.renderTarget(.depth32Float, width, height, label: "Depth")
+        mirror = try device.renderTarget(.rgba16Float, width / 2, height / 2, label: "Mirror")
+        mirrorMotion = try device.renderTarget(.rg16Float, width / 2, height / 2, label: "Mirror motion", transient: true)
+        mirrorDepth = try device.renderTarget(
+            .depth32Float, width / 2, height / 2, label: "Mirror depth", transient: true)
+    }
+
+    private func compose(_ scene: Scene, dt: Float, width: Int, height: Int, output: MTLTexture) throws -> Frame {
+        let resized = try temporal.prepare(width: width, height: height, output: output)
+        let eye = scene.eye
+        let aspect = Float(width) / Float(height)
+        let jitter = temporal.jitter(width: width, height: height)
+        let turned = view(.zero, eye.forward, eye.up)
+        let matrix = Lens.projection(fov: eye.fov, aspect: aspect) * turned
+        let half = tan(eye.fov * .pi / 360)
+        let axes = turned.transpose
+        count += 1
+        var frame = Frame()
+        frame.clip = translation([jitter.x, jitter.y, 0]) * matrix
+        if let last, !resized, last.shot == eye.shot, scene.time - last.time < 0.2 {
+            frame.previous = last.matrix * translation(eye.position - last.eye)
+            frame.forward.w = 1
+            frame.jitter.z = scene.time > last.time ? min(1, (1.0 / 120) / (scene.time - last.time)) : 0
+        }
+        last = (matrix, eye.position, eye.shot, scene.time)
+        frame.eye = V4(eye.position, scene.time)
+        frame.right = V4(simd_make_float3(axes.columns.0) * half * aspect, 0.35)
+        frame.up = V4(simd_make_float3(axes.columns.1) * half, 2 * half / Float(height))
+        frame.forward = V4(-simd_make_float3(axes.columns.2), frame.forward.w)
+        frame.size = V4(Float(width), Float(height), 1 / Float(width), 1 / Float(height))
+        frame.jitter = V4(jitter.x, jitter.y, frame.jitter.z, count)
+        let weather = scene.weather
+        frame.sun = V4(weather.sun, 0)
+        frame.sunlight = V4(weather.sunlight, Weather.sunPower)
+        let wind = weather.windDirection
+        frame.wind = V4(wind.x, wind.y, weather.windSpeed, 4000 + scene.time * 5)
+        frame.air = V4(weather.haze, weather.clouds, 0, 0)
+        frame.wake = V4(eye.position.x, eye.position.z, WaterRenderer.wakeWidth, dt)
+        return frame
+    }
+
+    func draw(_ scene: Scene, dt: Float, output: MTLTexture, drawable: CAMetalDrawable? = nil, whole: Bool = false) throws
+        -> MTLCommandBuffer
+    {
+        governor.update()
+        let width = Int(Float(output.width) * governor.fraction / 2) * 2
+        let height = Int(Float(output.height) * governor.fraction / 2) * 2
+        try allocate(width, height)
+        guard let color, let motion, let depth, let mirror, let mirrorMotion, let mirrorDepth else {
+            throw MetalFailure.allocation("scene targets")
+        }
+        var frame = try compose(scene, dt: dt, width: width, height: height, output: output)
+        let views = shadows.prepare(&frame, eye: scene.eye.position, forward: scene.eye.forward, focus: scene.eye.position)
+        let command = try frames.submit(presenting: drawable) { command, _ in
+            try sky.update(command, frame, weather: scene.weather, whole: whole)
+            try terrain.update(command, frame)
+            let footprint = WaterRenderer.Footprint(place: V4(0, 0, 1, 0), shape: V4(1, 0, 0, 0))
+            try water.update(command, frame, swell: scene.swell, footprint: footprint, pushes: [])
+            try shadows.draw(command, frame, views: views) { _, _ in }
+
+            var below = frame
+            let turn = Matrix([1, 0, 0, 0], [0, -1, 0, 0], [0, 0, 1, 0], [0, -2 * scene.eye.position.y, 0, 1])
+            below.clip = frame.clip * turn
+            below.air.z = 1
+            try command.render("Mirror", color: mirror, depth: mirrorDepth, secondary: mirrorMotion) { encoder in
+                try solids(encoder, below, mirror: true)
+                backdrop(encoder, frame: { var f = frame; f.air.z = 1; return f }())
+            }
+            try command.render("Scene", color: color, depth: depth, secondary: motion) { encoder in
+                try solids(encoder, frame, mirror: false)
+                backdrop(encoder, frame: frame)
+            }
+            try water.copyScene(command, color: color, depth: depth)
+            try command.render("Lake", color: color, depth: depth, secondary: motion, keeping: true) { encoder in
+                encoder.setDepthStencilState(solid)
+                encoder.set(frame, at: 0)
+                water.draw(encoder, sky: sky, shadows: shadows, ridges: terrain.ridges, mirror: mirror)
+            }
+            temporal.resolve(command, color: color, depth: depth, motion: motion, fresh: frame.forward.w == 0)
+            guard let resolved = temporal.resolved else { throw MetalFailure.encoding("temporal upscaler") }
+            try lens.measure(command, frame, scene: resolved)
+            try lens.develop(command, frame, scene: resolved, motion: motion, output: output)
+            governor.watch(command)
+        }
+        return command
+    }
+
+    private func solids(_ encoder: MTLRenderCommandEncoder, _ frame: Frame, mirror: Bool) throws {
+        encoder.setDepthStencilState(solid)
+        encoder.set(frame, at: 0)
+        terrain.draw(encoder, sky: sky, shadows: shadows, mirror: mirror)
+    }
+
+    /// Sky fills whatever nothing else covered.
+    private func backdrop(_ encoder: MTLRenderCommandEncoder, frame: Frame) {
+        encoder.setRenderPipelineState(backdrop)
+        encoder.setDepthStencilState(still)
+        encoder.set(frame, at: 0)
+        encoder.setFragmentTextures([sky.sky, sky.clear, sky.clouds])
+        encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
+    }
+}
