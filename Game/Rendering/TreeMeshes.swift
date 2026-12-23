@@ -1,3 +1,4 @@
+import EngineCore
 import EngineMetal
 import Foundation
 import Metal
@@ -16,7 +17,15 @@ struct TreeMeshes {
         let indices, first, base: Int
     }
 
+    /// A wedge of a crown, or its long wood: where it lies in tree axes, and its triangles.
+    struct Wedge: Decodable {
+        let first, count: Int
+        let middle: V3
+        let reach: Float
+    }
+
     private struct Head: Decodable {
+        let parts: [Wedge]
         let vertices, indices: Int
         let height, radius: Float
     }
@@ -25,6 +34,11 @@ struct TreeMeshes {
     private static let stride = 28
 
     private(set) var kinds: [Kind] = []
+    /// Mirror `partLevels` and `partCount` in Shaders/Forest.metal.
+    static let wedgeLevels = 2
+    static let wedgeCount = 25
+    /// Of the finest levels, by kind, then level.
+    private(set) var wedges: [Wedge] = []
     /// By kind, then level.
     private(set) var parts: [Part] = []
     let vertices, indices: MTLBuffer
@@ -44,6 +58,10 @@ struct TreeMeshes {
                 let middle = start + head.vertices * Self.stride
                 guard data.count == middle + head.indices * 4 else { throw MetalFailure.invalidMesh(file) }
                 parts.append(Part(indices: head.indices, first: faces.count / 4, base: points.count / Self.stride))
+                if level < Self.wedgeLevels {
+                    guard head.parts.count == Self.wedgeCount else { throw MetalFailure.invalidMesh(file) }
+                    wedges += head.parts
+                }
                 points.append(data[start..<middle])
                 faces.append(data[middle...])
                 if level == 0 {

@@ -82,15 +82,19 @@ final class Renderer {
         governor = ResolutionGovernor(fixed: scale)
     }
 
+    private static let mirrorShare: Float = 0.7
+
     private func allocate(_ width: Int, _ height: Int) throws {
         guard color?.width != width || color?.height != height else { return }
         color = try device.renderTarget(.rgba16Float, width, height, label: "Scene")
         motion = try device.renderTarget(.rg16Float, width, height, label: "Motion")
         depth = try device.renderTarget(.depth32Float, width, height, label: "Depth")
-        mirror = try device.renderTarget(.rgba16Float, width, height, label: "Mirror", mipmaps: true)
+        // Waves never let the lake show the finest detail.
+        let (wide, high) = (Int(Float(width) * Self.mirrorShare), Int(Float(height) * Self.mirrorShare))
+        mirror = try device.renderTarget(.rgba16Float, wide, high, label: "Mirror", mipmaps: true)
         mirrorMotion = try device.renderTarget(
-            .rg16Float, width, height, label: "Mirror motion", transient: true)
-        mirrorDepth = try device.renderTarget(.depth32Float, width, height, label: "Mirror depth")
+            .rg16Float, wide, high, label: "Mirror motion", transient: true)
+        mirrorDepth = try device.renderTarget(.depth32Float, wide, high, label: "Mirror depth")
     }
 
     private func compose(_ scene: Scene, dt: Float, elapsed: Float, width: Int, height: Int, output: MTLTexture)
@@ -200,9 +204,9 @@ final class Renderer {
                 * translation([-frame.jitter.x, -frame.jitter.y, 0])
             below.clip = fit * frame.clip * turn
             below.air.z = 1
-            try forest.find(command, frame, mirror: below, shadows: views)
+            try forest.find(command, frame, mirror: below, shadows: views, redrawn: shadows.redraws)
             try shadows.draw(command, frame, views: views) { encoder, index in
-                models.castShadows(encoder, objects)
+                models.castShadows(encoder, objects, view: views[index])
                 if index < 2 {
                     wildlife.castShadows(encoder)
                     person.castShadows(encoder)

@@ -8,7 +8,7 @@ import simd
 /// Alpenglow --capture out.png [--eye x,y,z --look x,y,z --fov 48 | --view 0] [--drive 1] [--after 4] [--hour 17.4]
 /// [--weather clear|fair|breezy|mist|overcast|rain]
 /// [--rain 0] [--shot crane, with --view 3] [--beside x,y,z --at x,y,z]
-/// [--script "drive=1:6 slide=1:0.8"] [--place x,z,heading] [--watch grebe --from 2,0.5,3]
+/// [--passes] [--script "drive=1:6 slide=1:0.8"] [--place x,z,heading] [--watch grebe --from 2,0.5,3]
 /// [--size 3024x1964] [--frames 60]
 enum Capture {
     static func value(_ name: String) -> String? {
@@ -103,6 +103,7 @@ enum Capture {
             path.hasSuffix(".mp4")
             ? try MovieFile(URL(fileURLWithPath: path), width: size[0], height: size[1], rate: 60) : nil
         var times: [Double] = []
+        let timer = CommandLine.arguments.contains("--passes") ? PassTimer(device) : nil
         let count = value("frames").flatMap(Int.init) ?? 48
         var watched: Int?
         for index in 0..<count {
@@ -123,8 +124,10 @@ enum Capture {
                     position: from, forward: normalize(scene.kayak.point(vector("at") ?? [0, 0.6, 0]) - from),
                     fov: value("fov").flatMap(Float.init) ?? 30)
             }
+            PassTimer.current = index >= 8 ? timer : nil
             let command = try renderer.draw(scene, dt: 1.0 / 60, output: output, whole: index == 0)
             command.waitUntilCompleted()
+            PassTimer.current?.finishFrame()
             if let error = command.error { throw error }
             if index >= 8 { try movie?.add(output) }
             if index >= 8 { times.append((command.gpuEndTime - command.gpuStartTime) * 1000) }
@@ -136,6 +139,10 @@ enum Capture {
                     format: "GPU ms at %dx%d: median %.2f, 95th percentile %.2f, %d MB held", size[0], size[1],
                     times[times.count / 2], times[min(times.count - 1, times.count * 95 / 100)],
                     device.currentAllocatedSize >> 20))
+        }
+        for (name, span) in timer?.medians() ?? [] where span.work + span.fragments > 0.1 {
+            let label = name.padding(toLength: 24, withPad: " ", startingAt: 0)
+            print(label, String(format: "%6.2f %6.2f", span.work, span.fragments))
         }
         if let movie {
             try movie.finish()
