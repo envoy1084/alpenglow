@@ -45,7 +45,7 @@ def spruce(seed, level, height=30.0, skirt=0.10, spread=3.9):
             way = unit(spots[k + 1] - spots[k])
             side = 1 if i % 2 else -1
             size = (0.40 + 0.62 * np.sin(np.pi * min(1, f * 0.85 + 0.12)) * min(1, length / 2.4)) * small
-            size *= dress.uniform(0.8, 1.2) * grow
+            size *= dress.uniform(0.8, 1.2) * grow * min(1, 0.42 + length / 1.7)
             if dress.random() < 0.40 and y < height * 0.85:
                 shift = across * side * dress.uniform(0, 0.35) * size
                 mesh.spray(spot + shift, -UP + across * side * 0.35 + way * 0.30, way * 0.5 + across * side, size * 1.05,
@@ -53,12 +53,12 @@ def spruce(seed, level, height=30.0, skirt=0.10, spread=3.9):
             else:
                 aim = way * dress.uniform(0.6, 1.0) + across * side * dress.uniform(0.6, 1.0) - UP * 0.16
                 mesh.spray(spot, aim, UP + across * side * 0.2 - way * 0.1, size, size * 0.80, SPRUCE, 0.16, hue)
-        tip = 0.60 * grow * small
+        tip = 0.60 * grow * small * min(1, 0.42 + length / 1.7)
         mesh.spray(spots[-2], unit(spots[-1] - spots[-2]), UP, tip, tip * 0.8, SPRUCE, 0.05, hue)
 
     while y < height - 0.5:
         t = (y / height - skirt) / (1 - skirt)
-        reach = 0.16 + spread * (1 - t) ** 0.92 * min(1, 0.62 + t * 3.2)
+        reach = 0.10 + spread * (1 - t) ** 0.78 * min(1, 0.62 + t * 3.2)
         count = int(shape.integers(5, 8))
         spin = shape.uniform(0, 2 * np.pi)
         tilt = np.interp(t, [0, 0.35, 0.75, 1], [-0.34, -0.20, 0.12, 0.75])

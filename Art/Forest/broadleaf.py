@@ -16,8 +16,8 @@ def clumps(rng, low, height, spread, size, lean, skirt):
         t, a = rng.uniform(0.0, 1.0), rng.uniform(0, 2 * np.pi)
         wide = skirt + (1 - skirt) * np.clip(t / 0.38, 0, 1) ** 0.8 if t < 0.38 else (1 - ((t - 0.38) / 0.66) ** 2) ** 0.62
         # A few great limbs carry domes of their own.
-        dome = 1 + 0.20 * np.sin(2 * a + turns[0]) * (0.4 + t) + 0.16 * np.sin(3 * a + turns[1] + 5 * t) \
-            + 0.12 * np.sin(5 * a + turns[2] - 7 * t)
+        dome = 1 + 0.24 * np.sin(2 * a + turns[0]) * (0.4 + t) + 0.20 * np.sin(3 * a + turns[1] + 6 * t) \
+            + 0.16 * np.sin(5 * a + turns[2] - 9 * t) + rng.normal(0, 0.09)
         out = rng.uniform(0.25, 1.0) ** 0.5
         r = size * rng.choice([0.55, 0.8, 1.05, 1.4], p=[0.3, 0.3, 0.25, 0.15]) * rng.uniform(0.9, 1.1) * (0.75 + 0.25 * out)
         reach = max(0, spread * wide * dome * out - r * 0.6)

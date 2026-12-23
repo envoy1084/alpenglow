@@ -19,8 +19,10 @@ final class ForestRenderer {
     }
 
     /// Metres at which the next level takes over, for a tree of 24 m through a lens of 48 degrees.
-    private static let swaps = V3(40, 105, 380)
+    private static let swaps = V3(36, 95, 350)
     private static let pictureLevel: Float = 3
+    /// Squares of shadow fine enough to show single leaves. In the wider ones a texel is larger than a picture's.
+    private static let meshShadows = 2
     private static let scene = 0
     private static let mirror = 1
     private static let shadow = 2
@@ -124,7 +126,7 @@ final class ForestRenderer {
                 far: V4(0.002, 1, Self.pictureLevel, 0.06)),
         ]
         for (index, view) in shadows.enumerated() {
-            let level = index == shadows.count - 1 ? Self.pictureLevel : Float(min(index + 1, Forest.levels - 1))
+            let level = index < Self.meshShadows ? Float(index + 1) : Self.pictureLevel
             sights.append(Sight(planes: Self.sides(view), near: V4(0, 0, 0, 1), far: V4(0, level, level, 0)))
         }
         guard let blit = command.makeBlitCommandEncoder() else { throw MetalFailure.encoding("tree draws") }
@@ -195,7 +197,7 @@ final class ForestRenderer {
             encoder.setVertexBytes($0.baseAddress!, length: $0.count, index: 3)
             encoder.setFragmentBytes($0.baseAddress!, length: $0.count, index: 3)
         }
-        if index < ShadowMaps.widths.count - 1 {
+        if index < Self.meshShadows {
             encoder.setRenderPipelineState(cast)
             cover.withUnsafeBytes { encoder.setFragmentBytes($0.baseAddress!, length: $0.count, index: 1) }
             encoder.setFragmentTexture(leaves, index: 0)

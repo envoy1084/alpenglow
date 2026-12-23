@@ -151,8 +151,10 @@ inline Look lookAt(int turn, int tilt, float3 local, float3 toEye, uint kind, Ki
     float deep = length(float2(k.radius, k.height * .5)), slant = max(.3, dot(toEye, p.toEye));
     float2 tile = 1. / float2(turns, tilts);
     float2 inset = 4. / float2(colors.get_width(), colors.get_height());
-    float2 dx = dfdx(float2(dot(local, p.right), dot(local, p.up))) / p.half_ * .5 * tile * exp2(finer);
-    float2 dy = dfdy(float2(dot(local, p.right), dot(local, p.up))) / p.half_ * .5 * tile * exp2(finer);
+    // Neighbouring pixels may look at different pictures, so only the card itself is compared between them.
+    float3 across = dfdx(local), down = dfdy(local);
+    float2 dx = float2(dot(across, p.right), -dot(across, p.up)) / p.half_ * .5 * tile * exp2(finer);
+    float2 dy = float2(dot(down, p.right), -dot(down, p.up)) / p.half_ * .5 * tile * exp2(finer);
     bool beyond = false;
     auto spot = [&](float depth) {
         float3 q = local + toEye * ((depth - dot(local, p.toEye)) / slant);
