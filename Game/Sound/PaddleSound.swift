@@ -27,7 +27,7 @@ final class PaddleSound {
         blades = [UInt32(11), 23].map {
             Wetted(
                 emitter: board.add(
-                    Emitter(.water, near: 1.3, falloff: 0.5, recording: trickle, grain: 0.16, seed: $0)))
+                    Emitter(.paddle, near: 1.3, falloff: 0.5, recording: trickle, grain: 0.16, seed: $0)))
         }
     }
 

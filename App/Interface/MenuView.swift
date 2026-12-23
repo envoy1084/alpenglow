@@ -22,7 +22,7 @@ struct MenuView: View {
                         if page == .credits {
                             CreditsView(sections: interface.credits)
                         } else {
-                            RowList(director: director, rows: book.rows(page), size: 25)
+                            RowList(director: director, rows: book.rows(page), size: 25, most: most)
                                 .frame(width: width(page) * scale)
                         }
                         Spacer(minLength: 20 * scale)
@@ -46,6 +46,9 @@ struct MenuView: View {
         }
     }
 
+    /// Rows that fit between the heading and the note.
+    private var most: Int { max(4, Int(10 / interface.settings.reading.text)) }
+
     private var wide: Bool { interface.page == .controls || interface.page == .credits }
 
     @ViewBuilder private func heading(_ book: MenuBook, _ page: Interface.Page) -> some View {
@@ -63,7 +66,7 @@ struct MenuView: View {
         let rows = book.rows(page)
         let note = rows.indices.contains(interface.row) ? rows[interface.row].note : ""
         return VStack(alignment: .leading, spacing: 16 * scale) {
-            Text(interface.binding.map { "Press the new key for “\($0.title.lowercased())”" } ?? note)
+            Text(prompt ?? note)
                 .font(Typeface.plain(17 * scale)).foregroundStyle(Palette.snow.opacity(0.86))
                 .frame(maxWidth: 520 * scale, minHeight: 44 * scale, alignment: .bottomLeading)
             if page != .main {
@@ -81,6 +84,14 @@ struct MenuView: View {
         }
     }
 
+    private var prompt: String? {
+        if let left = interface.trialLeft { return "Return keeps this. It goes back in \(left) seconds" }
+        return interface.binding.map {
+            let part = $0.device == .pad ? "button" : "key or mouse button"
+            return "Press the new \(part) for “\($0.action.title.lowercased())”"
+        }
+    }
+
     private var backGlyphs: [Interface.Hint.Glyph] {
         interface.pad == nil ? [.key("Esc")] : interface.glyphs(.brace)
     }
@@ -90,11 +101,19 @@ struct RowList: View {
     let director: Director
     let rows: [MenuRow]
     let size: Double
+    /// Longer lists show the rows around the one in focus.
+    var most = Int.max
     @Environment(\.textScale) private var scale
+
+    private var shown: Range<Int> {
+        guard rows.count > most else { return 0..<rows.count }
+        let first = min(rows.count - most, max(0, director.interface.row - most / 2))
+        return first..<first + most
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
+            ForEach(Array(rows.enumerated())[shown], id: \.element.id) { index, row in
                 RowView(director: director, row: row, lit: director.interface.row == index, size: size * scale)
                     .padding(.top, row.apart ? size * 0.72 * scale : 0)
                     .onHover { inside in if inside { director.interface.point(at: index) } }
@@ -112,9 +131,12 @@ struct RowView: View {
     var body: some View {
         HStack(spacing: size * 0.6) {
             Text(row.title).font(Typeface.plain(size, lit ? .medium : .regular)).lineLimit(1)
-                .minimumScaleFactor(0.7)
+                .minimumScaleFactor(0.7).layoutPriority(1)
+            if row.isChanged {
+                Circle().fill(Palette.glow).frame(width: size * 0.24).accessibilityLabel("Changed")
+            }
             Spacer(minLength: size * 0.4)
-            value
+            value.opacity(row.isIdle ? 0.4 : 1)
         }
         .foregroundStyle(Palette.snow.opacity(lit ? 1 : 0.78))
         .padding(.vertical, size * 0.24)
@@ -139,19 +161,39 @@ struct RowView: View {
                 Text(value).font(Typeface.plain(size * 0.82)).lineLimit(1).fixedSize()
                 arrow("chevron.right") { step(1) }
             }
-        case .amount(let value, let label, let set):
+        case .amount(let value, let label, _, let set):
             HStack(spacing: size * 0.6) {
                 AmountBar(value: value, lit: lit, set: set).frame(width: size * 6, height: size)
                 Text(label).font(Typeface.plain(size * 0.76)).monospacedDigit().lineLimit(1)
                     .frame(width: size * 2.7, alignment: .trailing)
             }
-        case .key(let action):
-            if director.interface.binding == action {
-                Text("Press a key").font(Typeface.plain(size * 0.76)).foregroundStyle(Palette.glow)
-            } else {
-                GlyphView(glyph: .key(director.interface.bindings[action].label), size: size * 0.66)
-                    .onTapGesture { director.interface.binding = action }
+        case .key(let action, let device):
+            HStack(spacing: size * 0.4) {
+                ForEach(0..<Bindings.places, id: \.self) { place($0, action, device) }
             }
+        }
+    }
+
+    @ViewBuilder private func place(_ index: Int, _ action: Action, _ device: Bindings.Device) -> some View {
+        let interface = director.interface
+        let slot = Interface.Slot(action: action, device: device, place: index)
+        Group {
+            if interface.binding == slot {
+                Text("Press").font(Typeface.plain(size * 0.7)).foregroundStyle(Palette.glow)
+            } else if let trigger = interface.bindings[action, device][index] {
+                GlyphView(glyph: trigger.glyph(interface.pad), size: size * 0.66)
+            } else {
+                Text("–").font(Typeface.plain(size * 0.7)).opacity(0.5)
+            }
+        }
+        .frame(minWidth: size * 2.6)
+        .overlay(alignment: .bottom) {
+            if lit, interface.place == index { Capsule().fill(Palette.glow).frame(height: 1.5).offset(y: 5) }
+        }
+        .contentShape(Rectangle())
+        .onTapGesture {
+            interface.place = index
+            interface.binding = slot
         }
     }
 

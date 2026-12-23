@@ -17,9 +17,20 @@ final class Scene {
     var days = DayCycle()
     var weather = Weather() {
         didSet {
+            weather.windShare = lakeRules.wind
             if weather.windSpeed != oldValue.windSpeed || weather.windFrom != oldValue.windFrom {
                 swell.follow(wind: weather.windSpeed, direction: weather.windDirection, atOnce: time == 0)
             }
+        }
+    }
+    /// How much of wind, waves and life the player lets out on the lake.
+    var lakeRules = LakeRules() {
+        didSet {
+            guard lakeRules != oldValue else { return }
+            swell.current = LakeRules.outflow * lakeRules.current
+            swell.share = lakeRules.waves
+            weather.windShare = lakeRules.wind
+            swell.follow(wind: weather.windSpeed, direction: weather.windDirection, atOnce: true)
         }
     }
     let farShore: FarShoreLife
@@ -30,6 +41,8 @@ final class Scene {
     private(set) var time: Float = 0
     var lens = LensSettings()
     var grade = Grade()
+    /// The film camera may let the distance go soft.
+    var filmBlur = true
     /// Where the tour's lantern floats.
     var lantern: SIMD2<Float>?
     /// Stops the boat and the water while the cameras keep working.
@@ -69,6 +82,7 @@ final class Scene {
     var optics: LensSettings {
         guard var set = eye.lens else { return lens }
         set.veil = lens.veil
+        if !filmBlur { set.aperture = nil }
         return set
     }
 
@@ -79,7 +93,7 @@ final class Scene {
     }
 
     func restart() {
-        kayak.reset(at: start.place, heading: start.heading)
+        kayak.reset(at: start.place, heading: start.heading, current: swell.current)
         camera.cut()
     }
 

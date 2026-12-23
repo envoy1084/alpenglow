@@ -22,15 +22,20 @@ final class CloudLayer {
     var older: MTLTexture { paintings[0] }
     var newer: MTLTexture { paintings[1] }
 
-    init(_ device: MTLDevice, _ library: MTLLibrary) throws {
+    init(_ device: MTLDevice, _ library: MTLLibrary, width: Int) throws {
         vapour = try library.kernel("bakeVapour")
         cumulus = try library.kernel("bakeClouds")
         cast = try library.kernel("castClouds")
         volume = try device.computeTarget(.rgba8Unorm, 128, 128, depth: 128, label: "Vapour")
-        paintings = try (0..<3).map {
-            try device.computeTarget(.rgba16Float, 5120, 1280, label: "Clouds \($0)")
-        }
+        paintings = try Self.canvases(device, width)
     }
+
+    private static func canvases(_ device: MTLDevice, _ width: Int) throws -> [MTLTexture] {
+        try (0..<3).map { try device.computeTarget(.rgba16Float, width, width / 4, label: "Clouds \($0)") }
+    }
+
+    /// The next frame has to be painted whole.
+    func resize(_ device: MTLDevice, width: Int) throws { paintings = try Self.canvases(device, width) }
 
     /// `whole` paints everything at once, for stills and after a cut in the weather.
     func prepare(_ frame: inout Frame, cirrus: Float, whole: Bool) {

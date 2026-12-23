@@ -25,9 +25,12 @@ struct RootView: View {
                 ShutterBlink(pictures: interface.pictures)
             }
             .frame(width: space.size.width, height: space.size.height)
-            .environment(\.textScale, fit * interface.settings.textSize.scale)
-            .environment(\.captionScale, interface.settings.subtitleSize.scale)
-            .animation(.easeInOut(duration: interface.settings.reduceMotion ? 0.2 : 0.6), value: interface.stage)
+            .environment(\.textScale, fit * Double(interface.settings.reading.text))
+            .environment(\.solidGround, interface.settings.reading.highContrast)
+            .environment(\.captionGround, interface.settings.reading.subtitleBacking)
+            .environment(\.captionScale, Double(interface.settings.reading.subtitleSize))
+            .animation(
+                .easeInOut(duration: interface.settings.reading.reduceMotion ? 0.2 : 0.6), value: interface.stage)
         }
         .foregroundStyle(Palette.snow)
         .ignoresSafeArea()

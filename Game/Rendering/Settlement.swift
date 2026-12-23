@@ -32,7 +32,7 @@ final class Settlement {
 
         var reach: Float { far.reach }
         /// Its close-up model shows within this distance of its middle.
-        var closeUp: Float { reach * 14 + 12 }
+        func closeUp(_ share: Float) -> Float { (reach * 14 + 12) * share }
     }
 
     /// A hamlet breaks up into its houses when the eye comes this near to its edge.
@@ -76,7 +76,8 @@ final class Settlement {
     }
 
     /// What is large enough to see from the eye, far models once their detail is under a pixel or two.
-    func objects(eye: V3, lamp: Float) throws -> [ModelRenderer.Placed] {
+    /// `detail` is how far off close-up models show, against the usual.
+    func objects(eye: V3, lamp: Float, detail: Float) throws -> [ModelRenderer.Placed] {
         // After a jump the picture waits for its models. While paddling they arrive before they are due.
         let jumped = lastEye.map { distance($0, eye) > 60 } ?? true
         lastEye = eye
@@ -88,16 +89,17 @@ final class Settlement {
                 let range = distance(shown.middle, eye)
                 guard shown.reach / max(range, 1) > 0.0012 else { continue }
                 var near: Model?
-                if let name = shown.near, range < shown.closeUp * Self.behind {
+                let closeUp = shown.closeUp(detail)
+                if let name = shown.near, range < closeUp * Self.behind {
                     wanted.insert(name)
-                    if range < shown.closeUp * Self.ahead {
-                        near = try shelf.model(name, waiting: jumped && range < shown.closeUp)
+                    if range < closeUp * Self.ahead {
+                        near = try shelf.model(name, waiting: jumped && range < closeUp)
                     }
                 }
                 let now = translation(-eye) * shown.place
                 result.append(
                     ModelRenderer.Placed(
-                        model: range < shown.closeUp ? near ?? shown.far : shown.far, far: shown.far, now: now,
+                        model: range < closeUp ? near ?? shown.far : shown.far, far: shown.far, now: now,
                         before: now, lamp: lamp, wetLine: shown.wetLine))
             }
         }

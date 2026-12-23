@@ -4,10 +4,10 @@ struct MenuRow: Identifiable {
         case action(() -> Void)
         /// Steps through named choices.
         case choice(value: String, step: (Int) -> Void)
-        /// A value from 0 to 1 with its label.
-        case amount(value: Float, label: String, set: (Float) -> Void)
-        /// A key that can be changed.
-        case key(Action)
+        /// A value from 0 to 1 with its label. A press of a key moves it by `step`.
+        case amount(value: Float, label: String, step: Float, set: (Float) -> Void)
+        /// The keys of an action, which can be changed.
+        case key(Action, Bindings.Device)
     }
 
     let title: String
@@ -16,6 +16,12 @@ struct MenuRow: Identifiable {
     let kind: Kind
     /// Extra space above, to set a group apart.
     var apart = false
+    /// Not as it was when the game was new.
+    var isChanged = false
+    /// Does nothing on this Mac. The note says why.
+    var isIdle = false
+    /// Puts back the usual value.
+    var reset: (() -> Void)?
     var id: String { title }
 
     static func act(_ title: String, _ note: String = "", apart: Bool = false, _ run: @escaping () -> Void)
@@ -51,7 +57,7 @@ struct MenuRow: Identifiable {
         let span = range.upperBound - range.lowerBound
         return MenuRow(
             title: title, note: note,
-            kind: .amount(value: (value - range.lowerBound) / span, label: label(value)) {
+            kind: .amount(value: (value - range.lowerBound) / span, label: label(value), step: 0.02) {
                 set(range.lowerBound + min(1, max(0, $0)) * span)
             }, apart: apart)
     }

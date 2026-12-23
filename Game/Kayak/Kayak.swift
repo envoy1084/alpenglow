@@ -27,6 +27,8 @@ final class Kayak {
     private(set) var wetted: Float = 0
     /// Leaves the person and the paddle out of the picture.
     var unmanned = false
+    /// The player chose that the boat cannot go over. It leans and always comes back.
+    var staysUpright = false
     /// Share of the paddler's trunk under water.
     private(set) var under: Float = 0
     private var hipLoad: Float = 0
@@ -46,6 +48,8 @@ final class Kayak {
     var speed: Float { -motion.velocity.z }
     /// Radians, positive with the right edge down, up to half a turn either way.
     var heel: Float { atan2(-attitude.act([1, 0, 0]).y, attitude.act([0, 1, 0]).y) }
+    /// Upside down or in the water, where leaving the boat is the next thing to do.
+    var needsExit: Bool { capsized || crew != .aboard }
     var capsized: Bool { attitude.act([0, 1, 0]).y < 0.15 }
     var aground: Bool { grounding.aground }
     /// Newtons on each blade in world axes, left then right.
@@ -58,10 +62,11 @@ final class Kayak {
     /// Speed of a point of the hull, world axes.
     func pointVelocity(_ local: V3) -> V3 { attitude.act(motion.velocity(at: local)) }
 
-    func reset(at place: SIMD2<Float>, heading: Float) {
+    /// `current` is what the whole lake does. A boat at rest goes along with it.
+    func reset(at place: SIMD2<Float>, heading: Float, current: SIMD2<Float> = .zero) {
         position = V3(place.x, 0, place.y)
         attitude = simd_quatf(angle: -heading, axis: [0, 1, 0])
-        motion.stop()
+        motion.settle(at: attitude.inverse.act([current.x, 0, current.y]))
         body = CrewBody()
         paddler = Paddler()
         blades = [Blade(), Blade()]
@@ -72,6 +77,8 @@ final class Kayak {
     }
 
     func update(_ dt: Float, _ controls: Controls, scene: Scene) {
+        var controls = controls
+        if staysUpright { controls.roll = false }
         skeg += (controls.skeg - skeg) * min(1, dt * 3)
         let water = WaterPatch(scene.swell, around: self)
         let senses = senses(scene.swell)
@@ -189,6 +196,11 @@ final class Kayak {
     /// Help for players, not physics: past 25 degrees the boat rights itself harder than a real one.
     /// None at assist 0, and none for someone who rolls on purpose or is already over.
     private func catchFall(_ controls: Controls, _ push: (_ world: V3, _ local: V3) -> Void) {
+        if staysUpright {
+            let past = max(0, abs(heel) - 0.5)
+            let hold = min(1, past / 0.2) * -spin.z * 90
+            return twist(min(700, past * 1800) * (heel > 0 ? 1 : -1) + hold, push)
+        }
         guard controls.assist > 0, !controls.roll, paddler.roll == nil, !capsized else { return }
         let past = max(0, abs(heel) - 0.44)
         let sign: Float = heel > 0 ? 1 : -1

@@ -46,11 +46,27 @@ extension EnvironmentValues {
     }
 }
 
+private struct SolidGroundKey: EnvironmentKey { static let defaultValue = false }
+
+extension EnvironmentValues {
+    /// The player wants high contrast: a dark ground behind words, not only a shade.
+    var solidGround: Bool {
+        get { self[SolidGroundKey.self] }
+        set { self[SolidGroundKey.self] = newValue }
+    }
+}
+
 /// Text over a moving picture needs its own shade to stay readable.
 struct Legible: ViewModifier {
+    @Environment(\.solidGround) private var solid
+
     func body(content: Content) -> some View {
-        content.shadow(color: Palette.ink.opacity(0.55), radius: 1.2, y: 0.5)
-            .shadow(color: Palette.ink.opacity(0.45), radius: 12)
+        if solid {
+            content.background(RoundedRectangle(cornerRadius: 5).fill(Palette.ink.opacity(0.86)).padding(-8))
+        } else {
+            content.shadow(color: Palette.ink.opacity(0.55), radius: 1.2, y: 0.5)
+                .shadow(color: Palette.ink.opacity(0.45), radius: 12)
+        }
     }
 }
 

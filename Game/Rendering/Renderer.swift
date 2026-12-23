@@ -37,6 +37,11 @@ final class Renderer {
     private let solid, still: MTLDepthStencilState
     let governor: ResolutionGovernor
     private(set) var quality: GraphicsQuality
+    var finish = Finish()
+    /// Least seconds between two frames, for rates that do not divide the display's.
+    var framePause: Double = 0
+    /// The clouds have no picture yet at their new size.
+    private var repaints = false
     private var color, motion, depth, mirror, mirrorMotion, mirrorDepth: MTLTexture?
     private var last: (matrix: Matrix, eye: V3, shot: Int, time: Float)?
     private var count: Float = 0
@@ -50,10 +55,10 @@ final class Renderer {
         library = try device.makeLibrary(URL: resources.appendingPathComponent("Alpenglow.metallib"))
         guard let setup = device.makeCommandQueue() else { throw MetalFailure.allocation("setup queue") }
         frames = try FrameQueue(device: device)
-        sky = try SkyLight(device, library)
+        sky = try SkyLight(device, library, cloudWidth: quality.cloudWidth)
         terrain = try TerrainRenderer(
             device, library, lake: lake, assets: lake.folder.deletingLastPathComponent(), queue: setup)
-        water = try WaterRenderer(device, library)
+        water = try WaterRenderer(device, library, cells: quality.waterCells)
         shadows = try ShadowMaps(device, texels: quality.shadowTexels)
         lens = try LensStage(device, library, output: output)
         temporal = TemporalImage(device)
@@ -93,12 +98,17 @@ final class Renderer {
             shadows = try ShadowMaps(device, texels: quality.shadowTexels)
         }
         if quality.mirrorShare != self.quality.mirrorShare { color = nil }
+        if quality.waterCells != self.quality.waterCells { try water.remesh(device, cells: quality.waterCells) }
+        if quality.cloudWidth != self.quality.cloudWidth {
+            try sky.clouds.resize(device, width: quality.cloudWidth)
+            repaints = true
+        }
         self.quality = quality
     }
 
     /// Leaves nothing of what was drawn before: no wake, drops on the lens or last picture to build on.
     func forget() throws {
-        water = try WaterRenderer(device, library)
+        water = try WaterRenderer(device, library, cells: quality.waterCells)
         contact = WaterContact()
         film = LensFilm()
         last = nil
@@ -182,6 +192,8 @@ final class Renderer {
         _ scene: Scene, dt: Float, elapsed: Float? = nil, output: MTLTexture, drawable: CAMetalDrawable? = nil,
         whole: Bool = false
     ) throws -> MTLCommandBuffer {
+        let whole = whole || repaints
+        repaints = false
         governor.update(within: quality.leastScale...quality.mostScale)
         let width = Int(Float(output.width) * governor.fraction / 2) * 2
         let height = Int(Float(output.height) * governor.fraction / 2) * 2
@@ -218,8 +230,10 @@ final class Renderer {
             scene.kayak, deck: contact.deck, eye: scene.eye.position, moved: frame.forward.w > 0)
         frame.boat = craftObjects[0].now.inverse
         let objects =
-            try craftObjects + settlement.objects(eye: scene.eye.position, lamp: scene.warning.lamp(scene.time))
-            + fleet.objects(scene, moved: frame.forward.w > 0)
+            try craftObjects
+            + settlement.objects(
+                eye: scene.eye.position, lamp: scene.warning.lamp(scene.time), detail: quality.buildingReach)
+            + fleet.objects(scene, moved: frame.forward.w > 0, detail: quality.buildingReach)
             + crowd.boats(scene.crowd, eye: scene.eye.position, moved: frame.forward.w > 0)
         crowd.pose(scene.crowd, eye: scene.eye, moved: frame.forward.w > 0)
         lantern.prepare(
@@ -227,23 +241,25 @@ final class Renderer {
             weather: scene.weather, moved: frame.forward.w > 0)
         person.pose(scene.body, boat: craftObjects[0], time: scene.time, moved: frame.forward.w > 0)
         try farShore.prepare(scene.farShore, scene.weather, eye: scene.eye.position)
-        let command = try frames.submit(presenting: drawable) { command, slot in
+        let command = try frames.submit(presenting: drawable, noSoonerThan: framePause) { command, slot in
             try wildlife.prepare(scene.wildlife.creatures, frame: frame, index: slot)
             try sky.update(command, frame, weather: scene.weather, whole: whole)
             try terrain.update(command, frame)
             try sky.fillAir(command, frame, terrain: terrain)
             try sky.clouds.shade(command, frame, terrain: terrain, whole: whole)
-            try scatter.update(command, frame, terrain: terrain)
+            try scatter.update(command, frame, terrain: terrain, reach: quality.groundReach)
             try water.update(
                 command, frame, swell: scene.swell, hull: craft.hull(scene.kayak), contact: contact,
-                solids: scene.moorings.standing(near: scene.kayak.position, within: 10), terrain: terrain)
+                solids: scene.moorings.standing(near: scene.kayak.position, within: 10), terrain: terrain,
+                sprayShare: quality.sprayShare)
 
             var below = frame
             let turn = Matrix([1, 0, 0, 0], [0, -1, 0, 0], [0, 0, 1, 0], [0, -2 * scene.eye.position.y, 0, 1])
             below.clip = fit * frame.clip * turn
             below.air.z = 1
             try forest.find(
-                command, frame, mirror: mirrors ? below : nil, shadows: views, redrawn: shadows.redraws)
+                command, frame, mirror: mirrors ? below : nil, shadows: views, redrawn: shadows.redraws,
+                quality: quality)
             try shadows.draw(command, frame, views: views) { encoder, index in
                 models.castShadows(encoder, objects, view: views[index])
                 if index < 2 {
@@ -305,7 +321,7 @@ final class Renderer {
                 command, scene: resolved, depth: depth, lens: scene.optics, fov: scene.eye.fov)
             try lens.measure(command, frame, scene: focused, skylight: sky.ambient)
             try lens.develop(
-                command, frame, scene: focused, grade: scene.grade, motion: motion, output: output)
+                command, frame, scene: focused, grade: scene.grade, finish: finish, motion: motion, output: output)
             governor.watch(command)
         }
         return command

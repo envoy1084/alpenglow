@@ -98,7 +98,11 @@ struct LinkedMotion {
         return heft
     }
 
-    mutating func stop() { self = LinkedMotion() }
+    /// Leaves only one steady speed, body axes.
+    mutating func settle(at speed: V3) {
+        self = LinkedMotion()
+        velocity = speed
+    }
 
     /// Speed of a place fixed to the hull, body axes.
     func velocity(at local: V3) -> V3 { velocity + cross(spin, local) }

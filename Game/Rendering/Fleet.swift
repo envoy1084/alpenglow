@@ -26,7 +26,7 @@ final class Fleet {
         steamer = try pair("Lotschberg")
     }
 
-    func objects(_ scene: Scene, moved: Bool) -> [ModelRenderer.Placed] {
+    func objects(_ scene: Scene, moved: Bool, detail: Float) -> [ModelRenderer.Placed] {
         let eye = scene.eye.position
         var items: [(pair: Pair, place: Matrix, wet: Float)] = []
         for body in scene.moorings.bodies {
@@ -48,7 +48,8 @@ final class Fleet {
             let range = length(middle - eye)
             guard item.pair.near.reach / max(range, 1) > 0.0012 else { return nil }
             var placed = ModelRenderer.Placed(
-                model: range > item.pair.near.reach * 14 + 12 ? item.pair.far : item.pair.near, far: item.pair.far,
+                model: range > (item.pair.near.reach * 14 + 12) * detail ? item.pair.far : item.pair.near,
+                far: item.pair.far,
                 now: shift * item.place, before: shift * before.places[index], wetLine: item.wet)
             if index == items.count - 1 {
                 placed.moves["Wheel"] = spun

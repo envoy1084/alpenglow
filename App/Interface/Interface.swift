@@ -10,8 +10,8 @@ final class Interface {
     enum Stage { case loading, title, menu, playing, paused, photo }
 
     enum Page: Hashable {
-        case main, places, tour, conditions, settings, picture, view, sound, paddling, comfort
-        case controls, keys(Action.Group), credits, pause, photo
+        case main, places, tour, settings, page(SettingPage), credits, pause, photo
+        case controls, bindings(Bindings.Device), keys(Action.Group, Bindings.Device)
     }
 
     /// A key or button with what it does.
@@ -49,11 +49,23 @@ final class Interface {
     var pages: [Page] = []
     /// Row in focus for each open page.
     var focus: [Int] = []
-    /// The action that waits for a new key.
-    var binding: Action?
+    /// One of the places for keys that an action has.
+    struct Slot: Equatable {
+        let action: Action
+        let device: Bindings.Device
+        let place: Int
+    }
+    /// The place that waits for a new key.
+    var binding: Slot?
+    /// Which of its two places the row in focus shows as chosen.
+    var place = 0
+    /// Seconds until a change to the display goes back by itself.
+    var trialLeft: Int?
 
     var settings = Settings()
-    var bindings = Bindings()
+    var bindingSets = BindingSets()
+    var bindings: Bindings { bindingSets[settings.controlMode] }
+    var machine = SettingRow.Machine()
     /// The controller in use, if there is one.
     var pad: GCExtendedGamepad?
     var credits: [CreditSection] = []
@@ -79,11 +91,20 @@ final class Interface {
 
     /// Glyphs for the device in the player's hands.
     func glyphs(_ action: Action) -> [Hint.Glyph] {
-        if let pad {
-            let symbols = action.symbols(pad, settings.controlMode)
-            if !symbols.isEmpty { return symbols.map { .symbol($0) } }
-        }
-        return [.key(bindings[action].label)]
+        guard let pad else { return keyGlyphs(action) }
+        if let trigger = bindings.triggers(action, .pad).first { return [trigger.glyph(pad)] }
+        // What has no button of its own is made of two others.
+        let together: [Action: [Action]] = [
+            .roll: [.leanLeft, .leanRight], .braceLeft: [.brace, .leanLeft], .braceRight: [.brace, .leanRight],
+            .sideLeft: [.sideways, .pullLeft], .sideRight: [.sideways, .pullRight],
+        ]
+        let parts = (together[action] ?? []).map { bindings.triggers($0, .pad).first }
+        guard !parts.isEmpty, !parts.contains(nil) else { return keyGlyphs(action) }
+        return parts.compactMap { $0?.glyph(pad) }
+    }
+
+    private func keyGlyphs(_ action: Action) -> [Hint.Glyph] {
+        bindings.triggers(action, .hands).prefix(1).map { $0.glyph(nil) }
     }
 
     func hint(_ actions: [Action], _ label: String) -> Hint {

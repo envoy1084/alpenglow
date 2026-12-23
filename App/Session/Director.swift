@@ -10,11 +10,11 @@ final class Director {
     let interface = Interface()
     let saves: SaveFolder
     let gamepad = Gamepad()
-    private let rumble = Rumble()
+    let rumble = Rumble()
     private(set) var sound: Soundscape?
 
     private(set) var world: World?
-    private var journey: Journey?
+    private(set) var journey: Journey?
     private var strokes = StrokeInput()
     private var board = StrokeBoard()
     private var hints = HintCoach()
@@ -41,19 +41,39 @@ final class Director {
     /// Runs when the player changes a setting that belongs to the window.
     var windowChanged: () -> Void = {}
 
+    /// Where the settings and the keys are kept, and which of them the disk does not have yet.
+    var unsaved: Set<SaveFile> = []
+    var saveWait: Float = 0
+    /// Rows changed on trial. They go back unless the player keeps them.
+    var trial: SettingTrial?
+    /// What this Mac and its display can do. The window finds out.
+    var machine = SettingRow.Machine() { didSet { if machine != oldValue { interface.machine = machine } } }
+    /// Least seconds between two frames, when the display's own rate is not the one wanted.
+    var framePause: Double = 0
+    /// How many times brighter than white the display goes right now.
+    var headroom: Float = 1 {
+        didSet { if abs(headroom - oldValue) > 0.01 { adoptPicture() } }
+    }
+
     var settings: Settings {
         didSet {
             guard settings != oldValue else { return }
             interface.settings = settings
-            apply()
-            save(settings, as: "Settings")
+            apply(after: oldValue)
+            unsaved.insert(.settings)
         }
     }
-    var bindings: Bindings {
+    var bindingSets: BindingSets {
         didSet {
-            interface.bindings = bindings
-            save(bindings, as: "Keys")
+            guard bindingSets != oldValue else { return }
+            interface.bindingSets = bindingSets
+            unsaved.insert(.keys)
         }
+    }
+    /// The keys of the controls in use.
+    var bindings: Bindings {
+        get { bindingSets[settings.controlMode] }
+        set { bindingSets[settings.controlMode] = newValue }
     }
     private(set) var progress: Progress {
         didSet {
@@ -64,18 +84,18 @@ final class Director {
 
     init(saves: SaveFolder = .standard) {
         self.saves = saves
-        settings = saves.read("Settings") ?? Settings()
-        bindings = saves.read("Keys") ?? Bindings()
+        settings = saves.read("Settings", over: Settings())
+        bindingSets = saves.read("Keys") ?? BindingSets()
         progress = saves.read("Progress") ?? Progress()
         interface.settings = settings
-        interface.bindings = bindings
+        interface.bindingSets = bindingSets
         gamepad.changed = { [weak self] in self?.deviceChanged() }
         deviceChanged()
     }
 
     var scene: Scene? { world?.scene }
 
-    private func save<Value: Encodable>(_ value: Value, as name: String) {
+    func save<Value: Encodable>(_ value: Value, as name: String) {
         do { try saves.write(value, as: name) } catch {
             say("Your \(name.lowercased()) could not be saved. \(error.localizedDescription)")
         }
@@ -83,6 +103,7 @@ final class Director {
 
     private func deviceChanged() {
         interface.pad = gamepad.pad
+        machine.hasPad = gamepad.pad != nil
         rumble.attach(gamepad.pad?.controller)
     }
 
@@ -92,7 +113,7 @@ final class Director {
         self.world = world
         interface.credits = world.credits
         sound = Soundscape(world.sound)
-        apply()
+        apply(after: nil)
         showTitle()
         fade.open(seconds: 1.6)
     }
@@ -141,7 +162,7 @@ final class Director {
             settings.outing.apply(to: &scene.days)
             let guide = tourStop.map { TourGuide(world.tour, from: $0) }
             scene.begin(at: tourStop.map { world.tour.stops[$0].start } ?? start)
-            scene.camera.select(settings.view)
+            scene.camera.select(settings.cameras.view)
             scene.lantern = guide?.next?.spot
             self.start(scene, guide: guide)
         }
@@ -209,17 +230,10 @@ final class Director {
         }
     }
 
-    /// Puts a day chosen while the boat waits on the water in place at once.
-    func applyOuting() {
-        guard let scene, journey != nil else { return }
-        scene.weather = settings.outing.opening
-        settings.outing.apply(to: &scene.days)
-    }
-
     func nextCamera() {
         guard let scene, interface.stage == .playing else { return }
         scene.camera.next()
-        settings.view = scene.camera.view
+        settings.cameras.view = scene.camera.view
         hints.used(.camera)
     }
 
@@ -245,21 +259,12 @@ final class Director {
 
     // MARK: Every frame
 
-    private func apply() {
-        guard let world else { return }
-        world.renderer.governor.fixed = settings.sharpness.scale
-        world.renderer.governor.interval = 1 / Double(settings.framesPerSecond)
-        world.scene.camera.width = settings.fieldOfView
-        world.scene.camera.reduceMotion = settings.reduceMotion
-        rumble.strength = settings.rumble
-        sound?.volumes = settings.volumes
-        windowChanged()
-    }
-
     /// Turns the look by radians, from the mouse or a stick.
     func look(_ change: SIMD2<Float>) {
-        var turn = change * settings.lookSpeed
-        if settings.invertLook { turn.y = -turn.y }
+        let taste = settings.cameras
+        var turn = change * SIMD2(taste.speedX, taste.speedY)
+        if taste.invertX { turn.x = -turn.x }
+        if taste.invertY { turn.y = -turn.y }
         scene?.camera.turn(turn)
         if length(change) > 0.02 { hints.used(.lookLeft) }
     }
@@ -271,19 +276,25 @@ final class Director {
             let fov = scene.camera.photo.fov * exp(-amount * 0.05)
             scene.camera.photo.fov = min(angles.upperBound, max(angles.lowerBound, fov))
         } else if interface.stage == .playing {
-            scene.camera.distance *= exp(-amount * 0.04)
+            // Kept, so the next trip starts from where the player likes to look.
+            let reach = Settings.Cameras.distances
+            let distance = settings.cameras.distance * exp(-amount * 0.04)
+            settings.cameras.distance = min(reach.upperBound, max(reach.lowerBound, distance))
         }
     }
 
     func tick(_ dt: Float) {
+        keepFiles(dt)
+        runTrial(dt)
         guard let scene, let world else { return }
         if let change = fade.update(dt) { change() }
         let playing = interface.stage == .playing
         if playing {
             scene.controls =
                 settings.controlMode == .advanced
-                ? board.update(dt, direct, kayak: scene.kayak, assist: settings.assist)
-                : strokes.update(dt, wish, kayak: scene.kayak, assist: settings.assist)
+                ? board.update(dt, direct, kayak: scene.kayak, assist: settings.ride.assist)
+                : strokes.update(dt, wish, kayak: scene.kayak, assist: settings.ride.assist)
+            scene.controls.assist = settings.ride.balance
             restartHeld = restartHeldDown ? restartHeld + dt : 0
             if restartHeld > 0.7 {
                 restartHeld = -100
@@ -309,7 +320,7 @@ final class Director {
     private func focusLens(_ dt: Float, _ scene: Scene) {
         let menu = interface.stage == .menu || interface.stage == .paused
         let wanted: Float = menu ? 0.011 : 0
-        veil += (wanted - veil) * (1 - exp(-dt * (settings.reduceMotion ? 30 : 5)))
+        veil += (wanted - veil) * (1 - exp(-dt * (settings.reading.reduceMotion ? 30 : 5)))
         scene.lens.veil = veil
         scene.grade.light = fade.light
     }
@@ -329,7 +340,7 @@ final class Director {
         }
         journey = trip
         if Int(trip.distance / 500) > before { showReadouts() }
-        interface.setCaption(settings.subtitles ? trip.guide?.line : nil)
+        interface.setCaption(settings.reading.subtitles ? trip.guide?.line : nil)
         let kayak = scene.kayak
         let heading = atan2(kayak.forward.x, -kayak.forward.z)
         if abs(angleDelta(heading - shownHeading)) > 0.6 {
@@ -351,10 +362,9 @@ final class Director {
         chart(readout.place, scene.lake)
         hints.update(dt, wish: wish)
         for action in hints.learned where !progress.learned.contains(action) { progress.learned.insert(action) }
-        interface.setHints(
-            hints.current(kayak, known: progress.learned, mode: settings.controlMode).map {
-                interface.hint($0.0, $0.1)
-            })
+        let shown =
+            settings.ride.hints ? hints.current(kayak, known: progress.learned, mode: settings.controlMode) : []
+        interface.setHints(shown.map { interface.hint($0.0, $0.1) })
     }
 
     /// The horizon changes slowly, so it is only drawn afresh every 150 metres.
@@ -367,17 +377,17 @@ final class Director {
         }
     }
 
-    func showReadouts() { readoutsLeft = 7 }
+    func showReadouts() { readoutsLeft = 7 * settings.reading.patience }
 
     private func announce(_ title: String, _ note: String) {
         interface.name = Interface.Name(title: title, note: note)
-        nameLeft = 6
+        nameLeft = 6 * settings.reading.patience
         showReadouts()
     }
 
     func say(_ notice: String) {
         interface.notice = notice
-        messageLeft = 3.5
+        messageLeft = 3.5 * settings.reading.patience
     }
 
     private func expireMessages(_ dt: Float) {
@@ -387,7 +397,7 @@ final class Director {
         if nameLeft <= 0, interface.name != nil { interface.name = nil }
         if messageLeft <= 0, interface.notice != nil { interface.notice = nil }
         let shown =
-            switch settings.readouts {
+            switch settings.ride.readouts {
             case .always: true
             case .fading: readoutsLeft > 0
             case .hidden: false

@@ -47,8 +47,10 @@ struct CameraRig {
     var distance: Float = 5.6 {
         didSet { distance = min(14, max(3.2, distance)) }
     }
-    /// Widens or narrows every riding view.
-    var width: Float = 1
+    /// How the player likes the cameras.
+    var taste = Settings.Cameras() {
+        didSet { if taste.distance != oldValue.distance { distance = taste.distance } }
+    }
     var reduceMotion = false
     /// The bars of the music, so that the film cuts with them. Nil in silence.
     var beat: FilmCamera.Beat?
@@ -98,30 +100,45 @@ struct CameraRig {
         // The view drifts back ahead once the player stops looking around and the boat is moving.
         if idle > 99 {
             look *= exp(-dt * 7)
-        } else if idle > 3, view != .film {
+        } else if taste.recentre > 0, idle > taste.recentre, view != .film {
             look *= exp(-dt * 0.9 * min(1, abs(subject.kayak.speed)))
         }
-        let sway: Float = reduceMotion ? 0 : 1
+        let sway: Float = reduceMotion ? 0 : taste.shake
         var eye: Eye
         switch view {
-        case .chase: eye = chase.update(dt, subject, look: look, distance: distance, sway: sway)
+        case .chase:
+            eye = chase.update(
+                dt, subject, look: look, distance: distance, height: taste.height, stiffness: taste.stiffness,
+                sway: sway)
         case .seated: eye = seated.update(dt, subject, look: look, sway: sway)
         case .bow: eye = bow.update(dt, subject, look: look, sway: sway)
-        case .beside: eye = beside.update(dt, subject, look: look, distance: distance, sway: sway)
+        case .beside:
+            eye = beside.update(
+                dt, subject, look: look, distance: distance, stiffness: taste.stiffness, sway: sway)
         case .film: eye = film.update(dt, subject, beat: beat, sway: sway, cut: &shot)
         case .photo: eye = photo.eye(subject)
         case .title:
             let seat = seated.update(dt, subject, look: .zero, sway: sway)
-            eye = opening.update(dt, subject, seat: widened(seat), still: reduceMotion)
+            eye = opening.update(dt, subject, seat: widened(levelled(seat, subject), .seated), still: reduceMotion)
         }
-        if view != .photo, view != .title, view != .film { eye = widened(eye) }
+        if view == .seated || view == .bow { eye = levelled(eye, subject) }
+        if view != .photo, view != .title, view != .film { eye = widened(eye, view) }
         eye.shot = shot
         return eye
     }
 
-    private func widened(_ eye: Eye) -> Eye {
+    /// Turns the horizon level as far as the player asks. Past forty degrees the boat is going over, and it shows.
+    private func levelled(_ eye: Eye, _ subject: CameraSubject) -> Eye {
+        let share = taste.levelHorizon * (1 - simd_smoothstep(0.7, 1.4, abs(subject.kayak.heel)))
+        guard share > 0 else { return eye }
         var eye = eye
-        eye.fov = min(95, eye.fov * width)
+        eye.up = normalize(mix(eye.up, V3(0, 1, 0), t: share))
+        return eye
+    }
+
+    private func widened(_ eye: Eye, _ view: View) -> Eye {
+        var eye = eye
+        eye.fov = min(100, eye.fov * taste.width(view))
         return eye
     }
 }

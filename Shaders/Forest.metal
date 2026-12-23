@@ -8,6 +8,7 @@ struct Sight {
     float4 depth;     // towards the sun
     float2 span;      // metres along it between which plants count
     float lens;       // how much larger this view shows things than the one the distances are for
+    float share;      // of the plants that stand
 };
 
 // Only what stands above the lake is mirrored.
@@ -44,6 +45,8 @@ kernel void findPlants(uint id [[thread_position_in_grid]], constant Frame &f [[
                        constant Sight &sight [[buffer(3)]], device DrawArguments *draws [[buffer(4)]],
                        device FlatArguments &pictures [[buffer(5)]], device Seen *seen [[buffer(6)]],
                        constant TreePart *parts [[buffer(7)]]) {
+    if (sight.share < 1. && hash(float2(id % 4099, id / 4099)) >= sight.share)
+        return;
     Plant p = plants[id];
     Kind k = kinds[p.kind];
     Stance t = stand(p, k, f);

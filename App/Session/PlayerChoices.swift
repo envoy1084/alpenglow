@@ -1,0 +1,103 @@
+import EngineCore
+
+/// The two files that hold what the player chose.
+enum SaveFile: String { case settings = "Settings", keys = "Keys" }
+
+/// Changes to the display that wait for a word from the player, who may not see a thing any more.
+struct SettingTrial {
+    static let seconds: Float = 15
+    let before: Settings
+    var rows: [SettingRow]
+    var left = SettingTrial.seconds
+
+    func undone(_ settings: Settings) -> Settings {
+        var back = settings
+        for row in rows { row.reset(&back, to: before) }
+        return back
+    }
+}
+
+/// Puts the player's choices in place, and keeps them.
+extension Director {
+    /// `before` is nil when the world has just been loaded.
+    func apply(after before: Settings?) {
+        rumble.strength = settings.hands.rumble
+        sound?.volumes = settings.volumes
+        if before?.display != settings.display { windowChanged() }
+        adoptPicture()
+        if let before { changeDay(from: before.outing) }
+    }
+
+    /// Picture, view and lake.
+    func adoptPicture() {
+        guard let world else { return }
+        world.renderer.framePause = framePause
+        do {
+            let limit = min(machine.refresh, settings.display.frameLimit.frames ?? machine.refresh)
+            try world.adopt(settings, limit: limit, headroom: headroom)
+        } catch {
+            say("The picture stays as it was. \(error.localizedDescription)")
+        }
+    }
+
+    /// A day chosen while the boat waits on the water comes at once. What was left alone goes on as it is.
+    private func changeDay(from before: Outing) {
+        guard let scene, journey != nil else { return }
+        let now = settings.outing
+        if now.opening != before.opening { scene.weather = now.opening }
+        if now.passing != before.passing || now.changing != before.changing { now.apply(to: &scene.days) }
+    }
+
+    // MARK: Trying out
+
+    /// Changes one row. A change that could leave the screen black goes back by itself unless the player keeps it.
+    func change(_ row: SettingRow, _ edit: (inout Settings) -> Void) {
+        let before = settings
+        var next = settings
+        edit(&next)
+        guard next != before else { return }
+        if row.risky {
+            var trial = trial ?? SettingTrial(before: before, rows: [])
+            if !trial.rows.contains(where: { $0.title == row.title }) { trial.rows.append(row) }
+            trial.left = SettingTrial.seconds
+            self.trial = trial
+        }
+        settings = next
+    }
+
+    func keepTrial() {
+        trial = nil
+        unsaved.insert(.settings)
+    }
+
+    func undoTrial() {
+        guard let trial else { return }
+        self.trial = nil
+        settings = trial.undone(settings)
+    }
+
+    func runTrial(_ dt: Float) {
+        trial?.left -= dt
+        if let trial, trial.left <= 0 { undoTrial() }
+        let left = trial.map { Int($0.left.rounded(.up)) }
+        if interface.trialLeft != left { interface.trialLeft = left }
+    }
+
+    // MARK: Keeping
+
+    /// A slider passes many values on its way. Only the one it rests on goes to the disk.
+    func keepFiles(_ dt: Float) {
+        guard !unsaved.isEmpty else { return saveWait = 0 }
+        saveWait += dt
+        if saveWait > 1 { saveNow() }
+    }
+
+    func saveNow() {
+        saveWait = 0
+        if unsaved.contains(.settings) {
+            save(trial?.undone(settings) ?? settings, as: SaveFile.settings.rawValue)
+        }
+        if unsaved.contains(.keys) { save(bindingSets, as: SaveFile.keys.rawValue) }
+        unsaved = []
+    }
+}

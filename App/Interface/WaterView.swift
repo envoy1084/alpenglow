@@ -20,7 +20,7 @@ struct WaterView: View {
                     .opacity(interface.readoutsShown ? 1 : 0)
                 Spacer()
                 HStack(alignment: .bottom) {
-                    ReadoutView(readout: interface.readout, units: interface.settings.units)
+                    ReadoutView(readout: interface.readout, units: interface.settings.ride.units)
                         .opacity(interface.readoutsShown ? 1 : 0)
                     Spacer()
                 }
@@ -112,15 +112,14 @@ struct ReadoutView: View {
     @Environment(\.textScale) private var scale
 
     var body: some View {
-        let nautical = units == .nautical
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline, spacing: 7 * scale) {
-                Text(String(format: "%.1f", readout.speed * (nautical ? 1.94384 : 3.6)))
+                Text(String(format: "%.1f", readout.speed * units.speed.scale))
                     .font(Typeface.plain(46 * scale, .light)).monospacedDigit()
-                Text(nautical ? "kn" : "km/h").font(Typeface.plain(17 * scale))
+                Text(units.speed.name).font(Typeface.plain(17 * scale))
             }
             HStack(spacing: 16 * scale) {
-                Text(length(readout.distance, nautical))
+                Text(units.distance(readout.distance))
                 Text(String(format: "%d:%02d", Int(readout.hour), Int(readout.hour * 60) % 60))
                 if readout.skegDown { Text("Skeg down") }
                 if let stroke = readout.stroke { Text(stroke) }
@@ -129,10 +128,26 @@ struct ReadoutView: View {
         }
         .legible()
     }
+}
 
-    private func length(_ metres: Float, _ nautical: Bool) -> String {
-        if nautical { return String(format: "%.2f nmi", metres / 1852) }
-        return metres < 1000 ? "\(Int(metres / 10) * 10) m" : String(format: "%.2f km", metres / 1000)
+extension Settings.Units {
+    /// Metres a second in what the player reads, and its name.
+    var speed: (scale: Float, name: String) {
+        switch self {
+        case .metric: (3.6, "km/h")
+        case .imperial: (2.23694, "mph")
+        case .nautical: (1.94384, "kn")
+        }
+    }
+
+    func distance(_ metres: Float) -> String {
+        switch self {
+        case .metric:
+            metres < 1000 ? "\(Int(metres / 10) * 10) m" : String(format: "%.2f km", metres / 1000)
+        case .imperial:
+            metres < 402 ? "\(Int(metres * 3.28084 / 20) * 20) ft" : String(format: "%.2f mi", metres / 1609.34)
+        case .nautical: String(format: "%.2f nmi", metres / 1852)
+        }
     }
 }
 
@@ -153,6 +168,7 @@ struct CaptionView: View {
     let text: String
     @Environment(\.textScale) private var scale
     @Environment(\.captionScale) private var captionScale
+    @Environment(\.captionGround) private var ground
 
     var body: some View {
         Text(text).font(Typeface.spoken(27 * scale * captionScale)).lineSpacing(4 * scale)
@@ -161,16 +177,24 @@ struct CaptionView: View {
             .legible()
             .padding(.horizontal, 60 * scale).padding(.vertical, 22 * scale)
             .background {
-                // A soft pool of shade, so white words hold over bright water.
-                EllipticalGradient(
-                    stops: [
-                        .init(color: Palette.ink.opacity(0.34), location: 0),
-                        .init(color: Palette.ink.opacity(0.24), location: 0.4),
-                        .init(color: Palette.ink.opacity(0.07), location: 0.75), .init(color: .clear, location: 1),
-                    ], center: .center
-                )
-                .padding(.vertical, -34 * scale)
+                if ground == .solid {
+                    RoundedRectangle(cornerRadius: 6 * scale).fill(Palette.ink.opacity(0.88))
+                } else {
+                    softGround
+                }
             }
+    }
+
+    /// A pool of shade, so white words hold over bright water.
+    private var softGround: some View {
+        EllipticalGradient(
+            stops: [
+                .init(color: Palette.ink.opacity(0.34), location: 0),
+                .init(color: Palette.ink.opacity(0.24), location: 0.4),
+                .init(color: Palette.ink.opacity(0.07), location: 0.75), .init(color: .clear, location: 1),
+            ], center: .center
+        )
+        .padding(.vertical, -34 * scale)
     }
 }
 
@@ -187,6 +211,8 @@ struct HintView: View {
     }
 }
 
+private struct CaptionGroundKey: EnvironmentKey { static let defaultValue = Settings.Reading.Backing.soft }
+
 private struct CaptionScaleKey: EnvironmentKey { static let defaultValue = 1.0 }
 
 extension EnvironmentValues {
@@ -194,5 +220,10 @@ extension EnvironmentValues {
     var captionScale: Double {
         get { self[CaptionScaleKey.self] }
         set { self[CaptionScaleKey.self] = newValue }
+    }
+
+    var captionGround: Settings.Reading.Backing {
+        get { self[CaptionGroundKey.self] }
+        set { self[CaptionGroundKey.self] = newValue }
     }
 }
