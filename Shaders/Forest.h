@@ -129,7 +129,7 @@ inline float3 lightFoliage(Foliage a, Plant p, float rise, float3 offset, float2
     float3 through = a.albedo * float3(.95, .85, .25) * a.leafy;
     float3 world = offset + f.eye.xyz;
     float2 far = farShadow(world, ridges);
-    float open = a.open * (1. - .88 * shut) * far.y;
+    float open = (.14 + .86 * a.open) * (1. - .74 * shut) * far.y;
     float3 sun = far.x * nearShadow(offset, n, pixel, f, shadow) * heightLight(world.y, f) * f.sunlight.rgb;
     // Close by the shadow maps draw each leaf's shadow. Farther off a texel holds whole clumps, so what the
     // tree knows of itself takes over.
@@ -143,5 +143,7 @@ inline float3 lightFoliage(Foliage a, Plant p, float rise, float3 offset, float2
     float3 sky = skylight(n, sh);
     float3 fill = mix(luminance(sky) * float3(.75, 1.15, .45), sky, saturate(open * 1.6));
     c = c * sun + fill * open * (a.albedo + through * .25);
+    // Sunlit leaves all around throw some of their light into the shade.
+    c += a.albedo * float3(.050, .078, .018) * f.sunlight.rgb * saturate(f.sun.y) * far.x * (.35 + .65 * a.open);
     return throughAir(c / pi, offset, air);
 }
