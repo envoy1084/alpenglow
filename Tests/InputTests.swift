@@ -26,7 +26,7 @@ extension Trials {
         let straight = heading(scene.kayak)
         paddle(6, Wish(drive: 1, turn: 1))
         let turned = remainder(heading(scene.kayak) - straight, 2 * .pi) * 180 / .pi
-        check("turns right on the move", turned, 25...120, "degrees")
+        check("turns right on the move", turned, 40...120, "degrees")
         paddle(4, Wish(drive: 1))
         let cruising = scene.kayak.speed
         paddle(1.5, Wish(drive: -1))
