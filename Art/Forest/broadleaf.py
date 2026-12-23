@@ -111,7 +111,14 @@ def shoot(mesh, rng, limb, place, aim, face, length, layer, bark, hue):
     root = place - aim * length * 0.5
     s = np.linspace(0, 1, 3)[:, None]
     stem = root + aim * length * s - UP * 0.16 * length * s * s + rng.normal(0, 0.012, (3, 3)) * (s > 0)
-    stem = np.concatenate([[limb], stem])
+    # The shoots bend at their joints. A straight tube from every twig to the fork
+    # made a fan of long, bare spokes when looking up through the lower crown.
+    gap = np.linalg.norm(root - limb)
+    if gap > 0.24:
+        joint = (limb + root) * 0.5 + (face * 0.08 - aim * 0.11) * gap
+        stem = np.concatenate([[limb, joint], stem])
+    else:
+        stem = np.concatenate([[limb], stem])
     mesh.tube(stem, np.linspace(0.0050, 0.0022, len(stem)), 3, bark, 0.8)
     stem = stem[-3:]
     across = unit(np.cross(aim, face))

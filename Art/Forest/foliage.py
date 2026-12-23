@@ -121,7 +121,12 @@ class Mesh:
         i, j = np.meshgrid(np.arange(n - 1), np.arange(sides), indexing="ij")
         q = (i * (sides + 1) + j).ravel()
         faces = np.stack([q, q + 1, q + sides + 1, q + 1, q + sides + 2, q + sides + 1], 1)
-        self.add(place.reshape(-1, 3), ring.reshape(-1, 3), uv.reshape(-1, 2), tag.reshape(-1, 4), faces.reshape(-1, 3))
+        # Keep the cut ends closed when seen against the sky. The starting ring is
+        # embedded in another limb or in the soil.
+        end = (n - 1) * (sides + 1)
+        cap = [[end, end + i, end + i + 1] for i in range(1, sides - 1)]
+        faces = np.concatenate([faces.reshape(-1, 3), cap])
+        self.add(place.reshape(-1, 3), ring.reshape(-1, 3), uv.reshape(-1, 2), tag.reshape(-1, 4), faces)
 
     def spray(self, root, way, flat, length, width, layer, droop, hue):
         """A bent card: root at the bottom middle, `flat` the direction its upper side looks."""
