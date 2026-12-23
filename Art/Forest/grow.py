@@ -16,7 +16,7 @@ SPRUCE, BEECH, MAPLE, HAZEL, ASH, SPRUCE_BARK, BEECH_BARK, MAPLE_BARK = range(8)
 UP = np.array([0.0, 1.0, 0.0])
 # At each level: share of the sprays kept, how much larger they are, and segments along each.
 BROAD_DETAIL = [(1.0, 1.0, 2), (0.55, 1.32, 1), (0.23, 2.0, 1)]
-SPRUCE_DETAIL = [(1.0, 1.0, 2), (0.78, 1.10, 1), (0.50, 1.3, 1)]
+SPRUCE_DETAIL = [(1.0, 1.0, 2), (0.78, 1.10, 1), (0.62, 1.35, 1)]
 
 
 def unit(v):

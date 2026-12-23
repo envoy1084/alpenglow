@@ -120,7 +120,7 @@ def leaf(sheet, rng, kind, at, angle, length, light):
     v = v + 0.10 * rng.uniform(-1, 1) * np.sin(np.pi * np.clip(u, 0, 1))
     inside, vein, ripple = outline(kind, u, v)
     cover = np.clip(inside * length + 0.5, 0, 1).astype(np.float32) * ((u > 0) & (u < 1) | (kind == "maple"))
-    base = {"beech": (0.052, 0.118, 0.016), "maple": (0.050, 0.105, 0.018), "hazel": (0.066, 0.132, 0.022),
+    base = {"beech": (0.052, 0.118, 0.016), "maple": (0.050, 0.105, 0.018), "hazel": (0.050, 0.106, 0.018),
             "ash": (0.054, 0.112, 0.020)}[kind]
     base = np.array(base) * light * rng.uniform(0.82, 1.2) * np.array([rng.uniform(0.85, 1.25), 1, rng.uniform(0.8, 1.2)])
     mottle = 1 + 0.10 * np.sin(px * 0.11 + rng.uniform(0, 6)) * np.sin(py * 0.13 + rng.uniform(0, 6))

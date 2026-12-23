@@ -164,7 +164,8 @@ def bank(rng, g):
     height = rng.uniform(2.6, 6.4, len(x))
     height = np.where(kind == KIND["Thicket"], rng.uniform(0.8, 1.9, len(x)), height)
     print("bank", len(x), flush=True)
-    return record(rng, x, g.at(g.ground, x, z) - 0.05, z, height, kind, np.full(len(x), 0.25), heading=out)
+    return record(rng, x, g.at(g.ground, x, z) - 0.05, z, height, kind, np.full(len(x), 0.45), heading=out,
+                  light=0.36 + rng.normal(0, 0.13, len(x)))
 
 
 def beyond(rng, stand):
@@ -182,16 +183,19 @@ def beyond(rng, stand):
     x, z = bake.axes(size, spacing)
     reach = np.hypot(x, z)
     odds = np.interp(reach, [bake.GROVE - 60, bake.GROVE, 2400, REACH], [0, 0.95, 0.62, 0.22]) * (reach < REACH)
+    # The distant ground is drawn coarsely and cuts off sharp crests, where trees would be left in the air.
+    crest = ground - ndimage.uniform_filter(ground, 15)
+    odds[crest > 7] = 0
     parts = []
     for _ in range(2):
         j, i = np.nonzero((canopy > 6) & (rng.random(canopy.shape) < odds * 0.5))
         px = (i + rng.random(len(i)) - size / 2) * spacing
         pz = (j + rng.random(len(j)) - size / 2) * spacing
-        high = canopy[j, i] * rng.uniform(1.0, 1.32, len(i)) + 2
+        high = canopy[j, i] * rng.uniform(1.0, 1.32, len(i)) + 5
         dark = luma[j, i] + 0.05 * rng.normal(size=len(i)) < np.quantile(luma[canopy > 6], 0.42)
         drift = stand[(j // 2) % len(stand), (i // 2) % len(stand)]
         kind = species(rng, dark, np.maximum(high, 12), np.zeros(len(i)), drift)
-        parts.append(record(rng, px, ground[j, i], pz, high, kind, np.full(len(i), 0.7)))
+        parts.append(record(rng, px, ground[j, i] - 3, pz, high, kind, np.full(len(i), 0.7)))
     parts = np.concatenate(parts)
     print("beyond", len(parts), flush=True)
     return parts

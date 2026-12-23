@@ -57,7 +57,9 @@ inline Stance stand(Plant p, Kind k, constant Frame &f) {
     t.s = sin(a);
     t.c = cos(a);
     float tall = p.height / k.height;
-    t.scale = float2(tall * mix(.84, 1.22, float(p.wide) / 255.), tall);
+    // Broad crowns take what room they find. Spruces keep nearer to their shape.
+    float wide = float(p.wide) / 255.;
+    t.scale = float2(tall * mix(mix(.95, 1.60, wide), mix(.86, 1.26, wide), k.conifer), tall);
     t.offset = float3(p.place) - f.eye.xyz;
     // The Earth curves away.
     t.offset.y -= dot(t.offset.xz, t.offset.xz) / 1.272e7;
@@ -81,7 +83,7 @@ inline float3 sway(float3 p, float limb, Plant plant, Stance t, float time, cons
 // No two trees are the same green, nor two limbs of one tree.
 inline float3 leafTint(Plant p, Kind k, float limb) {
     float h = float(p.hue) / 255. + (limb - .5) * .16, l = float(p.light) / 255.;
-    float3 broad = mix(float3(.52, .62, .52), float3(.86, .76, .46), h);
+    float3 broad = mix(float3(.45, .53, .50), float3(.78, .66, .46), h);
     float3 dark = mix(float3(.60, .70, .82), float3(.92, .82, .60), h);
     return mix(broad, dark, k.conifer) * mix(.68, 1.32, l);
 }
