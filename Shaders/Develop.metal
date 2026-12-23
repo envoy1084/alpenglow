@@ -32,7 +32,7 @@ kernel void meterLight(constant Frame &f [[buffer(0)]], device float4 &reading [
     }
     float3 fallen = f.sunlight.rgb * saturate(f.sun.y) + skylight(float3(0., 1., 0.), sh);
     float grey = log2(max(.18 / pi * luminance(fallen), 1e-6)), apart = held / max(share, 1e-3) - grey;
-    apart = apart < 0. ? 5.5 * (exp(apart / 5.5) - 1.) : 1.2 * (1. - exp(-apart / 1.2));
+    apart = apart < 0. ? 2.4 * (exp(apart / 2.4) - 1.) : 1.2 * (1. - exp(-apart / 1.2));
     float target = log2(.165) - grey - apart + f.right.w;
     bool fresh = f.forward.w == 0. || !isfinite(reading.x);
     reading.x = fresh ? target : mix(reading.x, target, 1. - exp(-f.day.w * 1.6));
