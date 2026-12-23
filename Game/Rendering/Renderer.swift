@@ -255,7 +255,9 @@ final class Renderer {
         encoder.setFragmentTexture(water.caustics.map, index: CausticMap.slot)
         forest.draw(encoder, sky: sky, shadows: shadows, ridges: terrain.ridges, mirror: mirror)
         terrain.draw(encoder, sky: sky, shadows: shadows, mirror: mirror)
-        models.draw(encoder, objects, sky: sky, shadows: shadows, ridges: terrain.ridges, far: mirror)
+        models.draw(
+            encoder, objects, sky: sky, shadows: shadows, ridges: terrain.ridges, view: frame.clip,
+            far: mirror)
         scatter.draw(encoder, mirror ? .near : .seen, terrain: terrain, sky: sky, shadows: shadows)
         streams.draw(encoder, sky: sky, shadows: shadows, ridges: terrain.ridges)
         lantern.draw(encoder, sky: sky, shadows: shadows, ridges: terrain.ridges)
