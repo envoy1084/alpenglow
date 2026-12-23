@@ -287,8 +287,7 @@ final class Director {
             scene.controls = Controls()
         }
         if interface.stage == .photo {
-            scene.camera.photo.move(
-                carry * dt, CameraSubject(kayak: scene.kayak, swell: scene.swell, lake: scene.lake))
+            scene.camera.photo.move(carry * dt, scene.subject)
         }
         scene.update(dt)
         sound?.update(dt, scene, progress: journey?.guide?.progress ?? 0)
@@ -305,8 +304,7 @@ final class Director {
         let wanted: Float = menu ? 0.011 : 0
         veil += (wanted - veil) * (1 - exp(-dt * (settings.reduceMotion ? 30 : 5)))
         scene.lens.veil = veil
-        let title = scene.camera.view == .title ? scene.camera.titleLight : 1
-        scene.grade.light = fade.light * title
+        scene.grade.light = fade.light
     }
 
     private func travel(_ dt: Float, _ scene: Scene, _ world: World) {

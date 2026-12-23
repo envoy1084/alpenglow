@@ -7,7 +7,7 @@ import simd
 /// Draws stills and measures frames without a window:
 /// Alpenglow --capture out.png [--eye x,y,z --look x,y,z --fov 48 | --view 0] [--drive 1] [--after 4] [--hour 17.4]
 /// [--weather clear|fair|breezy|mist|overcast|rain]
-/// [--rain 0] [--beside x,y,z --at x,y,z]
+/// [--rain 0] [--shot crane, with --view 3] [--beside x,y,z --at x,y,z]
 /// [--size 3024x1964] [--frames 60]
 enum Capture {
     static func value(_ name: String) -> String? {
@@ -59,6 +59,7 @@ enum Capture {
                 position: eye, forward: vector("look") ?? [0, 0, -1], fov: value("fov").flatMap(Float.init) ?? 48)
         }
         if let view = value("view").flatMap(Int.init).flatMap(CameraRig.View.init) { scene.camera.select(view) }
+        scene.camera.film.only = value("shot").flatMap(FilmShot.Kind.init)
         if let drive = value("drive").flatMap(Float.init) { scene.controls.drive = drive }
         if let turn = value("turn").flatMap(Float.init) { scene.controls.turn = turn }
         if let edge = value("edge").flatMap(Float.init) { scene.controls.edge = edge }

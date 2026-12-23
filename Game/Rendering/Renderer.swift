@@ -234,7 +234,7 @@ final class Renderer {
                 command, frame, over: resolved, depth: depth, sky: sky, shadows: shadows, ridges: terrain.ridges)
             try mist.drawRain(command, frame, over: resolved, depth: depth, sky: sky)
             let focused = try bokeh.apply(
-                command, scene: resolved, depth: depth, lens: scene.lens, fov: scene.eye.fov)
+                command, scene: resolved, depth: depth, lens: scene.optics, fov: scene.eye.fov)
             try lens.measure(command, frame, scene: focused, skylight: sky.ambient)
             try lens.develop(
                 command, frame, scene: focused, grade: scene.grade, motion: motion, output: output)

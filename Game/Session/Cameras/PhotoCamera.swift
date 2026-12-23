@@ -38,16 +38,14 @@ struct PhotoCamera {
         var spot = place + right * step.x + V3(0, step.y, 0) + ahead * step.z
         let away = spot - subject.kayak.position
         if length(away) > Self.leash { spot = subject.kayak.position + normalize(away) * Self.leash }
-        spot.y = max(spot.y, subject.floor(spot.x, spot.z, water: 0.08, ground: 0.2))
-        place = spot
+        var footing = Footing(at: place)
+        place = footing.move(0, to: spot, subject, water: 0.08)
     }
 
     func eye(_ subject: CameraSubject) -> Eye {
         let forward = CameraSubject.direction(yaw, pitch)
         let right = CameraSubject.direction(yaw + .pi / 2, 0)
         let up = cross(right, forward)
-        var spot = place
-        spot.y = max(spot.y, subject.floor(spot.x, spot.z, water: 0.08, ground: 0.2))
-        return Eye(position: spot, forward: forward, up: up * cos(roll) + right * sin(roll), fov: fov)
+        return Eye(position: place, forward: forward, up: up * cos(roll) + right * sin(roll), fov: fov)
     }
 }

@@ -7,6 +7,7 @@ final class Scene {
     let lake: LakeSurvey
     let kayak: Kayak
     let moorings: Moorings
+    private let around: Surroundings
     private(set) var steamer = Steamer()
     var controls = Controls()
     var camera = CameraRig()
@@ -43,11 +44,31 @@ final class Scene {
         self.lake = lake
         farShore = try FarShoreLife(assets: assets, lake: lake)
         moorings = try Moorings(assets)
+        around = try Surroundings(lake, assets: assets)
         kayak = Kayak(
             try HullShape(assets.appendingPathComponent("Models/Kayak.hull")), at: Start.all[0].place,
             heading: Start.all[0].heading)
         swell = Swell(wind: weather.windSpeed, direction: weather.windDirection)
-        eye = fixedEye ?? camera.update(0, kayak: kayak, swell: swell, lake: lake)
+        eye = look(0)
+    }
+
+    var subject: CameraSubject {
+        CameraSubject(
+            kayak: kayak, swell: swell, lake: lake, around: around, steamer: steamer,
+            wind: weather.windDirection * weather.windSpeed, time: time)
+    }
+
+    /// The film camera sets its own lens. Everywhere else the player's settings hold.
+    var optics: LensSettings {
+        guard var set = eye.lens else { return lens }
+        set.veil = lens.veil
+        return set
+    }
+
+    private func look(_ dt: Float) -> Eye {
+        if let fixedEye { return fixedEye }
+        around.update(moorings, steamer, near: kayak.position)
+        return camera.update(dt, subject)
     }
 
     func restart() {
@@ -76,6 +97,6 @@ final class Scene {
             days.advance(dt, &weather)
             farShore.update(dt, weather)
         }
-        eye = fixedEye ?? camera.update(dt, kayak: kayak, swell: swell, lake: lake)
+        eye = look(dt)
     }
 }
