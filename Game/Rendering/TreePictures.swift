@@ -15,7 +15,8 @@ struct TreePictures {
     let colors, reliefs: MTLTexture
 
     init(
-        _ device: MTLDevice, _ library: MTLLibrary, meshes: TreeMeshes, leaves: MTLTexture, queue: MTLCommandQueue
+        _ device: MTLDevice, _ library: MTLLibrary, meshes: TreeMeshes, leaves: MTLTexture, cover: [Float],
+        queue: MTLCommandQueue
     ) throws {
         let width = Self.turns * Self.tile
         let height = Self.tilts * Self.tile
@@ -70,6 +71,7 @@ struct TreePictures {
             encoder.setVertexBuffer(meshes.vertices, offset: 0, index: 1)
             encoder.set(kind, at: 2)
             encoder.setFragmentTexture(leaves, index: 0)
+            cover.withUnsafeBytes { encoder.setFragmentBytes($0.baseAddress!, length: $0.count, index: 1) }
             let part = meshes.part(index, 0)
             let side = Double(Self.tile * Self.finer)
             for turn in 0..<Self.turns {

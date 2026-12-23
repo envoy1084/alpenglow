@@ -273,7 +273,7 @@ def broadleaf(seed, level, height, layer, bark, bole, spread, stems=1, spray=0.6
             way = unit(nodes[i] - nodes[parent[i]])
             out = unit(nodes[i] - middle)
             aim = unit(way * 0.6 + out * 0.5 + rng.normal(0, 0.55, 3) + UP * 0.05)
-            face = unit(UP * 0.9 + out * 0.55 + rng.normal(0, 0.28, 3))
+            face = unit(UP * 0.65 + out * 0.75 + rng.normal(0, 0.30, 3))
             size = spray * rng.uniform(0.75, 1.25) * grow
             mesh.spray(nodes[i] + rng.normal(0, 0.10, 3), aim, face, size, size, layer, 0.20, rng.random(), rows)
     return mesh, height, (low, height, spread)

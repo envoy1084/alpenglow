@@ -50,10 +50,12 @@ struct Picture {
     float4 relief [[color(1)]]; // folded normal, openness, depth
 };
 
-fragment Picture paintSitter(SitterPoint in [[stage_in]], texture2d_array<float> colors [[texture(0)]]) {
-    float4 c = colors.sample(tiled, in.uv, in.layer, bias(-1.));
+fragment Picture paintSitter(SitterPoint in [[stage_in]], constant float *cover [[buffer(1)]],
+                             texture2d_array<float> colors [[texture(0)]]) {
+    float4 c = colors.sample(tiled, in.uv, in.layer);
+    float lod = colors.calculate_unclamped_lod(tiled, in.uv);
     bool leaf = in.layer < firstBark;
-    if (leaf && c.a < .45)
+    if (leaf && wholeLeaf(c.a, lod, in.layer, cover) < .5)
         discard_fragment();
     Picture out;
     out.color = float4(leaf ? c.rgb * in.color : c.rgb, 1.);
@@ -176,7 +178,7 @@ fragment Shaded paintCard(CardIn in [[stage_in]], constant Frame &f [[buffer(0)]
     float wa = (1. - w) * a.color.a + 1e-4, wb = w * b.color.a + 1e-4,
           alpha = (1. - w) * a.color.a + w * b.color.a;
     w = wb / (wa + wb);
-    if (notMine(in.share, noise) || alpha < mix(.28, .5, fract(noise * 7.13)))
+    if (notMine(in.share, noise) || alpha < mix(.22, .46, fract(noise * 7.13)))
         discard_fragment();
     Stance t = stand(p, k, f);
     float4 relief = mix(a.relief, b.relief, w);

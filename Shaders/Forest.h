@@ -32,6 +32,14 @@ inline bool notMine(float share, float noise) {
 // Layers of the leaf map from here on are bark.
 constant uint firstBark = 5;
 
+// Cut-out that keeps the same share of a spray at every size: one row of `cover` per layer, one value per mip
+// level.
+inline float wholeLeaf(float alpha, float lod, uint layer, constant float *cover) {
+    float at = clamp(lod, 0., 10.);
+    int low = int(at);
+    return alpha * mix(cover[layer * 11 + low], cover[layer * 11 + min(low + 1, 10)], at - float(low));
+}
+
 struct Kind {
     float height, radius;
     float conifer, spare;
