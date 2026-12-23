@@ -12,6 +12,8 @@ final class SprayRenderer {
         case droplet = 0
         case sheet
         case bubble
+        /// A cloud of bubbles too fine to see one by one.
+        case plume
     }
 
     /// A line that sheds drops. Mirrors `Spout` in Shaders/Spray.metal.

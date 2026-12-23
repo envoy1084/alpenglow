@@ -15,7 +15,7 @@ struct PhotoBook {
         let stop = Self.apertures.firstIndex(of: lens.aperture) ?? 0
         let look = FilmLook.allCases.firstIndex { $0.grade.matches(scene.grade) } ?? 0
         // Focus moves in equal steps of closeness, as a lens ring does.
-        let near: Float = 0.4
+        let near = PhotoCamera.nearest
         return [
             .slide(
                 "Field of view", "", photo.fov, in: PhotoCamera.angles,

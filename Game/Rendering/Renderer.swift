@@ -10,7 +10,8 @@ final class Renderer {
     private let frames: FrameQueue
     private let sky: SkyLight
     private let terrain: TerrainRenderer
-    private let water: WaterRenderer
+    private var water: WaterRenderer
+    private let library: MTLLibrary
     private let shadows: ShadowMaps
     private let lens: LensStage
     private let temporal: TemporalImage
@@ -26,7 +27,7 @@ final class Renderer {
     private let lantern: LanternRenderer
     private let bokeh: Bokeh
     private let depths: DepthsRenderer
-    private let contact = WaterContact()
+    private var contact = WaterContact()
     private var film = LensFilm()
     private let mist: MistRenderer
     private let scatter: ScatterRenderer
@@ -44,7 +45,7 @@ final class Renderer {
         output: MTLPixelFormat, scale: Float? = nil
     ) throws {
         self.device = device
-        let library = try device.makeLibrary(URL: resources.appendingPathComponent("Alpenglow.metallib"))
+        library = try device.makeLibrary(URL: resources.appendingPathComponent("Alpenglow.metallib"))
         guard let setup = device.makeCommandQueue() else { throw MetalFailure.allocation("setup queue") }
         frames = try FrameQueue(device: device)
         sky = try SkyLight(device, library)
@@ -83,15 +84,27 @@ final class Renderer {
         governor = ResolutionGovernor(fixed: scale)
     }
 
+    /// Leaves nothing of what was drawn before: no wake, drops on the lens or last picture to build on.
+    func forget() throws {
+        water = try WaterRenderer(device, library)
+        contact = WaterContact()
+        film = LensFilm()
+        last = nil
+    }
+
+    private static let mirrorShare: Float = 0.7
+
     private func allocate(_ width: Int, _ height: Int) throws {
         guard color?.width != width || color?.height != height else { return }
         color = try device.renderTarget(.rgba16Float, width, height, label: "Scene")
         motion = try device.renderTarget(.rg16Float, width, height, label: "Motion")
         depth = try device.renderTarget(.depth32Float, width, height, label: "Depth")
-        mirror = try device.renderTarget(.rgba16Float, width, height, label: "Mirror", mipmaps: true)
+        // Waves never let the lake show the finest detail.
+        let (wide, high) = (Int(Float(width) * Self.mirrorShare), Int(Float(height) * Self.mirrorShare))
+        mirror = try device.renderTarget(.rgba16Float, wide, high, label: "Mirror", mipmaps: true)
         mirrorMotion = try device.renderTarget(
-            .rg16Float, width, height, label: "Mirror motion", transient: true)
-        mirrorDepth = try device.renderTarget(.depth32Float, width, height, label: "Mirror depth")
+            .rg16Float, wide, high, label: "Mirror motion", transient: true)
+        mirrorDepth = try device.renderTarget(.depth32Float, wide, high, label: "Mirror depth")
     }
 
     private func compose(_ scene: Scene, dt: Float, elapsed: Float, width: Int, height: Int, output: MTLTexture)
@@ -202,9 +215,9 @@ final class Renderer {
                 * translation([-frame.jitter.x, -frame.jitter.y, 0])
             below.clip = fit * frame.clip * turn
             below.air.z = 1
-            try forest.find(command, frame, mirror: below, shadows: views)
+            try forest.find(command, frame, mirror: below, shadows: views, redrawn: shadows.redraws)
             try shadows.draw(command, frame, views: views) { encoder, index in
-                models.castShadows(encoder, objects)
+                models.castShadows(encoder, objects, view: views[index])
                 if index < 2 {
                     wildlife.castShadows(encoder)
                     person.castShadows(encoder)
@@ -260,7 +273,7 @@ final class Renderer {
                 shadows: shadows, ridges: terrain.ridges)
             try mist.drawRain(command, frame, over: resolved, depth: depth, sky: sky)
             let focused = try bokeh.apply(
-                command, scene: resolved, depth: depth, lens: scene.lens, fov: scene.eye.fov)
+                command, scene: resolved, depth: depth, lens: scene.optics, fov: scene.eye.fov)
             try lens.measure(command, frame, scene: focused, skylight: sky.ambient)
             try lens.develop(
                 command, frame, scene: focused, grade: scene.grade, motion: motion, output: output)

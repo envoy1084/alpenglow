@@ -50,6 +50,7 @@ extension MenuBook {
         case .chase: "Behind the boat"
         case .seated: "From the seat"
         case .bow: "On the bow"
+        case .beside: "Beside the boat"
         case .film: "Film"
         case .photo: "Photo"
         case .title: "Title"

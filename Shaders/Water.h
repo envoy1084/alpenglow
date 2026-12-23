@@ -83,10 +83,14 @@ inline Facets waterFacets(float2 at, float2 dx, float2 dy, float range, float ca
     // Two copies of each tile, traded by noise, never line up twice.
     float pick = smoothstep(.40, .54, brokenNoise(at * .11 + 31.)), a = sqrt(pick) * gust,
           b = sqrt(1. - pick) * gust;
-    addRipples(s, ripple, square, at, dx, dy, float2(.985, .174), rippleSpan.x, false, a);
-    addRipples(s, ripple, square, at, dx, dy, float2(.94, -.342), rippleSpan.x * 1.31, false, b);
-    addRipples(s, ripple, square, at, dx, dy, float2(.966, .259), rippleSpan.y, true, b);
-    addRipples(s, ripple, square, at, dx, dy, float2(.951, -.309), rippleSpan.y * 1.27, true, a);
+    if (a > 0.) {
+        addRipples(s, ripple, square, at, dx, dy, float2(.985, .174), rippleSpan.x, false, a);
+        addRipples(s, ripple, square, at, dx, dy, float2(.951, -.309), rippleSpan.y * 1.27, true, a);
+    }
+    if (b > 0.) {
+        addRipples(s, ripple, square, at, dx, dy, float2(.94, -.342), rippleSpan.x * 1.31, false, b);
+        addRipples(s, ripple, square, at, dx, dy, float2(.966, .259), rippleSpan.y, true, b);
+    }
     // The boat leaves short, crossed ripples behind where it smoothed the wind's.
     if (calm > .02)
         addRipples(s, ripple, square, at, dx, dy, float2(-.31, .951), rippleSpan.y * 1.6, true,

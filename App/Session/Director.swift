@@ -17,13 +17,13 @@ final class Director {
     private var journey: Journey?
     private var strokes = StrokeInput()
     private var hints = HintCoach()
-    private var fade = Fade()
+    private(set) var fade = Fade()
     private var veil: Float = 0
     private var readoutsLeft: Float = 0
     private var shownHeading: Float = 0
     private var messageLeft: Float = 0
     private var nameLeft: Float = 0
-    private var ridingView = CameraRig.View.chase
+    var ridingView = CameraRig.View.chase
     private var charted: SIMD2<Float>?
     private var lastWeather: Weather?
     private var restartHeld: Float = 0
@@ -99,10 +99,27 @@ final class Director {
         stopJourney()
         scene.begin(at: Start.all[0])
         scene.days.pace = 0
-        scene.weather = Weather(.fair, hour: 20.95)
+        scene.weather = OpeningCamera.weather
         scene.camera.select(.title)
         interface.stage = .title
         interface.show(nil)
+    }
+
+    /// The opening has flown into the seat. The trip starts in the picture on screen, without a cut.
+    private func takeSeat(_ scene: Scene) {
+        scene.camera.sitDown()
+        settings.outing.apply(to: &scene.days)
+        start(scene)
+    }
+
+    /// Hands over the paddle.
+    private func start(_ scene: Scene, guide: TourGuide? = nil) {
+        journey = Journey(from: scene.start.place, guide: guide)
+        strokes = StrokeInput()
+        interface.readout.speed = 0
+        charted = nil
+        interface.stage = .playing
+        showReadouts()
     }
 
     func showMenu() {
@@ -122,12 +139,7 @@ final class Director {
             scene.begin(at: tourStop.map { world.tour.stops[$0].start } ?? start)
             scene.camera.select(settings.view)
             scene.lantern = guide?.next?.spot
-            journey = Journey(from: scene.start.place, guide: guide)
-            strokes = StrokeInput()
-            interface.readout.speed = 0
-            charted = nil
-            interface.stage = .playing
-            showReadouts()
+            self.start(scene, guide: guide)
         }
     }
 
@@ -192,34 +204,6 @@ final class Director {
             showReadouts()
         }
     }
-
-    func openPhoto() {
-        guard let scene, interface.stage == .playing || interface.stage == .paused, !fade.busy else { return }
-        ridingView = scene.camera.view
-        scene.frozen = true
-        scene.camera.photo.take(over: scene.eye)
-        scene.camera.select(.photo)
-        scene.lens.focus = simd_distance(scene.eye.position, scene.kayak.position)
-        interface.stage = .photo
-        interface.panelShown = true
-        interface.hints = []
-        interface.show(.photo)
-    }
-
-    func closePhoto() {
-        guard let scene, interface.stage == .photo else { return }
-        scene.camera.select(ridingView)
-        scene.lens = LensSettings()
-        scene.grade = Grade()
-        scene.kayak.unmanned = false
-        scene.frozen = false
-        interface.stage = .playing
-        interface.show(nil)
-        showReadouts()
-    }
-
-    /// The panel shows values that live in the scene, which views cannot watch.
-    func refreshPanel() { interface.panelVersion += 1 }
 
     /// Puts a day chosen while the boat waits on the water in place at once.
     func applyOuting() {
@@ -287,10 +271,10 @@ final class Director {
             scene.controls = Controls()
         }
         if interface.stage == .photo {
-            scene.camera.photo.move(
-                carry * dt, CameraSubject(kayak: scene.kayak, swell: scene.swell, lake: scene.lake))
+            scene.camera.photo.move(carry * dt, scene.subject)
         }
         scene.update(dt)
+        if interface.stage == .title, scene.camera.opening.isOver { takeSeat(scene) }
         sound?.update(dt, scene, progress: journey?.guide?.progress ?? 0)
         focusLens(dt, scene)
         if playing {
@@ -305,8 +289,7 @@ final class Director {
         let wanted: Float = menu ? 0.011 : 0
         veil += (wanted - veil) * (1 - exp(-dt * (settings.reduceMotion ? 30 : 5)))
         scene.lens.veil = veil
-        let title = scene.camera.view == .title ? scene.camera.titleLight : 1
-        scene.grade.light = fade.light * title
+        scene.grade.light = fade.light
     }
 
     private func travel(_ dt: Float, _ scene: Scene, _ world: World) {

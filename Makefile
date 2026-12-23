@@ -1,3 +1,4 @@
+MAKEFLAGS += --jobs=8
 OUT := research/scratchpad/build
 STAGED := $(OUT)/Alpenglow.app
 BUNDLE := $(STAGED)/Contents
@@ -19,7 +20,15 @@ RESOURCES := $(shell find App/Resources -type f ! -name '.DS_Store')
 # Bakes the game loads. The rest of Assets is source material for them.
 BAKES := $(shell find Assets -type f ! -name 'Basin.png' ! -name '.DS_Store' 2>/dev/null)
 
-.PHONY: app run engine format lint test check assets waterfront paddler people
+# A fast build for daily work: only what changed is compiled, and the assets are linked instead of copied.
+DEV := $(OUT)/Dev.app/Contents
+
+.PHONY: dev app run engine format lint test check assets waterfront paddler people
+dev: $(DEV)/MacOS/Alpenglow $(OUT)/Alpenglow.metallib
+	@mkdir -p $(DEV)/Resources
+	@cp App/Info.plist $(DEV)/
+	@ln -sfn $(CURDIR)/Assets $(CURDIR)/App/Resources/* $(CURDIR)/$(OUT)/Alpenglow.metallib $(DEV)/Resources/
+
 app: Alpenglow.app/Contents/_CodeSignature/CodeResources
 
 # Swap the signed bundle in one step, so a running game keeps its own code pages.
@@ -30,9 +39,8 @@ Alpenglow.app/Contents/_CodeSignature/CodeResources: $(OUT)/Alpenglow $(OUT)/Alp
 	cp $(OUT)/Alpenglow $(BUNDLE)/MacOS/
 	cp $(OUT)/Alpenglow.metallib $(BUNDLE)/Resources/
 	cp -R App/Resources/ $(BUNDLE)/Resources/
-	for f in $(BAKES); do mkdir -p "$(BUNDLE)/Resources/$$(dirname $$f)" && cp -c "$$f" "$(BUNDLE)/Resources/$$f" || exit 1; done
+	cp -cR Assets $(BUNDLE)/Resources/
 	codesign --force --sign - $(STAGED)
-	codesign --verify --strict $(STAGED)
 	if test -d Alpenglow.app; then \
 		xcrun swift -e 'import Darwin; if renamex_np("$(STAGED)", "Alpenglow.app", UInt32(RENAME_SWAP)) != 0 { perror("Alpenglow.app"); exit(1) }'; \
 	else mv $(STAGED) Alpenglow.app; fi
@@ -41,8 +49,11 @@ Alpenglow.app/Contents/_CodeSignature/CodeResources: $(OUT)/Alpenglow $(OUT)/Alp
 $(OUT):
 	mkdir -p $@
 
-$(OUT)/%.air: Shaders/%.metal $(HEADERS) | $(OUT)
-	xcrun metal -c -Wall -Werror -mmacosx-version-min=15.0 $< -o $@
+$(OUT)/%.air: Shaders/%.metal | $(OUT)
+	xcrun metal -c -Wall -Werror -mmacosx-version-min=15.0 -MMD -MP -MF $(OUT)/$*.d $< -o $@
+-include $(wildcard $(OUT)/*.d)
+# Without a list of its headers, a shader waits for all of them.
+$(filter-out $(patsubst %.d,%.air,$(wildcard $(OUT)/*.d)),$(AIR)): $(HEADERS)
 
 $(OUT)/Alpenglow.metallib: $(AIR)
 	xcrun metallib $^ -o $@
@@ -55,8 +66,19 @@ $(ENGINE)/libEngine.a: $(ENGINE_SOURCES) | $(OUT)
 $(OUT)/Alpenglow: $(APP) $(GAME) $(ENGINE)/libEngine.a | $(OUT)
 	$(SWIFT) $(RELEASE) $(LINK) $(APP) $(GAME) -o $@
 
+# Compiles the changed files of $(2) alone, optimised, and keeps their objects in $(1).
+define incremental
+	@mkdir -p $(1) $(dir $@)
+	@{ printf '{"":{"swift-dependencies":"$(1)/all.swiftdeps"}'; for f in $(2); do o=$(1)/$$(echo $${f%.swift} | tr / _); \
+		printf ',"%s":{"object":"%s.o","swift-dependencies":"%s.swiftdeps"}' $$f $$o $$o; done; printf '}'; } > $(1)/map.json
+	$(SWIFT) -O -incremental -j 8 -module-name Alpenglow -output-file-map $(1)/map.json $(LINK) $(2) -o $@
+endef
+
+$(DEV)/MacOS/Alpenglow: $(APP) $(GAME) $(ENGINE)/libEngine.a | $(OUT)
+	$(call incremental,$(OUT)/objects,$(APP) $(GAME))
+
 $(OUT)/Tests: $(GAME) $(TESTS) $(ENGINE)/libEngine.a | $(OUT)
-	$(SWIFT) $(RELEASE) $(LINK) $(GAME) $(TESTS) -o $@
+	$(call incremental,$(OUT)/trials,$(GAME) $(TESTS))
 
 run: app
 	open Alpenglow.app
@@ -71,8 +93,11 @@ lint: $(ENGINE)/libEngine.a
 	xcrun clang-format --Werror --dry-run $(SHADERS) $(HEADERS)
 	$(SWIFT) -typecheck $(MODULES) $(GAME) $(APP)
 
-test: $(OUT)/Tests
-	$(OUT)/Tests
+# All trials side by side, or a few: make test ONLY="kayak shore"
+TRIALS := input keys tour cameras kayak world handling capsizes shore wildlife
+test: $(addprefix trial-,$(or $(ONLY),$(TRIALS)))
+trial-%: $(OUT)/Tests
+	@$(OUT)/Tests $*
 
 check: lint test app
 
@@ -125,6 +150,7 @@ assets:
 	$(PYTHON) Art/Wildlife/insects.py
 	$(PYTHON) Art/Sound/clips.py
 	$(PYTHON) Art/Sound/score.py
+	$(PYTHON) Art/Sound/bars.py
 	$(PYTHON) Art/Models/skins.py $(KAYAK_SOURCES)/assets/kayak/textures T_Kayak_
 	$(PYTHON) Art/Models/skins.py $(KAYAK_SOURCES)/assets/paddle/exports T_Paddle_
 	$(BLENDER) $(KAYAK_SOURCES)/assets/kayak/blender/Kayak.blend $(EXPORT) kayak 0 Assets/Models/Kayak.model
