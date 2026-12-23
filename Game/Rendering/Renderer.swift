@@ -162,7 +162,9 @@ final class Renderer {
             throw MetalFailure.allocation("scene targets")
         }
         if let reading = water.wake.reading() { scene.hear(reading, over: dt) }
-        contact.update(dt, scene.kayak, scene.swell, animals: scene.wildlife.pushes)
+        contact.update(
+            dt, scene.kayak, scene.swell,
+            others: scene.wildlife.pushes + scene.crowd.pushes(near: scene.kayak.position))
         film.update(dt, eye: scene.eye.position, scene.swell, contact, rain: scene.weather.rain)
         var frame = try compose(
             scene, dt: dt, elapsed: elapsed ?? dt, width: width, height: height, output: output)

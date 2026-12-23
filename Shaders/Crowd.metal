@@ -14,10 +14,23 @@ struct CrowdVertex {
 struct Dressed {
     float4x4 now[19];
     float4x4 before[19];
-    float4 colors[10]; // w: roughness, above 1 striped
+    float4 colors[11]; // w: roughness, above 1 striped
+    float4 lamp;       // place from the eye, w: 1 where there is one
 };
 
-enum Worn { skinWorn, browWorn, eyeWorn, hairWorn, topWorn, bottomWorn, shoeWorn, soleWorn, hatWorn, trimWorn };
+enum Worn {
+    skinWorn,
+    browWorn,
+    eyeWorn,
+    hairWorn,
+    topWorn,
+    bottomWorn,
+    shoeWorn,
+    soleWorn,
+    hatWorn,
+    trimWorn,
+    webbingWorn
+};
 
 struct CrowdPoint {
     float4 clip [[position]];
@@ -27,6 +40,7 @@ struct CrowdPoint {
     float2 uv;
     float2 more; // tone, open
     float4 color [[flat]];
+    float4 lamp [[flat]];
     int kind [[flat]];
     float above [[clip_distance]][1];
 };
@@ -39,8 +53,14 @@ struct CrowdIn {
     float2 uv;
     float2 more;
     float4 color [[flat]];
+    float4 lamp [[flat]];
     int kind [[flat]];
 };
+
+// Across the hair, level.
+inline float3 acrossHair(float3 n) {
+    return normalize(cross(n, float3(0., 1., .01)));
+}
 
 inline float4x4 carried(const device CrowdVertex &v, const device float4x4 *bones) {
     float4 w = float4(uchar4(v.weights)) / 255.;
@@ -65,6 +85,7 @@ vertex CrowdPoint placeCrowd(uint id [[vertex_id]], uint who [[instance_id]], co
     out.more = float2(look.yz) / 255.;
     out.kind = look.x;
     out.color = person.colors[look.x];
+    out.lamp = person.lamp;
     out.above[0] = f.air.z > 0. ? out.offset.y + f.eye.y + .01 : 1.;
     return out;
 }
@@ -92,7 +113,8 @@ fragment Shaded paintCrowd(CrowdIn in [[stage_in]], constant Frame &f [[buffer(0
     s.metal = s.coat = 0.;
     s.leaf = 0.;
     s.open = in.more.y;
-    bool skin = in.kind == skinWorn, cloth = in.kind == topWorn || in.kind == bottomWorn || in.kind == trimWorn;
+    bool skin = in.kind == skinWorn,
+         cloth = in.kind == topWorn || in.kind == bottomWorn || in.kind == trimWorn || in.kind == webbingWorn;
     if (skin) {
         // More blood takes out green and blue.
         s.albedo *= exp(-(tone - .42) * float3(.25, 1.25, 1.05));
@@ -102,9 +124,14 @@ fragment Shaded paintCrowd(CrowdIn in [[stage_in]], constant Frame &f [[buffer(0
         s.albedo = mix(mix(float3(.01), in.color.rgb, smoothstep(.15, .19, r)), white, smoothstep(.43, .49, r));
         s.coat = 1.;
     } else if (in.kind == hairWorn || in.kind == browWorn) {
+        // Locks a finger wide show from afar, single strands only close by.
+        float lock = valueNoise(float2(in.uv.x * 260. + 2. * valueNoise(in.uv * 40.), in.uv.y * 22.));
         float strand = valueNoise(float2(in.uv.x * 1400., in.uv.y * 60.));
-        float close = saturate(1.5 - pixel / .002);
-        s.albedo *= mix(.55, 1.5, tone) * mix(1., .6 + .8 * strand, close * .7);
+        float close = saturate(1.5 - pixel / .002), near = saturate(1.6 - pixel / .008);
+        s.albedo *=
+            mix(.55, 1.5, tone) * mix(1., .6 + .8 * strand, close * .7) * mix(1., .55 + .9 * lock, near);
+        s.normal = normalize(n + acrossHair(n) * (lock - .5) * .9 * near);
+        s.open *= mix(1., .45 + .75 * lock, near);
     } else {
         if (in.kind == topWorn && in.color.w > 1.) {
             float band = in.uv.y * 24., wide = pixel * 24.;
@@ -137,6 +164,13 @@ fragment Shaded paintCrowd(CrowdIn in [[stage_in]], constant Frame &f [[buffer(0
     float3 bounce =
         float3(.10, .11, .10) / pi * (sun * saturate(f.sun.y) * .8 + skylight(float3(0., 1., 0.), sh));
     c += s.albedo * bounce * saturate(.5 - .5 * n.y) * s.open;
+    // Lamps come on as the windows do. One lights a face at five metres like a lit room lights its window.
+    float dusk = smoothstep(.05, -.09, f.day.y) * in.lamp.w;
+    if (dusk > 0.) {
+        float3 to = in.lamp.xyz - in.offset;
+        float far = dot(to, to), nl = dot(n, to) / sqrt(far);
+        c += s.albedo * float3(1., .62, .34) * dusk * .07 * (.25 + .75 * saturate(nl * .8 + .2)) / (far + 22.);
+    }
     Shaded out;
     out.color = float4(throughAir(c, in.offset, air), 1.);
     out.motion = screenMotion(f.clip * float4(in.offset, 1.), in.before, f);

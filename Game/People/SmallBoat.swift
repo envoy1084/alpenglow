@@ -7,12 +7,19 @@ struct SmallBoat {
     let who: String
     let stands: Bool
     let shy: Float
+    /// When they set out and when they are back, in hours.
+    let hours: ClosedRange<Float>
     let round: [SIMD2<Float>]
     let cruise: Float
 
     private(set) var spot: SIMD2<Float>
     private(set) var heading: Float = 0
     private(set) var speed: Float
+    /// Sideways and turning motion left over from a bump, in the world.
+    var drift = SIMD2<Float>.zero
+    var spin: Float = 0
+    /// Seconds until the paddling goes on after a bump.
+    var startled: Float = 0
     private var next = 1
     private var phase: Float = 0
     private(set) var workSide = Side.right
@@ -25,8 +32,12 @@ struct SmallBoat {
     private(set) var oar = identity
     private(set) var place = identity
 
-    private init(_ who: String, stands: Bool = false, shy: Float, cruise: Float, _ round: [SIMD2<Float>]) {
-        (self.who, self.stands, self.shy, self.cruise, self.round) = (who, stands, shy, cruise, round)
+    private init(
+        _ who: String, stands: Bool = false, shy: Float, hours: ClosedRange<Float>, cruise: Float,
+        _ round: [SIMD2<Float>]
+    ) {
+        (self.who, self.stands, self.shy, self.hours) = (who, stands, shy, hours)
+        (self.cruise, self.round) = (cruise, round)
         spot = round[0]
         speed = cruise
         let way = round[1] - round[0]
@@ -35,45 +46,53 @@ struct SmallBoat {
 
     static let all = [
         SmallBoat(
-            "paddler", shy: 0.35, cruise: 1.35,
+            "paddler", shy: 0.35, hours: 6.5...20.8, cruise: 1.35,
             [[-92, -4], [-190, 60], [-300, 190], [-240, 260], [-150, 120]]),
         SmallBoat(
-            "rower", shy: 0.45, cruise: 1.25,
+            "rower", shy: 0.45, hours: 8...20.5, cruise: 1.25,
             [[-104, -14], [-205, 45], [-315, 180], [-260, 280], [-165, 100]]),
         SmallBoat(
-            "paddler", shy: 0.6, cruise: 1.5,
+            "paddler", shy: 0.6, hours: 9...20, cruise: 1.5,
             [[-640, 420], [-760, 380], [-900, 480], [-800, 560], [-690, 500]]),
         SmallBoat(
-            "rower", stands: true, shy: 0.5, cruise: 0.95,
+            "rower", stands: true, shy: 0.5, hours: 8.5...20.6, cruise: 0.95,
             [[-300, 330], [-380, 380], [-440, 420], [-360, 330], [-250, 310]]),
     ]
+
+    /// Over the ground.
+    var way: SIMD2<Float> { ahead * speed + drift }
 
     mutating func update(_ dt: Float, scene: Scene, others: [SmallBoat]) {
         let goal = round[next]
         if distance(goal, spot) < 12 { next = (next + 1) % round.count }
         let player = SIMD2(scene.kayak.position.x, scene.kayak.position.z)
-        var way = normalize(goal - spot)
+        var course = normalize(goal - spot)
         var room: Float = 1
         func shun(_ other: SIMD2<Float>, within reach: Float) {
             let off = spot - other
             let away = max(0.1, length(off))
             guard away < reach else { return }
-            way += off / away * (1 - away / reach) * 2.4
+            course += off / away * (1 - away / reach) * 2.4
             room = min(room, 0.25 + 0.75 * away / reach)
         }
         shun(player, within: 16)
+        shun(scene.steamer.place, within: 60)
+        for body in scene.moorings.bodies { shun(SIMD2(body.position.x, body.position.z), within: 6) }
         for other in others where distance(other.spot, spot) > 0.01 { shun(other.spot, within: 5) }
-        let ahead = SIMD2(sin(heading), -cos(heading))
         // Turn away from whichever side is shallower.
         for (angle, side) in [(Float(-0.6), Float(1)), (0.6, -1), (0, 1)] {
             let look = SIMD2(sin(heading + angle), -cos(heading + angle)) * 14 + spot
-            if scene.lake.height(look.x, look.y) > -0.9 { way += SIMD2(-ahead.y, ahead.x) * side * 1.5 }
+            if scene.lake.height(look.x, look.y) > -0.9 { course += SIMD2(-ahead.y, ahead.x) * side * 1.5 }
         }
-        let turn = angleDelta(atan2(way.x, -way.y) - heading)
+        let turn = angleDelta(atan2(course.x, -course.y) - heading)
         heading += min(0.35, max(-0.35, turn * 0.6)) * dt
-        speed += (cruise * room - speed) * min(1, dt * 0.5)
-        spot += ahead * speed * dt
-        work(dt)
+        startled = max(0, startled - dt)
+        speed += ((startled > 0 ? 0 : cruise * room) - speed) * min(1, dt * 0.5)
+        heading += spin * dt
+        spin *= exp(-dt * 1.6)
+        drift *= exp(-dt * 0.9)
+        spot += way * dt
+        if startled == 0 { work(dt) }
 
         let water = scene.swell.surface(spot.x, spot.y)
         let normal = normalize(V3(-water.slope.x * 0.65, 1, -water.slope.y * 0.65))

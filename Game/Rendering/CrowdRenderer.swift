@@ -6,8 +6,8 @@ import simd
 
 /// Draws everybody but the paddler: a dozen figures at three levels of detail, instanced.
 final class CrowdRenderer {
-    /// Bone matrices now and a frame ago, then a colour for each kind of surface. Mirrors `Dressed` in Shaders/Crowd.metal.
-    private static let stride = (2 * Figure.bones) * 64 + Figure.kinds * 16
+    /// Bone matrices now and a frame ago, then a colour for each kind of surface and the lamp. Mirrors `Dressed` in Shaders/Crowd.metal.
+    private static let stride = (2 * Figure.bones) * 64 + (Figure.kinds + 1) * 16
     /// One more than the frames in flight, so a buffer is never written while the GPU reads it.
     private static let slots = 4
     private static let most = 256
@@ -83,6 +83,7 @@ final class CrowdRenderer {
         var lots: [Int: [(figure: Int, bones: [Matrix], before: [Matrix], colors: [V4])]] = [:]
         let shift = translation(-eye.position)
         var seen: [Int: (place: Matrix, bones: [Matrix])] = [:]
+        let dark = V4(0, 0, 0, 0)
         for (i, member) in crowd.members.enumerated() where member.shown && !member.bones.isEmpty {
             let there = simd_make_float3(member.place.columns.3)
             let away = distance(there, eye.position)
@@ -92,15 +93,20 @@ final class CrowdRenderer {
             let zoomed = away * tan(eye.fov * .pi / 360) / tan(Float(23) * .pi / 180)
             let level = zoomed < 9 ? 0 : zoomed < 45 ? 1 : 2
             let (now, before) = (shift * member.place, shift * old.0)
+            // The lamp stands on whatever carries the person.
+            let own = translation(member.spot) * rotation(-member.heading, [0, 1, 0])
+            let lamp = member.lamp.map { shift * member.place * scaled(1 / member.size) * own.inverse * V4($0, 1) }
+            let colors = member.colors + [lamp ?? dark]
             lots[member.figure * 3 + level, default: []].append(
-                (member.figure, member.bones.map { now * $0 }, old.1.map { before * $0 }, member.colors))
+                (member.figure, member.bones.map { now * $0 }, old.1.map { before * $0 }, colors))
             for prop in member.props {
-                let (a, b) = (now * prop.place, before * prop.place)
+                func bones(_ place: Matrix) -> [Matrix] {
+                    var bones = [Matrix](repeating: place * prop.place, count: Figure.bones)
+                    if let waist = prop.waist { bones[1] = place * waist }
+                    return bones
+                }
                 lots[prop.figure * 3 + level, default: []].append(
-                    (
-                        prop.figure, [Matrix](repeating: a, count: Figure.bones),
-                        [Matrix](repeating: b, count: Figure.bones), member.colors
-                    ))
+                    (prop.figure, bones(now), bones(before), colors))
             }
         }
         last = seen
@@ -120,7 +126,7 @@ final class CrowdRenderer {
                 person.bones.withUnsafeBytes { at.copyMemory(from: $0.baseAddress!, byteCount: half) }
                 person.before.withUnsafeBytes { (at + half).copyMemory(from: $0.baseAddress!, byteCount: half) }
                 person.colors.withUnsafeBytes {
-                    (at + 2 * half).copyMemory(from: $0.baseAddress!, byteCount: Figure.kinds * 16)
+                    (at + 2 * half).copyMemory(from: $0.baseAddress!, byteCount: (Figure.kinds + 1) * 16)
                 }
                 next += 1
             }
@@ -155,3 +161,5 @@ final class CrowdRenderer {
         draw(encoder, nearOnly: true)
     }
 }
+
+private func scaled(_ s: Float) -> Matrix { Matrix(diagonal: V4(s, s, s, 1)) }
