@@ -23,6 +23,8 @@ AXES = np.array([[1, 0, 0], [0, 0, 1], [0, -1, 0]], np.float32)
 def arrays(item, budget):
     """Welded vertices, one per place, normal and UV."""
     if budget:
+        # Files split the mesh along the seams of its map. Joined first, it does not crack there when thinned.
+        item.modifiers.new("Join", "WELD").merge_threshold = 1e-5
         count = sum(len(p.vertices) - 2 for p in item.data.polygons)
         if budget < count:
             modifier = item.modifiers.new("Budget", "DECIMATE")

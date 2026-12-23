@@ -6,7 +6,7 @@ python Art/Shore/ferns.py    Run after stock.py. Writes Malefern.model and the F
 import numpy as np
 
 import stock
-from herbs import UP, Bush, Painting, arch, ring
+from cards import UP, Bush, Painting, arch, ring
 
 # Whole fronds for the distance on the left of the map, single leaflets beside them.
 FROND = (0, 0, 8, 16)
@@ -86,7 +86,7 @@ def main():
         leaflet(p, cell, color)
     p.finish("Fronds")
     rng = np.random.default_rng(12)
-    levels = [fern(rng, 12, 8, 22, 1), fern(rng, 11, 5, 15, 1.4), fern(rng, 8, 4, 0, 1.15)]
+    levels = [fern(rng, 12, 8, 22, 1), fern(rng, 9, 4, 9, 2.0), fern(rng, 8, 4, 0, 1.15)]
     stock.write_model("Malefern", levels, "Fronds")
 
 
