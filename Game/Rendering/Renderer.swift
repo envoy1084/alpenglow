@@ -16,6 +16,7 @@ final class Renderer {
     private let temporal: TemporalImage
     private let models: ModelRenderer
     private let forest: ForestRenderer
+    private let farShore: FarShore
     private let craft: CraftView
     private let settlement: Settlement
     private let depths: DepthsRenderer
@@ -29,8 +30,10 @@ final class Renderer {
     private var last: (matrix: Matrix, eye: V3, shot: Int, time: Float)?
     private var count: Float = 0
 
-    init(_ device: MTLDevice, resources: URL, lake: LakeSurvey, output: MTLPixelFormat, scale: Float? = nil) throws
-    {
+    init(
+        _ device: MTLDevice, resources: URL, lake: LakeSurvey, farShore farShoreLife: FarShoreLife,
+        output: MTLPixelFormat, scale: Float? = nil
+    ) throws {
         self.device = device
         let library = try device.makeLibrary(URL: resources.appendingPathComponent("Alpenglow.metallib"))
         guard let setup = device.makeCommandQueue() else { throw MetalFailure.allocation("setup queue") }
@@ -46,6 +49,7 @@ final class Renderer {
         craft = try CraftView(models)
         forest = try ForestRenderer(
             device, library, forest: Forest(assets: lake.folder.deletingLastPathComponent()), queue: setup)
+        farShore = try FarShore(device, library, life: farShoreLife)
         mist = try MistRenderer(library)
         settlement = try Settlement(models, assets: lake.folder.deletingLastPathComponent())
         depths = try DepthsRenderer(device, library)
@@ -126,6 +130,7 @@ final class Renderer {
         let craftObjects = craft.objects(scene.kayak, eye: scene.eye.position, moved: frame.forward.w > 0)
         frame.boat = craftObjects[0].now.inverse
         let objects = craftObjects + settlement.objects(eye: scene.eye.position)
+        try farShore.prepare(scene.farShore, scene.weather, eye: scene.eye.position)
         let command = try frames.submit(presenting: drawable) { command, _ in
             try sky.update(command, frame, weather: scene.weather, whole: whole)
             try terrain.update(command, frame)
@@ -151,10 +156,13 @@ final class Renderer {
                     frame: {
                         var f = frame; f.air.z = 1; return f
                     }())
+                encoder.set(below, at: 0)
+                farShore.drawAir(encoder, below, sky: sky, terrain: terrain, mirror: true)
             }
             try command.render("Scene", color: color, depth: depth, secondary: motion) { encoder in
                 try solids(encoder, frame, objects, mirror: false)
                 backdrop(encoder, frame: frame)
+                farShore.drawAir(encoder, frame, sky: sky, terrain: terrain, mirror: false)
             }
             try water.copyScene(command, color: color, depth: depth)
             try command.render("Lake", color: color, depth: depth, secondary: motion, keeping: true) { encoder in
@@ -194,6 +202,7 @@ final class Renderer {
         forest.draw(encoder, sky: sky, shadows: shadows, ridges: terrain.ridges, mirror: mirror)
         terrain.draw(encoder, sky: sky, shadows: shadows, mirror: mirror)
         models.draw(encoder, objects, sky: sky, shadows: shadows, ridges: terrain.ridges, far: mirror)
+        farShore.drawSolids(encoder, frame, sky: sky, terrain: terrain)
     }
 
     /// Sky fills whatever nothing else covered.

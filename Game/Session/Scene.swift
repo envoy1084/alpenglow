@@ -30,6 +30,7 @@ final class Scene {
             }
         }
     }
+    let farShore: FarShoreLife
     private(set) var swell: Swell
     private(set) var time: Float = 0
     /// How far the gusts have drifted.
@@ -41,6 +42,7 @@ final class Scene {
 
     init(_ lake: LakeSurvey, assets: URL) throws {
         self.lake = lake
+        farShore = try FarShoreLife(assets: assets, lake: lake)
         kayak = Kayak(
             try HullShape(assets.appendingPathComponent("Models/Kayak.hull")), at: Self.launch.place,
             heading: Self.launch.heading)
@@ -61,6 +63,7 @@ final class Scene {
         time += dt
         airPath += weather.windDirection * weather.windSpeed * 0.6 * dt
         days.advance(dt, &weather)
+        farShore.update(dt, weather)
         eye = fixedEye ?? camera.update(dt, kayak: kayak, swell: swell)
     }
 }

@@ -90,7 +90,7 @@ def village(land):
         elif area < 60 or h["foot"] > 260 and roll < 0.7:
             kind = "barn"
         else:
-            kind = "chalet" if roll < 0.56 else "plaster"
+            kind = "chalet" if roll < 0.44 else "plaster"
         parts = [(x, z, h["width"], h["length"], h["eaves"], h["ridge"], h["hip"], kind)]
         if holy:
             # The survey's roof holds the tower too.

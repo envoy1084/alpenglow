@@ -1,0 +1,41 @@
+#pragma once
+#include "Ground.h"
+
+// Shared by everything Game/Rendering/FarShore.swift draws.
+struct Life {
+    float4 lights; // lamps on, windows lit, seconds, lightning now
+    float4 strike; // where it flashes, from the eye
+    float4 aloft;  // wind far up on XZ
+};
+
+struct Lamp {
+    float4 place; // metres, w: 1 for one that moves
+    float4 glow;  // colour times intensity, w: 1 comes on at dusk, 0 is always on, -1 is not on the ground
+};
+
+// Light of a lit window on the scale where the sun gives 12.
+constant float3 lampWarm = float3(1., .60, .26);
+constant float windowGlow = .085;
+
+inline float sunk(float range) {
+    return range * range / 1.272e7;
+}
+
+// The ground is drawn in cells that grow with distance and lies off the survey by metres.
+// Things that stand on it move with it.
+inline float settle(float2 at, constant Frame &f, constant Survey &s, texture2d<float> basin,
+                    texture2d<float> shore) {
+    float2 away = abs(at - f.eye.xz);
+    float step = .2 * exp2(max(0., ceil(log2(max(away.x, away.y) / 21.2))));
+    return max(groundHeight(at, step, s, basin, shore), .3) - max(groundHeight(at, 1., s, basin, shore), .3);
+}
+
+// Share of a pixel `wide` across that a bar of half width `half_` around zero covers.
+inline float covers(float x, float half_, float wide) {
+    return (clamp(x + wide * .5, -half_, half_) - clamp(x - wide * .5, -half_, half_)) / wide;
+}
+
+inline float3 facet(float3 offset) {
+    float3 n = normalize(cross(dfdx(offset), dfdy(offset)));
+    return dot(n, offset) > 0. ? -n : n;
+}

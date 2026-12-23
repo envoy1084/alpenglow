@@ -1,0 +1,109 @@
+import EngineCore
+import simd
+
+/// One soft ball of smoke, steam or cloud. Mirrors `Puff` in Shaders/FarShore.metal.
+struct Puff {
+    /// Middle in metres, radius across.
+    var place: V4
+    /// How much it hides, seed, height over width, whiteness.
+    var look: V4
+}
+
+/// Smoke from stoves on cool mornings and shreds of cloud that hang on the slopes after rain.
+struct Vapours {
+    private let chimneys: [V3]
+    /// Middle of each shred, with its half width.
+    private let shreds: [V4]
+    /// 1 right after rain, and dry again some hours later.
+    private(set) var dampness: Float = 0
+    private var hour: Float?
+    private var time: Float = 0
+    private static let smokeAge: Float = 96
+    private static let smokeEvery: Float = 8
+
+    init(chimneys: [V3], lake: LakeSurvey) {
+        self.chimneys = chimneys
+        var seed = Seed(value: 1811)
+        shreds = (0..<30).compactMap { _ in
+            let x = -5200 + 12000 * seed.next()
+            let level = 130 + 620 * seed.next() * seed.next() + 60 * seed.next()
+            // Up the slope from the middle of the lake until the ground stands this high.
+            var z = 700 - 0.42 * x
+            while z > -9000, lake.height(x, z) < level { z -= 25 }
+            return z > -9000 ? V4(x, level + 25, z + 60, 90 + 210 * seed.next()) : nil
+        }
+    }
+
+    mutating func update(_ dt: Float, _ weather: Weather) {
+        time += dt
+        var passed = weather.hour - (hour ?? weather.hour)
+        if passed < 0 { passed += 24 }
+        let source = max(
+            weather.rain * 1.3, 0.55 * weather.mist, 0.5 * simd_smoothstep(0.95, 1.25, weather.clouds))
+        dampness = hour == nil ? min(1, source) : max(min(1, source), dampness - passed / 3)
+        hour = weather.hour
+    }
+
+    private func smokes(_ weather: Weather) -> Float {
+        let morning = simd_smoothstep(4.8, 6, weather.hour) * (1 - simd_smoothstep(8.6, 10, weather.hour))
+        return morning * (1 - simd_smoothstep(3, 6, weather.windSpeed)) * (1 - weather.rain)
+    }
+
+    func puffs(_ weather: Weather, traffic: ValleyTraffic) -> [Puff] {
+        let wind = V3(weather.windDirection.x, 0, weather.windDirection.y) * weather.windSpeed
+        return slopeCloud(wind) + stoves(weather, wind) + steam(traffic, wind)
+    }
+
+    private func slopeCloud(_ wind: V3) -> [Puff] {
+        let amount = simd_smoothstep(0.1, 0.8, dampness)
+        guard amount > 0 else { return [] }
+        return shreds.enumerated().flatMap { index, shred in
+            let own = Float(index) * 0.618 - (Float(index) * 0.618).rounded(.down)
+            guard own < 0.35 + 0.65 * amount else { return [Puff]() }
+            return (0..<6).map { part in
+                let t = Float(part) / 5 - 0.5
+                let sway = sin(time / 90 + own * 40 + Float(part) * 1.7)
+                let radius = shred.w * (0.5 - 0.62 * t * t) * (0.8 + 0.25 * sin(own * 90 + Float(part) * 2.3))
+                let centre =
+                    simd_make_float3(shred) + V3(t * 2.1 * shred.w, sway * 9 + own * 20, -t * 0.9 * shred.w)
+                    + wind * 12 * sin(time / 240 + own * 6)
+                return Puff(place: V4(centre, radius), look: V4(0.8 * amount, own * 9 + Float(part), 0.42, 1))
+            }
+        }
+    }
+
+    private func stoves(_ weather: Weather, _ wind: V3) -> [Puff] {
+        let amount = smokes(weather)
+        guard amount > 0 else { return [] }
+        // Cold air under warm air: smoke climbs a little and then lies down flat.
+        return chimneys.enumerated().flatMap { index, chimney in
+            (0..<Int(Self.smokeAge / Self.smokeEvery)).map { step in
+                let shift = time / Self.smokeEvery + Float(index) * 0.37
+                let age = (Float(step) + shift - shift.rounded(.down)) * Self.smokeEvery
+                let number = shift.rounded(.down) - Float(step)
+                let lift = 34 * (1 - exp(-age / 14))
+                let drift = wind * age * 0.32 + V3(0.35, 0, 0.12) * age
+                let gone = 1 - age / Self.smokeAge
+                let place = chimney + drift + V3(0, lift + 2 * sin(number * 2.4), 0)
+                return Puff(
+                    place: V4(place, 1.1 + age * 0.17),
+                    look: V4(0.55 * amount * gone * gone * min(1, age / 2), number + Float(index) * 7, 0.7, 0.62))
+            }
+        }
+    }
+
+    private func steam(_ traffic: ValleyTraffic, _ wind: V3) -> [Puff] {
+        (0..<44).flatMap { step in
+            let beat = time / 0.7
+            let age = (Float(step) + beat - beat.rounded(.down)) * 0.7
+            let number = beat.rounded(.down) - Float(step)
+            return traffic.plumes(age).map { chimney in
+                let lift = 17 * (1 - exp(-age / 5)) + age * 0.4
+                let gone = 1 - age / 31
+                return Puff(
+                    place: V4(chimney + wind * age * 0.8 + V3(sin(number * 3.1), lift, 0), 1.4 + age * 0.42),
+                    look: V4(0.95 * gone, number, 0.9, 1))
+            }
+        }
+    }
+}
