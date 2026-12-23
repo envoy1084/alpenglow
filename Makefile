@@ -89,7 +89,7 @@ BODY_MESHES ?= research/scratchpad/paddler/human_base_meshes_bundle.blend
 PADDLER := research/scratchpad/paddler
 PEOPLE := research/scratchpad/people
 export KAYAK_ASSETS
-BLENDER := blender -b --disable-autoexec
+BLENDER := blender -b --disable-autoexec --python-exit-code 1
 EXPORT := --python Art/Models/export_model.py --
 
 assets:
