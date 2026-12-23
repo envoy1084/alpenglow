@@ -36,6 +36,8 @@ struct Swell {
     private var standing: [Wave] = []
     /// What the steamer adds.
     var wash = Wash()
+    /// What comes back from the shore and from the boat's own wake.
+    var echo = Echo()
     private(set) var time: Float = 0
 
     init(wind: Float, direction: SIMD2<Float>, fetch: Float = 5200) {
@@ -83,6 +85,7 @@ struct Swell {
 
     mutating func advance(_ dt: Float) {
         time += dt
+        echo.advance(dt)
         let step = 1 - exp(-dt / Self.memory)
         var moved = false
         for i in waves.indices where abs(waves[i].goal - waves[i].amplitude) > 1e-6 {
@@ -129,6 +132,7 @@ struct Swell {
             if pass == 0 { at = SIMD2(x, z) - shift }
         }
         wash.add(to: &result, x, z)
+        echo.add(to: &result, x, z)
         return result
     }
 }

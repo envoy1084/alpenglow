@@ -16,7 +16,7 @@ struct SmallBoat {
     private var next = 1
     private var phase: Float = 0
     private(set) var workSide = Side.right
-    private(set) var stroke = StrokePath.forward.pose(0).paddle
+    private(set) var stroke = StrokePath.touring.pose(0).paddle
     /// The trunk's turn in degrees, to the left.
     private(set) var twist: Float = 0
     /// How hard the stand-up paddle pulls, 0 to 1.
@@ -100,7 +100,7 @@ struct SmallBoat {
             let face = normalize(V3(0, 0, 1) - up * up.z)
             oar = Matrix(V4(cross(up, face), 0), V4(up, 0), V4(face, 0), V4(blade + up * 1.75, 1))
         } else {
-            let pose = StrokePath.forward.pose(phase)
+            let pose = StrokePath.touring.pose(phase)
             let mirrored = workSide == .left
             stroke = mirrored ? pose.paddle.mirrored : pose.paddle
             twist = mirrored ? pose.trunk : -pose.trunk

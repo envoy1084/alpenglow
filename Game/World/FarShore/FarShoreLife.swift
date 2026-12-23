@@ -40,7 +40,12 @@ final class FarShoreLife {
         let lines = try JSONDecoder().decode(
             Lines.self, from: Data(contentsOf: folder.appendingPathComponent("Lines.json")))
         traffic = ValleyTraffic(valley: lines.valley, rack: lines.rack, road: lines.road)
-        vapours = Vapours(chimneys: Self.stoves(homes), lake: lake)
+        let village = try JSONDecoder().decode(
+            [Float].self, from: Data(contentsOf: folder.appendingPathComponent("Chimneys.json")))
+        let hearths = stride(from: 0, to: village.count, by: 3).map {
+            V3(village[$0], village[$0 + 1], village[$0 + 2])
+        }
+        vapours = Vapours(chimneys: Self.stoves(homes), hearths: hearths, lake: lake)
     }
 
     /// Every so often one of the houses within sight of the launch place still heats with wood.

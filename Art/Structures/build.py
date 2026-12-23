@@ -1,6 +1,6 @@
 """Build every structure on the shore: models into Assets/Models, and lists of where they stand.
 
-Usage: build.py [landmarks] [works] [villages]. Run Art/Structures/surveyed.py and skins.py first.
+Usage: build.py [landmarks] [boathouses] [works] [villages]. Run Art/Structures/surveyed.py and skins.py first.
 """
 
 import json
@@ -15,6 +15,7 @@ import numpy as np
 import shapely
 from scipy.ndimage import distance_transform_edt
 
+import boathouses
 import landmarks
 import surveyed
 import works
@@ -64,6 +65,19 @@ def build_landmarks(found, ground):
             save(shaded(kind(found[number], ground, kind.dress, near)), name if near else name + "Far")
         places.append(place(name, found[number].centre))
     publish("Landmarks", places)
+
+
+def build_boathouses(found, ground):
+    places = []
+    (ROOT / "Assets/Solids").mkdir(exist_ok=True)
+    for number in boathouses.NUMBERS:
+        name = f"Boathouse{number}"
+        for near in (True, False):
+            save(shaded(boathouses.Boathouse(found[number], ground, boathouses.Boathouse.dress, near)), name if near else name + "Far")
+        (ROOT / f"Assets/Solids/{name}.json").write_text(json.dumps(boathouses.solids(found[number])))
+        places.append(place(name, found[number].centre))
+    publish("Boathouses", places)
+    thin_far_shore(set(), np.array([found[k].centre[[0, 2]] for k in boathouses.NUMBERS]))
 
 
 def build_works(ground):
@@ -125,11 +139,12 @@ def across(x, z):
     return (right - left) * (z - top) - (bottom - top) * (x - left) < 0
 
 
-def thin_far_shore(cells):
+def thin_far_shore(cells, stands):
     """Take the houses that stand here in full out of what Art/FarShore/bake.py wrote."""
     file = ROOT / "Assets/FarShore/Houses.bin"
     records = np.fromfile(file, "<f4").reshape(-1, 12)
     kept = np.array([across(x, z) or (int(x // CELL), int(z // CELL)) not in cells for x, z in records[:, [0, 2]]])
+    kept &= np.hypot(*(records[:, None, [0, 2]] - stands[None]).transpose(2, 0, 1)).min(1) > 3
     records[kept].tofile(file)
     print("Houses.bin", len(records), "to", kept.sum())
 
@@ -139,17 +154,17 @@ def build_villages(found, ground):
         old.unlink()
     known = {number for number, _, _ in landmarks.LANDMARKS}
     water = from_water(ground)
-    jobs, boathouses = [], []
+    jobs, unbuilt = [], []
     for building in found:
         x, _, z = building.centre
-        if building.number in known | WATERFRONT or building.kind in SKIPPED or max(abs(x) - 7900, abs(z) - 5900) > 0 or across(x, z) or not (building.foot.area and building.roofs):
+        if building.number in known | WATERFRONT | set(boathouses.NUMBERS) or building.kind in SKIPPED or max(abs(x) - 7900, abs(z) - 5900) > 0 or across(x, z) or not (building.foot.area and building.roofs):
             continue
         away = water(building.centre)
         if away < 30 and afloat(building, ground):
-            boathouses.append((building.number, round(x), round(z)))
+            unbuilt.append((building.number, round(x), round(z)))
         elif away < SEEN:
             jobs.append((building, away))
-    print("left to the waterfront:", boathouses)
+    print("left out, over the water:", unbuilt)
     with Pool(initializer=start) as pool:
         built = pool.starmap(ordinary, jobs, chunksize=4)
     cells = defaultdict(list)
@@ -175,15 +190,17 @@ def build_villages(found, ground):
             save(specks, f"Hamlet{k}Far")
             places.append(place(f"Hamlet{k}", middle))
     publish("Villages", places)
-    thin_far_shore(set(cells))
+    thin_far_shore(set(cells), np.array([found[k].centre[[0, 2]] for k in known]))
 
 
 def main():
-    wanted = sys.argv[1:] or ["landmarks", "works", "villages"]
+    wanted = sys.argv[1:] or ["landmarks", "boathouses", "works", "villages"]
     MODELS.mkdir(parents=True, exist_ok=True)
     found, ground = surveyed.load(), surveyed.Ground()
     if "landmarks" in wanted:
         build_landmarks(found, ground)
+    if "boathouses" in wanted:
+        build_boathouses(found, ground)
     if "works" in wanted:
         build_works(ground)
     if "villages" in wanted:

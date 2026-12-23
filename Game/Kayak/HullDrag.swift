@@ -10,13 +10,15 @@ struct HullDrag {
 
     /// `skeg` runs from 0, up, to 1, down.
     func apply(_ kayak: Kayak, _ water: WaterPatch, skeg: Float, _ push: (_ world: V3, _ local: V3) -> Void) {
-        let right = kayak.attitude.act([1, 0, 0])
+        // Level even when the boat lies on its side, where deck and bottom meet the flow.
+        let right = normalize(cross(kayak.forward, [0, 1, 0]))
         let down = kayak.attitude.act([0, 1, 0]).y
         let stream = kayak.attitude.inverse.act(water.flow(.zero))
         let along = kayak.motion.velocity.z - stream.z
         let v = abs(along)
         // Sea Kayaker's tables scaled from a 5.0 m to this 4.0 m waterline: 16 N at 2.06 m/s, steep past 2.4 m/s.
-        let drag = 3.25 * v * (1 + pow(v / 2.5, 6) * 0.7) + 0.9 * min(1, v * 10)
+        // It grows with the weight afloat, as when the cockpit is full of water.
+        let drag = (3.25 * v * (1 + pow(v / 2.5, 6) * 0.7) + 0.9 * min(1, v * 10)) * kayak.body.mass / 106
         push(kayak.attitude.act([0, 0, -along * drag]), [0, -0.06, 0.1])
 
         let heel = kayak.heel

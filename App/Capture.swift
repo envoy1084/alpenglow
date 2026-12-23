@@ -8,7 +8,8 @@ import simd
 /// Alpenglow --capture out.png [--eye x,y,z --look x,y,z --fov 48 | --view 0] [--drive 1] [--after 4] [--hour 17.4]
 /// [--weather clear|fair|breezy|mist|overcast|rain]
 /// [--rain 0] [--beside x,y,z --at x,y,z]
-/// [--script "drive=1:6 slide=1:0.8"] [--size 3024x1964] [--frames 60]
+/// [--script "drive=1:6 slide=1:0.8"] [--place x,z,heading] [--watch grebe --from 2,0.5,3]
+/// [--size 3024x1964] [--frames 60]
 enum Capture {
     static func value(_ name: String) -> String? {
         let all = CommandLine.arguments
@@ -64,6 +65,9 @@ enum Capture {
         if let edge = value("edge").flatMap(Float.init) { scene.controls.edge = edge }
         if let turn = vector("orbit") { scene.camera.turn(SIMD2(turn.x, turn.y)) }
         if let name = value("start") { scene.begin(at: Start.all.first { $0.name == name } ?? Start.all[0]) }
+        if let place = vector("place") {
+            scene.begin(at: Start(name: "", note: "", place: [place.x, place.y], heading: place.z))
+        }
         if let look = value("film").flatMap(Int.init).flatMap(FilmLook.init) { scene.grade = look.grade }
         if let aperture = value("aperture").flatMap(Float.init) { scene.lens.aperture = aperture }
         if let focus = value("focus").flatMap(Float.init) { scene.lens.focus = focus }
@@ -99,9 +103,19 @@ enum Capture {
             ? try MovieFile(URL(fileURLWithPath: path), width: size[0], height: size[1], rate: 60) : nil
         var times: [Double] = []
         let count = value("frames").flatMap(Int.init) ?? 48
+        var watched: Int?
         for index in 0..<count {
             ride(scene)
             scene.update(1.0 / 60)
+            // Follow the nearest animal of a kind from a fixed offset.
+            if let kind = value("watch").flatMap(AnimalKind.init), let from = vector("from") {
+                watched = watched ?? scene.wildlife.nearest(kind, to: scene.kayak.position)?.id
+                if let animal = scene.wildlife.creatures.first(where: { $0.id == watched }) {
+                    scene.fixedEye = Eye(
+                        position: animal.position + from, forward: normalize(-from),
+                        fov: value("fov").flatMap(Float.init) ?? 30)
+                }
+            }
             if let place = vector("aboard") {
                 let from = scene.kayak.point(place)
                 scene.fixedEye = Eye(
@@ -118,8 +132,9 @@ enum Capture {
         if !times.isEmpty {
             print(
                 String(
-                    format: "GPU ms at %dx%d: median %.2f, 95th percentile %.2f", size[0], size[1],
-                    times[times.count / 2], times[min(times.count - 1, times.count * 95 / 100)]))
+                    format: "GPU ms at %dx%d: median %.2f, 95th percentile %.2f, %d MB held", size[0], size[1],
+                    times[times.count / 2], times[min(times.count - 1, times.count * 95 / 100)],
+                    device.currentAllocatedSize >> 20))
         }
         if let movie {
             try movie.finish()
