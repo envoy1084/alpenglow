@@ -206,7 +206,7 @@ final class Renderer {
             below.air.z = 1
             try forest.find(command, frame, mirror: below, shadows: views, redrawn: shadows.redraws)
             try shadows.draw(command, frame, views: views) { encoder, index in
-                models.castShadows(encoder, objects)
+                models.castShadows(encoder, objects, view: views[index])
                 if index < 2 {
                     wildlife.castShadows(encoder)
                     person.castShadows(encoder)
