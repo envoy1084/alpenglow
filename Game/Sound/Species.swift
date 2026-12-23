@@ -39,8 +39,8 @@ struct Species {
             near: 16),
         Species(
             clip: "Coot", place: .shallows, days: 1...365, dawn: 0.5, day: 0.5, dusk: 0.6, night: 0.12,
-            pause: 4...16,
-            bout: 1...4, near: 7),
+            pause: 6...22,
+            bout: 1...4, near: 4.5),
         Species(
             clip: "Grebe", place: .shallows, days: 50...240, dawn: 0.35, day: 0.25, dusk: 0.35, pause: 12...30,
             bout: 1...2, near: 7),

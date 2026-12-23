@@ -24,7 +24,7 @@ struct Hearing {
 final class Mixer {
     private static let block = 128
     /// Balance of the groups at full level, set so that an hour on the lake measures about -20 LUFS.
-    private static let trim: [Float] = [0.62, 3.6, 1, 1]
+    private static let trim: [Float] = [0.62, 3.6, 0.8, 1]
     private struct Inbox {
         var hearing = Hearing()
         var textures: [Texture] = []
