@@ -5,6 +5,7 @@ heading, hue, brightness, how far up neighbours close it in, width and two spare
 canopy height over the whole basin, 6 m a texel, 40 m at white.
 """
 
+import struct
 import sys
 from pathlib import Path
 
@@ -145,7 +146,8 @@ def crowns(rng, g, stand):
     cone = np.concatenate([conifer, np.where(rng.random(len(near)) < 0.75, conifer[kin], rng.random(len(near)) < 0.3)])
     # The survey takes a slim spruce among broad crowns for one of them. In photographs they stand out singly.
     lone = ~cone & (high > 15) & (g.at(g.shore, ax, az) > 12) & (rng.random(len(cone)) < 0.16)
-    cone, high = cone | lone, np.where(lone, high * rng.uniform(1.04, 1.24, len(high)), high)
+    # A change in inferred species must not move a measured tip.
+    cone |= lone
     wet = np.clip(1 - g.at(g.shore, ax, az) / 40, 0, 1)
     # Light reaches the foot of trees by the lake and wherever the canopy around them is broken.
     edge = np.clip(1.25 - g.at(g.shore, ax, az) / 45, 0, 1) + np.clip(1.1 - g.at(g.mean, ax, az) / (0.55 * high), 0, 0.8)
@@ -232,18 +234,31 @@ def beyond(rng, stand):
     gap = np.ones_like(odds, bool)
     gap[cell(fz, spacing, size), cell(fx, spacing, size)] = False
     odds[~gap & (there < FALLS_FINE)] = 0
+    # The coarse grid can put a tree three metres under the lake beside the falls.
+    # Read the same carved ravine as the game for the roots of infill trees.
+    raw = (OUT.parent / "Lake/Falls.height").read_bytes()
+    n, step, low, span = struct.unpack_from("<Ifff", raw, 4)
+    ravine = np.frombuffer(raw, "<u2", offset=20).reshape(n, n) / 65535 * span + low
     for _ in range(3):
         j, i = np.nonzero((canopy > 6) & (rng.random(canopy.shape) < odds * 0.5))
         px = (i + rng.random(len(i)) - size / 2) * spacing
         pz = (j + rng.random(len(j)) - size / 2) * spacing
-        high = canopy[j, i] * rng.uniform(1.0, 1.32, len(i)) + 5
+        high = canopy[j, i] * rng.uniform(.94, 1.15, len(i)) + 4
         dark = luma[j, i] + 0.05 * rng.normal(size=len(i)) < np.quantile(luma[canopy > 6], 0.22)
         # Slim spruces stand singly among the broad crowns and rise over them.
         lone = ~dark & (rng.random(len(i)) < 0.15)
-        dark, high = dark | lone, np.where(lone, high * rng.uniform(1.05, 1.3, len(i)), high)
+        dark |= lone
+        high = np.where(lone, high * rng.uniform(1.03, 1.16, len(i)), high)
+        # Keep the tallest estimates within the same 50 m envelope as the measured crowns.
+        high = np.where(high > 36, 36 + 14 * np.tanh((high - 36) / 14), high)
+        fine = there[j, i] < FALLS_FINE
+        foot = ground[j, i] - 3
+        coords = np.stack([pz[fine] - FALLS[1], px[fine] - FALLS[0]]) / step + n / 2 - .5
+        foot[fine] = ndimage.map_coordinates(ravine, coords, order=1)
+        keep = ~fine | (foot > .06)
         drift = stand[(j // 2) % len(stand), (i // 2) % len(stand)]
         kind = species(rng, dark, np.maximum(high, 12), np.zeros(len(i)), drift, ground[j, i])
-        parts.append(record(rng, px, ground[j, i] - 3, pz, high, kind, np.full(len(i), 0.7)))
+        parts.append(record(rng, px, foot, pz, high, kind, np.full(len(i), 0.7))[keep])
     parts = np.concatenate(parts)
     print("beyond", len(parts), flush=True)
     return parts
