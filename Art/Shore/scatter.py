@@ -144,20 +144,20 @@ class Scatter:
         rng = self.rng
         boulders = ["Block", "Wedge", "Round", "Rough", "MossA", "MossB", "MossC", "Flat"]
         # Boulders gather in heaps along the waterline. Bigger ones are rarer.
-        x, z, h = self.candidates(0.24, -2.6, 1.3)
+        x, z, h = self.candidates(0.75, -3.0, 1.5)
         steep = np.linalg.norm(self.bank.slope(x, z), axis=1)
         heap = noise(x, z, 17, 1) + 0.35 * noise(x, z, 5, 2)
-        keep = rng.uniform(0, 1, len(x)) < np.clip((heap - 0.52) * 2.4, 0.03, 1) * np.clip(steep * 2.2, 0.12, 1)
+        keep = rng.uniform(0, 1, len(x)) < np.clip((heap - 0.50) * 2.2, 0.05, 1) * np.clip(steep * 2.2, 0.12, 1)
         x, z = x[keep], z[keep]
-        self.place(boulders, x, z, np.clip(rng.lognormal(-0.72, 0.5, len(x)), 0.2, 1.9), rng.uniform(0.18, 0.45, len(x)))
+        self.place(boulders, x, z, np.clip(rng.lognormal(-0.55, 0.62, len(x)), 0.2, 2.6), rng.uniform(0.18, 0.45, len(x)))
         # Ledges and broken slabs that lean with the bank.
-        x, z, h = self.candidates(0.030, -0.9, 1.0)
+        x, z, h = self.candidates(0.085, -1.1, 1.3)
         keep = rng.uniform(0, 1, len(x)) < np.clip((noise(x, z, 38, 3) - 0.36) * 3, 0, 1)
         x, z = x[keep], z[keep]
-        self.place(["Slab", "Outcrop", "Rubble", "Rubble"], x, z, rng.uniform(0.55, 1.15, len(x)),
+        self.place(["Slab", "Outcrop", "Rubble", "Rubble"], x, z, rng.uniform(0.55, 1.35, len(x)),
                    rng.uniform(0.30, 0.5, len(x)), 0.06, 0.95)
         # Fallen rock on the slopes above.
-        x, z, h = self.candidates(0.014, 1.3, 26)
+        x, z, h = self.candidates(0.045, 1.3, 30)
         steep = np.linalg.norm(self.bank.slope(x, z), axis=1)
         keep = (steep > 0.3) & (steep < 1.3) & (noise(x, z, 30, 4) > 0.45)
         x, z = x[keep], z[keep]

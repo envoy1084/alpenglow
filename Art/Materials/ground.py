@@ -13,10 +13,10 @@ from PIL import Image
 LIBRARY = Path(os.environ.get("KAYAK_ASSETS", Path.home() / "Projects/kayak-assets")) / "Poly Haven"
 OUT = Path(__file__).resolve().parents[2] / "Assets/Ground"
 # Scan, how much of its own hue it keeps, and its mean brightness in linear light. One valley, one light grey rock.
-LAYERS = [("Bark and soil/leaves_forest_ground", 0.55, 0.060), ("Bark and soil/forrest_ground_01", 1.0, 0.14),
-          ("Beds/ganges_river_pebbles", 0.45, 0.17), ("Cliffs/rock_boulder_dry", 0.35, 0.25),
-          ("Cliffs/rocks_ground_01", 0.5, 0.19), ("Bark and soil/forest_ground_04", 0.8, 0.075),
-          ("Cliffs/rocky_trail", 0.6, 0.17), ("Cliffs/rock_face_03", 0.15, 0.22), ("Cliffs/mossy_rock", 0.8, 0.11),
+LAYERS = [("Bark and soil/leaves_forest_ground", 0.42, 0.045), ("Bark and soil/forrest_ground_01", 1.0, 0.14),
+          ("Beds/ganges_river_pebbles", 0.28, 0.125), ("Cliffs/rock_boulder_dry", 0.22, 0.215),
+          ("Cliffs/rocks_ground_01", 0.35, 0.145), ("Bark and soil/forest_ground_04", 0.7, 0.055),
+          ("Cliffs/rocky_trail", 0.6, 0.17), ("Cliffs/rock_face_03", 0.12, 0.19), ("Cliffs/mossy_rock", 0.8, 0.11),
           ("Bark and soil/forest_leaves_03", 0.9, 0.045)]
 SIZE = 1024
 

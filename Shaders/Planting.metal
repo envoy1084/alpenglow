@@ -134,7 +134,7 @@ inline Choice carpet(Site s) {
             return {patch > .62 ? daisies : patch > .55 ? buttercups : bells, .8 + .5 * s.size, .3, 0.};
         return {meadow, .75 + .6 * s.size, .7, .01};
     }
-    if (s.wood >= .3 && s.luck < .40)
+    if (s.wood >= .3 && s.luck < .55)
         return {fallenLeaves, .8 + .5 * s.size, 1., 0.};
     return nothing;
 }
@@ -148,7 +148,7 @@ inline Choice undergrowth(Site s) {
         return nothing;
     float edge = smoothstep(3.5, .5, s.height);
     if (steep > .34) {
-        if (s.luck < .34 * smoothstep(.4, .6, clump))
+        if (s.luck < .75 * smoothstep(.36, .56, clump))
             return {ivy, .8 + .9 * s.size, 1., 0.};
         if (s.luck > .9 && steep < .62)
             return {s.second < .35 ? alpenrose : fernB, .6 + .6 * s.size, .4, .02};
@@ -159,16 +159,16 @@ inline Choice undergrowth(Site s) {
     if (s.wood < .3 && s.green < .012)
         return nothing;
     float shade = max(s.wood, edge);
-    if (s.luck < .42 * shade * smoothstep(.42, .6, clump))
+    if (s.luck < .5 * shade * smoothstep(.36, .52, clump))
         return {s.second < .5 ? fernA : fernB, .6 + .8 * s.size, .4, .01};
     float rest = s.luck - .5;
-    if (rest > 0. && rest < .10 * edge + .035 * s.wood)
+    if (rest > 0. && rest < .16 * edge + .06 * s.wood)
         return {shrub, .6 + .7 * s.size, .15, .02};
-    if (rest > .15 && rest < .15 + .16 * shade)
+    if (rest > .2 && rest < .2 + .16 * shade)
         return {creeper, .7 + .8 * s.size, .4, .02};
-    if (rest > .35 && rest < .42 && s.wood > .3)
+    if (rest > .37 && rest < .44 && s.wood > .3)
         return {weedPlant, .8 + .7 * s.size, .6, 0.};
-    if (rest > .44 && rest < .46 && steep > .12)
+    if (rest > .45 && rest < .47 && steep > .12)
         return {alpenrose, .7 + .6 * s.size, .3, .02};
     return nothing;
 }

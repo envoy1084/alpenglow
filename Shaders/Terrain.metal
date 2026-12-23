@@ -101,10 +101,10 @@ inline Sample bank(float3 world, float3 n, float pick, float3 seen, thread Cover
         ground = matter(litter, at / 1.9, at, colors, reliefs);
         ground = blend(ground, matter(mould, at / 1.5, at, colors, reliefs), smoothstep(.42, .58, broad));
         ground = blend(ground, matter(soil, at / 2.3, at, colors, reliefs),
-                       smoothstep(.10, .22, steep + (grain - .5) * .3) * .8);
+                       smoothstep(.16, .30, steep + (grain - .5) * .3) * .7);
         // Moss runs over the shaded floor in cushions.
-        float cushion = smoothstep(.5, .66, brokenNoise(world.xz * .83 + 31.)) * smoothstep(.45, .1, steep);
-        ground.color = mix(ground.color, float3(.045, .066, .014) * (.6 + ground.relief.z), cushion * .8);
+        float cushion = smoothstep(.40, .58, brokenNoise(world.xz * .53 + 31.) * .7 + ground.relief.z * .3);
+        ground.color = mix(ground.color, float3(.040, .060, .012) * (.45 + ground.relief.z), cushion * .85);
     }
     if (on.wood < .98) {
         Sample open = matter(grass, at / 2.1, at, colors, reliefs);
@@ -116,13 +116,13 @@ inline Sample bank(float3 world, float3 n, float pick, float3 seen, thread Cover
         ground = on.wood > .02 ? blend(open, ground, on.wood) : open;
     }
     ground = blend(ground, matter(scree, at / 2.6, at, colors, reliefs),
-                   smoothstep(.17, .3, steep + (grain - .5) * .22) * .75);
+                   smoothstep(.17, .3, steep + (grain - .5) * .22) * mix(.75, .22, on.wood));
     Sample stones = matter(shingle, at / .9, at, colors, reliefs);
     Sample coarse = matter(scree, at / 1.7, at, colors, reliefs);
     stones = blend(stones, coarse, smoothstep(.4, .6, broad));
     ground = blend(ground, stones, max(on.beach, on.wet * .8));
     if (on.cliff > 0.) {
-        float2 side = abs(n.x) > abs(n.z) ? world.zy : world.xy;
+        float2 side = at;
         Sample crag = matter(rock, side / 3.7, side, colors, reliefs);
         Sample split = matter(face, side / 5.1, side * 1.7, colors, reliefs);
         crag = blend(crag, split, smoothstep(.4, .6, brokenNoise(side * .21)));
@@ -166,7 +166,7 @@ fragment Shaded paintGround(GroundIn in [[stage_in]], constant Frame &f [[buffer
     on.wood = saturate(here.x * 1.6 - .15);
     on.wet = here.y;
     on.beach =
-        saturate(smoothstep(1.1, .25, world.y + (grain - .5) * .8) * smoothstep(.55, .3, 1. - n.y) * 1.6);
+        saturate(smoothstep(.95, .2, world.y + (grain - .5) * 1.1) * smoothstep(.55, .3, 1. - n.y) * 1.6);
     Surface s;
     s.albedo = seen * .9;
     s.roughness = .92;
@@ -189,7 +189,7 @@ fragment Shaded paintGround(GroundIn in [[stage_in]], constant Frame &f [[buffer
         Sample ground = bank(world, broad, dither(floor(in.clip.xy * .5), f.jitter.w), seen, on, colors, reliefs);
         // Stones darken and shine where the lake or a stream keeps them wet. Algae cover the bed below.
         float line = world.y + (grain - .5) * .12;
-        float wet = max(smoothstep(.20, .03, line), max(on.wet, f.air.w * mix(1., .6, on.wood)) * .9);
+        float wet = max(smoothstep(.34, .06, line), max(on.wet, f.air.w * mix(1., .6, on.wood)) * .9);
         ground.color *= mix(1., .45, wet);
         float slime = smoothstep(.02, -.5, line) * (.45 + .4 * brokenNoise(at * 1.7));
         ground.color = mix(ground.color, float3(.060, .064, .022) * (.6 + ground.relief.z), slime);

@@ -113,7 +113,7 @@ def paint():
         p.line(STEM, [(x, 0), (x, 1)], p.shade((124, 130, 70), 16), 7)
     ivy(p, IVY[0], (38, 62, 26))
     ivy(p, IVY[1], (54, 82, 32))
-    for cell, color, wide in zip(FALLEN, [(134, 84, 40), (160, 112, 50), (104, 66, 36), (176, 136, 48)], [.36, .33, .38, .42]):
+    for cell, color, wide in zip(FALLEN, [(98, 70, 46), (118, 90, 58), (74, 54, 40), (132, 110, 56)], [.36, .33, .38, .42]):
         oval(p, cell, color, np.array(color) * 0.72, 0.03, wide)
     flower(p, DAISY, (236, 236, 228), 21, 0.46, 0.055, (226, 176, 30), 0.13)
     flower(p, BUTTERCUP, (238, 202, 24), 5, 0.42, 0.21, (206, 176, 30), 0.11)
@@ -304,8 +304,8 @@ def main():
     stock.write_model("Pondweed", [pondweed(rng, 12, 0.05), pondweed(rng, 9, 0.12), pondweed(rng, 5, 0.3)], "Herbs")
     stock.write_model("Ivy", [mat(rng, 190, IVY, 0.62, 0.075, 0.07, 0.9), mat(rng, 90, IVY, 0.62, 0.105, 0.07, 0.8),
                               mat(rng, 26, IVY, 0.6, 0.19, 0.06, 0.6)], "Herbs")
-    stock.write_model("Litter", [mat(rng, 46, FALLEN, 0.6, 0.075, 0.018, 0.5), mat(rng, 26, FALLEN, 0.6, 0.09, 0.015, 0.4),
-                                 mat(rng, 9, FALLEN, 0.6, 0.14, 0.015, 0.3)], "Herbs")
+    stock.write_model("Litter", [mat(rng, 60, FALLEN, 0.6, 0.062, 0.018, 0.5), mat(rng, 32, FALLEN, 0.6, 0.075, 0.015, 0.4),
+                                 mat(rng, 11, FALLEN, 0.6, 0.12, 0.015, 0.3)], "Herbs")
     stock.write_model("Alpenrose", [alpenrose(rng, 230, 6, 1.1), alpenrose(rng, 130, 4, 1.6), alpenrose(rng, 60, 3, 2.6)], "Herbs")
     stock.write_model("Daisies", [flowers(rng, 9, [DAISY], 0.34, 0.036, 3), flowers(rng, 7, [DAISY], 0.34, 0.042, 1),
                                   flowers(rng, 5, [DAISY], 0.34, 0.055, 0)], "Herbs")
