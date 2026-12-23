@@ -10,6 +10,7 @@ from surveyed import UP
 
 RAIL = (0.32, 0.27, 0.24)
 IRON = (0.16, 0.15, 0.15)
+ZINC = (0.55, 0.57, 0.58)
 OLD_WOOD = (0.75, 0.68, 0.6)
 # Rails from the lower station house to the upper one: world X, Y, Z at the ends, and how far the middle rides above the chord.
 TRACK = (np.array([3363.0, 9.3, -1992.5]), np.array([3668.0, 95.4, -2039.3]), 8.0)
@@ -65,10 +66,11 @@ def funicular(ground, near, pieces=8):
                 mesh.box("Built_Beam", p, axes, (s, -0.2, -wide), (s + 0.2, -0.06, wide), tint=OLD_WOOD, grime=0.5)
             # Boarded walkway and rail beside the rails.
             mesh.box("Built_GreyBoard", p, axes, (0, -0.1, wide), (long, -0.05, wide + 0.75), tint=(1.6, 1.5, 1.4), grime=0.4)
-            for s in np.arange(0, long, 1.9 if near else 3.9):
-                mesh.box("Built_Beam", p + axes[0] * s + axes[2] * (wide + 0.7), np.stack([axes[2], UP, unit(np.cross(axes[2], UP))]), (-0.04, -0.2, -0.04), (0.04, 1.0, 0.04), tint=OLD_WOOD)
-            for y in (0.5, 0.95):
-                mesh.box("Built_Beam", p, axes, (0, y - 0.04, wide + 0.68), (long, y + 0.04, wide + 0.73), tint=OLD_WOOD)
+            for s in np.arange(0, long, 0.95 if near else 3.8):
+                mesh.box("Built_Metal", p + axes[0] * s + axes[2] * (wide + 0.7), np.stack([axes[2], UP, unit(np.cross(axes[2], UP))]), (-0.02, -0.2, -0.02),
+                         (0.02, 1.05, 0.02), tint=ZINC)
+            for y in (0.35, 0.7, 1.05):
+                mesh.box("Built_Metal", p, axes, (0, y - 0.02, wide + 0.68), (long, y + 0.02, wide + 0.72), tint=ZINC)
             if clear > 2.4:
                 viaduct(mesh, p, axes, long, wide, k)
                 if k % 4 == 1:
@@ -135,7 +137,7 @@ def car(number, t):
     bays = 6
     for s in (-1, 1):
         z = sorted((s * half, s * (half - 0.05)))
-        box("Built_Paint", (a, 0.42, z[0]), (b, 1.38, z[1]), RED, grime=0.2)
+        box("Built_Paint", (a, 0.42, z[0]), (b, 1.38, z[1]), RED)
         for y in (0.55, 1.28):
             box("Built_Paint", (a + 0.1, y, s * half - 0.008), (b - 0.1, y + 0.022, s * half + 0.008), swatch("E8DFC2"))
         box("Built_Beam", (a, 1.38, z[0] - 0.02), (b, 1.44, z[1] + 0.02), (0.7, 0.45, 0.3))
@@ -145,7 +147,7 @@ def car(number, t):
             box("Built_Paint", (np.clip(x - 0.04, a, b - 0.08), 0.42, z[0] - 0.012), (np.clip(x + 0.04, a + 0.08, b), high, z[1] + 0.012), RED)
     for x in (a, b - 0.05):
         box("Built_Paint", (x, 0.42, -half), (x + 0.05, 1.5, half), RED)
-        box("Built_Paint", (x, high - 0.3, -half), (x + 0.05, high + 0.12, half), RED)
+        box("Built_Paint", (x, high - 0.3, -half), (x + 0.05, high, half), RED)
         for s in (-half, -0.4, 0.4 - 0.07, half - 0.07):
             box("Built_Paint", (x, 1.5, s), (x + 0.05, high - 0.3, s + 0.07), RED)
         for low, top in ((-half + 0.07, -0.4), (-0.33, 0.33), (0.4, half - 0.07)):
@@ -200,7 +202,7 @@ def footbridge(ground, near):
             mesh.box("Built_Beam", start, axes, (0, y - 0.05, s - 0.035), (size, y + 0.05, s + 0.035), tint=OLD_WOOD, moss=0.15)
     for end, way in ((0, 1), (size, -1)):
         x = sorted((end - way * 2.5, end + way * 0.9))
-        mesh.box("Built_Rubble", start, axes, (x[0], -7, -1.5), (x[1], -0.78, 1.5), moss=0.6, grime=0.8)
+        mesh.box("Built_Rubble", start, axes, (x[0], -16, -1.5), (x[1], -0.78, 1.5), moss=0.6, grime=0.8)
         mesh.box("Built_Limestone", start, axes, (x[0], -0.78, -1.6), (x[1], -0.1, 1.6), moss=0.5, grime=0.6)
     yield mesh, middle
 

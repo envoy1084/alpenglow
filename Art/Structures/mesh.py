@@ -15,7 +15,7 @@ import occlusion
 REACH = {
     "Built_Clay": (2.6, 2.1), "Built_Slate": (4.2, 3.9), "Built_Shingle": (3.0, 3.0), "Built_Log": (2.6, 2.6),
     "Built_Board": (2.0, 2.0), "Built_GreyBoard": (1.5, 1.5), "Built_NewBoard": (1.9, 1.9), "Built_Beam": (0.6, 0.6),
-    "Built_Plaster": (2.4, 2.4), "Built_Rubble": (2.6, 2.6), "Built_Ashlar": (3.4, 3.4), "Built_Limestone": (2.6, 2.6),
+    "Built_Plaster": (2.4, 2.4), "Built_Rubble": (3.4, 3.4), "Built_Ashlar": (3.4, 3.4), "Built_Limestone": (2.6, 2.6),
     "Built_Asphalt": (3.0, 3.0),
 }
 WHITE = (1.0, 1.0, 1.0)
@@ -84,6 +84,8 @@ class Mesh:
         across, up = REACH.get(skin, (1, 1))
         grain = int(np.argmax(size))
         upright = skin in ("Built_Board", "Built_GreyBoard", "Built_Beam")
+        # Masonry keeps its courses level whatever the shape of the box.
+        stone = skin in ("Built_Ashlar", "Built_Rubble", "Built_Limestone", "Built_Plaster")
         offset = self.random.random(2)
         right_handed = np.linalg.det(axes) > 0
         corners, uvs = [], []
@@ -102,7 +104,7 @@ class Mesh:
                     p[b], p[c] = (low, high)[i][b], (low, high)[j][c]
                     face.append(p)
                     s, t = p[b] - low[b], p[c] - low[c]
-                    if c == grain:
+                    if (b == 1) if stone else (c == grain):
                         s, t = t, s
                     uv.append((t / across, s / up) if upright else (s / across, t / up))
                 corners.append(origin + np.array(face) @ axes)

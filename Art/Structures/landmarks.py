@@ -29,7 +29,8 @@ class Villa(House):
             lefts = spread(b - a, pitch, w, False)
             for k, left in enumerate(lefts):
                 u = a + left
-                if not wall.room_for(u, sill, w, h, 0.22):
+                opening = shapely.box(u - 0.25, sill, u + w + 0.25, sill + h)
+                if not wall.room_for(u, sill, w, h, 0.22) or any(opening.intersects(hole) for hole in wall.holes):
                     continue
                 p = wall.at(u + w / 2, 0, 0.8)
                 if self.ground(p[0], p[2]) > sill - 0.1:
@@ -221,8 +222,7 @@ class Church(Villa):
         middle, floor = (a + b) / 2, self.level + 0.1
         if show and wall.room_for(middle - 0.9, floor, 1.8, 2.7):
             joinery.door(wall, middle - 0.9, floor, 1.8, 2.7, self.style, True)
-        else:
-            super().windows(wall, show, floors, a, b, foot, top)
+        super().windows(wall, show, floors, a, b, foot, top)
 
     def clock(self, wall, u, v):
         dial = shapely.Point(u, v).buffer(1.0, quad_segs=12)

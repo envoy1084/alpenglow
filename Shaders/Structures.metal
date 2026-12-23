@@ -69,7 +69,7 @@ inline float3 roomBehind(float2 pane, float3 ray, float3 n, float seed, float3 l
     float2 deep = pane + slope * 2.6;
     float ceiling = smoothstep(1., 1.15, deep.y), wall = smoothstep(.55, .5, abs(deep.x - .5));
     float3 room = light * mix(.010, .035, max(ceiling, 1. - wall));
-    float3 warm = float3(1., .56, .23) * lamp;
+    float3 warm = float3(1., .43, .13) * lamp;
     room += warm * mix(.45, 1., max(ceiling, .5 - .5 * wall));
     return mix(room, float3(.62, .59, .54) * fold * (light * .20 + warm * .8), curtain * .85);
 }
@@ -95,7 +95,7 @@ fragment Shaded paintBuilt(BuiltIn in [[stage_in]], bool front [[front_facing]],
         float3 r = reflect(-toEye, g);
         float3 light = skylight(n, sh) * open + f.sunlight.rgb * lit * saturate(dot(n, f.sun.xyz));
         float dusk = smoothstep(.05, -.09, f.day.y);
-        float lamp = dusk * step(.58, in.wear.z) * (.5 + .5 * fract(in.wear.z * 37.)) * .055;
+        float lamp = dusk * step(.58, in.wear.z) * (.5 + .5 * fract(in.wear.z * 37.)) * .022;
         float fresnel = .06 + .94 * pow(1. - saturate(dot(g, toEye)), 5.);
         c = roomBehind(in.uv, -toEye, n, in.wear.z, light, lamp) * (1. - fresnel);
         c += mirroredView(r, f, sh, sky) * fresnel * mix(.35, 1., open);
