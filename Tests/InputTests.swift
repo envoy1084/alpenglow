@@ -33,6 +33,11 @@ extension Trials {
         check("backing brakes at once", scene.kayak.speed / cruising, -0.3...0.6, "of its speed")
     }
 
+    static func keys() throws {
+        check("help keeps a wild beginner upright", try mashed(.natural), 0...65, "degrees")
+        check("without help the boat goes over", try mashed(.full), 80...180, "degrees")
+    }
+
     /// Two minutes of keys at random in a fresh wind. Returns the most heel, in degrees.
     static func mashed(_ assist: Settings.Assist) throws -> Float {
         let scene = try calm()

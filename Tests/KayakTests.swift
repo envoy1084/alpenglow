@@ -50,12 +50,23 @@ enum Trials {
         return most
     }
 
+    /// Runs the trials named in the arguments, or all of them.
     static func main() throws {
-        try input()
-        check("help keeps a wild beginner upright", try mashed(.natural), 0...65, "degrees")
-        check("without help the boat goes over", try mashed(.full), 80...180, "degrees")
-        try tour()
-        try cameras()
+        let trials: [(name: String, run: () throws -> Void)] = [
+            ("input", input), ("keys", keys), ("tour", tour), ("cameras", cameras), ("kayak", kayak),
+            ("world", world), ("handling", handling), ("capsizes", capsizes), ("shore", shore),
+            ("wildlife", wildlife),
+        ]
+        let asked = CommandLine.arguments.dropFirst()
+        if let odd = asked.first(where: { name in !trials.contains { $0.name == name } }) {
+            print("No trial is called \(odd). There are \(trials.map(\.name).joined(separator: ", ")).")
+            exit(2)
+        }
+        for trial in trials where asked.isEmpty || asked.contains(trial.name) { try trial.run() }
+        if failures > 0 { exit(1) }
+    }
+
+    static func kayak() throws {
         let scene = try calm()
         let boat = scene.kayak
         run(scene, 6)
@@ -120,20 +131,18 @@ enum Trials {
         scene.controls = Controls()
         run(scene, 4)
         check("comes back upright", abs(boat.heel) * 180 / .pi, 0...2, "degrees")
+        try stability(boat.shape)
+    }
+
+    static func world() throws {
         var swell = Swell(wind: 3, direction: [0.85, -0.53])
         let still = (0..<200).map { swell.surface(Float($0) * 3.7, 0).height }
         swell.follow(wind: 9, direction: [0.2, -0.98])
         swell.advance(1.0 / 240)
         let jump = (0..<200).map { abs(swell.surface(Float($0) * 3.7, 0).height - still[$0]) }.max()!
         check("lake keeps its shape when the wind shifts", jump * 100, 0...0.3, "cm")
-        let traffic = scene.farShore.traffic
+        let traffic = try calm().farShore.traffic
         check("trains neither jump nor speed", topSpeed(of: traffic), 15...21, "m/s")
-        try stability(boat.shape)
-        try handling()
-        try capsizes()
-        try shore()
-        try wildlife()
-        if failures > 0 { exit(1) }
     }
 
     /// Righting torque of the hull with a stiff 106 kg crew, against the Seaward Chilco measured in

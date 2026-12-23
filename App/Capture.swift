@@ -10,14 +10,20 @@ import simd
 /// [--rain 0] [--shot crane, with --view 3] [--beside x,y,z --at x,y,z]
 /// [--passes] [--script "drive=1:6 slide=1:0.8"] [--place x,z,heading] [--watch grebe --from 2,0.5,3]
 /// [--size 3024x1964] [--frames 60]
+/// `--captures list.txt` loads the game once and draws every line of the list: "out.png --view 0 --after 4".
 enum Capture {
+    /// What the picture at hand was asked for with.
+    private static var arguments = CommandLine.arguments
+
     static func value(_ name: String) -> String? {
-        let all = CommandLine.arguments
+        let all = arguments
         guard let index = all.firstIndex(of: "--" + name), index + 1 < all.count else { return nil }
         return all[index + 1]
     }
 
-    private static func vector(_ name: String) -> V3? {
+    static var isTimed: Bool { arguments.contains("--passes") }
+
+    static func vector(_ name: String) -> V3? {
         guard let parts = value(name)?.split(separator: ",").compactMap({ Float($0) }), parts.count == 3 else {
             return nil
         }
@@ -25,7 +31,7 @@ enum Capture {
     }
 
     /// A camera that rides beside the kayak: metres right, up and ahead of the cockpit, aimed at another such point.
-    private static func ride(_ scene: Scene) {
+    static func ride(_ scene: Scene) {
         guard let from = vector("beside") else { return }
         let kayak = scene.kayak
         let ahead = normalize(kayak.forward * V3(1, 0, 1))
@@ -81,19 +87,60 @@ enum Capture {
     }
 
     @MainActor static func runIfAsked(resources: URL) throws -> Bool {
+        if let list = value("captures") {
+            try draw(String(contentsOfFile: list, encoding: .utf8), resources: resources)
+            return true
+        }
         guard let path = value("capture") else { return false }
         if let screen = value("screen") {
             try ScreenCapture.run(screen, to: URL(fileURLWithPath: path), resources: resources)
             return true
         }
+        var studio = try Studio(resources)
+        try studio.shoot(path)
+        return true
+    }
+
+    /// Words apart by spaces, except between quotes.
+    @MainActor private static func draw(_ list: String, resources: URL) throws {
+        var studio = try Studio(resources)
+        for line in list.split(separator: "\n") {
+            arguments = line.split(separator: "\"", omittingEmptySubsequences: false).enumerated().flatMap {
+                $0.offset % 2 == 1 ? [String($0.element)] : $0.element.split(separator: " ").map(String.init)
+            }
+            guard let path = arguments.first else { continue }
+            print(URL(fileURLWithPath: path).lastPathComponent, terminator: ": ")
+            try studio.shoot(path)
+        }
+    }
+}
+
+/// The lake and the renderer, kept from one picture to the next.
+@MainActor private struct Studio {
+    let resources: URL
+    let device: MTLDevice
+    let lake: LakeSurvey
+    var renderer: Renderer?
+
+    init(_ resources: URL) throws {
         guard let device = MTLCreateSystemDefaultDevice() else { throw BuildError.resource("No Metal GPU.") }
+        self.device = device
+        self.resources = resources
+        lake = try LakeSurvey(assets: resources.appendingPathComponent("Assets"))
+    }
+
+    mutating func shoot(_ path: String) throws {
+        func value(_ name: String) -> String? { Capture.value(name) }
         let size = (value("size") ?? "3024x1964").split(separator: "x").compactMap { Int($0) }
-        let lake = try LakeSurvey(assets: resources.appendingPathComponent("Assets"))
-        let scene = try scene(lake, resources: resources)
-        ride(scene)
-        let renderer = try Renderer(
-            device, resources: resources, lake: lake, farShore: scene.farShore, output: .bgra8Unorm,
-            scale: value("scale").flatMap(Float.init) ?? 0.5)
+        let scene = try Capture.scene(lake, resources: resources)
+        Capture.ride(scene)
+        try renderer?.forget()
+        let renderer =
+            try renderer
+            ?? Renderer(
+                device, resources: resources, lake: lake, farShore: scene.farShore, output: .bgra8Unorm)
+        self.renderer = renderer
+        renderer.governor.fixed = value("scale").flatMap(Float.init) ?? 0.5
         let spec = MTLTextureDescriptor.texture2DDescriptor(
             pixelFormat: .bgra8Unorm, width: size[0], height: size[1], mipmapped: false)
         spec.usage = [.renderTarget, .shaderRead]
@@ -103,14 +150,14 @@ enum Capture {
             path.hasSuffix(".mp4")
             ? try MovieFile(URL(fileURLWithPath: path), width: size[0], height: size[1], rate: 60) : nil
         var times: [Double] = []
-        let timer = CommandLine.arguments.contains("--passes") ? PassTimer(device) : nil
+        let timer = Capture.isTimed ? PassTimer(device) : nil
         let count = value("frames").flatMap(Int.init) ?? 48
         var watched: Int?
         for index in 0..<count {
-            ride(scene)
+            Capture.ride(scene)
             scene.update(1.0 / 60)
             // Follow the nearest animal of a kind from a fixed offset.
-            if let kind = value("watch").flatMap(AnimalKind.init), let from = vector("from") {
+            if let kind = value("watch").flatMap(AnimalKind.init), let from = Capture.vector("from") {
                 watched = watched ?? scene.wildlife.nearest(kind, to: scene.kayak.position)?.id
                 if let animal = scene.wildlife.creatures.first(where: { $0.id == watched }) {
                     scene.fixedEye = Eye(
@@ -118,14 +165,17 @@ enum Capture {
                         fov: value("fov").flatMap(Float.init) ?? 30)
                 }
             }
-            if let place = vector("aboard") {
+            if let place = Capture.vector("aboard") {
                 let from = scene.kayak.point(place)
                 scene.fixedEye = Eye(
-                    position: from, forward: normalize(scene.kayak.point(vector("at") ?? [0, 0.6, 0]) - from),
+                    position: from,
+                    forward: normalize(scene.kayak.point(Capture.vector("at") ?? [0, 0.6, 0]) - from),
                     fov: value("fov").flatMap(Float.init) ?? 30)
             }
             PassTimer.current = index >= 8 ? timer : nil
-            let command = try renderer.draw(scene, dt: 1.0 / 60, output: output, whole: index == 0)
+            // The light meter settles at once.
+            let command = try renderer.draw(
+                scene, dt: 1.0 / 60, elapsed: index == 0 ? 60 : nil, output: output, whole: index == 0)
             command.waitUntilCompleted()
             PassTimer.current?.finishFrame()
             if let error = command.error { throw error }
@@ -149,6 +199,5 @@ enum Capture {
         } else {
             try PictureFile.write(PictureFile.image(output), to: URL(fileURLWithPath: path))
         }
-        return true
     }
 }
