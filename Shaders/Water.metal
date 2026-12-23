@@ -237,9 +237,8 @@ fragment Shaded paintWater(WaterPoint in [[stage_in]], bool under [[front_facing
     float3 middle = reflect(-toEye, n);
     middle.y = abs(middle.y) + .003;
     middle = normalize(middle);
-    float reach =
-        meet(f.mirror * float4(in.offset.x, -(in.offset.y + f.eye.y) - f.eye.y, in.offset.z, 1.),
-             f.mirror * float4(middle.x, -middle.y, middle.z, 0.), .06, 1.75, 16, f, mirrorDepth);
+    float reach = meet(f.mirror * float4(in.offset.x, -(in.offset.y + f.eye.y) - f.eye.y, in.offset.z, 1.),
+                       f.mirror * float4(middle.x, -middle.y, middle.z, 0.), .06, 1.75, 16, f, mirrorDepth);
     // Right at the bank the picture has a gap where the lake cuts it off, so look a little past that.
     reach = reach != 0. ? max(abs(reach), .7) : 600.;
     // Unseen ripples smear a reflection towards the eye far more than sideways, so the samples stand in a line
