@@ -26,12 +26,12 @@ enum Hold {
         )
     }
 
-    /// Back face down, knuckles down, elbows over the shaft. `press` pushes the blade from the surface to 0.4 m.
+    /// Back face down, knuckles down, elbows over the shaft, leading edge up 14 degrees so it skims. `press` pushes the blade from the surface to 0.4 m.
     static func lowBrace(_ press: Float) -> Shape {
         (
             PaddlePose(
                 blade: [1.04, 0.01 - 0.38 * press, 0.16], up: [-0.97, 0.22 + 0.3 * press, -0.12],
-                face: [0, 1, 0.05],
+                face: [0, cos(0.25), sin(0.25)],
                 side: .right), 16
         )
     }

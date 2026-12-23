@@ -162,7 +162,8 @@ struct Paddler {
         } else if over, stroke != .capsized {
             begin(.capsized, side, dt)
         } else if !over, idle > steady || stroke != .lowBrace, controls.assist > 0.3, stroke != .capsized,
-            stroke != .highBrace, stroke != .scullingBrace, abs(senses.heel + 0.2 * senses.heelRate) > 0.6
+            stroke != .highBrace, stroke != .scullingBrace,
+            abs(senses.heel + 0.2 * senses.heelRate) > 0.75 - 0.25 * controls.assist
         {
             // Falling: the nearer blade slaps down before the player could ask.
             begin(.lowBrace, senses.heel + 0.2 * senses.heelRate > 0 ? .right : .left, dt)
@@ -173,7 +174,8 @@ struct Paddler {
     }
 
     private mutating func paddle(_ dt: Float, _ controls: Controls, _ senses: Senses, _ power: Float) {
-        let wanted = StrokeChoice.next(controls, speed: senses.speed, heel: senses.heel, after: side)
+        let wanted = StrokeChoice.next(
+            controls, speed: senses.speed, heel: senses.heel, after: side, during: stroke)
         if let path = path(stroke) {
             let wet = path.wet.contains(phase)
             var pace = (0.72 + 0.62 * power) / path.seconds * tempo
@@ -185,6 +187,8 @@ struct Paddler {
             let limit =
                 mix(Self.strength.lowerBound, Self.strength.upperBound, t: hard) * endurance.strength
             if wet, resistance > limit { pace *= max(0.12, (limit / resistance).squareRoot()) }
+            // A paddle still crossing the boat is not yet at the start of its stroke.
+            if transition.far { pace *= 0.2 }
             phase += dt * pace
             let released = phase > path.wet.upperBound + 0.12
             guard phase >= 1 || (released && wanted == nil) else { return }
@@ -196,6 +200,9 @@ struct Paddler {
             }
         } else if stroke == .lowBrace, idle < steady {
             return
+        } else if stroke == .highBrace || stroke == .scullingBrace, controls.edge == 0, abs(senses.heel) > 0.15 {
+            // The blade carries the paddler until the hull is back under them.
+            return
         } else if let wanted, wanted.stroke != stroke || wanted.side != side {
             begin(wanted.stroke, wanted.side, dt)
         } else if wanted == nil, stroke != .rest {
@@ -206,18 +213,19 @@ struct Paddler {
     private mutating func shapeInputs(_ dt: Float, _ controls: Controls, _ senses: Senses) {
         idle += dt
         let slicing =
-            stroke == .rest || stroke == .capsized || stroke == .swim || transition.far
-            || slicingBack && press.value > 0.1
+            stroke == .rest || stroke == .capsized || stroke == .swim
+            || transition.far && stroke != .lowBrace && stroke != .highBrace
+            || press.rate < -0.1
             || roll.map { $0.stage == .tipping || $0.stage == .setup } == true
-        bite += ((slicing ? 0.1 : 1) - bite) * min(1, dt * 12)
+        bite += ((slicing ? 0.1 : 1) - bite) * min(1, dt * (slicing ? 30 : 12))
         let target: Float = stroke == .sternRudder || stroke == .bowRudder ? controls.turn * side.sign : 0
         rudderPitch += (target - rudderPitch) * min(1, dt * 6)
         width += ((stroke == .forward ? abs(controls.turn) * 0.4 : 0) - width) * min(1, dt * 5)
         // A brace slaps down when the boat falls towards it, slices back up on edge, and slaps again while needed.
         let falling = (senses.heel + 0.3 * senses.heelRate) * side.sign
         if press.value > 0.85 { slicingBack = true } else if press.value < 0.12 { slicingBack = false }
-        let slap: Float = falling > 0.32 + 0.25 * abs(controls.edge) && !slicingBack ? 1 : 0
-        press.pull(to: slap, speed: slap > press.value ? 10 : 7, dt)
+        let slap: Float = falling > 0.32 + 0.25 * abs(controls.edge) && !slicingBack && !transition.far ? 1 : 0
+        press.pull(to: slap, speed: slap > press.value ? 10 : 5, dt)
         if stroke == .scullingDraw || stroke == .scullingBrace {
             phase += dt / 1.35
             if phase > 1 { phase -= 1 }
@@ -263,13 +271,14 @@ struct Paddler {
     /// The paddler looks at the water, not at the deck: the paddle stays level and at its depth while the hull moves.
     private mutating func show(_ dt: Float, _ senses: Senses) {
         // A bracing paddler locks the elbows, so the blade is thrown down by the fall it stops.
+        // Between slaps it comes back to the surface.
         let bracing =
             stroke == .lowBrace || stroke == .highBrace || stroke == .scullingBrace || roll?.stage == .finish
         if let roll, !bracing {
             level.pull(to: roll.turned(senses.heel) * roll.side.sign, moving: senses.heelRate, speed: 16, dt)
         } else {
             let held = stroke == .capsized || stroke == .swim
-            let speed: Float = bracing ? 3 : held ? 5 : 11
+            let speed: Float = bracing && !slicingBack ? 3 : held ? 5 : 11
             level.pull(to: held ? 0 : min(0.8, max(-0.8, senses.heel * 0.9)), speed: speed, dt)
         }
         water += (simd_clamp(senses.water, [-0.25, -0.25], [0.25, 0.25]) - water) * min(1, dt * 9)

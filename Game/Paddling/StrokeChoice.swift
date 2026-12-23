@@ -11,7 +11,11 @@ struct StrokeChoice: Equatable {
     }
 
     /// `last` is the side of the latest stroke, `heel` in radians to the right. Nil means rest.
-    static func next(_ controls: Controls, speed: Float, heel: Float, after last: Side) -> StrokeChoice? {
+    static func next(
+        _ controls: Controls, speed: Float, heel: Float, after last: Side, during current: Paddler.Stroke
+    )
+        -> StrokeChoice?
+    {
         if controls.brace {
             if abs(controls.slide) > 0.2 { return .init(.scullingDraw, controls.slide > 0 ? .right : .left) }
             if abs(controls.turn) > 0.3, speed > 0.9 {
@@ -19,7 +23,9 @@ struct StrokeChoice: Equatable {
             }
             let lean = controls.edge != 0 ? controls.edge : heel * 3
             let side: Side = lean < -0.1 ? .left : lean > 0.1 ? .right : last
-            if abs(controls.edge) > 0.5, abs(heel) > 0.22 { return .init(.scullingBrace, side) }
+            // Once sculling, a small roll back does not stop it.
+            let low: Float = current == .scullingBrace ? 0.08 : 0.22
+            if abs(controls.edge) > 0.5, abs(heel) > low { return .init(.scullingBrace, side) }
             return .init(abs(controls.edge) > 0.5 ? .highBrace : .lowBrace, side)
         }
         if controls.rudder, speed > 0.4 {

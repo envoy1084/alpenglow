@@ -42,15 +42,17 @@ struct PoseTransition {
         shown: Hold.Shape, shownBefore: Hold.Shape, plan: Hold.Shape, planNext: Hold.Shape, dt: Float,
         seconds: Float, linked: Bool = false
     ) {
-        func spin(_ a: Hold.Shape, _ b: Hold.Shape) -> V3 {
-            Self.vector(b.paddle.rotation * a.paddle.rotation.inverse) / dt
-        }
-        let gap = shown.paddle.rotation * plan.paddle.rotation.inverse
+        let gap = Self.vector(shown.paddle.rotation * plan.paddle.rotation.inverse)
+        let step = planNext.paddle.rotation * plan.paddle.rotation.inverse
+        // A frame ago. The rate of a rotation vector is not the angular velocity, so take the difference itself.
+        var gapBefore = Self.vector(shownBefore.paddle.rotation * (step.inverse * plan.paddle.rotation).inverse)
+        // Past half a circle the short way round changes sides.
+        if dot(gap, gapBefore) < 0, length(gapBefore) > 2 { gapBefore -= normalize(gapBefore) * 2 * .pi }
         centre = Offset(
             place: shown.paddle.centre - plan.paddle.centre,
             rate: (shown.paddle.centre - shownBefore.paddle.centre - planNext.paddle.centre + plan.paddle.centre)
                 / dt)
-        turn = Offset(place: Self.vector(gap), rate: spin(shownBefore, shown) - gap.act(spin(plan, planNext)))
+        turn = Offset(place: gap, rate: (gap - gapBefore) / dt)
         body = Offset(
             place: V3(shown.trunk - plan.trunk, shown.paddle.gripShift - plan.paddle.gripShift, 0),
             rate: V3(shown.trunk - shownBefore.trunk - planNext.trunk + plan.trunk, 0, 0) / dt)
@@ -58,8 +60,8 @@ struct PoseTransition {
         clear = min(0.16, max(0, length(turn.place) - 0.8) * 0.14)
         // Arms carry a blade across the boat at about three metres a second, no faster.
         let way = max(length(centre.place), length(turn.place) * PaddlePose.bladeReach)
-        self.seconds = linked ? seconds : max(seconds, way * 0.55)
-        far = way > 0.75 && !linked
+        self.seconds = max(seconds, way * (linked ? 0.4 : 0.55))
+        far = way > 0.75
         clock = 0
     }
 
