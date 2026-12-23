@@ -87,6 +87,10 @@ inline Facets waterFacets(float2 at, float2 dx, float2 dy, float range, float ca
     addRipples(s, ripple, square, at, dx, dy, float2(.94, -.342), rippleSpan.x * 1.31, false, b);
     addRipples(s, ripple, square, at, dx, dy, float2(.966, .259), rippleSpan.y, true, b);
     addRipples(s, ripple, square, at, dx, dy, float2(.951, -.309), rippleSpan.y * 1.27, true, a);
+    // The boat leaves short, crossed ripples behind where it smoothed the wind's.
+    if (calm > .02)
+        addRipples(s, ripple, square, at, dx, dy, float2(-.31, .951), rippleSpan.y * 1.6, true,
+                   .10 * saturate(calm) / sqrt(.012 * max(f.wind.z, .8)) * .25);
     if (f.air.w > 0.) {
         float seen = saturate(1.4 - (length(dx) + length(dy)) * 40.);
         if (seen > 0.)

@@ -80,7 +80,7 @@ final class Renderer {
         if let last, !resized, last.shot == eye.shot, scene.time - last.time < 0.2 {
             frame.previous = last.matrix * translation(eye.position - last.eye)
             frame.forward.w = 1
-            frame.jitter.z = scene.time > last.time ? min(1, (1.0 / 120) / (scene.time - last.time)) : 0
+            frame.jitter.z = scene.time > last.time ? min(1, (1.0 / 320) / (scene.time - last.time)) : 0
         }
         last = (matrix, eye.position, eye.shot, scene.time)
         frame.eye = V4(eye.position, scene.time)
@@ -169,6 +169,8 @@ final class Renderer {
                 command, color: color, depth: depth, motion: motion, restless: water.restless,
                 fresh: frame.forward.w == 0)
             guard let resolved = temporal.resolved else { throw MetalFailure.encoding("temporal upscaler") }
+            try water.spray.draw(
+                command, frame, over: resolved, depth: depth, sky: sky, shadows: shadows, ridges: terrain.ridges)
             try mist.drawRain(command, frame, over: resolved, depth: depth, sky: sky)
             try lens.measure(command, frame, scene: resolved)
             try lens.develop(command, frame, scene: resolved, motion: motion, output: output)

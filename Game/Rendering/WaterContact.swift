@@ -113,8 +113,8 @@ final class WaterContact {
         let up = V3(motion.x * 0.15, 0.45 + hard * 0.34, motion.z * 0.15)
         spouts.append(
             .init(
-                .droplet, from: place - edge, to: place + edge, count: Int(26 * hard), speed: up, scatter: 0.65,
-                radius: 0.0006...0.0032))
+                .droplet, from: place - edge, to: place + edge, count: Int(45 * hard), speed: up, scatter: 0.65,
+                radius: 0.0007...0.0045))
         spouts.append(
             .init(
                 .sheet, from: place - edge * 0.7, to: place + edge * 0.7, count: Int(3 * hard), speed: up * 0.8,
@@ -150,8 +150,8 @@ final class WaterContact {
                 radius: 0.012...0.034, life: 0.26))
         spouts.append(
             .init(
-                .droplet, from: tip - edge, to: middle + edge, count: Int(80 * hard), speed: throwing,
-                scatter: 0.42, radius: 0.0006...0.0034))
+                .droplet, from: tip - edge, to: middle + edge, count: Int(130 * hard), speed: throwing,
+                scatter: 0.42, radius: 0.0007...0.0048))
     }
 
     /// Water runs down to the lowest edge and falls: a string at first, then single drops.
@@ -160,7 +160,7 @@ final class WaterContact {
     ) {
         let out = blades[i].out
         guard out < 3.5, blades[i].depth < 0 else { return }
-        let count = drops(170 * exp(-out / 0.22) + 34 * exp(-out / 1.1), dt, 2 + i)
+        let count = drops(420 * exp(-out / 0.2) + 60 * exp(-out / 1.1), dt, 2 + i)
         guard count > 0 else { return }
         let low = across * (across.y > 0 ? -1 : 1) * Self.bladeHalf.width
         let flat = 1 - abs(along.y)
@@ -169,11 +169,11 @@ final class WaterContact {
             .init(
                 .droplet, from: lowest + low * 0.4, to: mix(lowest, middle, t: 0.3 + 0.6 * flat) + low,
                 count: count,
-                speed: motion * 0.95, scatter: 0.05, radius: 0.0011...0.0027))
+                speed: motion * 0.95, scatter: 0.05, radius: 0.0015...0.0034))
     }
 
     private func bow(_ dt: Float, _ kayak: Kayak, _ swell: Swell) {
-        let local = V3(0, 0, -1.93)
+        let local = V3(0, -0.02, -1.78)
         let place = kayak.point(local)
         let surface = swell.surface(place.x, place.z)
         let depth = surface.height - place.y
@@ -184,13 +184,13 @@ final class WaterContact {
         // Water climbs the stem by its stagnation height and rolls off to both sides.
         if depth > -0.12, speed > 0.5 {
             for side in [Float(-1), 1] {
-                let at = line - ahead * 0.10 + right * side * 0.05
+                let at = line + ahead * 0.02 + right * side * 0.05
                 pushes.append(
                     WakeField.Push(
-                        place: V4(at.x, at.z, 0.085, 0),
+                        place: V4(at.x, at.z, 0.10, 0),
                         force: V4(
-                            speed * speed * 0.16, right.x * side * speed * 0.10, right.z * side * speed * 0.10,
-                            max(0, speed - 1.1) * 1.5)))
+                            speed * speed * 0.36, right.x * side * speed * 0.10, right.z * side * speed * 0.10,
+                            max(0, speed - 1.1) * 3)))
             }
         }
         let fall = (surface.flow.y - kayak.pointVelocity(local).y) + max(0, speed - 1.9) * 0.4
@@ -202,7 +202,7 @@ final class WaterContact {
                 spouts.append(
                     .init(
                         .droplet, from: from, to: from - ahead * 0.35 + right * side * 0.08,
-                        count: Int(110 * min(1.5, fall)), speed: throwing, scatter: 0.5, radius: 0.0006...0.0036))
+                        count: Int(110 * min(1.5, fall)), speed: throwing, scatter: 0.5, radius: 0.0007...0.005))
                 spouts.append(
                     .init(
                         .sheet, from: from, to: from - ahead * 0.3 + right * side * 0.07,

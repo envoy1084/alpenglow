@@ -28,7 +28,7 @@ inline float2 cellPlace(uint2 at, float n, constant Frame &f) {
 inline float2 hullPlace(float2 p, constant Hull &hull) {
     float2 d = p - hull.place.xy, axis = hull.place.zw;
     float along = dot(d, axis) / hull.shape.x;
-    float beam = hull.shape.y * powr(saturate(1. - along * along), .62);
+    float beam = hull.shape.y * powr(saturate(1. - along * along), .9);
     return float2(along, dot(d, float2(-axis.y, axis.x)) / max(beam, .012));
 }
 
@@ -37,7 +37,7 @@ inline float hullDraft(float2 p, constant Hull &hull) {
     float2 h = hullPlace(p, hull);
     if (abs(h.x) >= 1. || abs(h.y) >= 1.)
         return 0.;
-    return hull.shape.z * hull.shape.w * powr(1. - h.x * h.x, .35) * smoothstep(1., .5, abs(h.y));
+    return hull.shape.z * hull.shape.w * powr(1. - h.x * h.x, .6) * smoothstep(1., .5, abs(h.y));
 }
 
 kernel void disturbWater(constant Frame &f [[buffer(0)]], constant Hull &hull [[buffer(1)]],

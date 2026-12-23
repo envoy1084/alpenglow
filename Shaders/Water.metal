@@ -75,6 +75,13 @@ inline float3 mirrored(float3 offset, float3 ray, float reach, constant Frame &f
     return outside > 0. ? mix(c, sky.sample(around, skySpot(ray), level(1.)).rgb, outside) : c;
 }
 
+// The lake stays out of the hull. Below the waterline the sections are half ellipses.
+inline bool insideHull(float3 p) {
+    float end = saturate(1. - p.z * p.z / 3.8);
+    float sink = saturate(-p.y / (.112 * powr(end, .6) + 1e-4));
+    return abs(p.y) < .4 && abs(p.x) < .27 * powr(end, .9) * sqrt(1. - sink * sink) - .015;
+}
+
 inline float2 roughenSlope(float2 pixel, float frame, int i, float rough) {
     float turn = dither(pixel, frame);
     float u = fract(turn + float(i) * .618034), a = 2. * pi * fract(turn * 7.13 + float(i) * .7548777);
@@ -137,10 +144,7 @@ fragment Shaded paintWater(WaterPoint in [[stage_in]], bool under [[front_facing
                            texture2d<float> trail [[texture(11)]], texture2d<float> basin [[texture(12)]],
                            texture2d<float> shore [[texture(13)]], texture2d<float> shape [[texture(14)]],
                            depth2d<float> mirrorDepth [[texture(15)]]) {
-    // The lake stays out of the hull.
-    float3 aboard = (f.boat * float4(in.offset, 1.)).xyz;
-    float end = aboard.z / 2.02;
-    if (abs(aboard.y) < .4 && abs(aboard.x) < .235 * powr(saturate(1. - end * end), .62))
+    if (insideHull((f.boat * float4(in.offset, 1.)).xyz))
         discard_fragment();
     float2 uv = in.clip.xy * f.size.zw;
     // A lens half under water sees each side of the surface only from its own side.
@@ -165,8 +169,10 @@ fragment Shaded paintWater(WaterPoint in [[stage_in]], bool under [[front_facing
         slope *= mix(1., wash.gain, .7);
     }
     float4 shapeHere = shape.sample(tiled, at / swellSpan);
-    float ragged = brokenNoise(at * 1.3 + 3.) * .6 + brokenNoise(at * float2(6., 5.)) * .4;
-    foam = saturate(foam + shapeHere.w * smoothstep(.34, .56, ragged));
+    // A breaking crest is a ragged line across the wind with streaks trailing upwind.
+    float2 lane = float2(dot(at, f.wind.xy), dot(at, float2(-f.wind.y, f.wind.x)));
+    float ragged = brokenNoise(lane * float2(2.6, .9) + 3.) * .6 + brokenNoise(lane * float2(5., 9.)) * .4;
+    foam = saturate(foam + shapeHere.w * smoothstep(.36, .54, ragged) * .95);
     float variance = clamp(s.spread.x + s.spread.y, 2e-5, .25);
     float3 n = normalize(float3(-slope.x, 1., -slope.y));
 

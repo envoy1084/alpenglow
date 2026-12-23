@@ -107,6 +107,5 @@ final class WaterRenderer {
             wake.trail, terrain.basin, terrain.shore, shape, mirrorDepth,
         ])
         grid.draw(encoder)
-        spray.draw(encoder, behind: behind, sky: sky, shadows: shadows, ridges: terrain.ridges)
     }
 }

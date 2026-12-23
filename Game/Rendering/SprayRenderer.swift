@@ -53,8 +53,11 @@ final class SprayRenderer {
     init(_ device: MTLDevice, _ library: MTLLibrary) throws {
         shed = try library.kernel("shedDrops")
         fly = try library.kernel("flyDrops")
-        paint = try library.pipeline("placeDrop", "paintDrop") {
-            $0.colorAttachments[1].pixelFormat = .rg16Float
+        paint = try library.pipeline("placeDrop", "paintDrop", depth: .invalid) {
+            let color = $0.colorAttachments[0]!
+            color.isBlendingEnabled = true
+            color.destinationRGBBlendFactor = .oneMinusSourceAlpha
+            color.destinationAlphaBlendFactor = .oneMinusSourceAlpha
         }
         guard let buffer = device.makeBuffer(length: Self.capacity * 48, options: .storageModePrivate) else {
             throw MetalFailure.allocation("spray")
@@ -89,15 +92,20 @@ final class SprayRenderer {
         }
     }
 
+    /// `depth` is the scene's, at its own size.
     func draw(
-        _ encoder: MTLRenderCommandEncoder, behind: MTLTexture?, sky: SkyLight, shadows: ShadowMaps,
-        ridges: MTLTexture
-    ) {
-        encoder.setRenderPipelineState(paint)
-        encoder.setVertexBuffer(drops, offset: 0, index: 1)
-        encoder.setFragmentBuffer(sky.ambient, offset: 0, index: 3)
-        encoder.setFragmentTextures([behind, sky.sky, ridges, shadows.map])
-        encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4, instanceCount: Self.capacity)
+        _ command: MTLCommandBuffer, _ frame: Frame, over picture: MTLTexture, depth: MTLTexture, sky: SkyLight,
+        shadows: ShadowMaps, ridges: MTLTexture
+    ) throws {
+        try command.render("Spray", color: picture, keeping: true) { encoder in
+            encoder.set(frame, at: 0)
+            encoder.setRenderPipelineState(paint)
+            encoder.setVertexBuffer(drops, offset: 0, index: 1)
+            encoder.setFragmentBuffer(sky.ambient, offset: 0, index: 3)
+            encoder.setFragmentTextures([depth, sky.sky, ridges, shadows.map])
+            encoder.drawPrimitives(
+                type: .triangleStrip, vertexStart: 0, vertexCount: 4, instanceCount: Self.capacity)
+        }
     }
 }
 
