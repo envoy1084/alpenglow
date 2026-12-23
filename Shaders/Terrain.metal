@@ -191,9 +191,9 @@ inline Sample bank(float3 world, float footprint, float3 n, float3 fine, float2 
 // hue.
 inline float3 turfed(float3 seen, float2 at) {
     float green = smoothstep(.02, .08, seen.g - max(seen.r, seen.b)) * smoothstep(.05, .11, luminance(seen));
-    float3 turf = float3(.075, .105, .030) * clamp(luminance(seen) / .11, .7, 1.45);
+    float3 turf = float3(.060, .088, .024) * clamp(luminance(seen) / .11, .7, 1.25);
     // Swaths and tufts, which the photograph is too coarse to hold.
-    turf *= .78 + .3 * brokenNoise(at * .11) + .24 * brokenNoise(at * .9 + 7.);
+    turf *= .62 + .42 * brokenNoise(at * .11) + .36 * brokenNoise(at * .9 + 7.);
     return mix(seen, turf, green * .85);
 }
 
