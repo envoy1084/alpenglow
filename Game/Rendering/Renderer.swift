@@ -20,6 +20,7 @@ final class Renderer {
     private let settlement: Settlement
     private let mist: MistRenderer
     private let scatter: ScatterRenderer
+    private let streams: StreamRenderer
     private let backdrop: MTLRenderPipelineState
     private let solid, still: MTLDepthStencilState
     private let governor: ResolutionGovernor
@@ -46,6 +47,7 @@ final class Renderer {
             device, library, forest: Forest(assets: lake.folder.deletingLastPathComponent()), queue: setup)
         mist = try MistRenderer(library)
         scatter = try ScatterRenderer(device, library, assets: lake.folder.deletingLastPathComponent())
+        streams = try StreamRenderer(device, library, assets: lake.folder.deletingLastPathComponent())
         settlement = try Settlement(models, assets: lake.folder.deletingLastPathComponent())
         backdrop = try library.pipeline("fullscreen", "drawSky") {
             $0.colorAttachments[1].pixelFormat = .rg16Float
@@ -161,6 +163,9 @@ final class Renderer {
                 encoder.set(frame, at: 0)
                 water.draw(encoder, sky: sky, shadows: shadows, ridges: terrain.ridges, mirror: mirror)
             }
+            try streams.drawSpray(
+                command, frame, over: color, depth: depth, bed: water.bed, sky: sky, shadows: shadows,
+                ridges: terrain.ridges)
             try mist.layMist(
                 command, frame, amount: scene.weather.mist, over: color, depth: depth, sky: sky,
                 ridges: terrain.ridges)
@@ -183,6 +188,7 @@ final class Renderer {
         terrain.draw(encoder, sky: sky, shadows: shadows, mirror: mirror)
         models.draw(encoder, objects, sky: sky, shadows: shadows, ridges: terrain.ridges, far: mirror)
         scatter.draw(encoder, mirror ? .near : .seen, terrain: terrain, sky: sky, shadows: shadows)
+        streams.draw(encoder, sky: sky, shadows: shadows, ridges: terrain.ridges)
     }
 
     /// Sky fills whatever nothing else covered.
