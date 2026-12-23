@@ -197,7 +197,7 @@ def cow(patched):
         tail=dict(root=(-.89, 1.32), out=.05, length=.78, thick=.022, tuft=.24),
         bell=dict(ring=(.74, 1.14, .24), way=(.8, .6), tall=1.0, wide=.80, band=.028, size=.17), cells=[crest(rgb("C9B79A"), rgb("E0D4BC"))])
     if patched:
-        red, white = rgb("74421F"), np.array([.66, .62, .55])
+        red, white = rgb("693E22"), np.array([.66, .62, .55])
 
         def coat(f, u, x, p, n):
             blot = cloud(p * [1.5, 1.7, 1.7] + 3.3, 21, 3) + ramp(.4, 1.1, f) * .05 + .10 * ramp(1.0, 1.35, u)
@@ -245,7 +245,7 @@ def small(k, **more):
 def goat():
     """The chamois-coloured goat bred on this lake: chestnut with a black back line, face stripes and boots."""
     k = .75
-    fox, black = rgb("61361F"), rgb("17120F")
+    fox, black = rgb("4A3222"), rgb("17120F")
     spine = lambda f: np.interp(f / k, [-.5, -.1, .2, .43, .6], [.97, .955, .955, 1.01, 1.27])
 
     def coat(f, u, x, p, n):
@@ -268,7 +268,7 @@ def goat():
 def chamois():
     """Short red-brown summer coat, white face with a dark cheek stripe, black hooks for horns."""
     k = .78
-    coat_, black, cream = rgb("76523A"), rgb("1E1611"), rgb("C9B898")
+    coat_, black, cream = rgb("6C513D"), rgb("1E1611"), rgb("C9B898")
 
     def coat(f, u, x, p, n):
         c = coat_ * (.85 + .3 * cloud(p * 8, 3))[:, None]

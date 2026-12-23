@@ -118,12 +118,12 @@ def speculum(u, v):
 def duckling():
     yellow, brown = rgb("B0955A"), rgb("3B2C1D")
     spec = dict(
-        cell=.0022, soft=.0042, seed=5,
+        cell=.0021, soft=.0030, seed=5,
         body=[(-.056, .022, .010, 1.2), (-.035, .018, .024, 1.18), (0, .013, .030, 1.1), (.028, .018, .024, 1.05)],
-        neck=[(.040, .034, .0165, 1), (.044, .046, .0145, 1), (.047, .056, .0150, .96)],
-        head=[(.053, .066, .0175, .92), (.066, .064, .0125, .86), (.072, .062, .007, .95)],
-        bill=dict(root=(.071, .0615), way=(1, -.18), length=.017, shape=[(a, b * .36, c * .36, d * .36, e * .36) for a, b, c, d, e in DUCK_BILL], color=rgb("4F4A44")),
-        eye=(.0625, .0695, .0031), pupil=.8,
+        neck=[(.036, .036, .0180, 1), (.041, .050, .0155, 1), (.043, .062, .0145, 1), (.046, .073, .0150, .96)],
+        head=[(.052, .084, .0180, .92), (.0635, .0815, .0118, .86), (.068, .0795, .0062, .95)],
+        bill=dict(root=(.0685, .0795), way=(1, -.16), length=.022, shape=[(a, b * .46, c * .46, d * .46, e * .46) for a, b, c, d, e in DUCK_BILL], color=rgb("3A3632")),
+        eye=(.0615, .0875, .0031), pupil=.8,
         leg=dict(joints=[(-.01, 0, .016), (-.02, -.02, .018), (-.006, -.034, .018)], thick=.002, thigh=.006, toe=.022, web=1, hind=.2, color=rgb("55503C")),
         fold=dict(shoulder=(.02, .03), out=.018, drop=-.1, length=.03, width=.014, tips=(0, .02), step=.002, reach=.018, rise=-.1, count=0, layers=[]),
         tail=dict(root=(-.055, .023), length=.018, width=.010, spread=.3, base=.005, rise=.3, count=5),
@@ -137,8 +137,8 @@ def duckling():
         # Two pale spots each side of a brown back.
         spots = np.exp(-(((np.abs(t["round"]) - .8) / .3) ** 2)) * (np.exp(-(((f + .038) / .006) ** 2)) + np.exp(-(((f - .008) / .007) ** 2)))
         c = mix(yellow, brown, back * (1 - np.clip(spots, 0, 1) * .85) * ramp(h + .02, h - .01, s - back * .04))
-        line = np.exp(-(((y - .0685 - (f - .06) * .05) / .0022) ** 2)) * ramp(h - .01, h, s)
-        crown = ramp(.0735, .077, y) * ramp(h - .012, h, s)
+        line = np.exp(-(((y - .0865 - (f - .06) * .05) / .0022) ** 2)) * ramp(h - .01, h, s)
+        crown = ramp(.0915, .095, y) * ramp(h - .012, h, s)
         c = mix(c, brown * .8, np.maximum(line, crown) * .9)
         look = blank(t, yellow, .9)
         look["color"] = c * (.6 + .8 * fluff)[:, None]

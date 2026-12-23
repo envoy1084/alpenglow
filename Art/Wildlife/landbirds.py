@@ -187,7 +187,7 @@ def kite():
 
 
 def heron():
-    grey, pale = rgb("727B85"), np.array([.62, .62, .60])
+    grey, pale = rgb("454D57"), np.array([.40, .40, .38])
     spec = dict(
         cell=.0072, soft=.012, seed=47, iris=rgb("D9B52A"), pupil=.45,
         body=[(-.215, -.075, .020, 1.2), (-.155, -.050, .050, 1.10), (-.040, .000, .088, .95), (.075, .070, .078, .88), (.120, .125, .050, .85)],
@@ -210,7 +210,7 @@ def heron():
 
     def color(t, silk, m):
         c = mix(grey, pale, ramp(1.5, 2.2, m["turn"]))
-        neck = mix(rgb("A3A19E"), WHITE, ramp(1.0, 1.9, m["turn"]))
+        neck = mix(rgb("85858A"), WHITE * .85, ramp(1.0, 1.9, m["turn"]))
         # Two broken black lines run down the front of the neck.
         stripe = np.exp(-(((m["turn"] - 2.72) / .16) ** 2)) * ramp(.40, .50, cloud(np.stack([m["s"] * 55, m["s"] * 0], -1), 5, 2)) * ramp(.05, .3, m["neck"])
         c = mix(c, mix(neck, ink, stripe * .95), ramp(.0, .25, m["neck"]))
