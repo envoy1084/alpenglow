@@ -19,7 +19,7 @@ RESOURCES := $(shell find App/Resources -type f ! -name '.DS_Store')
 # Bakes the game loads. The rest of Assets is source material for them.
 BAKES := $(shell find Assets -type f ! -name 'Basin.png' ! -name '.DS_Store' 2>/dev/null)
 
-.PHONY: app run engine format lint test check assets
+.PHONY: app run engine format lint test check assets waterfront paddler
 app: Alpenglow.app/Contents/_CodeSignature/CodeResources
 
 # Swap the signed bundle in one step, so a running game keeps its own code pages.
@@ -80,9 +80,12 @@ check: lint test app
 #   PYTHON         a Python with numpy, scipy, pillow, rasterio, shapely, matplotlib, scikit-image and xatlas
 #   KAYAK_SOURCES  the kayak and paddle project
 #   KAYAK_ASSETS   the material library
+#   BODY_MESHES    human_base_meshes_bundle.blend, from the zip named in Art/Paddler/SOURCES.md
 PYTHON ?= research/scratchpad/venv/bin/python
 KAYAK_SOURCES ?= $(HOME)/Projects/kayak-ue5
 KAYAK_ASSETS ?= $(HOME)/Projects/kayak-assets
+BODY_MESHES ?= research/scratchpad/paddler/human_base_meshes_bundle.blend
+PADDLER := research/scratchpad/paddler
 export KAYAK_ASSETS
 BLENDER := blender -b --disable-autoexec
 EXPORT := --python Art/Models/export_model.py --
@@ -124,3 +127,31 @@ assets:
 	$(BLENDER) $(KAYAK_SOURCES)/assets/paddle/blender/Paddle.blend $(EXPORT) paddle 1 Assets/Models/PaddleFar.model
 	$(BLENDER) $(KAYAK_SOURCES)/assets/kayak/blender/Kayak.blend --python Art/Models/export_proxy.py -- \
 		Assets/Models/Kayak.hull
+	$(MAKE) waterfront paddler
+
+# Jetties, boathouses, boats and the steamer. Reads the baked lake.
+waterfront:
+	mkdir -p Assets/Models Assets/Skins
+	$(PYTHON) Art/Waterfront/fetch.py
+	$(PYTHON) Art/Waterfront/bake_skins.py
+	$(PYTHON) Art/Models/skins.py $(KAYAK_SOURCES)/assets/boats/textures T_Boats_ 1024
+	$(PYTHON) Art/Models/skins.py $(KAYAK_SOURCES)/assets/gear/textures T_Gear_
+	$(BLENDER) $(KAYAK_SOURCES)/assets/boats/blender/RowingBoats.blend --python Art/Waterfront/export_craft.py -- boats
+	$(BLENDER) $(KAYAK_SOURCES)/assets/gear/blender/DeckStates.blend --python Art/Waterfront/export_craft.py -- gear
+	$(PYTHON) Art/Waterfront/build.py
+	$(PYTHON) Art/Waterfront/place.py
+
+# The person in the kayak: body, clothes, then the maps.
+paddler:
+	mkdir -p $(PADDLER) Assets/Models Assets/Skins
+	$(BLENDER) $(BODY_MESHES) --python Art/Paddler/extract.py -- body $(PADDLER)
+	$(BLENDER) $(KAYAK_SOURCES)/assets/kayak/blender/Kayak.blend --python Art/Paddler/extract.py -- kayak $(PADDLER)
+	$(PYTHON) Art/Paddler/body.py stand $(PADDLER)
+	$(BLENDER) --python Art/Paddler/heat.py -- $(PADDLER)
+	$(PYTHON) Art/Paddler/body.py seat $(PADDLER)
+	$(BLENDER) --python Art/Paddler/drape.py -- $(PADDLER)
+	$(PYTHON) Art/Paddler/assemble.py $(PADDLER)
+	$(BLENDER) --python Art/Paddler/shade.py -- $(PADDLER)
+	$(PYTHON) Art/Paddler/assemble.py $(PADDLER)
+	$(PYTHON) Art/Paddler/cloth_maps.py
+	$(PYTHON) Art/Paddler/skin_maps.py $(PADDLER)
