@@ -19,6 +19,7 @@ final class Renderer {
     private let settlement: Settlement
     private let lantern: LanternRenderer
     private let bokeh: Bokeh
+    private let mist: MistRenderer
     private let backdrop: MTLRenderPipelineState
     private let solid, still: MTLDepthStencilState
     let governor: ResolutionGovernor
@@ -41,6 +42,7 @@ final class Renderer {
         temporal = TemporalImage(device)
         models = try ModelRenderer(device, library, assets: lake.folder.deletingLastPathComponent())
         craft = try CraftView(models)
+        mist = try MistRenderer(library)
         settlement = try Settlement(models, assets: lake.folder.deletingLastPathComponent())
         lantern = try LanternRenderer(device, library)
         bokeh = try Bokeh(library)
@@ -85,17 +87,21 @@ final class Renderer {
         }
         last = (matrix, eye.position, eye.shot, scene.time)
         frame.eye = V4(eye.position, scene.time)
-        frame.right = V4(simd_make_float3(axes.columns.0) * half * aspect, 0.35)
+        frame.right = V4(simd_make_float3(axes.columns.0) * half * aspect, scene.weather.exposure)
         frame.up = V4(simd_make_float3(axes.columns.1) * half, 2 * half / Float(height))
         frame.forward = V4(-simd_make_float3(axes.columns.2), frame.forward.w)
         frame.size = V4(Float(width), Float(height), 1 / Float(width), 1 / Float(height))
         frame.jitter = V4(jitter.x, jitter.y, frame.jitter.z, count)
         let weather = scene.weather
-        frame.sun = V4(weather.sun, elapsed)
-        frame.sunlight = V4(weather.sunlight, Weather.sunPower)
+        frame.sun = V4(weather.light, elapsed)
+        let low = weather.sunlight
+        frame.sunlight = V4(low, weather.lightPower)
+        frame.night = V4(weather.night, weather.hour * .pi / 12, 0, 0)
+        frame.day = V4(weather.sun, 0)
+        frame.high = V4(weather.sunlight(above: 3) / simd_max(low, V3(repeating: 1e-6)), 1)
         let wind = weather.windDirection
-        frame.wind = V4(wind.x, wind.y, weather.windSpeed, 4000 + scene.time * 5)
-        frame.air = V4(weather.haze, weather.clouds, 0, 0)
+        frame.wind = V4(wind.x, wind.y, weather.windSpeed, 4000 + scene.time * 3)
+        frame.air = V4(weather.haze, weather.clouds, 0, weather.rain)
         frame.wake = V4(scene.kayak.position.x, scene.kayak.position.z, WaterRenderer.wakeWidth, dt)
         return frame
     }
@@ -114,6 +120,7 @@ final class Renderer {
         }
         var frame = try compose(
             scene, dt: dt, elapsed: elapsed ?? dt, width: width, height: height, output: output)
+        sky.clouds.prepare(&frame, cirrus: scene.weather.cirrus, whole: whole)
         let views = shadows.prepare(
             &frame, eye: scene.eye.position, forward: scene.eye.forward, focus: scene.kayak.position)
         let craftObjects = craft.objects(scene.kayak, eye: scene.eye.position, moved: frame.forward.w > 0)
@@ -125,6 +132,7 @@ final class Renderer {
         let command = try frames.submit(presenting: drawable) { command, _ in
             try sky.update(command, frame, weather: scene.weather, whole: whole)
             try terrain.update(command, frame)
+            try sky.clouds.shade(command, frame, terrain: terrain, whole: whole)
             try water.update(
                 command, frame, swell: scene.swell, footprint: craft.footprint(scene.kayak),
                 pushes: craft.pushes(scene.kayak))
@@ -155,8 +163,12 @@ final class Renderer {
                 water.draw(encoder, sky: sky, shadows: shadows, ridges: terrain.ridges, mirror: mirror)
                 lantern.drawHalo(encoder)
             }
+            try mist.layMist(
+                command, frame, amount: scene.weather.mist, over: color, depth: depth, sky: sky,
+                ridges: terrain.ridges)
             temporal.resolve(command, color: color, depth: depth, motion: motion, fresh: frame.forward.w == 0)
             guard let resolved = temporal.resolved else { throw MetalFailure.encoding("temporal upscaler") }
+            try mist.drawRain(command, frame, over: resolved, depth: depth, sky: sky)
             let focused = try bokeh.apply(
                 command, scene: resolved, depth: depth, lens: scene.lens, fov: scene.eye.fov)
             try lens.measure(command, frame, scene: focused)
@@ -182,7 +194,7 @@ final class Renderer {
         encoder.setRenderPipelineState(backdrop)
         encoder.setDepthStencilState(still)
         encoder.set(frame, at: 0)
-        encoder.setFragmentTextures([sky.sky, sky.clear, sky.clouds])
+        encoder.setFragmentTextures([sky.blue, sky.clouds.older, sky.clouds.newer])
         encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
     }
 }

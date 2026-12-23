@@ -1,0 +1,87 @@
+import EngineCore
+import EngineMetal
+import Metal
+import simd
+
+/// Clouds painted over a panorama a slice at a time, and the shade they throw over the basin.
+/// Two finished paintings drift with the wind and blend while the next is made.
+final class CloudLayer {
+    private static let slices = 128
+    private static let shadeSlices = 8
+    private let vapour, cumulus, cast: MTLComputePipelineState
+    /// Tiling noise: soft masses, puffs, fine puffs.
+    let volume: MTLTexture
+    private var paintings: [MTLTexture]
+    /// Cloud clock at which each painting was begun, oldest first. The last is in progress.
+    private var times: [Float] = [0, 0, 0]
+    private var brush = Frame()
+    private var slice = 0
+    private var shadeSlice = 0
+    private var seeded = false
+
+    var older: MTLTexture { paintings[0] }
+    var newer: MTLTexture { paintings[1] }
+
+    init(_ device: MTLDevice, _ library: MTLLibrary) throws {
+        vapour = try library.kernel("bakeVapour")
+        cumulus = try library.kernel("bakeClouds")
+        cast = try library.kernel("castClouds")
+        volume = try device.computeTarget(.rgba8Unorm, 128, 128, depth: 128, label: "Vapour")
+        paintings = try (0..<3).map {
+            try device.computeTarget(.rgba16Float, 5120, 1280, label: "Clouds \($0)")
+        }
+    }
+
+    /// `whole` paints everything at once, for stills and after a cut in the weather.
+    func prepare(_ frame: inout Frame, cirrus: Float, whole: Bool) {
+        if slice == Self.slices {
+            slice = 0
+            paintings.append(paintings.removeFirst())
+            times.append(times.removeFirst())
+        }
+        if whole || !seeded { times = [frame.wind.w, frame.wind.w, frame.wind.w] }
+        frame.cloud = V4(
+            frame.wind.w - times[0], frame.wind.w - times[1], Float(slice) / Float(Self.slices), cirrus)
+        if whole || !seeded || slice == 0 {
+            brush = frame
+            times[2] = frame.wind.w
+        }
+    }
+
+    func paint(
+        _ encoder: MTLComputeCommandEncoder, _ frame: Frame, clear: MTLTexture, ambient: MTLBuffer, whole: Bool
+    ) {
+        if !seeded {
+            encoder.setTexture(volume, index: 0)
+            encoder.run(vapour, over: volume)
+            seeded = true
+        }
+        encoder.set(brush, at: 0)
+        encoder.setBuffer(ambient, offset: 0, index: 2)
+        for target in whole ? paintings : [paintings[2]] {
+            let width = whole ? target.width : target.width / Self.slices
+            encoder.set(SIMD2<UInt32>(whole ? 0 : UInt32(slice * width), 0), at: 1)
+            encoder.setTextures([volume, clear, target])
+            encoder.run(cumulus, over: target, size: MTLSize(width: width, height: target.height, depth: 1))
+        }
+        guard !whole else {
+            slice = 0
+            return
+        }
+        slice += 1
+    }
+
+    func shade(_ command: MTLCommandBuffer, _ frame: Frame, terrain: TerrainRenderer, whole: Bool) throws {
+        let all = whole || terrain.shadeIsNew
+        let ridges = terrain.ridges
+        let height = all ? ridges.height : ridges.height / Self.shadeSlices
+        try command.compute("Cloud shade") { encoder in
+            encoder.set(frame, at: 0)
+            encoder.set(SIMD2<UInt32>(0, all ? 0 : UInt32(shadeSlice * height)), at: 1)
+            encoder.set(terrain.survey.basin, at: 2)
+            encoder.setTextures([volume, terrain.basin, ridges])
+            encoder.run(cast, over: ridges, size: MTLSize(width: ridges.width, height: height, depth: 1))
+        }
+        shadeSlice = (shadeSlice + 1) % Self.shadeSlices
+    }
+}
