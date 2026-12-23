@@ -34,6 +34,11 @@ struct HintCoach {
     /// The actions to show now and what they do together.
     func current(_ kayak: Kayak, known: Set<Action>) -> [([Action], String)] {
         if kayak.capsized { return [([.brace], "Hold to roll up"), ([.exit], "Leave the boat")] }
+        if kayak.crew == .aboard, kayak.bilge.litres > 0 {
+            return [
+                ([], kayak.bilge.isPumping ? "Pumping out the cockpit" : "Stop paddling to pump out the cockpit")
+            ]
+        }
         guard clock > 2, let next = Self.lessons.first(where: { !known.contains($0.actions[0]) }) else {
             return []
         }
