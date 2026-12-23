@@ -15,7 +15,7 @@ struct Frame {
     var sunlight = V4.zero
     var wind = V4.zero
     var air = V4.zero
-    var cascade = (V4.zero, V4.zero, V4.zero)
+    var cascade = (V4.zero, V4.zero, V4.zero, V4.zero)
     var sunRight = V4.zero
     var sunUp = V4.zero
     var wake = V4.zero
@@ -24,6 +24,8 @@ struct Frame {
     var night = V4.zero
     var day = V4.zero
     var boat = identity
+    var steamer = V4.zero
+    var wash = V4.zero
 }
 
 /// Reversed depth with no far plane keeps the kayak and the far summits equally sharp.

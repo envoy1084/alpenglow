@@ -12,6 +12,7 @@ final class ModelRenderer {
         var before: Matrix
         var tint: V4
         var finish: V4
+        var glow: V4
     }
 
     private struct Skin {
@@ -26,6 +27,10 @@ final class ModelRenderer {
         var before: Matrix
         /// Extra motion for named parts, in model axes about their own origin.
         var moves: [String: Matrix] = [:]
+        /// The same a frame ago, for parts that turn fast enough to blur.
+        var movesBefore: [String: Matrix] = [:]
+        /// How bright its part named Lamp shines, 0 to 1.
+        var lamp: Float = 0
         /// Height above the lake up to which it is wet.
         var wetLine: Float = -10
     }
@@ -64,6 +69,9 @@ final class ModelRenderer {
     private static func finish(_ skin: String) -> (metal: Float, coat: Float) {
         if skin == "Built_Window" { return (0, -1) }
         if skin == "Built_Metal" { return (0.35, 0) }
+        // Zinc that has stood in the rain is dull and mostly grey.
+        if skin.contains("Zinc") { return (0.3, 0) }
+        if skin.contains("Window") || skin.contains("Survey") { return (0, 0.9) }
         if skin.contains("Steel") { return (1, 0) }
         if skin.contains("Shell.1001") { return (0, 0.32) }
         if skin.contains("Carbon") { return (0, 0.9) }
@@ -72,12 +80,13 @@ final class ModelRenderer {
 
     private func item(_ placed: Placed, _ part: Model.Part) -> Item {
         let local = translation(part.origin) * (placed.moves[part.name] ?? identity)
+        let earlier = placed.movesBefore[part.name].map { translation(part.origin) * $0 } ?? local
         let look = Self.finish(part.skin)
         return Item(
-            now: placed.now * local, before: placed.before * local, tint: V4(part.tint, look.metal),
+            now: placed.now * local, before: placed.before * earlier, tint: V4(part.tint, look.metal),
             finish: V4(
-                look.coat, part.skin == "Built_Leaf" ? 1 : placed.model.dressing == nil ? placed.wetLine : 0, 1, 1)
-        )
+                look.coat, part.skin == "Built_Leaf" ? 1 : placed.model.dressing == nil ? placed.wetLine : 0, 1, 1),
+            glow: V4(repeating: part.name == "Lamp" ? placed.lamp * 14 : 0))
     }
 
     func draw(

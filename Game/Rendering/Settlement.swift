@@ -17,6 +17,8 @@ final class Settlement {
         var members: [Place]?
         /// It never comes near enough to the water to need more than its distant version.
         var farOnly: Bool?
+        /// Degrees its front is raised.
+        var pitch: Float?
     }
 
     private struct Standing {
@@ -52,6 +54,7 @@ final class Settlement {
             let matrix =
                 translation(V3(place.position[0], place.position[1], place.position[2]))
                 * rotation(-place.heading * .pi / 180, [0, 1, 0])
+                * rotation((place.pitch ?? 0) * .pi / 180, [1, 0, 0])
             return Standing(
                 near: place.members == nil && place.farOnly != true ? try model(place.model) : nil, far: far,
                 place: matrix,
@@ -64,20 +67,23 @@ final class Settlement {
     }
 
     /// What is large enough to see from the eye, far models once their detail is under a pixel or two.
-    func objects(eye: V3) -> [ModelRenderer.Placed] {
+    func objects(eye: V3, lamp: Float) -> [ModelRenderer.Placed] {
         standing.flatMap { item -> [ModelRenderer.Placed] in
             let close = distance(item.middle, eye) - item.reach < Self.mergeBeyond
-            guard close, !item.members.isEmpty else { return [Self.placed(item, eye: eye)].compactMap { $0 } }
-            return item.members.compactMap { Self.placed($0, eye: eye) }
+            guard close, !item.members.isEmpty else {
+                return [Self.placed(item, eye: eye, lamp: lamp)].compactMap { $0 }
+            }
+            return item.members.compactMap { Self.placed($0, eye: eye, lamp: lamp) }
         }
     }
 
-    private static func placed(_ item: Standing, eye: V3) -> ModelRenderer.Placed? {
+    private static func placed(_ item: Standing, eye: V3, lamp: Float) -> ModelRenderer.Placed? {
         let range = distance(item.middle, eye)
         guard item.reach / max(range, 1) > 0.0012 else { return nil }
         let now = translation(-eye) * item.place
         let near = range > item.reach * 14 + 12 ? nil : item.near
         return ModelRenderer.Placed(
-            model: near ?? item.far, far: item.far, now: now, before: now, wetLine: item.wetLine)
+            model: near ?? item.far, far: item.far, now: now, before: now, lamp: lamp,
+            wetLine: item.wetLine)
     }
 }

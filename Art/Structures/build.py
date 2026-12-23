@@ -29,6 +29,8 @@ PLAIN = {"Lagertank", "Treibhaus", "Hochkamin", "Sakraler Turm", "Turm"}
 # Metres from the water: laid tiles, full joinery, a detailed far model, any model at all.
 TILED, JOINED, DETAILED, SEEN = 30, 90, 60, 700
 CELL = 200
+# Survey numbers of boathouses that the waterfront models itself.
+WATERFRONT = {5536}
 
 
 def publish(name, places):
@@ -122,7 +124,7 @@ def build_villages(found, ground):
     jobs, boathouses = [], []
     for building in found:
         x, _, z = building.centre
-        if building.number in known or building.kind in SKIPPED or max(abs(x) - 7900, abs(z) - 5900) > 0 or not (building.foot.area and building.roofs):
+        if building.number in known | WATERFRONT or building.kind in SKIPPED or max(abs(x) - 7900, abs(z) - 5900) > 0 or not (building.foot.area and building.roofs):
             continue
         away = water(building.centre)
         if away < 30 and afloat(building, ground):

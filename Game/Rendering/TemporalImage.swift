@@ -50,6 +50,8 @@ final class TemporalImage {
         spec.outputWidth = full.x
         spec.outputHeight = full.y
         spec.isAutoExposureEnabled = true
+        spec.isReactiveMaskTextureEnabled = true
+        spec.reactiveMaskTextureFormat = .r8Unorm
         guard let made = spec.makeTemporalScaler(device: device) else {
             throw MetalFailure.allocation("temporal upscaler \(width)x\(height)")
         }
@@ -79,12 +81,15 @@ final class TemporalImage {
     }
 
     func resolve(
-        _ command: MTLCommandBuffer, color: MTLTexture, depth: MTLTexture, motion: MTLTexture, fresh: Bool
+        _ command: MTLCommandBuffer, color: MTLTexture, depth: MTLTexture, motion: MTLTexture,
+        restless: MTLTexture?,
+        fresh: Bool
     ) {
         guard let scaler, let resolved else { return }
         scaler.colorTexture = color
         scaler.depthTexture = depth
         scaler.motionTexture = motion
+        scaler.reactiveMaskTexture = restless
         scaler.outputTexture = resolved
         scaler.inputContentWidth = color.width
         scaler.inputContentHeight = color.height

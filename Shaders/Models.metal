@@ -1,3 +1,4 @@
+#include "Caustics.h"
 #include "Models.h"
 
 vertex ModelPoint placeModel(uint id [[vertex_id]], constant Frame &f [[buffer(0)]],
@@ -20,7 +21,8 @@ fragment Shaded paintModel(ModelIn in [[stage_in]], bool front [[front_facing]],
                            device const float4 *sh [[buffer(3)]], texture2d<float> color [[texture(0)]],
                            texture2d<float> surface [[texture(1)]], texture2d<float> sky [[texture(2)]],
                            texture3d<float> air [[texture(3)]], texture2d<float> ridges [[texture(4)]],
-                           depth2d_array<float> shadow [[texture(5)]]) {
+                           depth2d_array<float> shadow [[texture(5)]],
+                           texture2d<float> caustics [[texture(20)]]) {
     float4 map = surface.sample(tiled, in.uv);
     float3 n = normalize(in.normal), toEye = normalize(-in.offset);
     if (dot(n, toEye) < 0. && !front)
@@ -41,10 +43,15 @@ fragment Shaded paintModel(ModelIn in [[stage_in]], bool front [[front_facing]],
     s.coat = max(s.coat, wet);
     float lit = farShadow(world, ridges).x * nearShadow(in.offset, n, in.clip.xy, f, shadow);
     // The lake throws light back up at anything close above it.
-    float3 c = shade(s, toEye, lit, f, sh, sky);
+    float range = length(in.offset);
+    float3 c = shade(s, toEye, lit * causticSun(world, range, f, caustics), f, sh, sky);
+    c += s.albedo * (1. - s.metal) * rippleLight(world, s.normal, range, f, caustics) *
+         farShadow(world, ridges).x;
+    if (world.y < 0.)
+        c *= exp(float3(.30, .115, .105) * world.y);
     float3 bounce = float3(.020, .092, .100) / pi *
                     (f.sunlight.rgb * saturate(f.sun.y) * .9 + skylight(float3(0., 1., 0.), sh));
-    c += s.albedo * (1. - s.metal) * bounce * saturate(.5 - .5 * n.y) * s.open;
+    c += s.albedo * (1. - s.metal) * bounce * saturate(.5 - .5 * n.y) * s.open + s.albedo * item.glow.rgb;
     Shaded out;
     out.color = float4(throughAir(c, in.offset, air), 1.);
     out.motion = screenMotion(f.clip * float4(in.offset, 1.), in.before, f);
@@ -54,6 +61,5 @@ fragment Shaded paintModel(ModelIn in [[stage_in]], bool front [[front_facing]],
 vertex float4 castModel(uint id [[vertex_id]], const device ModelVertex *points [[buffer(1)]],
                         constant Item &item [[buffer(2)]], constant ShadowView &view [[buffer(4)]]) {
     float3 q = (item.now * float4(float3(points[id].place), 1.)).xyz - view.centre.xyz;
-    float3 p = float3(dot(q, view.right.xyz), dot(q, view.up.xyz), dot(q, view.sun.xyz)) / view.centre.w;
-    return float4(p.xy, p.z * view.right.w + .5, 1.);
+    return onShadow(q, view);
 }
