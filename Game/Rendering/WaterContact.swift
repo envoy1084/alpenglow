@@ -29,7 +29,7 @@ final class WaterContact {
     private var blades = [Blade(), Blade()]
     private var bowWet = false
     /// Parts of a drop owed to later frames.
-    private var owed: [Float] = [0, 0, 0, 0, 0]
+    private var owed: [Float] = [0, 0, 0, 0, 0, 0]
 
     private func drops(_ rate: Float, _ dt: Float, _ line: Int) -> Int {
         owed[line] += rate * dt
@@ -45,6 +45,7 @@ final class WaterContact {
         pushes = animals
         for side in Side.allCases { blade(side, dt, kayak) }
         bow(dt, kayak, swell)
+        tumble(dt, kayak, swell)
         whirls = whirls.compactMap { whirl in
             var whirl = whirl
             whirl.age += dt
@@ -82,7 +83,7 @@ final class WaterContact {
                     place: V4(middle.x, middle.z, 0.12, 0),
                     force: V4(
                         -motion.y * 0.12 * near, motion.x * 0.75 * near, motion.z * 0.75 * near,
-                        max(0, speed - 0.35) * near * 4.5)))
+                        max(0, speed - 0.35) * near * 7)))
             let pull = length(kayak.bladeForce[i]) / 150
             if depth > 0.02 {
                 blades[i].slip += (SIMD2(motion.x, motion.z) - blades[i].slip) * min(1, dt * 8)
@@ -114,7 +115,7 @@ final class WaterContact {
         let up = V3(motion.x * 0.15, 0.45 + hard * 0.34, motion.z * 0.15)
         spouts.append(
             .init(
-                .droplet, from: place - edge, to: place + edge, count: Int(45 * hard), speed: up, scatter: 0.65,
+                .droplet, from: place - edge, to: place + edge, count: Int(70 * hard), speed: up, scatter: 0.65,
                 radius: 0.0007...0.0045))
         spouts.append(
             .init(
@@ -151,7 +152,7 @@ final class WaterContact {
                 radius: 0.012...0.034, life: 0.26))
         spouts.append(
             .init(
-                .droplet, from: tip - edge, to: middle + edge, count: Int(130 * hard), speed: throwing,
+                .droplet, from: tip - edge, to: middle + edge, count: Int(260 * hard), speed: throwing,
                 scatter: 0.42, radius: 0.0007...0.0048))
     }
 
@@ -161,7 +162,7 @@ final class WaterContact {
     ) {
         let out = blades[i].out
         guard out < 3.5, blades[i].depth < 0 else { return }
-        let count = drops(420 * exp(-out / 0.2) + 60 * exp(-out / 1.1), dt, 2 + i)
+        let count = drops(800 * exp(-out / 0.22) + 130 * exp(-out / 1.2), dt, 2 + i)
         guard count > 0 else { return }
         let low = across * (across.y > 0 ? -1 : 1) * Self.bladeHalf.width
         let flat = 1 - abs(along.y)
@@ -171,6 +172,25 @@ final class WaterContact {
                 .droplet, from: lowest + low * 0.4, to: mix(lowest, middle, t: 0.3 + 0.6 * flat) + low,
                 count: count,
                 speed: motion * 0.95, scatter: 0.05, radius: 0.0015...0.0034))
+    }
+
+    /// A deck and a trunk that turn over drag air down with them. It comes back up as bubbles and froth.
+    private func tumble(_ dt: Float, _ kayak: Kayak, _ swell: Swell) {
+        let churn = min(3, abs(kayak.spin.z)) * min(1, kayak.under * 3)
+        guard churn > 0.25 else { return }
+        let top = kayak.point([0, 0.45, 0])
+        let surface = swell.surface(top.x, top.z).height
+        pushes.append(
+            WakeField.Push(place: V4(top.x, top.z, 0.35, 0), force: V4(0.05 * churn, 0, 0, churn * 1.6)))
+        guard top.y < surface else { return }
+        let count = drops(churn * 420, dt, 5)
+        for z in [Float(-0.7), 0.1] where count > 0 {
+            spouts.append(
+                .init(
+                    .bubble, from: kayak.point([-0.3, 0.1, z]), to: kayak.point([0.3, 0.75, z + 0.6]),
+                    count: count / 2, speed: kayak.pointVelocity([0, 0.4, z]) * 0.4, scatter: 0.4,
+                    radius: 0.0006...0.004, life: 2.6))
+        }
     }
 
     private func bow(_ dt: Float, _ kayak: Kayak, _ swell: Swell) {
@@ -194,7 +214,7 @@ final class WaterContact {
                             force: V4(
                                 speed * speed * 0.27 * share, right.x * side * speed * 0.2,
                                 right.z * side * speed * 0.2,
-                                max(0, speed - 1.0) * 8 * share)))
+                                max(0, speed - 0.9) * 14 * share)))
                 }
             }
         }

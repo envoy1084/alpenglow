@@ -81,7 +81,7 @@ inline Facets waterFacets(float2 at, float2 dx, float2 dy, float range, float ca
         max(0., near.zw - near.xy * near.xy) * (1. - far) + max(0., other.zw - other.xy * other.xy) * far;
     float gust = gustiness(at, f) * (1. - .55 * saturate(calm));
     // Two copies of each tile, traded by noise, never line up twice.
-    float pick = smoothstep(.3, .7, brokenNoise(at * .11 + 31.)), a = sqrt(pick) * gust,
+    float pick = smoothstep(.40, .54, brokenNoise(at * .11 + 31.)), a = sqrt(pick) * gust,
           b = sqrt(1. - pick) * gust;
     addRipples(s, ripple, square, at, dx, dy, float2(.985, .174), rippleSpan.x, false, a);
     addRipples(s, ripple, square, at, dx, dy, float2(.94, -.342), rippleSpan.x * 1.31, false, b);
@@ -95,7 +95,7 @@ inline Facets waterFacets(float2 at, float2 dx, float2 dy, float range, float ca
         float seen = saturate(1.4 - (length(dx) + length(dy)) * 40.);
         if (seen > 0.)
             s.slope += rainRings(at, f.eye.w, f.air.w) * seen;
-        s.spread += f.air.w * mix(.022, .006, seen);
+        s.spread += f.air.w * mix(.012, .003, seen);
     }
     return s;
 }
@@ -108,15 +108,37 @@ struct Shoal {
     float height; // waves offshore, crest to trough
 };
 
+// Where one breaking wave after the other stands in its run up the bank and back. Each has its own size.
+inline float swashBeat(float2 at, float ground, constant Frame &f) {
+    return f.eye.w * .42 + brokenNoise(at * .16) * 3. + min(ground, .4) * -1.1;
+}
+inline float swashSize(float beat) {
+    return .5 + .5 * hash(float2(floor(beat), 3.));
+}
+
+inline float waveHeight(constant Frame &f) {
+    return .037 * f.wind.z + .012; // fetch law for 5 km of open water
+}
+
+// Water the last few waves left on a stone at height `line`. It drains and dries.
+inline float swashFilm(float2 at, float line, constant Frame &f) {
+    float beat = swashBeat(at, line, f), film = 0.;
+    for (int i = 0; i < 4; ++i) {
+        float reach = waveHeight(f) * .8 * swashSize(beat - float(i));
+        film = max(film, smoothstep(reach + .015, reach - .015, line) * exp(-(fract(beat) + float(i)) * .55));
+    }
+    return film;
+}
+
 inline Shoal shoaling(float2 at, float ground, constant Frame &f) {
     Shoal s;
-    s.height = .037 * f.wind.z + .012; // fetch law for 5 km of open water
+    s.height = waveHeight(f);
     float near = smoothstep(.55, .02, -ground) * smoothstep(1., .4, ground);
-    float turn = f.eye.w * .42 + brokenNoise(at * .16) * 3. + min(ground, .4) * -1.1;
+    float turn = swashBeat(at, ground, f);
     float t = fract(turn), up = t < .3 ? smoothstep(0., .3, t) : 1. - smoothstep(.3, 1., t);
-    float size = .5 + .5 * hash(float2(floor(turn), 3.));
+    float size = swashSize(turn);
     s.gain = mix(.25, 1., smoothstep(.03, .3, -ground));
-    s.runUp = near * s.height * .55 * (up * size - .25);
+    s.runUp = near * s.height * .8 * (up * size - .25);
     s.front = near * smoothstep(0., .12, t) * smoothstep(.75, .25, t) * size;
     return s;
 }

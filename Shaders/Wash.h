@@ -35,14 +35,22 @@ inline Wash washAt(float2 p, constant Frame &f) {
         // The steepest crests break near her bow.
         w.foam += .7 * strength * exp(-gap * gap * 3.) * exp(-astern / 14.) * saturate(cos(a) + .3);
     }
-    // Each wheel throws a lane of white water that widens, thins and dies.
+    // Each wheel throws a lane of white water that heaves, widens, thins and dies.
     float churned = astern - 27.;
     if (churned > 0.) {
         float lane = (out - 5. - .015 * churned) / (1.9 + .04 * churned);
         float middle = astern > 54. ? exp(-out * out / (9. + .25 * churned)) * .5 : 0.;
-        float torn = brokenNoise(float2(astern, side) * float2(.35, .8) + f.eye.w * .15);
-        w.foam += (exp(-lane * lane) + middle) * exp(-churned / 120.) * saturate(torn * 2.2 - .35) *
-                  min(1., speed / 3.) * 2.;
+        float white = (exp(-lane * lane) + middle) * min(1., speed / 3.);
+        if (white > .01) {
+            // The froth stays where the wheels left it while she sails on.
+            const float e = .12;
+            float2 q = p * .75 + f.eye.w * .12;
+            float torn = brokenNoise(q), boil = .5 * white * exp(-churned / 22.) * smoothstep(0., 4., churned);
+            w.height += boil * (torn - .4);
+            w.slope += boil * (float2(brokenNoise(q + float2(e, 0.)), brokenNoise(q + float2(0., e))) - torn) *
+                       (.75 / e);
+            w.foam += white * exp(-churned / 70.) * saturate(torn * 2.2 - .35) * 1.1;
+        }
     }
     return w;
 }
