@@ -101,8 +101,8 @@ inline float3 eyeColor(float2 spot, float2 slant, thread float &rough) {
     iris *= mix(1., .16, smoothstep(.38, .465, d));
     iris *= smoothstep(.155, .185, d);
     float veins = smoothstep(.62, .80, brokenNoise(spot * 9. + 3.)) * smoothstep(.6, 1.2, r);
-    float3 white = mix(float3(.52, .44, .40), float3(.46, .24, .20),
-                       saturate(veins * .6 + smoothstep(.75, 1.5, r) * .45));
+    float3 white =
+        mix(float3(.52, .44, .40), float3(.46, .24, .20), saturate(veins * .6 + smoothstep(.75, 1.5, r) * .45));
     rough = .06;
     return mix(iris, white, smoothstep(.445, .50, r));
 }
