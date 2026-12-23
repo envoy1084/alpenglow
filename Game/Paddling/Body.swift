@@ -23,7 +23,7 @@ struct Body {
     /// How far the trunk moves with the arms, and how fast that changes. It has weight, so it never jerks.
     private var reach = V3.zero
     private var reachRate = V3.zero
-    /// Which way each elbow points, in the chest's axes. Muscle keeps it from snapping round.
+    /// Where each elbow was, in the chest's axes and from the shoulder. Muscle keeps it from snapping round.
     private var elbows: [V3?] = [nil, nil]
     /// Which way each forearm meets the shaft, in the chest's axes.
     private var wrists: [V3?] = [nil, nil]
@@ -223,14 +223,16 @@ struct Body {
             let high = ease(way.y / 0.7)
             var pole = normalize(
                 V3(side.sign * (0.42 + 0.7 * high), -1 + 0.75 * low + 0.3 * high, 0.22 + 0.85 * low))
-            if let before { pole = mix(before, pole, t: settle) }
+            // Of all the places the elbow can go it takes the one nearest to where it was, then eases down.
+            if let before { pole = mix(flat(before, way), pole, t: settle) }
             bend = flat(pole, way)
             let far = min(length(hold.place - shoulder), (a + b) * 0.999)
             let x = (a * a - b * b + far * far) / (2 * far)
             elbow = shoulder + way * x + bend * max(0, a * a - x * x).squareRoot()
             forearm = hold.place - elbow
         }
-        elbows[side.rawValue] = chest.inverse.act(bend)
+        // A straight arm has no elbow to go by, so some of the last bend stays in.
+        elbows[side.rawValue] = chest.inverse.act(normalize(elbow - shoulder) + bend * 0.25)
         let lean = normalize(forearm)
         let across = flat(wrists[side.rawValue].map { mix(chest.act($0), lean, t: settle) } ?? lean, pose.axis)
         wrists[side.rawValue] = chest.inverse.act(across)
