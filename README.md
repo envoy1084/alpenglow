@@ -13,7 +13,7 @@ make run      # build and open the game
 make check    # lint, tests and a signed build
 ```
 
-`Assets/` is not in the repository. `make assets` rebuilds it from the surveys and the sources named in the Makefile. It needs Blender and several GB of downloads. `make waterfront` and `make paddler` rebuild those parts alone.
+`Assets/` is not in the repository. `make assets` rebuilds it from the surveys and the sources named in the Makefile. It needs Blender and several GB of downloads. `make waterfront`, `make paddler` and `make people` rebuild those parts alone.
 
 ## Play
 
@@ -50,7 +50,7 @@ Alpenglow.app/Contents/MacOS/Alpenglow --sound clip.wav --seconds 20
 | Folder | Holds |
 | --- | --- |
 | `Engine/` | Window, keys, GPU passes, rigid bodies and maths |
-| `Game/` | Kayak physics, paddler, world, renderer and sound |
+| `Game/` | Kayak physics, paddler, people, world, renderer and sound |
 | `App/` | The app: screens, settings, input and capture |
 | `Shaders/` | Metal shaders |
 | `Art/` | Scripts that build everything in `Assets/` |

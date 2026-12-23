@@ -11,6 +11,7 @@ import struct
 import sys
 from pathlib import Path
 
+import face as fc
 import head as hd
 import numpy as np
 import skeleton as sk
@@ -252,12 +253,24 @@ def dress(folder):
     skull = hd.Skull(face.place)
     normals = face.tags["normals"]
     lash = hd.lashes(face.place, seated["eyes"], rng)
-    tops = [*hd.cap(skull), hd.hair(face.place, normals, face.triangles, rng),
-            join([hd.brows(face.place, normals, face.triangles, rng), *lash]), hd.eyeballs(seated["eyes"])]
-    tops[3].look = "Brows"
-    pieces = [face, hands, jacket, *cuffs(jacket, seated, joints), *gear, *deck,
-              *[rigid(p, sk.HEAD) for p in tops]]
-    return pieces, joints, seated["eyes"].mean(0)
+    for i, piece in enumerate(lash):
+        fc.rig_lash(piece, seated["eyes"][i // 2], i // 2, upper=i % 2 == 0)
+    balls = hd.eyeballs(seated["eyes"])
+    brows = hd.brows(face.place, normals, face.triangles, rng)
+    for piece in [brows, *lash]:
+        piece.look = "Brows"
+    fc.rig_skin(face, seated["eyes"])
+    fc.rig_deck(deck[0])
+    tops = [*hd.cap(skull), hd.hair(face.place, normals, face.triangles, rng), brows]
+    pieces = [face, hands, jacket, *cuffs(jacket, seated, joints), *gear, *deck, *lash, *fc.teeth(),
+              fc.collar_floor(seated, joints), *[rigid(p, sk.HEAD) for p in tops],
+              *[rigid(p, sk.HEAD) for p in balls]]
+    for piece in pieces:
+        if piece.weights.shape[1] == len(sk.NAMES):
+            piece.weights = fc.widen(piece.weights)
+    for k, ball in enumerate(balls):
+        fc.hand_over(ball.weights, fc.EYE + k, np.ones(len(ball.place)))
+    return pieces, np.vstack([joints, fc.joints(seated["eyes"])]), seated["eyes"].mean(0)
 
 
 def pack(piece, open_, thin):
@@ -311,7 +324,7 @@ def main(folder):
         indices.append((piece.triangles + base[i]).astype("<u4"))
         parts.append(dict(look=look, start=start, count=piece.triangles.size))
         start += piece.triangles.size
-    header = json.dumps(dict(vertices=len(place), indices=start, parts=parts, bones=sk.NAMES,
+    header = json.dumps(dict(vertices=len(place), indices=start, parts=parts, bones=sk.NAMES + fc.NAMES,
                              joints=np.round(joints, 5).tolist(), eyes=np.round(eyes, 5).tolist())).encode()
     header += b" " * (-(8 + len(header)) % 16)
     OUT.mkdir(parents=True, exist_ok=True)

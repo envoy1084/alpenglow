@@ -209,6 +209,16 @@ inline Sample bank(float3 world, float footprint, float3 n, float3 fine, float2 
     return ground;
 }
 
+// The photograph shows mown meadows far greener than grass is. They keep its brightness and take the turf's
+// hue.
+inline float3 turfed(float3 seen, float2 at) {
+    float green = smoothstep(.02, .08, seen.g - max(seen.r, seen.b)) * smoothstep(.05, .11, luminance(seen));
+    float3 turf = float3(.060, .088, .024) * clamp(luminance(seen) / .11, .7, 1.25);
+    // Swaths and tufts, which the photograph is too coarse to hold.
+    turf *= .62 + .42 * brokenNoise(at * .11) + .36 * brokenNoise(at * .9 + 7.);
+    return mix(seen, turf, green * .85);
+}
+
 fragment Shaded paintGround(GroundIn in [[stage_in]], constant Frame &f [[buffer(0)]],
                             constant Survey &survey [[buffer(2)]], device const float4 *sh [[buffer(3)]],
                             texture2d<float> basin [[texture(0)]], texture2d<float> shore [[texture(1)]],
@@ -229,7 +239,7 @@ fragment Shaded paintGround(GroundIn in [[stage_in]], constant Frame &f [[buffer
     float range = length(in.offset);
     float footprint = range * f.up.w;
     float3 n = groundNormal(at, footprint, survey, land), broad = n;
-    float3 seen = photo.sample(smooth_, at / farSpan + .5).rgb;
+    float3 seen = turfed(photo.sample(smooth_, at / farSpan + .5).rgb, at);
     float2 across = dfdx(at) / mountainSpan, down = dfdy(at) / mountainSpan;
     float beyond = outsideBasin(at);
     n = woodsNormal(n, at, footprint, range, woods);

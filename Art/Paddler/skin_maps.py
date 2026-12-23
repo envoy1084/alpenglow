@@ -16,7 +16,7 @@ from scipy.ndimage import distance_transform_edt, gaussian_filter, zoom
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "Models"))
 from assemble import SKIN_ATLAS, normals_of
 from body import tiles
-from head import scalp
+from head import brow_offset, scalp
 from shapes import noise
 from skins import OUT, compress
 
@@ -169,6 +169,9 @@ def paint(folder):
     color *= 1 - beard[..., None] * np.array([0.27, 0.21, 0.15])
     color = color * (1 - 0.88 * hair[..., None]) + 0.88 * hair[..., None] * np.array([0.052, 0.033, 0.021])
 
+    brow_hair = head * step(1.25, 0.35, np.abs(brow_offset(p))) * step(0.060, 0.054, x) * step(0.010, 0.014, x) * step(0, -0.02, z)
+    color *= 1 - brow_hair[..., None] * np.array([0.50, 0.52, 0.52])
+
     def large(a):
         return zoom(a, 2, order=1)
 
@@ -197,7 +200,7 @@ def paint(folder):
     height += stubble * 0.7
     color *= (1 + 0.05 * np.clip(height / 1.5, -1.5, 1))[..., None]
     gy, gx = np.gradient(gaussian_filter(height, 0.5))
-    gain = 0.42
+    gain = 0.55
     slope = np.stack([-gx, gy], -1) * gain
     slope /= np.sqrt(1 + (slope**2).sum(-1, keepdims=True))
 
