@@ -45,10 +45,10 @@ enum Hold {
         )
     }
 
-    /// Back of the blade skims beside the hip with its leading edge up 14 degrees, so the boat's own way carries it.
+    /// Back of the blade skims beside the hip with its leading edge up 37 degrees, so the boat's own way carries it.
     static let lowBraceTurn: Shape = (
         PaddlePose(
-            blade: [0.98, -0.03, 0.42], up: [-0.88, 0.26, -0.38], face: [0, cos(0.25), sin(0.25)], side: .right),
+            blade: [0.98, -0.03, 0.42], up: [-0.88, 0.26, -0.38], face: [0, cos(0.65), sin(0.65)], side: .right),
         30
     )
 

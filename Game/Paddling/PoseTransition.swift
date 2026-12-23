@@ -23,6 +23,7 @@ struct PoseTransition {
     private var clear: Float = 0
     /// On its way to a new place across the boat, so the blades only slice.
     private(set) var far = false
+    private var long = false
     private var clock: Float = 1
     private var seconds: Float = 1
 
@@ -62,6 +63,7 @@ struct PoseTransition {
         let way = max(length(centre.place), length(turn.place) * PaddlePose.bladeReach)
         self.seconds = max(seconds, way * (linked ? 0.4 : 0.55))
         far = way > 0.75
+        long = far
         clock = 0
     }
 
@@ -70,10 +72,15 @@ struct PoseTransition {
         if clock > 0.8 { far = false }
     }
 
+    /// 0 at both ends, 1 half way.
+    private var hump: Float { clock * clock * (1 - clock) * (1 - clock) * 16 }
+
+    /// How fast the new motion may run while the paddle is still on a long way to it.
+    var pace: Float { long ? 1 - 0.9 * hump : 1 }
+
     func apply(_ plan: Hold.Shape) -> Hold.Shape {
         guard clock < 1 else { return plan }
         let rotation = Self.turn(turn.at(clock, seconds)) * plan.paddle.rotation
-        let hump = clock * clock * (1 - clock) * (1 - clock) * 16
         let rest = body.at(clock, seconds)
         return (
             PaddlePose(
