@@ -10,16 +10,13 @@ FLOWERS = [swatch("B3241F"), swatch("D9A21B"), swatch("C05A8C"), swatch("E9E4DA"
 
 
 def hedge(spot, length, high=1.25, wide=0.6):
-    """Clipped beech or thuja from the spot to its right."""
-    spot.box("Built_Leaf", (0, 0, -wide / 2 + 0.06), (length, high - 0.07, wide / 2 - 0.06), tint=np.array(HEDGE) * 0.35)
+    """Clipped beech or thuja from the spot to its right, with loose leaves along its top."""
+    spot.box("Built_Hedge", (0, 0, -wide / 2 + 0.03), (length, high - 0.03, wide / 2 - 0.03), tint=(0.42, 0.46, 0.42))
     if not spot.near:
         return
-    random, count = spot.random, int(length * (2 * high + wide) * 55)
-    u = random.random(count) * (2 * high + wide)
-    x = random.uniform(-0.03, length + 0.03, count)
-    y = np.where(u < high, u, np.where(u < high + wide, high, 2 * high + wide - u))
-    z = np.where(u < high, -wide / 2, np.where(u < high + wide, u - high - wide / 2, wide / 2))
-    spot.leaves(np.stack([x, y, z], 1) + random.normal(0, 0.028, (count, 3)), 0.068, HEDGE)
+    random, count = spot.random, int(length * wide * 160)
+    points = np.stack([random.uniform(-0.03, length + 0.03, count), np.full(count, high - 0.02), random.uniform(-wide / 2, wide / 2, count)], 1)
+    spot.leaves(points + random.normal(0, 0.02, (count, 3)), 0.034, HEDGE)
 
 
 def picket_fence(spot, length, tint=FENCE_WOOD):

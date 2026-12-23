@@ -1,4 +1,4 @@
-"""Fetch the building materials (Poly Haven, CC0) and pack them as skins.
+"""Fetch the building materials (Poly Haven, CC0), paint the plain ones and the hedge, and pack them as skins.
 
 python Art/Structures/skins.py [NAME ...]
 """
@@ -84,6 +84,27 @@ def grain(rng, side, octaves=6):
     return total / np.abs(total).max()
 
 
+def hedge(rng, side=1024, leaves=9000):
+    """A metre of clipped hedge that tiles: leaves painted from the shade inside to the lit ones on top. Colour and surface."""
+    colour, surface = np.zeros((side, side, 3)), np.zeros((side, side, 4))
+    colour[:], surface[:] = (0.012, 0.02, 0.008), (0.5, 0.5, 0.9, 0.35)
+    for depth in np.linspace(0, 1, leaves):
+        long = rng.uniform(0.013, 0.026) * side
+        reach = int(long) + 1
+        v, u = np.mgrid[-reach : reach + 1, -reach : reach + 1] / long
+        turn, tilt = rng.uniform(0, 2 * np.pi), rng.normal(0, 0.3, 2)
+        along, across = u * np.cos(turn) + v * np.sin(turn), v * np.cos(turn) - u * np.sin(turn)
+        leaf = np.abs(across) < 0.55 * (1 - along**2)
+        rows, columns = np.nonzero(leaf)
+        across, bend = across[leaf], 0.5 * np.sign(across[leaf])
+        at = (rows + rng.integers(side)) % side, (columns + rng.integers(side)) % side
+        green = np.array([0.085, 0.17, 0.035]) * rng.uniform(0.7, 1.3) + np.array([0.05, 0.03, 0.0]) * rng.random() ** 3
+        colour[at] = green * (0.25 + 0.75 * depth) * (1 + 0.5 * (np.abs(across) < 0.05))[:, None]
+        slope = tilt[0] - bend * np.sin(turn), -(tilt[1] + bend * np.cos(turn))
+        surface[at] = np.stack([0.5 + 0.35 * slope[0], 0.5 + 0.35 * slope[1], np.full(len(across), 0.55), np.full(len(across), 0.4 + 0.6 * depth)], 1)
+    return colour ** (1 / 2.2), np.clip(surface, 0, 1)
+
+
 def main(names):
     pack.OUT.mkdir(parents=True, exist_ok=True)
     for name, (texture, side) in SCANS.items():
@@ -114,6 +135,11 @@ def main(names):
         surface = np.clip(surface, 0, 255).astype(np.uint8)
         pack.compress(Image.fromarray(surface, "RGBA"), pack.OUT / f"{name}.surface.ktx", False)
         print(name)
+    if not names or "Built_Hedge" in names:
+        colour, surface = [(k * 255).round().astype(np.uint8) for k in hedge(rng)]
+        pack.compress(Image.fromarray(colour), pack.OUT / "Built_Hedge.color.ktx", True)
+        pack.compress(Image.fromarray(surface, "RGBA"), pack.OUT / "Built_Hedge.surface.ktx", False)
+        print("Built_Hedge")
 
 
 if __name__ == "__main__":

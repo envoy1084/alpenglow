@@ -5,7 +5,7 @@ import shapely
 
 from mesh import swatch
 
-PAINTS = [swatch(k) for k in ("C9CBCC", "E4E4E0", "1B1D20", "3A3F45", "7B8086", "1F2F4A", "8E1B1B", "2C3A33", "B9B4A8")]
+PAINTS = [swatch(k) for k in ("C9CBCC", "E4E4E0", "1B1D20", "3A3F45", "7B8086", "1F2F4A", "6A1A1C", "2C3A33", "B9B4A8")]
 RUBBER, GLASS, ALLOY, LAMP = (0.02, 0.02, 0.022), (0.03, 0.035, 0.04), (0.6, 0.6, 0.62), (0.9, 0.9, 0.88)
 # Side view in (ahead, height): the body's upper line and the cabin, for a hatchback, an estate and a van.
 BODIES = {
