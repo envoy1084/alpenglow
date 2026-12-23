@@ -9,9 +9,13 @@ The mountains, the lake bed, the woods and the houses stand where swisstopo's su
 You need macOS 15 or later on Apple silicon, and Xcode with the Metal toolchain.
 
 ```sh
-make run      # build and open the game
-make check    # lint, tests and a signed build
+make run                 # build and open the game
+make dev                 # rebuild only what changed, in seconds, into research/scratchpad/build/Dev.app
+make test ONLY="shore"   # one trial; without ONLY, all of them side by side
+make check               # lint, tests and a signed build, before a release
 ```
+
+`make dev` links to `Assets/`, so new assets need no build. `Dev.app/Contents/MacOS/Alpenglow --captures list.txt` loads the game once and draws every picture the list asks for. See `App/Capture.swift`.
 
 `Assets/` is not in the repository. `make assets` rebuilds it from the surveys and the sources named in the Makefile. It needs Blender and several GB of downloads. `make waterfront`, `make paddler` and `make people` rebuild those parts alone.
 
