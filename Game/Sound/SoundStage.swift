@@ -18,6 +18,7 @@ final class SoundStage {
     private let paddle: PaddleSound
     private let hull: HullSound
     private let paddler: PaddlerSound
+    private let bilge: BilgeSound
     private let shore: ShoreSound
     private let falls: Falls
     private let air: AirSound
@@ -44,6 +45,7 @@ final class SoundStage {
         paddle = try PaddleSound(board)
         hull = try HullSound(board)
         paddler = try PaddlerSound(board)
+        bilge = try BilgeSound(board)
         shore = try ShoreSound(board)
         falls = try Falls(board, lake, assets: assets)
         air = try AirSound(board, forest)
@@ -80,6 +82,7 @@ final class SoundStage {
         paddle.update(kayak, dt)
         hull.update(kayak, scene.swell, dt)
         paddler.update(kayak, dt)
+        bilge.update(kayak, dt)
         shore.update(scene.lake, scene.swell, eye: eye.position, dt)
         falls.update(eye: eye.position)
         air.update(scene.weather, eye: eye, path: scene.airPath, rain: scene.weather.rain, dt)
