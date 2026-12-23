@@ -126,6 +126,8 @@ class Scatter:
             return
         kind = self.rng.choice([self.names.index(k) for k in kinds], n)
         slope = self.bank.slope(x, z)
+        # Only small stones hold on a steep bank.
+        size = size * np.clip(1.6 - np.linalg.norm(slope, axis=1), 0.3, 1)
         up = np.stack([-slope[:, 0] * follow, np.ones(n), -slope[:, 1] * follow], -1)
         up[:, [0, 2]] += self.rng.normal(0, tilt, (n, 2))
         up /= np.linalg.norm(up, axis=1, keepdims=True)
@@ -235,7 +237,7 @@ class Scatter:
         rng = self.rng
         x, z, h = self.around_falls(0.16, 0.8, 70)
         steep = np.linalg.norm(self.bank.slope(x, z), axis=1)
-        keep = (steep < 1.0) & (rng.uniform(0, 1, len(x)) < np.clip((noise(x, z, 15, 21) - 0.36) * 3, 0.08, 1))
+        keep = (steep < 0.7) & (rng.uniform(0, 1, len(x)) < np.clip((noise(x, z, 15, 21) - 0.36) * 3, 0.08, 1))
         x, z = x[keep], z[keep]
         self.place(["MossA", "MossB", "MossC", "Round", "Rough", "Block"], x, z,
                    np.clip(rng.lognormal(-0.15, 0.6, len(x)), 0.3, 2.4), rng.uniform(0.3, 0.5, len(x)), 0.25, 0.6)

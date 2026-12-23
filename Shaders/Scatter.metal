@@ -123,10 +123,11 @@ fragment Shaded paintStone(PlantIn in [[stage_in]], constant Frame &f [[buffer(0
     float line = world.y + (grain - .5) * .16;
     float dryish = smoothstep(.45, 1.1, line);
     float mist = misted(world.xz, survey, fallsCover);
-    s.albedo *= mix(1., .55, mist * float(isStone));
     float moss = smoothstep(.45, .8, n.y * .55 + grain * .6 + here.x * .22 + mist * .16 - .12) * dryish *
                  (isStone ? .85 : .6);
     s.albedo = mix(s.albedo, float3(.045, .066, .014) * (.55 + map.w * .7), moss);
+    // Stones in the spray never dry out.
+    s.albedo *= mix(1., .5, mist * float(isStone));
     float spots = smoothstep(.70, .73, brokenNoise(side * 9. + 13.) + (map.w - .8) * .2) * dryish *
                   (1. - moss) * float(isStone);
     s.albedo = mix(s.albedo, float3(.30, .30, .22), spots * .4);

@@ -88,8 +88,8 @@ struct Covering {
 };
 
 // What the bank is made of within a few hundred metres of the eye.
-inline Sample bank(float3 world, float3 n, float3 fine, float2 at, float3 seen, thread Covering &on,
-                   texture2d_array<float> colors, texture2d_array<float> reliefs) {
+inline Sample bank(float3 world, float footprint, float3 n, float3 fine, float2 at, float3 seen,
+                   thread Covering &on, texture2d_array<float> colors, texture2d_array<float> reliefs) {
     float grain = brokenNoise(world.xz * .31), broad = brokenNoise(world.xz * .047 + 9.);
     float steep = 1. - n.y;
     float shady = max(on.mist, on.wood * .85);
@@ -170,14 +170,18 @@ inline Sample bank(float3 world, float3 n, float3 fine, float2 at, float3 seen, 
         step(.01, holds);
     if (mossy > 0.) {
         Sample pile = matter(lichen, at / .62, at * 2., colors, reliefs);
-        float tuft = saturate((pile.relief.z - .5) * .5 + brokenNoise(at * 29.) * .62 +
-                              brokenNoise(at * 83.) * .5 - .12);
+        // Tips of single shoots, as fine as the pixels can hold.
+        float shoots = mix(valueNoise(at * 310.), .5, smoothstep(.0015, .005, footprint));
+        float tuft = saturate(.18 + (pile.relief.z - .5) * .4 + brokenNoise(at * 23.) * .28 +
+                              brokenNoise(at * 97.) * .22 + shoots * .3);
         ground.color = mix(ground.color,
                            mix(float3(.012, .022, .004), float3(.044, .064, .012), tuft * tuft * 1.7), mossy);
         ground.relief.z = mix(ground.relief.z, .45 + tuft * .6, mossy);
-        ground.relief.xy = mix(
-            ground.relief.xy,
-            pile.relief.xy * .8 + (float2(valueNoise(at * 57.), valueNoise(at * 57. + 70.)) - .5) * 1.3, mossy);
+        ground.relief.xy =
+            mix(ground.relief.xy,
+                pile.relief.xy * .5 + (float2(valueNoise(at * 140.), valueNoise(at * 140. + 70.)) - .5) * .7 *
+                                          smoothstep(.010, .003, footprint),
+                mossy);
         ground.roughness = mix(ground.roughness, .95, mossy);
     }
     return ground;
@@ -248,7 +252,7 @@ fragment Shaded paintGround(GroundIn in [[stage_in]], constant Frame &f [[buffer
         float pick = dither(floor(in.clip.xy * .5), f.jitter.w) * (share.x + share.y + share.z);
         int side = pick < share.y ? 1 : pick < share.y + share.x ? 0 : 2;
         float2 face_ = side == 1 ? world.xz : side == 0 ? world.zy : world.xy;
-        Sample ground = bank(world, broad, n, face_, seen, on, colors, reliefs);
+        Sample ground = bank(world, footprint, broad, n, face_, seen, on, colors, reliefs);
         // Stones darken and shine where the lake or a stream keeps them wet. Algae cover the bed below.
         float line = world.y + (grain - .5) * .12;
         // The wash climbs with the wind.
