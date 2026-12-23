@@ -31,43 +31,38 @@ struct TextureLibrary {
         return texture
     }
 
-    /// A tall strip of square layers becomes an array with a full mip chain.
-    func layers(_ url: URL, color: Bool, queue: MTLCommandQueue) throws -> MTLTexture {
-        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
-            let image = CGImageSourceCreateImageAtIndex(source, 0, nil),
-            let bytes = image.dataProvider?.data as Data?
-        else { throw BuildError.resource("\(url.lastPathComponent) is missing. Run make assets.") }
-        let side = image.width
-        let count = image.height / side
-        let channels = image.bitsPerPixel / 8
-        var texels = [UInt8](repeating: 255, count: side * image.height * 4)
-        bytes.withUnsafeBytes { raw in
-            for y in 0..<image.height {
-                for x in 0..<side {
-                    let from = y * image.bytesPerRow + x * channels
-                    let to = (y * side + x) * 4
-                    for c in 0..<min(4, channels) { texels[to + c] = raw[from + c] }
-                }
-            }
+    /// Files `<name>.0.ktx`, `<name>.1.ktx` and so on become the layers of one array.
+    func layers(_ name: URL, color: Bool, queue: MTLCommandQueue) throws -> MTLTexture {
+        var layers: [MTLTexture] = []
+        while true {
+            let file = name.appendingPathExtension("\(layers.count).ktx")
+            guard layers.isEmpty || FileManager.default.fileExists(atPath: file.path) else { break }
+            layers.append(try load(file, color: color))
         }
-        let spec = MTLTextureDescriptor.texture2DDescriptor(
-            pixelFormat: color ? .rgba8Unorm_srgb : .rgba8Unorm, width: side, height: side, mipmapped: true)
+        let first = layers[0]
+        let spec = MTLTextureDescriptor()
         spec.textureType = .type2DArray
-        spec.arrayLength = count
+        spec.pixelFormat = first.pixelFormat
+        spec.width = first.width
+        spec.height = first.height
+        spec.mipmapLevelCount = first.mipmapLevelCount
+        spec.arrayLength = layers.count
         spec.usage = .shaderRead
+        spec.storageMode = .private
         guard let texture = device.makeTexture(descriptor: spec) else {
-            throw MetalFailure.allocation(url.lastPathComponent)
+            throw MetalFailure.allocation(name.lastPathComponent)
         }
-        texture.label = url.lastPathComponent
-        for layer in 0..<count {
-            texels.withUnsafeBytes {
-                texture.replace(
-                    region: MTLRegionMake2D(0, 0, side, side), mipmapLevel: 0, slice: layer,
-                    withBytes: $0.baseAddress! + layer * side * side * 4, bytesPerRow: side * 4,
-                    bytesPerImage: side * side * 4)
-            }
+        texture.label = name.lastPathComponent
+        guard let command = queue.makeCommandBuffer(), let encoder = command.makeBlitCommandEncoder() else {
+            throw MetalFailure.encoding(name.lastPathComponent)
         }
-        try mipmaps(texture, queue)
+        for (index, layer) in layers.enumerated() {
+            encoder.copy(
+                from: layer, sourceSlice: 0, sourceLevel: 0, to: texture, destinationSlice: index,
+                destinationLevel: 0, sliceCount: 1, levelCount: first.mipmapLevelCount)
+        }
+        encoder.endEncoding()
+        command.commit()
         return texture
     }
 

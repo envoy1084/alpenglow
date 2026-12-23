@@ -66,16 +66,20 @@ def soften(path, rounds, closed=False):
 def ribbon(look, path, normals, width, thick, round_=0.35, closed=False, sides=8):
     """A strap along `path`, its face looking along `normals`."""
     path, normals = np.asarray(path, float), unit(np.asarray(normals, float))
-    ahead = np.roll(path, -1, 0) - np.roll(path, 1, 0) if closed else np.gradient(path, axis=0)
-    ahead = unit(ahead)
+    ahead = unit(np.roll(path, -1, 0) - np.roll(path, 1, 0) if closed else np.gradient(path, axis=0))
+    size = np.ones(len(path))
+    if not closed:
+        # The ends are closed too.
+        path, normals, ahead = (np.vstack([a[:1], a, a[-1:]]) for a in (path, normals, ahead))
+        size = np.r_[0.02, size, 0.02]
     across = unit(np.cross(ahead, normals))
     normals = np.cross(across, ahead)
     turn = (np.arange(sides * 2) + 0.5) / (sides * 2) * 2 * np.pi
     power = round_
     u = np.sign(np.cos(turn)) * np.abs(np.cos(turn)) ** power
     v = np.sign(np.sin(turn)) * np.abs(np.sin(turn)) ** power
-    ring = path[:, None] + across[:, None] * (u * width / 2)[None, :, None] + normals[:, None] * (
-        v * thick / 2)[None, :, None]
+    ring = path[:, None] + size[:, None, None] * (across[:, None] * (u * width / 2)[None, :, None] + normals[:, None] * (
+        v * thick / 2)[None, :, None])
     s = along(path)
     uv = np.stack([np.broadcast_to(u * width / 2, (len(path), len(u))), np.broadcast_to(s[:, None], (
         len(path), len(u)))], -1)

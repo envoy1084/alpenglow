@@ -157,21 +157,26 @@ def hair(place, normals, triangles, rng):
     return strands(root, normal, flow, length, rng.uniform(0.0025, 0.0045, len(root)), rng, lift=0.22)
 
 
+def brow_offset(p):
+    """Where a point lies across a brow: 0 on its line, 1 and -1 at its edges. Also used to shade the skin under it."""
+    x = np.abs(p[..., 0])
+    line = np.interp(x, [0.012, 0.022, 0.038, 0.048, 0.058], [0.8015, 0.8050, 0.8096, 0.8092, 0.8040])
+    wide = np.interp(x, [0.011, 0.016, 0.036, 0.050, 0.059], [0.0018, 0.0040, 0.0036, 0.0024, 0.0004])
+    return (p[..., 1] - line) / wide
+
+
 def brows(place, normals, triangles, rng):
     middle = place[triangles].mean(1)
     near = (middle[:, 2] < 0.0) & (abs(middle[:, 1] - 0.808) < 0.016) & (abs(middle[:, 0]) < 0.07)
-    root, normal = scatter(place, normals, triangles[near & (normals[triangles[:, 0]][:, 2] < 0.2)], 2600, rng)
-    x = np.abs(root[:, 0])
-    line = np.interp(x, [0.012, 0.022, 0.038, 0.048, 0.058], [0.8015, 0.8055, 0.8105, 0.8105, 0.8045])
-    wide = np.interp(x, [0.011, 0.016, 0.036, 0.050, 0.059], [0.0018, 0.0044, 0.0040, 0.0026, 0.0004])
-    off = (root[:, 1] - line) / wide
+    root, normal = scatter(place, normals, triangles[near & (normals[triangles[:, 0]][:, 2] < 0.2)], 7500, rng)
+    x, off = np.abs(root[:, 0]), brow_offset(root)
     keep = (np.abs(off) < 1) & (x > 0.011) & (x < 0.059) & (rng.random(len(root)) < 1.05 - np.abs(off) * 0.75)
     root, normal, off, x = root[keep], normal[keep], off[keep], x[keep]
     side = np.sign(root[:, 0])
     up = np.interp(x, [0.012, 0.020, 0.040, 0.058], [1.5, 0.75, 0.25, -0.35]) - off * 0.35
     flow = np.stack([side, up, 0 * up], 1) + rng.normal(0, 0.12, root.shape)
     length = rng.uniform(0.0050, 0.0085, len(root))
-    return strands(root, normal, flow, length, np.full(len(root), 0.0013), rng, lift=0.18)
+    return strands(root, normal, flow, length, np.full(len(root), 0.0010), rng, lift=0.12)
 
 
 def lashes(place, eyes, rng):
@@ -215,4 +220,4 @@ def eyeballs(eyes):
         uv = np.stack([polar * np.cos(turn), polar * np.sin(turn)], -1)
         pieces.append(Piece("Eye", (eye + d * (EYE + cornea[..., None])).reshape(-1, 3), grid(rows, columns, True),
                             uv.reshape(-1, 2)))
-    return join(pieces)
+    return pieces

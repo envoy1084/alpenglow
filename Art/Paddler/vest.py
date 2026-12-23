@@ -74,7 +74,7 @@ class Pad:
         # Thread gathers the cloth along the seam. Foam is never quite even.
         gather = np.sin(s / 0.0075 + 3 * noise(np.c_[s, s * 0], 0.03, self.seed)) * np.exp(-np.abs(d - 0.008) / 0.007)
         lift += self.pucker * gather * np.clip(d / 0.003, 0, 1)
-        lift += 0.0016 * noise(flat, 0.045, self.seed + 1) * x + 0.0007 * noise(flat, 0.016, self.seed + 2) * x
+        lift += 0.0008 * noise(flat, 0.045, self.seed + 1) * x + 0.0003 * noise(flat, 0.016, self.seed + 2) * x
         return self.base(flat) + np.where(d > 0, np.maximum(lift, 0), 0)
 
     def piece(self, trunk, look, step=0.0045):
@@ -172,12 +172,15 @@ def build(body, jacket):
             hard.append(buckle(trunk, spot[0], over(spot)[0] + 0.001, (0.026, 0.026)))
         flat = np.array([[s * 0.084, 0.390]])
         hard.append(buckle(trunk, flat[0], flap.top(flat)[0], (0.022, 0.018)))
-        # Shoulder straps: a padded band from the front panel over the shoulder, sewn in under both.
-        a = trunk.wrap(np.array([[s * 0.090, 0.520], [s * 0.090, 0.556]]), np.array([0.004, 0.014]))
-        b = trunk.wrap(np.array([[np.pi * GIRTH - 0.090, 0.568], [np.pi * GIRTH - 0.090, 0.525]]) * [s, 1],
-                       np.array([0.010, 0.003]))
+        # Shoulder straps: a padded band sewn on top of the front panel and of the back.
+        rows = np.linspace(0.486, 0.556, 8)
+        flat = np.stack([np.full(8, s * 0.088), rows], 1)
+        a = trunk.wrap(flat, np.maximum(front.top(flat), 0.012) + 0.003)
+        rows = rows[::-1] + 0.012
+        flat = np.stack([np.full(8, s * (np.pi * GIRTH - 0.090)), rows], 1)
+        b = trunk.wrap(flat, np.maximum(back.top(flat * [s, 1] if s > 0 else flat + [2 * np.pi * GIRTH, 0]), 0.012) + 0.003)
         t = np.linspace(0, 1, 24)[1:-1, None]
-        flat = a[1] * (1 - t) + b[0] * t
+        flat = a[-1] * (1 - t) + b[0] * t
         near = np.linalg.norm(jacket[None, :, [0, 2]] - flat[:, None, [0, 2]], axis=2) < 0.018
         near &= jacket[None, :, 1] > 0.5
         flat, near = flat[near.any(1)], near[near.any(1)]
@@ -189,15 +192,15 @@ def build(body, jacket):
         out = np.where(np.abs(ahead[:, 1:2]) > 0.8, unit(path - [0, 0.40, path[:, 2].mean()]), out)
         # Shoulders slope, and the band lies flat on them.
         out = unit(soften(out + (1 - np.abs(ahead[:, 1:2])) * [s * 0.4, 0, 0], 20))
-        band = ribbon("VestSide", path, out, 0.052, 0.013, 0.45, sides=10)
+        band = ribbon("VestSide", path, out, 0.050, 0.010, 0.45, sides=10)
         band.tags["shoulder"] = True
-        web = ribbon("Webbing", path[2:-2] + out[2:-2] * 0.0100, out[2:-2], 0.022, 0.0022, sides=6)
+        web = ribbon("Webbing", path[2:-2] + out[2:-2] * 0.0075, out[2:-2], 0.022, 0.0022, sides=6)
         web.tags["shoulder"] = True
         trim.append(band)
         straps.append(web)
-        k = 9
+        k = 13
         axes = np.stack([unit(np.cross(ahead[k], out[k])), ahead[k], out[k]])
-        lock = block("Plastic", path[k] + out[k] * 0.010, axes, (0.032, 0.026, 0.006), 0.35)
+        lock = block("Plastic", path[k] + out[k] * 0.0085, axes, (0.032, 0.026, 0.006), 0.35)
         lock.tags["shoulder"] = True
         hard.append(lock)
     cloth.append(back.piece(trunk, "Vest", 0.0055))

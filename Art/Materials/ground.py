@@ -10,6 +10,9 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "Models"))
+from skins import compress_layers  # noqa: E402
+
 LIBRARY = Path(os.environ.get("KAYAK_ASSETS", Path.home() / "Projects/kayak-assets")) / "Poly Haven"
 OUT = Path(__file__).resolve().parents[2] / "Assets/Ground"
 # Scan, how much of its own hue it keeps, and its mean brightness in linear light. One valley, one light grey rock.
@@ -44,8 +47,8 @@ def main():
         low, high = np.percentile(height, [1, 99])
         height = np.clip((height - low) / max(1, high - low) * 255, 0, 255).astype(np.uint8)
         reliefs.append(np.dstack([normal[..., :2], height, read(folder, "arm", "RGB")[..., 1]]))
-    Image.fromarray(np.vstack(colors)).save(OUT / "Ground.png")
-    Image.fromarray(np.vstack(reliefs), "RGBA").save(OUT / "GroundRelief.png")
+    compress_layers(Image.fromarray(np.vstack(colors)), OUT / "Ground", True)
+    compress_layers(Image.fromarray(np.vstack(reliefs), "RGBA"), OUT / "GroundRelief", False)
     print("ground", len(LAYERS), "layers")
 
 

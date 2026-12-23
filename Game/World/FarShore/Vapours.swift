@@ -25,7 +25,7 @@ struct Vapours {
         let age, every, radius, cover: Float
         static let distant = Smoke(age: 75, every: 2.5, radius: 1.1, cover: 0.42)
         /// Close by, single puffs would show.
-        static let close = Smoke(age: 45, every: 0.6, radius: 0.45, cover: 0.2)
+        static let close = Smoke(age: 32, every: 0.15, radius: 0.8, cover: 0.065)
     }
 
     init(chimneys: [V3], hearths: [V3], lake: LakeSurvey) {
@@ -100,7 +100,8 @@ struct Vapours {
                 return Puff(
                     place: V4(place, smoke.radius + age * 0.17),
                     look: V4(
-                        smoke.cover * amount * gone * gone * min(1, age), number + Float(index) * 7, 0.7, 0.62))
+                        smoke.cover * amount * gone * gone * min(1, age * 0.8), number + Float(index) * 7, 0.7,
+                        0.62))
             }
         }
     }
