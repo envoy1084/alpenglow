@@ -40,6 +40,10 @@ final class ShoreSound {
         look(lake, from: eye, quarter: turn % 4)
         turn += 1
         distance = banks.compactMap { $0.place.map { simd_distance($0, eye) } }.min() ?? Self.reach
+        // Close under a bank or between the walls of a boathouse the same ripple would be heard four times over.
+        let shares = banks.map { bank in bank.place.map { 5 / max(5, simd_distance($0, eye)) } ?? 0 }
+        let crowd = max(1, sqrt(shares.reduce(0) { $0 + $1 * $1 }))
+        let soft = (0.5 + 0.5 * min(1, distance / 9)) / crowd
         for i in banks.indices {
             var texture = board.textures[banks[i].emitter]
             guard let place = banks[i].place else {
@@ -58,11 +62,11 @@ final class ShoreSound {
             let from = banks[i].heard ?? place
             banks[i].heard = from + (place - from) * (1 - exp(-dt / 1.2))
             texture.place = banks[i].heard ?? place
-            texture.grain = (0.06 + 0.38 * wash * wash) * (1 - 0.45 * steep)
+            texture.grain = (0.06 + 0.38 * wash * wash) * (1 - 0.45 * steep) * soft
             texture.pace = 1.05 - 0.2 * min(1, wash) + 0.1 * steep
             texture.bubbles = (4 + 60 * wash) * (0.4 + 0.6 * steep)
             texture.radius = 3 + 4.5 * steep
-            texture.ring = 0.05 + 0.18 * wash * (0.4 + 0.6 * steep)
+            texture.ring = (0.05 + 0.18 * wash * (0.4 + 0.6 * steep)) * soft
             board.textures[banks[i].emitter] = texture
         }
     }
