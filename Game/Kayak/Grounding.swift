@@ -41,8 +41,6 @@ struct Grounding {
                 stuck[i] = .zero
             }
         }
-        // Obstacles (rocks, piers, walls) join here: for each one near the hull, find how deep a point
-        // is inside it and its outward normal, then call `touch` the same way.
     }
 
     private mutating func touch(

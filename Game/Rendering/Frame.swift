@@ -24,6 +24,8 @@ struct Frame {
     var night = V4.zero
     var day = V4.zero
     var boat = identity
+    var steamer = V4.zero
+    var wash = V4.zero
 }
 
 /// Reversed depth with no far plane keeps the kayak and the far summits equally sharp.

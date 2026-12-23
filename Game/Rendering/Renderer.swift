@@ -24,6 +24,7 @@ final class Renderer {
     private let contact = WaterContact()
     private var film = LensFilm()
     private let mist: MistRenderer
+    private let fleet: Fleet
     private let backdrop: MTLRenderPipelineState
     private let solid, still: MTLDepthStencilState
     let governor: ResolutionGovernor
@@ -53,6 +54,7 @@ final class Renderer {
         lantern = try LanternRenderer(device, library)
         bokeh = try Bokeh(library)
         depths = try DepthsRenderer(device, library)
+        fleet = try Fleet(models)
         backdrop = try library.pipeline("fullscreen", "drawSky") {
             $0.colorAttachments[1].pixelFormat = .rg16Float
         }
@@ -66,7 +68,7 @@ final class Renderer {
         color = try device.renderTarget(.rgba16Float, width, height, label: "Scene")
         motion = try device.renderTarget(.rg16Float, width, height, label: "Motion")
         depth = try device.renderTarget(.depth32Float, width, height, label: "Depth")
-        mirror = try device.renderTarget(.rgba16Float, width, height, label: "Mirror")
+        mirror = try device.renderTarget(.rgba16Float, width, height, label: "Mirror", mipmaps: true)
         mirrorMotion = try device.renderTarget(
             .rg16Float, width, height, label: "Mirror motion", transient: true)
         mirrorDepth = try device.renderTarget(.depth32Float, width, height, label: "Mirror depth")
@@ -109,6 +111,9 @@ final class Renderer {
         frame.wind = V4(wind.x, wind.y, weather.windSpeed, 4000 + scene.time * 3)
         frame.air = V4(weather.haze, weather.clouds, 0, weather.rain)
         frame.wake = V4(scene.kayak.position.x, scene.kayak.position.z, WakeField.width, dt)
+        let wash = scene.steamer.wash
+        frame.steamer = V4(wash.stem.x, wash.stem.y, wash.ahead.x, wash.ahead.y)
+        frame.wash = V4(wash.speed, wash.bend, 0, 0)
         return frame
     }
 
@@ -133,7 +138,9 @@ final class Renderer {
             &frame, eye: scene.eye.position, forward: scene.eye.forward, focus: scene.kayak.position)
         let craftObjects = craft.objects(scene.kayak, eye: scene.eye.position, moved: frame.forward.w > 0)
         frame.boat = craftObjects[0].now.inverse
-        let objects = craftObjects + settlement.objects(eye: scene.eye.position)
+        let objects =
+            craftObjects + settlement.objects(eye: scene.eye.position, lamp: scene.warning.lamp(scene.time))
+            + fleet.objects(scene, moved: frame.forward.w > 0)
         lantern.prepare(
             scene.lantern, swell: scene.swell, eye: scene.eye.position, time: scene.time,
             weather: scene.weather, moved: frame.forward.w > 0)
@@ -163,6 +170,7 @@ final class Renderer {
                         var f = frame; f.air.z = 1; return f
                     }())
             }
+            try command.mipmaps(mirror)
             try command.render("Scene", color: color, depth: depth, secondary: motion) { encoder in
                 try solids(encoder, frame, objects, mirror: false)
                 backdrop(encoder, frame: frame)

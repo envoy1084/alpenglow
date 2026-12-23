@@ -5,7 +5,7 @@ import simd
 
 /// Puts the kayak and its paddle in the picture and tells the lake how they push it.
 final class CraftView {
-    private let hull, hullFar, paddle, paddleFar: Model
+    private let hull, hullFar, paddle, paddleFar, gear, gearFar, tow, towFar: Model
     private var last: (hull: Matrix, paddle: Matrix)?
 
     init(_ models: ModelRenderer) throws {
@@ -13,6 +13,10 @@ final class CraftView {
         hullFar = try models.load("KayakFar")
         paddle = try models.load("Paddle")
         paddleFar = try models.load("PaddleFar")
+        gear = try models.load("DeckGear")
+        gearFar = try models.load("DeckGearFar")
+        tow = try models.load("TowLine")
+        towFar = try models.load("TowLineFar")
     }
 
     /// Matrices are relative to the eye, so far shores do not cost precision near the camera.
@@ -31,6 +35,8 @@ final class CraftView {
                 moves: ["SM_Kayak_Skeg": drop], wetLine: 0.06),
             ModelRenderer.Placed(
                 model: paddle, far: paddleFar, now: shift * shaft, before: shift * before.paddle, wetLine: 0.03),
+            ModelRenderer.Placed(model: gear, far: gearFar, now: shift * boat, before: shift * before.hull),
+            ModelRenderer.Placed(model: tow, far: towFar, now: shift * boat, before: shift * before.hull),
         ]
         return kayak.unmanned ? [objects[0]] : objects
     }

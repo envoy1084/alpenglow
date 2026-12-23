@@ -5,7 +5,7 @@ constant float swellSpan = 64.;
 constant float2 rippleSpan = float2(13.1, 2.9);
 // What the lake does to light. Glacier flour scatters blue-green and swallows red.
 constant float3 waterLoss = float3(.62, .205, .195);
-constant float3 waterGlow = float3(.016, .076, .083);
+constant float3 waterGlow = float3(.010, .054, .057);
 
 // Gusts drift down the lake as darker patches with glassy lanes between them.
 inline float gustiness(float2 p, constant Frame &f) {

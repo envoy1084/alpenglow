@@ -103,6 +103,9 @@ final class Kayak {
         }
         hullDrag.apply(self, water, skeg: skeg, push)
         grounding.apply(dt, self, scene.lake, push)
+        for touch in scene.moorings.touches(self, for: dt) {
+            touch.local.y > 0.4 ? pushTrunk(touch.force, at: touch.local) : push(touch.force, at: touch.local)
+        }
         for side in Side.allCases {
             let local = paddler.pose.blade(side)
             blades[side.rawValue].update(

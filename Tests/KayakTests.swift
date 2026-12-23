@@ -107,6 +107,7 @@ enum Trials {
         try stability(boat.shape)
         try handling()
         try capsizes()
+        try shore()
         if failures > 0 { exit(1) }
     }
 

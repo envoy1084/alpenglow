@@ -1,3 +1,4 @@
+#include "Wash.h"
 #include "Water.h"
 
 struct WaterPoint {
@@ -26,6 +27,7 @@ vertex WaterPoint raiseWater(uint id [[vertex_id]], constant Frame &f [[buffer(0
         Shoal s = shoaling(at, groundHeight(at, step, survey, basin, shore), f);
         move = move * s.gain + float3(0., s.runUp, 0.);
     }
+    move.y += washAt(at, f).height * (1. - smoothstep(200., 420., range));
     WaterPoint out;
     out.rest = at;
     out.offset = float3(at.x, -range * range / 1.272e7, at.y) + move - f.eye.xyz;
@@ -63,14 +65,14 @@ inline float meet(float4 from, float4 way, float first, float growth, int steps,
     return -1.;
 }
 
-inline float3 mirrored(float3 offset, float3 ray, float reach, constant Frame &f, texture2d<float> mirror,
-                       texture2d<float> sky) {
+inline float3 mirrored(float3 offset, float3 ray, float reach, float blur, constant Frame &f,
+                       texture2d<float> mirror, texture2d<float> sky) {
     float3 hit = offset + ray * reach;
     hit.y = -(hit.y + f.eye.y) - f.eye.y;
     float2 uv = screenPlace(f.clip * float4(hit, 1.), f);
     // The picture ends at the edge of the screen. The sky goes on all round.
     float2 rim = max(-uv, uv - 1.);
-    float3 c = mirror.sample(smooth_, clamp(uv, .001, .999), level(0)).rgb;
+    float3 c = mirror.sample(smooth_, clamp(uv, .001, .999), level(blur)).rgb;
     float outside = smoothstep(0., .12, rim.y);
     return outside > 0. ? mix(c, sky.sample(around, skySpot(ray), level(1.)).rgb, outside) : c;
 }
@@ -82,12 +84,6 @@ inline bool insideHull(float3 p) {
     // Up to the deck, and the coaming round the seat: on its side the boat has water against the deck.
     float top = abs(p.z - .1) < .48 ? .27 : .16;
     return p.y > -.4 && p.y < top && abs(p.x) < .27 * powr(end, .9) * sqrt(1. - sink * sink) - .015;
-}
-
-inline float2 roughenSlope(float2 pixel, float frame, int i, float rough) {
-    float turn = dither(pixel, frame);
-    float u = fract(turn + float(i) * .618034), a = 2. * pi * fract(turn * 7.13 + float(i) * .7548777);
-    return sqrt(-log(max(1e-3, 1. - u * .96))) * rough * float2(cos(a), sin(a));
 }
 
 // Where the ray bent at the surface lands on what lies below: a place on the screen and metres of water.
@@ -163,14 +159,15 @@ fragment Shaded paintWater(WaterPoint in [[stage_in]], bool under [[front_facing
     // Slopes of the swell, the ripples and the wake. What is too small to see becomes roughness.
     float4 w = wakeAt(at, f, wake), drift = wakeAt(at, f, trail);
     Facets s = waterFacets(at, dfdx(at), dfdy(at), range, drift.y, f, swell, ripple, square);
-    float foam = saturate(drift.x);
-    float2 slope = s.slope + w.yz;
+    Wash wash = washAt(at, f);
+    float foam = saturate(drift.x + wash.foam);
+    float2 slope = s.slope + w.yz + wash.slope;
     float ground = groundHeight(at, range * f.up.w, survey, basin, shore);
     if (range < 160.) {
-        Shoal wash = shoaling(at, ground, f);
+        Shoal swash = shoaling(at, ground, f);
         float lip = smoothstep(.07, .0, abs(world.y - ground - .015));
-        foam = saturate(foam + wash.front * lip * 1.1 * smoothstep(.02, .2, wash.height));
-        slope *= mix(1., wash.gain, .7);
+        foam = saturate(foam + swash.front * lip * 1.1 * smoothstep(.02, .2, swash.height));
+        slope *= mix(1., swash.gain, .7);
     }
     float4 shapeHere = shape.sample(tiled, at / swellSpan);
     // A breaking crest is a ragged line across the wind with streaks trailing upwind.
@@ -208,15 +205,21 @@ fragment Shaded paintWater(WaterPoint in [[stage_in]], bool under [[front_facing
     float reach = meet(f.clip * float4(in.offset.x, -(in.offset.y + f.eye.y) - f.eye.y, in.offset.z, 1.),
                        f.clip * float4(middle.x, -middle.y, middle.z, 0.), .06, 1.75, 16, f, mirrorDepth);
     reach = reach > 0. ? reach : 600.;
+    // Unseen ripples smear a reflection towards the eye far more than sideways, so the samples stand in a line
+    // and a blurred copy of the picture fills the gaps between them.
+    float2 ahead = toEye.xz / max(length(toEye.xz), .001);
+    float along = sqrt(dot(ahead * ahead, s.spread) + 1e-6), pixels = 2. * along / f.up.w;
+    float blur = clamp(log2(max(1., pixels * (.16 + .5 * nv))), 0., 6.);
     float3 image = 0.;
-    const int taps = 4;
-    for (int i = 0; i < taps; ++i) {
-        float2 lean = roughenSlope(in.clip.xy, f.jitter.w, i, rough);
+    const float normal[6] = {-1.38, -.67, -.21, .21, .67, 1.38};
+    float shift = (dither(in.clip.xy, f.jitter.w) - .5) * .4;
+    for (int i = 0; i < 6; ++i) {
+        float2 lean = ahead * along * (normal[i] + shift);
         float3 ray = reflect(-toEye, normalize(n + float3(-lean.x, 0., -lean.y)));
         ray.y = abs(ray.y) + .003;
-        image += mirrored(in.offset, normalize(ray), reach, f, mirror, sky);
+        image += mirrored(in.offset, normalize(ray), reach, blur, f, mirror, sky);
     }
-    image /= float(taps);
+    image /= 6.;
 
     // Sun glitter from the slopes inside this pixel.
     float3 h = normalize(f.sun.xyz + toEye);
