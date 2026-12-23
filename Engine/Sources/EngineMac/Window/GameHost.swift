@@ -7,27 +7,30 @@ public final class GameHost: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private let title: String
     private let aspect: CGFloat
     private let minimum: NSSize
+    private let fullScreen: Bool
     private let makeSurface: (NSRect, MTLDevice) throws -> GameSurface
     private var window: NSWindow?
     private weak var surface: GameSurface?
 
     private init(
-        title: String, aspect: CGFloat, minimum: NSSize,
+        title: String, aspect: CGFloat, minimum: NSSize, fullScreen: Bool,
         makeSurface: @escaping (NSRect, MTLDevice) throws -> GameSurface
     ) {
         self.title = title
         self.aspect = aspect
         self.minimum = minimum
+        self.fullScreen = fullScreen
         self.makeSurface = makeSurface
     }
 
     public static func run(
         title: String, aspect: CGFloat = 16 / 10, minimum: NSSize = NSSize(width: 640, height: 400),
+        fullScreen: Bool = false,
         makeSurface: @escaping (NSRect, MTLDevice) throws -> GameSurface
     ) {
         precondition(aspect > 0)
         let app = NSApplication.shared
-        let host = GameHost(title: title, aspect: aspect, minimum: minimum, makeSurface: makeSurface)
+        let host = GameHost(title: title, aspect: aspect, minimum: minimum, fullScreen: fullScreen, makeSurface: makeSurface)
         app.setActivationPolicy(.regular)
         app.delegate = host
         withExtendedLifetime(host) { app.run() }
@@ -74,6 +77,7 @@ public final class GameHost: NSObject, NSApplicationDelegate, NSWindowDelegate {
             window.makeFirstResponder(view)
             window.makeKeyAndOrderFront(nil)
             NSApp.activate(ignoringOtherApps: true)
+            if fullScreen { window.toggleFullScreen(nil) }
         } catch {
             NSAlert(error: error).runModal()
             NSApp.terminate(nil)
@@ -81,6 +85,7 @@ public final class GameHost: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     public func windowDidResignKey(_ notification: Notification) { surface?.setPaused(true) }
+    public func windowDidBecomeKey(_ notification: Notification) { surface?.setPaused(false) }
     public func windowWillClose(_ notification: Notification) { surface?.releasePointer() }
     public func applicationWillTerminate(_ notification: Notification) { surface?.releasePointer() }
     public func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
