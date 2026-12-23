@@ -41,6 +41,7 @@ enum Capture {
         if let mist = value("mist").flatMap(Float.init) { scene.weather.mist = mist }
         if let rain = value("rain").flatMap(Float.init) { scene.weather.rain = rain }
         if let haze = value("haze").flatMap(Float.init) { scene.weather.haze = haze }
+        scene.days.pace = value("pace").flatMap(Float.init) ?? 0
         if let eye = vector("eye") {
             scene.fixedEye = Eye(
                 position: eye, forward: vector("look") ?? [0, 0, -1], fov: value("fov").flatMap(Float.init) ?? 48)
@@ -65,6 +66,10 @@ enum Capture {
             pixelFormat: .bgra8Unorm, width: size[0], height: size[1], mipmapped: false)
         spec.usage = [.renderTarget, .shaderRead]
         guard let output = device.makeTexture(descriptor: spec) else { throw MetalFailure.allocation("capture") }
+        // A name ending in .mp4 records every frame after the picture has settled.
+        let movie =
+            path.hasSuffix(".mp4")
+            ? try MovieFile(URL(fileURLWithPath: path), width: size[0], height: size[1], rate: 60) : nil
         var times: [Double] = []
         let count = value("frames").flatMap(Int.init) ?? 48
         for index in 0..<count {
@@ -72,6 +77,7 @@ enum Capture {
             let command = try renderer.draw(scene, dt: 1.0 / 60, output: output, whole: index == 0)
             command.waitUntilCompleted()
             if let error = command.error { throw error }
+            if index >= 8 { try movie?.add(output) }
             if index >= 8 { times.append((command.gpuEndTime - command.gpuStartTime) * 1000) }
         }
         times.sort()
@@ -81,7 +87,7 @@ enum Capture {
                     format: "GPU ms at %dx%d: median %.2f, 95th percentile %.2f", size[0], size[1],
                     times[times.count / 2], times[min(times.count - 1, times.count * 95 / 100)]))
         }
-        try write(output, to: URL(fileURLWithPath: path))
+        if let movie { try movie.finish() } else { try write(output, to: URL(fileURLWithPath: path)) }
         return true
     }
 

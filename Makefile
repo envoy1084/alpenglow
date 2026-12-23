@@ -19,7 +19,7 @@ RESOURCES := $(shell find App/Resources -type f ! -name '.DS_Store')
 # Bakes the game loads. The rest of Assets is source material for them.
 BAKES := $(shell find Assets -type f ! -name 'Basin.png' ! -name '.DS_Store' 2>/dev/null)
 
-.PHONY: app run engine format lint test check
+.PHONY: app run engine format lint test check assets
 app: Alpenglow.app/Contents/_CodeSignature/CodeResources
 
 # Swap the signed bundle in one step, so a running game keeps its own code pages.
@@ -75,3 +75,32 @@ test: $(OUT)/Tests
 	$(OUT)/Tests
 
 check: lint test app
+
+# Rebuild everything in Assets from its sources. Needs Blender, about 6 GB of disk for the surveys, and:
+#   PYTHON         a Python with numpy, scipy, pillow and rasterio
+#   KAYAK_SOURCES  the kayak and paddle project
+#   KAYAK_ASSETS   the material library
+PYTHON ?= research/scratchpad/venv/bin/python
+KAYAK_SOURCES ?= $(HOME)/Projects/kayak-ue5
+KAYAK_ASSETS ?= $(HOME)/Projects/kayak-assets
+export KAYAK_ASSETS
+BLENDER := blender -b --disable-autoexec
+EXPORT := --python Art/Models/export_model.py --
+
+assets:
+	mkdir -p Assets/Models
+	$(PYTHON) Art/Lake/fetch.py
+	$(PYTHON) Art/Lake/bake.py
+	xcrun TextureConverter --compression_format=ASTC6x6 --compression_quality=Normal --compressor=ISPC \
+		--gamma_in=sRGB --gamma_out=sRGB --output=Assets/Lake/Basin.ktx Assets/Lake/Basin.png
+	$(PYTHON) Art/Materials/ground.py
+	$(PYTHON) Art/Forest/leaves.py
+	$(PYTHON) Art/Forest/grow.py
+	$(PYTHON) Art/Models/skins.py $(KAYAK_SOURCES)/assets/kayak/textures T_Kayak_
+	$(PYTHON) Art/Models/skins.py $(KAYAK_SOURCES)/assets/paddle/exports T_Paddle_
+	$(BLENDER) $(KAYAK_SOURCES)/assets/kayak/blender/Kayak.blend $(EXPORT) kayak 0 Assets/Models/Kayak.model
+	$(BLENDER) $(KAYAK_SOURCES)/assets/kayak/blender/Kayak.blend $(EXPORT) kayak 1 Assets/Models/KayakFar.model
+	$(BLENDER) $(KAYAK_SOURCES)/assets/paddle/blender/Paddle.blend $(EXPORT) paddle 0 Assets/Models/Paddle.model
+	$(BLENDER) $(KAYAK_SOURCES)/assets/paddle/blender/Paddle.blend $(EXPORT) paddle 1 Assets/Models/PaddleFar.model
+	$(BLENDER) $(KAYAK_SOURCES)/assets/kayak/blender/Kayak.blend --python Art/Models/export_proxy.py -- \
+		Assets/Models/Kayak.hull
