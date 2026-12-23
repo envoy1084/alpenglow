@@ -44,12 +44,12 @@ inline float3 groundNormal(float2 at, float spacing, constant Survey &s, Land la
     return normalize(float3(-dx, 2. * e, -dz));
 }
 
-// How thickly trees stand here, and how wet the streams keep the ground.
-inline float2 standing(float2 at, constant Survey &s, texture2d<float> cover, texture2d<float> fallsCover) {
+// How thickly trees stand here, how wet the streams keep the ground, and how much of it is forest floor.
+inline float3 standing(float2 at, constant Survey &s, texture2d<float> cover, texture2d<float> fallsCover) {
     float2 there = at - s.falls.xy;
     if (max(abs(there.x), abs(there.y)) < s.falls.z * .47)
-        return fallsCover.sample(smooth_, there / s.falls.z + .5).rg;
-    return max(abs(at.x), abs(at.y)) < 2040. ? cover.sample(smooth_, at / 4096. + .5).rg : 0.;
+        return fallsCover.sample(smooth_, there / s.falls.z + .5).rgb;
+    return max(abs(at.x), abs(at.y)) < 2040. ? cover.sample(smooth_, at / 4096. + .5).rgb : 0.;
 }
 
 // How far crowns close the sky over a place, their edges included. Boughs reach out over the water.
@@ -59,6 +59,14 @@ inline float overhung(float2 at, constant Survey &s, texture2d<float> cover, tex
         return saturate(fallsCover.sample(smooth_, there / s.falls.z + .5, level(2.3)).r * 1.4);
     return max(abs(at.x), abs(at.y)) < 2040.
                ? saturate(cover.sample(smooth_, at / 4096. + .5, level(2.3)).r * 1.4)
+               : 0.;
+}
+
+// How much spray drifts over a place from the falls nearby.
+inline float misted(float2 at, constant Survey &s, texture2d<float> fallsCover) {
+    float2 there = at - s.falls.xy;
+    return max(abs(there.x), abs(there.y)) < s.falls.z * .47
+               ? smoothstep(.02, .16, fallsCover.sample(smooth_, there / s.falls.z + .5, level(4.5)).g)
                : 0.;
 }
 
@@ -78,7 +86,7 @@ enum Matter {
 
 struct Sample {
     float3 color;
-    float3 relief; // slope XY and height
+    float3 relief; // how far the normal leans along U and V, and height
     float roughness;
 };
 
@@ -92,7 +100,9 @@ inline Sample matter(int layer, float2 p, float2 seed, texture2d_array<float> co
     float w = saturate(pick + (rb.b - ra.b) * .8 * (1. - abs(pick * 2. - 1.)));
     Sample s;
     s.color = mix(a.rgb, b.rgb, w);
-    float2 sa = ra.rg * 2. - 1., sb = float2x2(.8, -.6, .6, .8) * (rb.rg * 2. - 1.);
+    // The maps' Y points up the picture, V runs down it.
+    float2 sa = (ra.rg * 2. - 1.) * float2(1., -1.);
+    float2 sb = float2x2(.8, -.6, .6, .8) * ((rb.rg * 2. - 1.) * float2(1., -1.));
     s.relief = float3(mix(sa, sb, w), mix(ra.b, rb.b, w));
     s.roughness = mix(ra.a, rb.a, w);
     return s;
@@ -111,20 +121,75 @@ inline Sample blend(Sample a, Sample b, float share) {
     return a;
 }
 
-// How far limestone stands out from the smooth survey, in metres: scanned rock at two sizes, worn beds that
-// come and go along the wall, and gullies where water works on the joints.
-inline float ledges(float3 p, float2 plan, float detail, texture2d_array<float> reliefs) {
-    float2 side = abs(plan.x) > abs(plan.y) ? p.zy : p.xy;
+// Steep only over a few metres: a bank of soil, not a cliff.
+inline float lowBank(float2 at, constant Survey &s, Land land) {
+    return smoothstep(.17, .10, 1. - groundNormal(at, 7., s, land).y);
+}
+
+inline float cliffShare(float up, float grain) {
+    return smoothstep(.26, .44, 1. - up + (grain - .5) * .16);
+}
+
+// Scanned rock at three sizes, seen from one side: how far the normal leans along U and V, and height in
+// metres.
+inline float3 scanned(float2 side, float detail, texture2d_array<float> reliefs) {
+    float2x2 turn = float2x2(.8, .6, -.6, .8);
+    float3 large = reliefs.sample(tiled, side / 19. + .31, uint(face), level(detail - 4.2)).rgb;
+    float3 medium = reliefs.sample(tiled, turn * side / 6.1, uint(rock), level(detail - 2.6)).rgb;
+    float3 small = reliefs.sample(tiled, side / 1.9 + .17, uint(scree), level(detail - .9)).rgb;
+    float2 lean = (large.rg * 2. - 1.) * float2(1., -1.) * 1.1 +
+                  ((medium.rg * 2. - 1.) * float2(1., -1.)) * turn * .9 +
+                  (small.rg * 2. - 1.) * float2(1., -1.) * .5;
+    return float3(lean, (large.b - .5) * 1.7 + (medium.b - .5) * .8 + (small.b - .5) * .16);
+}
+
+// Scanned rock on a wall that faces any way: a lean in world space, and height. Walls that face between two
+// axes take from both, so no seam runs down them.
+inline float4 scannedWall(float3 p, float2 plan, float detail, texture2d_array<float> reliefs) {
+    float across = smoothstep(.3, .7, plan.x * plan.x / max(dot(plan, plan), 1e-5));
+    float4 wall = 0.;
+    if (across < 1.) {
+        float3 seen = scanned(p.xy, detail, reliefs);
+        wall += float4(seen.x, seen.y, 0., seen.z) * (1. - across);
+    }
+    if (across > 0.) {
+        float3 seen = scanned(p.zy, detail, reliefs);
+        wall += float4(0., seen.y, seen.x, seen.z) * across;
+    }
+    return wall;
+}
+
+// Worn beds of limestone that come and go along the wall, and gullies where water works on the joints, in
+// metres.
+inline float beds(float3 p) {
     float along = dot(p.xz, float2(.83, -.56));
-    float large = reliefs.sample(tiled, side / 19. + .31, uint(face), level(detail - 4.2)).b;
-    float2 turned = float2x2(.8, .6, -.6, .8) * side;
-    float medium = reliefs.sample(tiled, turned / 7.3, uint(rock), level(detail - 2.8)).b;
     float bend = (brokenNoise(p.xz * .021) - .5) * 9. + (valueNoise(float2(along * .16, p.y * .22)) - .5) * 1.6;
     float bed = (p.y + dot(p.xz, float2(.13, .09)) + bend) / 1.55;
     float layer = floor(bed), t = fract(bed);
     float step_ = mix(hash(float2(layer, 3.7)), hash(float2(layer + 1., 3.7)), smoothstep(.72, .97, t));
     float kept = smoothstep(.35, .7, brokenNoise(float2(along * .06, p.y * .11) + 5.));
     float joint = abs(valueNoise(float2(along * .19, p.y * .035)) - .5) * 2.;
-    return (large - .5) * 1.7 + (medium - .5) * .5 + (step_ - .5) * .75 * kept -
-           .55 * smoothstep(.16, .0, joint);
+    return (step_ - .5) * .75 * kept - .55 * smoothstep(.16, .0, joint);
+}
+
+// The survey smooths the ground over half a metre. Near the eye, rock stands out from it and soil lies in
+// humps.
+inline float3 raised(float2 at, float spacing, float range, float h, float wet, constant Survey &s, Land land,
+                     texture2d_array<float> reliefs) {
+    float shown = smoothstep(130., 80., range);
+    if (shown <= 0. || h < -6.)
+        return float3(at.x, h, at.y);
+    float3 n = groundNormal(at, spacing, s, land);
+    float cliff = cliffShare(n.y, .5), stands = 0.;
+    if (cliff > 0.) {
+        // Low banks of soil and the walls that hold them stay near the survey.
+        float firm = 1. - .72 * lowBank(at, s, land);
+        float3 p = float3(at.x, h, at.y);
+        stands = cliff * firm * (scannedWall(p, n.xz, log2(spacing / .002), reliefs).w + beds(p));
+    }
+    stands += (1. - cliff) * smoothstep(.03, .2, 1. - n.y) * smoothstep(.1, .6, h) *
+              (brokenNoise(at * .8) - .45) * .6;
+    // Streams have worn their beds smooth.
+    stands *= shown * (1. - smoothstep(.45, .8, wet));
+    return float3(at.x + n.x * stands, h + n.y * stands * .6, at.y + n.z * stands);
 }
