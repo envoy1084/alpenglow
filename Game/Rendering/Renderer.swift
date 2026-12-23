@@ -10,7 +10,8 @@ final class Renderer {
     private let frames: FrameQueue
     private let sky: SkyLight
     private let terrain: TerrainRenderer
-    private let water: WaterRenderer
+    private var water: WaterRenderer
+    private let library: MTLLibrary
     private let shadows: ShadowMaps
     private let lens: LensStage
     private let temporal: TemporalImage
@@ -26,7 +27,7 @@ final class Renderer {
     private let lantern: LanternRenderer
     private let bokeh: Bokeh
     private let depths: DepthsRenderer
-    private let contact = WaterContact()
+    private var contact = WaterContact()
     private var film = LensFilm()
     private let mist: MistRenderer
     private let scatter: ScatterRenderer
@@ -44,7 +45,7 @@ final class Renderer {
         output: MTLPixelFormat, scale: Float? = nil
     ) throws {
         self.device = device
-        let library = try device.makeLibrary(URL: resources.appendingPathComponent("Alpenglow.metallib"))
+        library = try device.makeLibrary(URL: resources.appendingPathComponent("Alpenglow.metallib"))
         guard let setup = device.makeCommandQueue() else { throw MetalFailure.allocation("setup queue") }
         frames = try FrameQueue(device: device)
         sky = try SkyLight(device, library)
@@ -80,6 +81,14 @@ final class Renderer {
         solid = try device.depthTest(write: true)
         still = try device.depthTest(write: false)
         governor = ResolutionGovernor(fixed: scale)
+    }
+
+    /// Leaves nothing of what was drawn before: no wake, drops on the lens or last picture to build on.
+    func forget() throws {
+        water = try WaterRenderer(device, library)
+        contact = WaterContact()
+        film = LensFilm()
+        last = nil
     }
 
     private static let mirrorShare: Float = 0.7
