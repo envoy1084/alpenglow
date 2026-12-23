@@ -160,7 +160,7 @@ class Strand(Villa):
     dress = Style(lower=("Built_Plaster", (1.7, 1.38, 0.9)), upper=("Built_Plaster", (1.7, 1.38, 0.9)), lower_floors=9, storey=2.95,
                   shutter=swatch("6E4128"), casing=swatch("D8C49A"), sill=("Built_Limestone", (1.3, 1.1, 0.8)), panes=3, chimneys=1, window=(0.95, 1.5),
                   balcony=(0.8, 0.5, 0.32), railing=2, roof=roofing.Look(tint=(1.15, 0.8, 0.66), moss=0.08))
-    sign = "SEEHOTEL"
+    sign = "STRAND HOTEL"
 
     def __init__(self, *rest):
         super().__init__(*rest)
@@ -171,15 +171,16 @@ class Strand(Villa):
         super().build()
         for piece in self.building.roofs:
             if piece.n[1] < 0.95 and piece.shape.area > 45:
-                ornament.dormers(self, piece, 1.6, 4.2, 1.0, 1.1, replace(self.style, upper=("Built_Board", (1.1, 0.8, 0.6))), self.style.roof, 1.8)
+                ornament.dormers(self, piece, 1.6, 4.2, 1.0, 1.1, replace(self.style, upper=("Built_Board", (1.1, 0.8, 0.6))), self.style.roof, 1.8,
+                                 3.8 if self.sign and piece.n[2] < -0.5 else 0)
         if not self.sign:
             return self.mesh
-        front = max(self.building.walls, key=lambda p: p.shape.area * (1.6 if self.ground(*(p.at([p.shape.centroid.coords[0]])[0] + 30 * p.n)[[0, 2]]) < 0 else 0.4))
-        wall = joinery.Wall(self.mesh, front, self.near)
+        # Gold letters on the gable towards the landing stage, white ones on a dark dormer towards the open lake.
+        wall = joinery.Wall(self.mesh, max(self.building.walls, key=lambda p: p.shape.area * (p.n[0] < -0.9)), self.near)
         a, _, b, _ = wall.shape.bounds
-        middle = (a + b) / 2
-        top = wall.shape.intersection(shapely.box(middle - 1.6, -99, middle + 1.6, 99)).bounds[3]
-        ornament.lettering(self.mesh, wall, self.sign, middle, min(self.level + 8.67, top - 0.7), 0.42, swatch("7A5A1E"))
+        ornament.lettering(self.mesh, wall, self.sign, (a + b) / 2, self.level + 8.67, 0.45, swatch("A9781C"))
+        slope = max(self.building.roofs, key=lambda p: p.shape.area * (p.n[2] < -0.5))
+        ornament.signboard(self.mesh, slope, self.sign.title().replace(" H", "h"), 0.62)
         return self.mesh
 
 

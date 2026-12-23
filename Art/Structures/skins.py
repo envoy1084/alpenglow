@@ -34,7 +34,7 @@ SCANS = {
     "Built_Asphalt": ("asphalt_02", 1024),
 }
 # Skin: roughness, relief, for surfaces whose colour comes from the model's tint.
-PLAIN = {"Built_Paint": (0.5, 0.05), "Built_Metal": (0.45, 0.04), "Built_Leaf": (0.6, 0.1), "Built_Window": (0.05, 0.0)}
+PLAIN = {"Built_Paint": (0.5, 0.05), "Built_Metal": (0.45, 0.04), "Built_Leaf": (0.6, 0.1), "Built_Gloss": (0.12, 0.0), "Built_Window": (0.05, 0.0)}
 
 
 # Share of a scan to keep, top to bottom, where its edge holds something that must not repeat.
