@@ -31,8 +31,8 @@ vertex WaterPoint raiseWater(uint id [[vertex_id]], constant Frame &f [[buffer(0
     // A high wave beside the hull leans away from it until it folds.
     float2 abeam = float2(f.boat[0].x, f.boat[2].x);
     float beside = (f.boat * float4(float3(at.x, 0., at.y) - f.eye.xyz, 1.)).x;
-    move.xz += abeam * clamp(beside * 12., -1., 1.) * clamp(raised - .02, 0., .06) *
-               smoothstep(1.4, .7, abs(beside));
+    move.xz +=
+        abeam * clamp(beside * 12., -1., 1.) * clamp(raised - .02, 0., .06) * smoothstep(1.4, .7, abs(beside));
     if (range < 160.) {
         Shoal s = shoaling(at, groundHeight(at, step, survey, Land{basin, shore, falls}), f);
         move = move * s.gain + float3(0., s.runUp, 0.);
@@ -202,8 +202,8 @@ fragment Shaded paintWater(WaterPoint in [[stage_in]], bool under [[front_facing
         float fresh = smoothstep(.45, .95, broken);
         float clumps = brokenNoise(lane * float2(3.1, 1.7) + 3.) * .6 + brokenNoise(lane * 8.3) * .4;
         float streaks = brokenNoise(lane * float2(.7, 4.6)) * .65 + brokenNoise(lane * float2(2.3, 13.)) * .35;
-        foam = saturate(foam + broken * mix(.75 * smoothstep(.42, .66, streaks),
-                                            smoothstep(.30, .70, clumps), fresh));
+        foam = saturate(foam +
+                        broken * mix(.75 * smoothstep(.42, .66, streaks), smoothstep(.30, .70, clumps), fresh));
     }
     float3 n = normalize(float3(-slope.x, 1., -slope.y));
 
