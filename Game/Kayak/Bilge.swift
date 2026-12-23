@@ -11,6 +11,8 @@ struct Bilge {
 
     private(set) var litres: Float = 0
     private(set) var isPumping = false
+    /// How far the pump is through its stroke, 0 to 1, one stroke a second. The first 0.55 is the pull that throws water.
+    private(set) var stroke: Float = 0
 
     var weight: Float { litres * HullShape.gravity }
 
@@ -19,6 +21,7 @@ struct Bilge {
     /// The pump takes both hands, so it only runs while the paddle rests.
     mutating func update(_ dt: Float, handsFree: Bool) {
         isPumping = handsFree && litres > 0
+        stroke = isPumping ? (stroke + dt).truncatingRemainder(dividingBy: 1) : 0
         if isPumping { litres = max(0, litres - Self.pumping * dt) }
     }
 

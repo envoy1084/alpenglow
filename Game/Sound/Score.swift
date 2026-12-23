@@ -7,23 +7,6 @@ final class Score {
     /// Stems of every piece, in the order Art/Sound/score.py writes them.
     private static let stems = ["keys", "strings", "plucked", "horn"]
 
-    struct Piece {
-        var name: String
-        /// How well it fits each hour. Hours may run past midnight.
-        var hours: ClosedRange<Float>
-        /// Played when a place is found.
-        var arrival = false
-    }
-
-    static let pieces = [
-        Piece(name: "FirstLight", hours: 4...10),
-        Piece(name: "OpenWater", hours: 9...18),
-        Piece(name: "HighMeadow", hours: 10...19),
-        Piece(name: "WhiteFalls", hours: 7...21, arrival: true),
-        Piece(name: "Afterglow", hours: 17.5...22),
-        Piece(name: "NightLake", hours: 21...29),
-    ]
-
     private let folder: URL
     private(set) var playing: MusicStream?
     /// Kept until the audio thread has surely let go of it.
@@ -36,7 +19,14 @@ final class Score {
     /// Who sits out this time, so a piece that comes back is not the same twice.
     private var cast = SIMD4<Float>(repeating: 1)
     private var heard: [String: Int] = [:]
+    private var needs = SIMD4<Float>.zero
     private var calm: Float = 0
+    /// Seconds in the water.
+    private var overboard: Float = 0
+    private var hush: Float = 1
+    private var fade: Float = 1
+    private var leaving = false
+    private var settled = SIMD4<Float>.zero
     private var noise = Noise(431)
     private(set) var levels = SIMD4<Float>.zero
     /// Seconds at which the bars of each piece begin. See Art/Sound/bars.py.
@@ -59,9 +49,10 @@ final class Score {
         silence = 14
     }
 
-    /// Keys, strings, plucked and horn for each return of a piece.
+    /// Keys, strings, plucked and horn for each return of a piece. Strings and harp are written to sit behind the
+    /// keys, so they step forward when they take over.
     private static let casts: [SIMD4<Float>] = [
-        [1, 1, 1, 1], [1, 0, 0.9, 0], [0.8, 1, 0, 1], [1, 0.8, 0, 0], [0.55, 0.7, 1, 0],
+        [1, 1, 1, 1], [1, 0, 1.7, 0], [0.6, 2.2, 0, 1], [1, 1.5, 0, 0], [0.45, 1.6, 1.7, 0],
     ]
 
     /// A landmark or a turn in the tour. The next piece comes sooner, and the horn answers. The Giessbach has its own.
@@ -71,60 +62,91 @@ final class Score {
         if playing == nil { silence = min(silence, 5) }
     }
 
-    /// Starts one piece now, whatever the hour.
-    func play(_ name: String) throws {
+    /// Starts one piece now, whatever the hour. `turn` counts how often it has been heard.
+    func play(_ name: String, turn: Int? = nil) throws {
         let urls = Self.stems.map { folder.appendingPathComponent("\(name)-\($0).m4a") }
         retired = playing
         playing = try MusicStream(urls)
         self.name = name
         last = name
-        let turn = heard[name, default: 0]
+        let turn = turn ?? heard[name, default: 0]
         heard[name] = turn + 1
-        cast = wonder > 0.5 ? Self.casts[0] : Self.casts[turn % Self.casts.count]
-        // The harp carries the harmony under the meadow tune.
-        if name == "HighMeadow" { cast.z = 1 }
+        let needs = Piece.all.first { $0.name == name }?.needs ?? .zero
+        cast = pointwiseMax(needs, wonder > 0.5 ? Self.casts[0] : Self.casts[turn % Self.casts.count])
+        // Who carries the tune plays as written.
+        cast.replace(with: pointwiseMin(cast, SIMD4(repeating: 1.1)), where: needs .> 0.6)
+        self.needs = needs
+        fade = 1
+        leaving = false
     }
 
-    func stop() {
+    private func stop(silence: ClosedRange<Float>) {
         retired = playing
         playing = nil
         name = nil
-        silence = noise.between(110, 230)
+        self.silence = noise.between(silence.lowerBound, silence.upperBound)
     }
 
-    private func choose(_ hour: Float) -> String? {
-        func fits(_ piece: Piece) -> Bool { piece.hours.contains(hour) || piece.hours.contains(hour + 24) }
-        if wonder > 0.5, grand, last != "WhiteFalls" { return "WhiteFalls" }
-        let fitting = Self.pieces.filter { fits($0) && !$0.arrival }
-        let fresh = fitting.filter { $0.name != last }
-        return (fresh.isEmpty ? fitting : fresh).first.map { _ in
-            (fresh.isEmpty ? fitting : fresh).any(&noise).name
+    private func choose(_ mood: Mood) -> String? {
+        if wonder > 0.5, grand, last != Piece.falls, mood.storm < 0.5 { return Piece.falls }
+        let fitting = Piece.all.map { ($0.name, $0.suits(mood) * ($0.name == last ? 0.15 : 1)) }.filter {
+            $0.1 > 0
         }
+        var pick = noise.unit() * fitting.reduce(0) { $0 + $1.1 }
+        for (name, weight) in fitting {
+            pick -= weight
+            if pick <= 0 { return name }
+        }
+        return fitting.last?.0
     }
 
-    /// `journey` is the share of the tour that lies behind, `open` how far out on the lake the boat is.
-    func update(hour: Float, speed: Float, open: Float, journey: Float, waiting: Bool, _ dt: Float) {
+    func update(_ mood: Mood, waiting: Bool, _ dt: Float) {
         wonder *= exp(-dt / 70)
-        let still = 1 - min(1, abs(speed) / 1.5)
+        let still = 1 - min(1, abs(mood.speed) / 1.5)
         calm += (still - calm) * min(1, dt / 9)
+        turnTo(mood, dt)
         if let playing {
             playing.refill(waiting: waiting)
-            if playing.finished { stop() }
+            if playing.finished {
+                stop(silence: mood.storm > 0.5 ? 25...60 : 110...230)
+            } else if fade < 0.004 {
+                stop(silence: mood.storm > 0.5 ? 2...5 : 18...35)
+            }
         } else {
             silence -= dt
-            if silence <= 0, let name = choose(hour) {
+            if silence <= 0, let name = choose(mood) {
                 // A missing file must not end the game. The lake is good company.
                 do { try play(name) } catch { silence = 600 }
             }
         }
-        let evening = min(1, max(0, (hour - 17) / 2))
+        balance(mood, dt)
+    }
+
+    /// A storm or a capsize does not wait for the last bar.
+    private func turnTo(_ mood: Mood, _ dt: Float) {
+        overboard = mood.overboard ? overboard + dt : 0
+        // The water closes over the music at once. It finds its way back slowly, or not at all after a long swim.
+        hush += ((mood.overboard ? 0 : 1) - hush) * (1 - exp(-dt / (mood.overboard ? 0.12 : 3)))
+        if overboard > 10 { leaving = true }
+        if mood.storm > 0.6, name != nil, name != Piece.storm { leaving = true }
+        if leaving { fade *= exp(-dt / 1.1) }
+        guard playing == nil else { return }
+        let theme = (Piece.all.first { $0.name == Piece.theme }?.suits(mood) ?? 0) > 25
+        if mood.storm > 0.6, last != Piece.storm { silence = min(silence, 6) }
+        if theme, last != Piece.theme { silence = min(silence, 12) }
+        if mood.overboard { silence = max(silence, 12) }
+    }
+
+    private func balance(_ mood: Mood, _ dt: Float) {
+        let evening = min(1, max(0, (mood.hour - 17) / 2))
         // Keys carry the tune. Strings open with the view, plucked strings with the paddling, the horn is rare.
-        levels =
-            [
-                1,
-                0.45 + 0.55 * min(1, max(open, wonder, journey * 0.8)),
-                0.35 + 0.65 * (1 - calm),
-                min(1, max(wonder, evening, journey > 0.85 ? 1 : 0, open * 0.7)),
-            ] * cast
+        var goal = SIMD4<Float>(
+            1, 0.45 + 0.55 * min(1, max(mood.open, wonder, mood.journey * 0.8)), 0.35 + 0.65 * (1 - calm),
+            min(1, max(wonder, evening, mood.journey > 0.85 ? 1 : 0, mood.open * 0.7)))
+        goal = pointwiseMax(goal * cast, needs)
+        // The storm piece grows with the storm.
+        if name == Piece.storm { goal *= 0.55 + 0.65 * mood.storm }
+        settled += (goal - settled) * (1 - exp(-dt / 1.6))
+        levels = settled * hush * fade
     }
 }

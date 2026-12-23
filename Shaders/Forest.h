@@ -85,17 +85,18 @@ inline float3 sway(float3 p, float limb, Plant plant, Stance t, constant Frame &
     float wind = min(f.wind.z, 14.), phase = float(plant.hue) * .11 + dot(plant.place.xz, float2(.031, .027));
     float rise = p.y * t.scale.y, share = saturate(rise / plant.height);
     // Between two frames each wave moves on by a small step, so its slope gives where it was.
-    float4 turn = float4(time * .53 - phase, time * 1.31 + phase * 2.7,
-                         time * 1.9 + phase * 3. + dot(p, float3(.9, .5, .7)),
+    float3 turn = float3(time * 1.31 + phase * 2.7, time * 1.9 + phase * 3. + dot(p, float3(.9, .5, .7)),
                          time * 6.3 + dot(p, float3(7.1, 5.3, 6.7)));
-    float4 slope, wave = sincos(turn, slope), old = wave - slope * float4(.53, 1.31, 1.9, 6.3) * dt;
-    float gust = .6 + .4 * wave.x + .25 * wave.y, oldGust = .6 + .4 * old.x + .25 * old.y;
+    float3 slope, wave = sincos(turn, slope), old = wave - slope * float3(1.31, 1.9, 6.3) * dt;
+    // The patch of wind over a tree hardly moves within a frame.
+    float patch = .2 + .85 * gustOver(plant.place.xz, time, f);
+    float gust = patch + .22 * wave.x, oldGust = patch + .22 * old.x;
     float3 along = float3(f.wind.x, 0., f.wind.y);
     float3 lean = along * (.00075 * wind * plant.height * share * share);
     float3 swing = (along * .5 + float3(.3, .7, -.2)) * (.0045 * wind * limb);
     float3 flutter = float3(.4, .8, .5) * (.0016 * wind * limb);
-    past = lean * oldGust + swing * old.z * oldGust + flutter * old.w;
-    return lean * gust + swing * wave.z * gust + flutter * wave.w;
+    past = lean * oldGust + swing * old.y * oldGust + flutter * old.z;
+    return lean * gust + swing * wave.y * gust + flutter * wave.z;
 }
 
 // No two trees are the same green, nor two limbs of one tree. Ash and young beech stand out light and yellow

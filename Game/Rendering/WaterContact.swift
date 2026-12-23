@@ -30,7 +30,6 @@ final class WaterContact {
     private var bowWet = false
     /// Parts of a drop owed to later frames.
     private var owed: [Float] = [0, 0, 0, 0, 0, 0, 0, 0]
-    private var pumping: Float = 0
 
     private func drops(_ rate: Float, _ dt: Float, _ line: Int) -> Int {
         owed[line] += rate * dt
@@ -178,10 +177,9 @@ final class WaterContact {
 
     /// A hand pump throws half a litre over the side on each pull, one pull a second.
     private func pump(_ dt: Float, _ kayak: Kayak) {
-        guard kayak.bilge.isPumping else { return pumping = 0 }
-        pumping = (pumping + dt).truncatingRemainder(dividingBy: 1)
-        let push = sin(pumping / 0.55 * .pi)
-        guard pumping < 0.55, push > 0.1 else { return }
+        guard kayak.bilge.isPumping else { return }
+        let push = sin(kayak.bilge.stroke / 0.55 * .pi)
+        guard kayak.bilge.stroke < 0.55, push > 0.1 else { return }
         // The outlet sits in the deck beside the knee.
         let outlet = V3(0.27, 0.285, -0.42)
         let spout = kayak.point(outlet)

@@ -1,11 +1,13 @@
 """Cut and clean the CC0 recordings and model the bells, horn, knocks and interface sounds.
 
-Run from the repository root. Writes 16 bit mono clips to Assets/Sound/Clips, numbered per sound: Chaffinch-1.wav.
+Run from the repository root, with the names of the groups to make or none for all. Writes 16 bit mono clips to Assets/Sound/Clips, numbered per sound: Chaffinch-1.wav.
 """
 
+import sys
 import wave
 
 import numpy as np
+from players import Player, hall, pitch
 from scipy import signal
 from sources import OUT, RATE, recording
 
@@ -229,19 +231,38 @@ def body():
 
 
 def interface():
-    """Soft touches in wood and glass, tuned to D and A so they sit with the score."""
-    wood = lambda f, d: ring([(f, 1, d), (f * 2.76, 0.3, d / 3), (f * 5.4, 0.12, d / 7)], d * 1.3, 0.002)
-    save("Move", 1, fade(wood(587.3, 0.10), 0.001, 0.03), 0.4)
-    save("Choose", 1, fade(wood(880, 0.35), 0.001, 0.1), 0.5)
-    save("Back", 1, fade(wood(440, 0.28), 0.001, 0.1), 0.45)
-    notes = np.zeros(int(3.6 * RATE))
-    for start, f in ((0, 587.3), (0.13, 880), (0.29, 1318.5)):
-        glass = ring([(f, 1, 2.6), (f * 2.01, 0.2, 1.4), (f * 3.9, 0.07, 0.6)], 3.2, 0.006)
-        notes[int(start * RATE) :][: len(glass)] += glass
-    save("Discover", 1, fade(notes, 0.001, 0.8), 0.5)
+    """Fingertips on a wooden boat, and a harp for a place found. No tone rings long enough to be a beep."""
+
+    def tap(body, hush, fall, seconds=0.16):
+        """A dull knock of wood under felt: mostly noise, with a trace of the plank's own modes."""
+        n = int(seconds * RATE)
+        t = np.arange(n) / RATE
+        felt = band(rng.normal(size=n + RATE), 180, hush)[RATE:] * np.exp(-t / fall) * np.clip(t / 0.003, 0, 1)
+        plank = ring([(body, 1, 0.07), (body * 1.71, 0.45, 0.045), (body * 2.63, 0.25, 0.03)], seconds, 0.003)
+        return felt / np.abs(felt).max() * 0.75 + plank[:n] / np.abs(plank).max() * 0.5
+
+    save("Move", 1, fade(tap(310, 1500, 0.012), 0.002, 0.05), 0.4)
+    choose = tap(205, 1300, 0.022, 0.3)
+    # A second, lighter touch, like an oar laid down.
+    late = int(0.075 * RATE)
+    choose[late:] += 0.45 * tap(330, 1900, 0.012, 0.3)[: len(choose) - late]
+    save("Choose", 1, fade(choose, 0.002, 0.08), 0.5)
+    save("Back", 1, fade(tap(165, 900, 0.024, 0.24), 0.002, 0.08), 0.45)
+    # The first three notes of the call.
+    harp = Player("harp", release=1.0, bright=4200)
+    notes = np.zeros(int(3.4 * RATE))
+    for start, name, loud in ((0, "Bb3", 0.4), (0.2, "F4", 0.42), (0.44, "Eb4", 0.36)):
+        note = harp.play(pitch(name), 2.0, loud)[: len(notes) - int(start * RATE)]
+        notes[int(start * RATE) :][: len(note)] += note
+    room = hall(1.6, rng)[:, 0]
+    notes = notes * 0.8 + signal.fftconvolve(notes, room)[: len(notes)] * 0.5
+    save("Discover", 1, fade(notes, 0.002, 1.2), 0.5)
 
 
 if __name__ == "__main__":
+    wanted = sys.argv[1:]
     for make in (recordings, cow_bells, church_bell, steamer, knocks, scrape, body, interface):
+        if wanted and make.__name__ not in wanted:
+            continue
         make()
         print(make.__name__, flush=True)
