@@ -183,12 +183,7 @@ paddler:
 	mkdir -p $(PADDLER) Assets/Models Assets/Skins
 	$(BLENDER) $(BODY_MESHES) --python Art/Paddler/extract.py -- body $(PADDLER)
 	$(BLENDER) $(KAYAK_SOURCES)/assets/kayak/blender/Kayak.blend --python Art/Paddler/extract.py -- kayak $(PADDLER)
-	$(PYTHON) Art/Paddler/body.py stand $(PADDLER)
-	$(BLENDER) --python Art/Paddler/heat.py -- $(PADDLER)
-	$(PYTHON) Art/Paddler/body.py seat $(PADDLER)
-	$(BLENDER) --python Art/Paddler/drape.py -- $(PADDLER)
-	$(PYTHON) Art/Paddler/assemble.py $(PADDLER)
-	$(BLENDER) --python Art/Paddler/shade.py -- $(PADDLER)
+	$(PYTHON) Art/Paddler/body.py $(PADDLER)
 	$(PYTHON) Art/Paddler/assemble.py $(PADDLER)
 	$(PYTHON) Art/Paddler/cloth_maps.py
 	$(PYTHON) Art/Paddler/skin_maps.py $(PADDLER)
