@@ -1,5 +1,6 @@
 #include "Film.h"
 #include "Grade.h"
+#include "LensDrops.h"
 
 // Log average of the picture, weighted to the middle, with the brightest and darkest parts held back.
 kernel void meterLight(constant Frame &f [[buffer(0)]], device float4 &reading [[buffer(1)]],
@@ -28,7 +29,7 @@ kernel void meterLight(constant Frame &f [[buffer(0)]], device float4 &reading [
     }
     float target = log2(.165) - held / max(share, 1e-3) + f.right.w;
     bool fresh = f.forward.w == 0. || !isfinite(reading.x);
-    reading.x = fresh ? target : mix(reading.x, target, 1. - exp(-f.sun.w * 1.6));
+    reading.x = fresh ? target : mix(reading.x, target, 1. - exp(-f.day.w * 1.6));
 }
 
 kernel void spreadGlow(texture2d<float> from [[texture(0)]], texture2d<float, access::write> to [[texture(1)]],
@@ -71,6 +72,8 @@ fragment float4 develop(Screen in [[stage_in]], constant Frame &f [[buffer(0)]],
                         texture2d<float> scene [[texture(0)]], texture2d<float> motion [[texture(1)]],
                         array<texture2d<float>, 5> glow [[texture(2)]]) {
     float gain = exp2(reading.x + grade.exposure);
+    if (f.sun.w > .01)
+        in.uv += lensDrops(in.uv, f.size.x / f.size.y, f.eye.w, f.sun.w);
     float2 move = motion.sample(smooth_, in.uv, level(0)).xy * f.jitter.z;
     move *= min(1., .03 / max(1e-6, length(move)));
     float3 c = bicubic(scene, in.uv);
@@ -95,4 +98,12 @@ fragment float4 develop(Screen in [[stage_in]], constant Frame &f [[buffer(0)]],
     c = tone(saturate(filmColor(c)), grade, in.clip.xy, f.jitter.w);
     c += (hash(in.clip.xy + fmod(f.jitter.w, 97.)) - .5) / 255.;
     return float4(c, 1.);
+}
+
+// Waves change faster than any motion vector can follow, so the rebuild should trust the new frame there.
+kernel void markWater(depth2d<float> before [[texture(0)]], depth2d<float> after [[texture(1)]],
+                      texture2d<float, access::write> mask [[texture(2)]],
+                      uint2 at [[thread_position_in_grid]]) {
+    float z = after.read(at);
+    mask.write(before.read(at) == z ? 0. : mix(.08, .38, smoothstep(45., 6., .05 / z)), at);
 }

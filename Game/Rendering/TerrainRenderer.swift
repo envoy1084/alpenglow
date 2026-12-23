@@ -14,7 +14,7 @@ final class TerrainRenderer {
     let basin, shore: MTLTexture
     /// Shade of the mountains (height it reaches, openness) and of the clouds.
     let ridges: MTLTexture
-    private let photo, cover, colors, reliefs: MTLTexture
+    private let photo, cover, canopy, colors, reliefs: MTLTexture
     private let grid, coarse: IndexedMesh
     private let paint: MTLRenderPipelineState
     private let cast: MTLComputePipelineState
@@ -32,6 +32,7 @@ final class TerrainRenderer {
         shore = try textures.heights(lake.shore, float: true, queue: queue)
         photo = try textures.load(lake.folder.appendingPathComponent("Basin.ktx"), color: true)
         cover = try textures.load(lake.folder.appendingPathComponent("Cover.png"), color: false)
+        canopy = try textures.load(assets.appendingPathComponent("Forest/Canopy.png"), color: false)
         let ground = assets.appendingPathComponent("Ground")
         colors = try textures.layers(ground.appendingPathComponent("Ground.png"), color: true, queue: queue)
         reliefs = try textures.layers(
@@ -66,6 +67,7 @@ final class TerrainRenderer {
         encoder.setVertexTextures([basin, shore])
         encoder.setFragmentTextures([
             basin, shore, photo, cover, colors, reliefs, sky.sky, sky.air, ridges, shadows.map,
+            canopy,
         ])
         (mirror ? coarse : grid).draw(encoder)
     }

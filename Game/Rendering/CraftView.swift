@@ -35,28 +35,11 @@ final class CraftView {
         return kayak.unmanned ? [objects[0]] : objects
     }
 
-    func footprint(_ kayak: Kayak) -> WaterRenderer.Footprint {
+    func hull(_ kayak: Kayak) -> WakeField.Hull {
         let ahead = kayak.forward
         let flat = normalize(SIMD2(ahead.x, ahead.z) + SIMD2(0, 1e-5))
-        return WaterRenderer.Footprint(
-            place: V4(kayak.position.x, kayak.position.z, flat.x, flat.y), shape: V4(2.0, 0.29, 0.112, 1))
-    }
-
-    /// A blade piles water up ahead of itself and leaves a hollow behind.
-    func pushes(_ kayak: Kayak) -> [WaterRenderer.Push] {
-        Side.allCases.compactMap { side in
-            let i = side.rawValue
-            let depth = kayak.bladeDepth[i]
-            guard depth > -0.05 else { return nil }
-            let place = kayak.point(kayak.paddler.pose.blade(side))
-            let motion = kayak.bladeSpeed[i]
-            let near = exp(-max(0, depth) * 5)
-            let speed = length(motion)
-            return WaterRenderer.Push(
-                place: V4(place.x, place.z, 0.14, 0),
-                force: V4(
-                    -motion.y * 0.10 * near, motion.x * 0.55 * near, motion.z * 0.55 * near,
-                    max(0, speed - 0.5) * near * 0.9))
-        }
+        return WakeField.Hull(
+            place: V4(kayak.position.x, kayak.position.z, flat.x, flat.y),
+            shape: V4(1.95, 0.285, 0.112, kayak.capsized ? 0.35 : 0.52), motion: V4(kayak.speed, 0, 0, 0))
     }
 }
