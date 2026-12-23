@@ -20,6 +20,7 @@ final class Scene {
 
     let lake: LakeSurvey
     let kayak: Kayak
+    private(set) var body: Body
     var controls = Controls()
     var camera = CameraRig()
     var weather = Weather() {
@@ -41,6 +42,7 @@ final class Scene {
         kayak = Kayak(
             try HullShape(assets.appendingPathComponent("Models/Kayak.hull")), at: Self.launch.place,
             heading: Self.launch.heading)
+        body = Body(try Skeleton(assets.appendingPathComponent("Models/Paddler.person")))
         swell = Swell(wind: weather.windSpeed, direction: weather.windDirection)
         eye = fixedEye ?? camera.update(0, kayak: kayak, swell: swell)
     }
@@ -56,6 +58,7 @@ final class Scene {
             kayak.update(clock.seconds, controls, scene: self)
         }
         time += dt
+        body.update(dt, kayak)
         eye = fixedEye ?? camera.update(dt, kayak: kayak, swell: swell)
     }
 }

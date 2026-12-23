@@ -1,0 +1,207 @@
+"""Paint skin for the head and hands: blood, melanin, stubble, pores, creases, nails and oil.
+
+python Art/Paddler/skin_maps.py FOLDER    writes Assets/Skins/Paddler_Skin.*.ktx
+
+The atlas holds four squares: left and right of the head on top, hands below. Everything is made here from noise and
+from places on the body. No photograph is used.
+"""
+
+import sys
+from pathlib import Path
+
+import numpy as np
+from PIL import Image
+from scipy.ndimage import distance_transform_edt, gaussian_filter, zoom
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "Models"))
+from assemble import SKIN_ATLAS, normals_of
+from body import tiles
+from head import scalp
+from shapes import noise
+from skins import OUT, compress
+
+SIDE = 4096
+# What a unit of blood or pigment takes out of red, green and blue.
+BLOOD = np.array([0.10, 0.74, 0.62])
+PIGMENT = np.array([0.38, 0.72, 1.02])
+BASE = np.array([0.625, 0.395, 0.290])
+
+
+def spread_out(seated, side):
+    """Where each texel lies on the seated and on the standing body, and which way it faces."""
+    quads, uv, tile = seated["quads"], seated["uv"], tiles(seated["uv"])
+    normals = normals_of(seated["standing"], np.vstack([quads[:, [0, 1, 2]], quads[:, [0, 2, 3]]]))
+    fields = np.concatenate([seated["place"], seated["standing"], normals], 1).astype(np.float32)
+    out = np.zeros((side, side, 9), np.float32)
+    known = np.zeros((side, side), bool)
+    n = 20
+    s, t = np.meshgrid((np.arange(n) + 0.5) / n, (np.arange(n) + 0.5) / n)
+    w = np.stack([(1 - s) * (1 - t), s * (1 - t), s * t, (1 - s) * t], -1).reshape(-1, 4)
+    for key, cell in SKIN_ATLAS.items():
+        mine = np.nonzero((tile == key).all(1))[0]
+        for part in np.array_split(mine, max(1, len(mine) // 2500)):
+            spot = ((uv[part] - key) * 0.98 + 0.01 + cell) / 2
+            at = np.einsum("kc,qcd->qkd", w, spot) * side
+            x = np.clip(at[..., 0].astype(int), 0, side - 1)
+            y = np.clip((side - at[..., 1]).astype(int), 0, side - 1)
+            out[y, x] = np.einsum("kc,qcd->qkd", w, fields[quads[part]])
+            known[y, x] = True
+    near = distance_transform_edt(~known, return_distances=False, return_indices=True)
+    return out[near[0], near[1]]
+
+
+def blob(p, centre, size):
+    return np.exp(-(((p - centre) / size) ** 2).sum(-1))
+
+
+def step(a, b, v):
+    t = np.clip((v - a) / (b - a), 0, 1)
+    return t * t * (3 - 2 * t)
+
+
+def grain(rng, blur, side=SIDE):
+    n = gaussian_filter(rng.standard_normal((side, side)).astype(np.float32), blur, mode="wrap")
+    return n / n.std()
+
+
+def paint(folder):
+    seated = np.load(folder / "seated.npz")
+    rng = np.random.default_rng(11)
+    low = SIDE // 2
+    spots = spread_out(seated, low)
+    p, q, n = spots[..., :3], spots[..., 3:6], spots[..., 6:]
+    x = np.abs(p[..., 0])
+    y, z = p[..., 1], p[..., 2]
+    flat = q.reshape(-1, 3)
+
+    def cloud(size, seed):
+        return noise(flat, size, seed).reshape(low, low)
+
+    head = np.zeros((low, low), bool)
+    head[: low // 2] = False
+    # Rows run down, and the head's squares are at the bottom of UV space.
+    head[low // 2 :] = True
+    m = np.stack([x, y, z], -1)
+    face = head * step(0.02, -0.02, z)
+
+    blood = 0.16 + 0.10 * cloud(0.022, 1) + 0.07 * cloud(0.007, 2) + 0.04 * cloud(0.0025, 3)
+    pigment = 0.17 + 0.05 * cloud(0.030, 4) + 0.03 * cloud(0.006, 5)
+    # Sun and wind on the nose, cheeks, ears and chin.
+    blood += head * (0.34 * blob(m, [0.0, 0.747, -0.066], [0.016, 0.014, 0.02])
+                     + 0.24 * blob(m, [0.045, 0.752, -0.028], [0.020, 0.018, 0.03])
+                     + 0.12 * blob(m, [0.0, 0.672, -0.045], [0.02, 0.012, 0.02])
+                     + 0.36 * step(0.080, 0.090, x) * step(0.72, 0.74, y)
+                     + 0.10 * blob(m, [0.018, 0.735, -0.05], [0.006, 0.010, 0.02]))
+    pigment += head * 0.10 * blob(m, [0.0, 0.83, -0.04], [0.05, 0.03, 0.03])
+    pigment -= head * 0.06 * step(0.70, 0.66, y)
+    # Thin skin round the eyes.
+    ring = blob(m, [0.034, 0.777, -0.03], [0.018, 0.008, 0.03])
+    blood += head * 0.16 * ring
+    pigment += head * 0.13 * ring
+    lid = blob(m, [0.034, 0.794, -0.03], [0.017, 0.006, 0.03])
+    blood += head * 0.15 * lid
+    inner = blob(m, [0.0185, 0.7835, -0.033], [0.004, 0.004, 0.015])
+    blood += head * 0.5 * inner
+
+    # Lips: a drawn outline round the mouth line.
+    upper = np.interp(x, [0, 0.005, 0.012, 0.022, 0.0275], [0.7125, 0.7140, 0.7130, 0.7085, 0.7055])
+    lower = np.interp(x, [0, 0.010, 0.020, 0.0275], [0.6935, 0.6940, 0.6980, 0.7050])
+    lips = head * step(-0.036, -0.044, z) * step(0.0275, 0.0245, x) * step(0.0012, -0.0012, y - upper) * step(
+        -0.0014, 0.0014, y - lower)
+    blood += lips * (0.52 + 0.12 * cloud(0.004, 8))
+    pigment += lips * 0.10
+    crack = head * step(-0.03, -0.044, z) * np.exp(-(((y - 0.7052) / 0.0011) ** 2)) * step(0.030, 0.026, x)
+    blood += crack * 0.8
+    pigment += crack * 0.5
+
+    # Beard area, two days old.
+    beard = head * step(0.695 + 0.030, 0.700, y - 0.30 * np.clip(x - 0.035, 0, 1) * 1.6) * step(0.075, 0.040, z)
+    moustache = head * blob(m, [0.012, 0.7225, -0.055], [0.020, 0.0065, 0.03]) * 1.2
+    jaw = step(0.62, 0.655, y)
+    beard = np.clip(np.maximum(beard * jaw, moustache), 0, 1) * (1 - lips) * (1 - 0.6 * blob(
+        m, [0.0, 0.690, -0.05], [0.014, 0.003, 0.02]))
+    hair = head * scalp(p.reshape(-1, 3)).reshape(low, low)
+
+    # Hands: redder at knuckles and tips, pale veins.
+    hands = ~head
+    back = np.zeros((low, low))
+    nail = np.zeros((low, low))
+    rim = np.zeros((low, low))
+    folds = np.zeros((low, low))
+    for middle, ahead, out, second, last in seated["nails"]:
+        d = q - middle
+        a, o = d @ ahead, d @ out
+        b = np.linalg.norm(d - a[..., None] * ahead - o[..., None] * out, axis=-1)
+        facing = step(0.15, 0.45, n @ out)
+        shape = ((np.abs(a) / 0.0062) ** 4 + (b / 0.0056) ** 4) ** 0.25
+        mine = hands * facing * (np.linalg.norm(d, axis=-1) < 0.016)
+        nail = np.maximum(nail, mine * step(1.06, 0.94, shape))
+        rim = np.maximum(rim, mine * np.exp(-(((shape - 1.04) / 0.07) ** 2)))
+        for joint, size in ((second, 0.010), (last, 0.007)):
+            e = q - joint
+            folds = np.maximum(folds, hands * np.exp(-((e @ ahead) / (size * 0.6)) ** 2) * (
+                np.linalg.norm(e, axis=-1) < size * 2.2) * step(0.0, 0.5, n @ out))
+        blood += hands * 0.16 * np.exp(-((np.linalg.norm(q - middle, axis=-1) / 0.012) ** 2))
+    blood += folds * 0.20 + rim * 0.18 + hands * 0.05
+    pigment += folds * 0.10 + hands * 0.05
+    veins = hands * np.exp(-((cloud(0.017, 21) + 0.35 * cloud(0.008, 22)) / 0.07) ** 2)
+    blood = blood * (1 - 0.45 * nail) + nail * 0.10
+    pigment = pigment * (1 - 0.45 * nail)
+
+    color = BASE * np.exp(-(np.clip(blood, 0, 3)[..., None] * BLOOD + np.clip(pigment, 0, 3)[..., None] * PIGMENT))
+    color *= 1 - veins[..., None] * np.array([0.11, 0.055, 0.02])
+    color *= 1 - beard[..., None] * np.array([0.17, 0.125, 0.085])
+    color = color * (1 - 0.72 * hair[..., None]) + 0.72 * hair[..., None] * np.array([0.052, 0.033, 0.021])
+
+    def large(a):
+        return zoom(a, 2, order=1)
+
+    color = np.stack([large(color[..., k]) for k in range(3)], -1)
+    beard, lips, nail, folds, face, big_head = (large(a.astype(np.float32)) for a in (beard, lips, nail, folds, face, head))
+    nose = large(blob(m, [0.0, 0.752, -0.06], [0.030, 0.024, 0.03]) * head)
+    brow = large(blob(m, [0.0, 0.825, -0.04], [0.05, 0.022, 0.03]) * head)
+
+    # Freckles and a few moles.
+    speck = grain(rng, 3.2)
+    freckle = step(2.35, 3.0, speck) * (0.25 + large(blob(m, [0.03, 0.758, -0.04], [0.04, 0.025, 0.05]) * head)) * (1 - lips) * (1 - nail)
+    color *= 1 - freckle[..., None] * np.array([0.16, 0.26, 0.34])
+    stubble = step(1.35, 1.9, grain(rng, 0.9)) * beard
+    color *= 1 - stubble[..., None] * np.array([0.52, 0.48, 0.42])
+
+    # Relief in units of slope: pores, then the fine net of lines between them.
+    pore = np.minimum(grain(rng, 1.5) + 0.7, 0) * 1.0
+    net = -np.abs(grain(rng, (1.1, 4.0))) * 0.5 - np.abs(grain(rng, (4.0, 1.1))) * 0.5
+    bump = grain(rng, 7) * 0.9
+    height = pore * (0.35 + 0.6 * nose + 0.25 * face) + net * (0.45 + 0.5 * (1 - big_head)) + bump * 0.55
+    creased = -np.abs(grain(rng, (1.3, 16))) - np.abs(grain(rng, (16, 1.3)))
+    height += folds * creased * 1.3
+    # Lips crease from top to bottom.
+    height = height * (1 - 0.8 * lips) + lips * -np.abs(grain(rng, (14, 2.0))) * 1.0
+    height = height * (1 - 0.93 * nail)
+    height += stubble * 0.7
+    color *= (1 + 0.05 * np.clip(height / 1.5, -1.5, 1))[..., None]
+    gy, gx = np.gradient(gaussian_filter(height, 0.5))
+    gain = 0.30
+    slope = np.stack([-gx, gy], -1) * gain
+    slope /= np.sqrt(1 + (slope**2).sum(-1, keepdims=True))
+
+    rough = 0.50 - 0.10 * nose - 0.07 * brow - 0.10 * lips + 0.05 * beard - 0.24 * nail + 0.035 * grain(rng, 24)
+    open_ = np.clip(1 + 0.10 * np.minimum(height, 0), 0.6, 1)
+    surface = np.stack([slope[..., 0] * 0.5 + 0.5, slope[..., 1] * 0.5 + 0.5, np.clip(rough, 0.2, 0.9), open_], -1)
+    return color, surface
+
+
+def main(folder):
+    OUT.mkdir(parents=True, exist_ok=True)
+    color, surface = paint(folder)
+    c = np.clip(color, 0, 1)
+    srgb = np.where(c < 0.0031308, c * 12.92, 1.055 * c ** (1 / 2.4) - 0.055)
+    image = Image.fromarray(np.round(srgb * 255).astype(np.uint8), "RGB")
+    image.resize((1024, 1024)).save(folder / "skin.jpg")
+    compress(image, OUT / "Paddler_Skin.color.ktx", True)
+    compress(Image.fromarray(np.round(surface * 255).astype(np.uint8), "RGBA"), OUT / "Paddler_Skin.surface.ktx", False)
+    print("SKIN mean", (srgb.mean((0, 1)) * 255).round())
+
+
+if __name__ == "__main__":
+    main(Path(sys.argv[1]))

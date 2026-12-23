@@ -4,11 +4,13 @@ import EngineMetal
 import Foundation
 import ImageIO
 import Metal
+import simd
 import UniformTypeIdentifiers
 
 /// Draws stills and measures frames without a window:
 /// Alpenglow --capture out.png [--eye x,y,z --look x,y,z --fov 48 | --view 0] [--drive 1] [--after 4] [--hour 17.4]
 /// [--size 3024x1964] [--frames 60]
+/// --aboard x,y,z --at x,y,z places the camera in kayak axes and rides along.
 enum Capture {
     private static func value(_ name: String) -> String? {
         let all = CommandLine.arguments
@@ -55,6 +57,12 @@ enum Capture {
         let count = value("frames").flatMap(Int.init) ?? 48
         for index in 0..<count {
             scene.update(1.0 / 60)
+            if let place = vector("aboard") {
+                let from = scene.kayak.point(place)
+                scene.fixedEye = Eye(
+                    position: from, forward: normalize(scene.kayak.point(vector("at") ?? [0, 0.6, 0]) - from),
+                    fov: value("fov").flatMap(Float.init) ?? 30)
+            }
             let command = try renderer.draw(scene, dt: 1.0 / 60, output: output, whole: index == 0)
             command.waitUntilCompleted()
             if let error = command.error { throw error }

@@ -16,6 +16,7 @@ final class Renderer {
     private let temporal: TemporalImage
     private let models: ModelRenderer
     private let craft: CraftView
+    private let person: PersonRenderer
     private let settlement: Settlement
     private let backdrop: MTLRenderPipelineState
     private let solid, still: MTLDepthStencilState
@@ -39,6 +40,7 @@ final class Renderer {
         temporal = TemporalImage(device)
         models = try ModelRenderer(device, library, assets: lake.folder.deletingLastPathComponent())
         craft = try CraftView(models)
+        person = try PersonRenderer(device, library, assets: lake.folder.deletingLastPathComponent())
         settlement = try Settlement(models, assets: lake.folder.deletingLastPathComponent())
         backdrop = try library.pipeline("fullscreen", "drawSky") {
             $0.colorAttachments[1].pixelFormat = .rg16Float
@@ -110,6 +112,7 @@ final class Renderer {
             &frame, eye: scene.eye.position, forward: scene.eye.forward, focus: scene.kayak.position)
         let craftObjects = craft.objects(scene.kayak, eye: scene.eye.position, moved: frame.forward.w > 0)
         frame.boat = craftObjects[0].now.inverse
+        person.pose(scene.body, boat: craftObjects[0], moved: frame.forward.w > 0)
         let objects = craftObjects + settlement.objects(eye: scene.eye.position)
         let command = try frames.submit(presenting: drawable) { command, _ in
             try sky.update(command, frame, weather: scene.weather, whole: whole)
@@ -117,8 +120,9 @@ final class Renderer {
             try water.update(
                 command, frame, swell: scene.swell, footprint: craft.footprint(scene.kayak),
                 pushes: craft.pushes(scene.kayak))
-            try shadows.draw(command, frame, views: views) { encoder, _ in
+            try shadows.draw(command, frame, views: views) { encoder, index in
                 models.castShadows(encoder, objects)
+                if index == 0 { person.castShadows(encoder) }
             }
 
             var below = frame
@@ -159,6 +163,7 @@ final class Renderer {
         encoder.set(frame, at: 0)
         terrain.draw(encoder, sky: sky, shadows: shadows, mirror: mirror)
         models.draw(encoder, objects, sky: sky, shadows: shadows, ridges: terrain.ridges, far: mirror)
+        person.draw(encoder, sky: sky, shadows: shadows, ridges: terrain.ridges, mirror: mirror)
     }
 
     /// Sky fills whatever nothing else covered.
