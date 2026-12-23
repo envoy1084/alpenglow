@@ -28,6 +28,7 @@ final class Herd: Band {
     private var beasts: [Beast] = []
     private var seed: Seed
     private var ground: [Float]
+    private var settled = false
     let range: Float
     let middle: V3
 
@@ -91,11 +92,21 @@ final class Herd: Band {
             beast.ringing = beast.walking || grazing && sin(t * 1.3) > 0.55
             ground[i] = around.lake.height(beast.place.x, beast.place.y)
             let slope = around.lake.normal(beast.place.x, beast.place.y)
+            if slope.y < 0.94, !beast.walking {
+                // On a steep place it stands across the slope.
+                let level = heading(SIMD2(-slope.z, slope.x))
+                let turn = angleDelta(level - beast.yaw)
+                let across = abs(turn) < .pi / 2 ? turn : angleDelta(turn + .pi)
+                beast.yaw += settled ? min(0.6, max(-0.6, across)) * dt : across
+            }
             let way = ahead(beast.yaw)
-            follow(&beast.tilt.y, -atan2(dot(SIMD2(slope.x, slope.z), way), slope.y) * 0.9, 3, dt)
+            let ease: Float = settled ? 3 : 1000
+            follow(&beast.tilt.y, -atan2(dot(SIMD2(slope.x, slope.z), way), slope.y) * 0.9, ease, dt)
             // Legs, not the body, take up most of a side slope.
-            follow(&beast.tilt.x, atan2(dot(SIMD2(slope.x, slope.z), SIMD2(-way.y, way.x)), slope.y) * 0.25, 3, dt)
+            follow(
+                &beast.tilt.x, atan2(dot(SIMD2(slope.x, slope.z), SIMD2(-way.y, way.x)), slope.y) * 0.25, ease, dt)
             beasts[i] = beast
         }
+        settled = true
     }
 }

@@ -235,7 +235,7 @@ struct Settler {
         return bands
     }
 
-    /// Soaring birds over the slopes and chamois on the cliffs, for a square of 600 m.
+    /// Soaring birds over the slopes and chamois on the steep pastures below the cliffs, for a square of 600 m.
     func highLife(_ middle: SIMD2<Float>, _ size: Float, _ start: Seed) -> [Band] {
         var seed = start
         var bands: [Band] = []
@@ -256,7 +256,11 @@ struct Settler {
                     .chough, model: "Chough", .chough, .soar, count: seed.pick(6...14), at: crag + V3(0, 40, 0),
                     ceiling: 90,
                     range: 1100, seed: seed))
-            let ledge = spots.first { $0.y > 150 && $0.y < 700 && lake.normal($0.x, $0.z).y < 0.85 }
+            // Steeper ground is drawn as broken rock that the survey height does not follow.
+            let ledge = spots.first {
+                $0.y > 150 && $0.y < 700 && (0.88..<0.96).contains(lake.normal($0.x, $0.z).y)
+                    && woods.open(SIMD2($0.x, $0.z), 4)
+            }
             if let ledge {
                 bands.append(
                     Herd(
