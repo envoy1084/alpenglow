@@ -227,8 +227,8 @@ def reed(rng, stems, leaves, rows):
             bush.strip(blade_, 0.024 * np.linspace(1, 0.5, rows), np.cross(ring(b), UP), BLADES[rng.integers(0, 2)], UP)
         if rng.uniform() < 0.6:
             for side in (0, 1.57):
-                tip = [spots[-1] + UP * h + ring(a) * h * h * 1.2 for h in (-0.04, 0.03, 0.10, 0.18, 0.26)]
-                bush.strip(tip, np.full(5, 0.12), ring(side + a), PLUME, cut=np.array([0.12, 0.62, 0.8, 0.55, 0.1]))
+                tip = [spots[-1] + UP * h + ring(a) * h * h * 2.2 for h in (-0.04, 0.03, 0.10, 0.18, 0.26)]
+                bush.strip(tip, np.full(5, 0.045), ring(side + a), PLUME, cut=np.array([0.12, 0.62, 0.8, 0.55, 0.1]))
     return bush.done()
 
 
