@@ -8,7 +8,7 @@ import UniformTypeIdentifiers
 
 /// Draws stills and measures frames without a window:
 /// Alpenglow --capture out.png [--eye x,y,z --look x,y,z --fov 48 | --view 0] [--drive 1] [--after 4] [--hour 17.4]
-/// [--size 3024x1964] [--frames 60]
+/// [--script "drive=1:6 slide=1:0.8"] [--size 3024x1964] [--frames 60]
 enum Capture {
     private static func value(_ name: String) -> String? {
         let all = CommandLine.arguments
@@ -44,6 +44,7 @@ enum Capture {
         if let turn = vector("orbit") { scene.camera.turn(SIMD2(turn.x, turn.y)) }
         // Let the boat find its stroke before the first frame.
         for _ in 0..<Int((value("after").flatMap(Float.init) ?? 0) * 60) { scene.update(1.0 / 60) }
+        if let script = value("script") { try ControlScript(script).play(scene) }
         let renderer = try Renderer(
             device, resources: resources, lake: lake, output: .bgra8Unorm,
             scale: value("scale").flatMap(Float.init) ?? 0.5)
