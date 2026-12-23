@@ -89,7 +89,7 @@ struct Body {
 
     /// The head leads a turn a little and rides level over chop.
     private mutating func balance(_ dt: Float, _ kayak: Kayak) {
-        ahead = min(0.42, max(-0.42, kayak.spin.y * 0.75))
+        ahead = min(0.75, max(-0.75, kayak.spin.y * 0.75 + kayak.paddler.glance))
         look += (ahead - look) * min(1, dt * 2.5)
         let bow = kayak.forward
         let course = simd_quatf(angle: -atan2(bow.x, -bow.z), axis: [0, 1, 0])

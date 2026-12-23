@@ -86,7 +86,7 @@ final class GameView: GameSurface {
         overlay.passes =
             stage == .playing ? .everything : stage == .photo && interface.panelShown ? .picture : .nothing
         if stage == .photo, !interface.panelShown { overlay.passes = .everything }
-        director.gamepad.poll(menus: stage != .playing)
+        director.gamepad.poll(menus: stage != .playing, direct: director.settings.controlMode == .advanced)
         gather(dt, stage)
         director.tick(dt)
         try director.draw(dt, to: drawable.texture, drawable: drawable)
@@ -111,11 +111,38 @@ final class GameView: GameSurface {
 
     private func axis(_ more: Action, _ less: Action) -> Float { (held(more) ? 1 : 0) - (held(less) ? 1 : 0) }
 
+    /// Every stroke by its own key.
+    private var directKeys: DirectWish {
+        var keys = DirectWish()
+        for (row, left, right) in [
+            (DirectWish.Row.pull, Action.pullLeft, Action.pullRight), (.push, .pushLeft, .pushRight),
+            (.side, .sideLeft, .sideRight),
+        ] {
+            keys[row, .left] = held(left) ? 1 : 0
+            keys[row, .right] = held(right) ? 1 : 0
+        }
+        if mousePaddles { keys[.pull, .left] = 1 }
+        if mouseSteers { keys[.pull, .right] = 1 }
+        keys.ahead = held(.placeAhead)
+        keys.behind = held(.placeBehind)
+        keys.wide = held(.placeWide)
+        keys.support = held(.placeSupport)
+        keys.edge = axis(.edgeRight, .edgeLeft)
+        keys.pitch = axis(.openBlade, .closeBlade)
+        keys.roll = held(.roll)
+        keys.exit = held(.exit)
+        return keys
+    }
+
     private func gather(_ dt: Float, _ stage: Interface.Stage) {
         let pad = director.gamepad
         var turn = mouse * 0.0021
         mouse = .zero
         switch stage {
+        case .playing where director.settings.controlMode == .advanced:
+            director.direct = directKeys.joined(pad.direct)
+            director.restartHeldDown = held(.restart)
+            turn += pad.look * 2.6 * dt
         case .playing:
             var keys = Wish()
             keys.drive = axis(.forward, .back)
@@ -167,12 +194,15 @@ final class GameView: GameSurface {
 
     private func ride(_ key: Key) {
         guard key != .escape else { return director.pause() }
-        switch director.bindings.action(key) {
+        switch director.bindings.action(key, in: director.settings.controlMode) {
         case .camera: director.nextCamera()
         case .photo: director.openPhoto()
         case .ahead: director.scene?.camera.recentre()
         case .readouts: director.showReadouts()
         case .skeg: director.toggleSkeg()
+        case .harder: director.changeEffort(1)
+        case .easier: director.changeEffort(-1)
+        case .shaft: director.changeShaft()
         default: break
         }
     }
@@ -187,6 +217,7 @@ final class GameView: GameSurface {
         case (.playing, .camera): director.nextCamera()
         case (.playing, .ahead): director.scene?.camera.recentre()
         case (.playing, .skeg): director.toggleSkeg()
+        case (.playing, .effort): director.changeEffort(1, around: true)
         case (.photo, .options), (.photo, .menu): director.closePhoto()
         case (.photo, .camera): interface.panelShown.toggle()
         case (.paused, .menu): director.resume()

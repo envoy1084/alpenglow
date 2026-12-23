@@ -5,7 +5,10 @@ import simd
 /// Chooses strokes, moves the paddle through them and feels the water push back.
 struct Paddler {
     enum Stroke: String {
-        case rest, forward, reverse, stop, sweep, reverseSweep, draw, scullingDraw, sternRudder, bowRudder
+        case rest, forward, reverse, stop, holdWater
+        /// The whole arc from bow to stern, its first half and its last half, and the same ways back.
+        case sweep, reverseSweep, bowSweep, sternSweep, reverseBowSweep, reverseSternSweep
+        case draw, bowDraw, hangingDraw, scullingDraw, pry, scullingPry, sternRudder, bowRudder
         case lowBrace, highBrace, lowBraceTurn, scullingBrace
         /// Upside down, rolling, and out of the boat.
         case capsized, roll, swim
@@ -81,7 +84,12 @@ struct Paddler {
 
     /// Seconds for one figure of eight.
     private static let scull: Float = 1.1
-    private var isSculling: Bool { stroke == .scullingDraw || stroke == .scullingBrace }
+    private var isSculling: Bool { stroke == .scullingDraw || stroke == .scullingPry || stroke == .scullingBrace }
+
+    /// Share of the present stroke's pull that is done: 0 before the catch, 1 once the blade is out. Nil for a hold.
+    var pulled: Float? {
+        path(stroke).map { min(1, max(0, (phase - $0.wet.lowerBound) / ($0.wet.upperBound - $0.wet.lowerBound))) }
+    }
 
     private func path(_ stroke: Stroke) -> StrokePath? {
         switch stroke {
@@ -90,7 +98,13 @@ struct Paddler {
         case .stop: return .stop
         case .sweep: return .sweep
         case .reverseSweep: return .reverseSweep
+        case .bowSweep: return .bowSweep
+        case .sternSweep: return .sternSweep
+        case .reverseBowSweep: return .reverseBowSweep
+        case .reverseSternSweep: return .reverseSternSweep
         case .draw: return .draw
+        case .bowDraw: return .bowDraw
+        case .pry: return .pry
         default: return nil
         }
     }
@@ -128,7 +142,7 @@ struct Paddler {
 
     mutating func update(_ dt: Float, _ controls: Controls, _ senses: Senses, aboard: Bool = true) {
         resistance += (senses.load - resistance) * min(1, dt * 30)
-        let asked = max(abs(controls.drive), abs(controls.turn), abs(controls.slide))
+        let asked = controls.order?.power ?? max(abs(controls.drive), abs(controls.turn), abs(controls.slide))
         let busy = path(stroke) != nil || stroke == .roll
         let power: Float = busy ? (controls.sprint || stroke == .roll ? 1 : asked * 0.62) : 0.05
         endurance.update(dt, power: power, underWater: senses.under > 0.8)
@@ -167,7 +181,7 @@ struct Paddler {
             // Someone already on their side comes up on that side.
             let near: Side = senses.heel > 0 ? .right : .left
             let side = over && abs(senses.heel) < 2.7 ? near : chosen
-            roll = RollMotion(side: side, capsized: over)
+            roll = RollMotion(side: side, capsized: over, style: controls.rollStyle)
             begin(.roll, side, dt)
         } else if over, stroke != .capsized {
             begin(.capsized, side, dt)
@@ -184,20 +198,24 @@ struct Paddler {
     }
 
     private mutating func paddle(_ dt: Float, _ controls: Controls, _ senses: Senses, _ power: Float) {
-        let wanted = StrokeChoice.next(
-            controls, speed: senses.speed, heel: senses.heel, after: side, during: stroke)
+        let wanted =
+            controls.direct
+            ? controls.order?.choice
+            : StrokeChoice.next(controls, speed: senses.speed, heel: senses.heel, after: side, during: stroke)
         if let path = path(stroke) {
             let wet = path.wet.contains(phase)
             var pace = (0.72 + 0.62 * power) / path.seconds * tempo
             if controls.sprint { pace *= 1.18 }
             // A sweep has to outrun the water passing the boat.
-            if stroke == .sweep { pace *= 1 + 0.25 * max(0, senses.speed) }
+            if stroke == .sweep || stroke == .bowSweep || stroke == .sternSweep {
+                pace *= 1 + 0.25 * max(0, senses.speed)
+            }
             // The pull is quick and the recovery relaxed, about 0.5 s of each.
             pace *= wet ? 1.05 : 0.77
             // The arms can only pull so hard. Heavy water slows the blade, a light catch lets it run.
             let hard = controls.sprint || stroke == .stop ? 1 : power
             // Pushing on the back of the blade uses smaller muscles, and nobody hurries it.
-            let backward: Float = stroke == .reverse ? 0.6 : 1
+            let backward: Float = stroke == .reverse || stroke == .pry ? 0.6 : 1
             // A light stroke on the inside of a turn leaves the work to the sweep.
             let inside: Float = stroke == .forward && controls.turn * side.sign > 0.35 ? 0.45 : 1
             pace *= mix(1, backward, t: 0.6)
@@ -216,16 +234,21 @@ struct Paddler {
                 wanted.map {
                     $0.stroke != stroke && self.path($0.stroke) == nil || $0.stroke == .stop && stroke != .stop
                 } ?? false
-            guard phase >= 1 || urgent || (released && wanted == nil) else { return }
+            // A player with every stroke in hand can lift the blade out of a pull, and start the next one early.
+            let cut =
+                controls.direct && (wanted == nil && wet || wanted != nil && phase > path.wet.upperBound + 0.06)
+            guard phase >= 1 || urgent || cut || (released && wanted == nil) else { return }
             guard let wanted else { return begin(.rest, side, dt) }
-            if wanted.stroke == .draw, stroke == .draw, wanted.side == side {
-                phase = StrokePath.drawRepeat
+            if let again = path.again, wanted.stroke == stroke, wanted.side == side {
+                phase = again
             } else {
                 begin(wanted.stroke, wanted.side, dt)
             }
         } else if stroke == .lowBrace, idle < steady {
             return
-        } else if stroke == .highBrace || stroke == .scullingBrace, controls.edge == 0, abs(senses.heel) > 0.15 {
+        } else if stroke == .highBrace || stroke == .scullingBrace, controls.edge == 0, wanted == nil,
+            abs(senses.heel) > 0.15
+        {
             // The blade carries the paddler until the hull is back under them.
             return
         } else if let wanted, wanted.stroke != stroke || wanted.side != side {
@@ -243,9 +266,10 @@ struct Paddler {
             || press.rate < -0.1
             || roll.map { $0.stage == .tipping || $0.stage == .setup } == true
         bite += ((slicing ? 0.1 : 1) - bite) * min(1, dt * (slicing ? 30 : 12))
-        let target: Float = stroke == .sternRudder || stroke == .bowRudder ? controls.turn * side.sign : 0
+        let steering = stroke == .sternRudder || stroke == .bowRudder || stroke == .hangingDraw
+        let target: Float = !steering ? 0 : controls.direct ? controls.pitch : controls.turn * side.sign
         rudderPitch.pull(to: target, speed: 9, dt)
-        let hard = controls.sprint ? 1 : 0.55 * max(0, abs(controls.drive) - 0.3) / 0.7
+        let hard = controls.steepness ?? (controls.sprint ? 1 : 0.55 * max(0, abs(controls.drive) - 0.3) / 0.7)
         height.pull(to: hard * (1 - 0.6 * fatigue), speed: 2.5, dt)
         // Only the outside blade goes wide. The same on the inside would undo the turn.
         width.pull(to: stroke == .forward ? max(0, -controls.turn * side.sign) * 0.4 : 0, speed: 7, dt)
@@ -270,10 +294,13 @@ struct Paddler {
         switch stroke {
         case .sternRudder: shape = Hold.sternRudder(rudderPitch.value)
         case .bowRudder: shape = Hold.bowRudder(rudderPitch.value)
+        case .hangingDraw: shape = Hold.hangingDraw(rudderPitch.value)
+        case .holdWater: shape = Hold.holdWater
         case .lowBrace: shape = Hold.lowBrace(press.value)
         case .highBrace: shape = Hold.highBrace(press.value)
         case .lowBraceTurn: shape = Hold.lowBraceTurn
         case .scullingDraw: shape = Hold.scullingDraw(phase * 2 * .pi)
+        case .scullingPry: shape = Hold.scullingPry(phase * 2 * .pi)
         case .scullingBrace: shape = Hold.scullingBrace(phase * 2 * .pi, press.value)
         case .roll: shape = roll?.pose(assist: rollCare) ?? Hold.hugged
         case .capsized, .swim: shape = Hold.hugged
@@ -353,24 +380,5 @@ struct Paddler {
             aim = .heel(controls.edge * Balance.fullEdge * far)
         }
         return balance.torque(dt, aim, senses: senses, load: load, steadiness: controls.assist)
-    }
-}
-
-/// A value that follows its target as a critically damped spring, so speed never jumps.
-struct Follow {
-    private(set) var value: Float
-    private(set) var rate: Float = 0
-
-    init(_ value: Float) { self.value = value }
-
-    /// For an angle: whole turns between here and there do not count.
-    mutating func unwind(towards target: Float) {
-        value += 2 * .pi * ((target - value) / (2 * .pi)).rounded()
-    }
-
-    /// `moving` is the target's own rate, if known, so a fast target is not trailed.
-    mutating func pull(to target: Float, moving: Float = 0, speed: Float, _ dt: Float) {
-        rate += (speed * speed * (target - value) + 2 * speed * (moving - rate)) * dt
-        value += rate * dt
     }
 }
