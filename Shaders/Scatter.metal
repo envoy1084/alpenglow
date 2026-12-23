@@ -93,9 +93,9 @@ fragment Shaded paintStone(PlantIn in [[stage_in]], constant Frame &f [[buffer(0
     float4 map = surface.sample(tiled, in.uv);
     n = mapNormal(n, in.offset, in.uv, map.xy * 2. - 1.);
     bool isStone = kind.use.x == stone;
-    float3 tone = isStone ? mix(float3(.80, .82, .84), float3(1.12, 1.06, .96), fract(in.seed * 7.)) : 1.;
+    float3 tone = isStone ? mix(float3(.82, .85, .88), float3(1.04, 1.02, .97), fract(in.seed * 7.)) : 1.;
     Surface s;
-    s.albedo = color.sample(tiled, in.uv).rgb * tone * (.82 + .36 * in.seed);
+    s.albedo = color.sample(tiled, in.uv).rgb * tone * (isStone ? .56 + .30 * in.seed : .82 + .36 * in.seed);
     s.roughness = map.z;
     s.open = map.w;
     s.metal = 0.;
@@ -108,8 +108,11 @@ fragment Shaded paintStone(PlantIn in [[stage_in]], constant Frame &f [[buffer(0
     float close = smoothstep(14., 4., range) * (isStone ? 1. : .4);
     if (close > 0.) {
         float4 fine = colors.sample(tiled, side / .83, rock), dent = reliefs.sample(tiled, side / .83, rock);
-        s.albedo *= mix(1., clamp(luminance(fine.rgb) / .25, .5, 1.6), close * .7);
-        float2 slope = (dent.xy * 2. - 1.) * close * .5;
+        // Only its grain counts: what is broader than a hand is already in the scan.
+        float3 mean = colors.sample(tiled, side / .83, rock, level(5.5)).rgb;
+        float crisp = luminance(fine.rgb) / max(luminance(mean), .02);
+        s.albedo *= mix(1., clamp(crisp * crisp, .25, 2.2), close);
+        float2 slope = (dent.xy * 2. - 1.) * close * .8;
         float3 t = abs(broad.y) > .7 ? float3(1., 0., 0.) : normalize(float3(broad.z, 0., -broad.x));
         n = bend(n, t, slope * float2(1., -1.), 1.);
     }
@@ -120,7 +123,7 @@ fragment Shaded paintStone(PlantIn in [[stage_in]], constant Frame &f [[buffer(0
     float moss =
         smoothstep(.45, .8, n.y * .55 + grain * .6 + here.x * .22 - .12) * dryish * (isStone ? .85 : .6);
     s.albedo = mix(s.albedo, float3(.045, .066, .014) * (.55 + map.w * .7), moss);
-    float spots = smoothstep(.62, .68, brokenNoise(side * 9. + 13.)) * dryish * (1. - moss) * float(isStone);
+    float spots = smoothstep(.70, .73, brokenNoise(side * 9. + 13.) + (map.w - .8) * .2) * dryish * (1. - moss) * float(isStone);
     s.albedo = mix(s.albedo, float3(.30, .30, .22), spots * .4);
     // A dark band of blue-green algae sits at the waterline. Below it stone wears a coat of green and brown.
     float band = smoothstep(.62, .22, line) * smoothstep(-.35, .0, line);
@@ -128,8 +131,8 @@ fragment Shaded paintStone(PlantIn in [[stage_in]], constant Frame &f [[buffer(0
     float slime = smoothstep(.04, -.35, line) * (.5 + .4 * grain);
     s.albedo = mix(s.albedo, float3(.058, .066, .022) * (.7 + map.w * .5), slime);
     float wet =
-        max(smoothstep(.20 + grain * .1, .04, world.y), max(here.y, f.air.w * mix(1., .5, here.x)) * .95);
-    s.albedo *= mix(1., .52, wet);
+        max(smoothstep(.24 + grain * .16, .07, world.y), max(here.y, f.air.w * mix(1., .5, here.x)) * .95);
+    s.albedo *= mix(1., .40, wet);
     s.roughness = mix(s.roughness, .30, wet * .7);
     s.coat = wet * step(0., world.y) * saturate(.4 + n.y * .5) * .8;
     s.roughness = mix(s.roughness, .95, moss);
@@ -140,14 +143,16 @@ fragment Shaded paintStone(PlantIn in [[stage_in]], constant Frame &f [[buffer(0
     if (range < 60.)
         s.albedo = mix(s.albedo, dirt, foot * .85);
     s.normal = n;
-    s.open *= mix(.35, 1., smoothstep(-.05, .45, lift)) * mix(1., .45, here.x * smoothstep(.4, 3., world.y));
+    // Light under leaves has lost its blue.
+    s.albedo *= mix(float3(1.), float3(1.12, 1.08, .74), saturate(here.x * 1.5));
+    s.open *= mix(.35, 1., smoothstep(-.05, .45, lift)) * mix(1., .40, saturate(here.x * 1.5) * smoothstep(-.2, .6, world.y));
     float2 far = farShadow(world, ridges);
     s.open *= far.y;
     float lit = far.x * nearShadow(in.offset, broad, in.clip.xy, f, shadow);
     float3 toEye = normalize(-in.offset);
     float3 c = shade(s, toEye, lit * heightLight(world.y, f), f, sh, sky);
     // The lake throws light back up at what hangs over it.
-    float3 bounce = float3(.020, .092, .100) / pi *
+    float3 bounce = float3(.012, .036, .038) / pi *
                     (f.sunlight.rgb * saturate(f.sun.y) * .9 + skylight(float3(0., 1., 0.), sh));
     c += s.albedo * bounce * saturate(.5 - .5 * n.y) * smoothstep(5., .5, world.y) * step(0., world.y);
     Shaded out;

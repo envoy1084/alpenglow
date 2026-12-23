@@ -33,6 +33,8 @@ def heights(name, centre):
 
 def pour(stream, ground):
     line = np.array(stream["line"])
+    # Stop where it is just inside the lake.
+    line = line[:np.argmax(line[:, 1] < 0.03) + 2]
     run = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(line[:, [0, 2]], axis=0).T))])
     level = np.minimum.accumulate(ndimage.gaussian_filter1d(line[:, 1], 0.6))
     way = ndimage.gaussian_filter1d(np.gradient(line[:, [0, 2]], axis=0), 2.0, axis=0)
@@ -83,12 +85,14 @@ def pour(stream, ground):
         rows.append(((x, y, z), total, (w[0] * along / total, -down / total, w[1] * along / total), wide, time, white,
                      min(1.0, dropped / 1.5) if air else 0.0, s, lift, 0))
     rows = np.array(rows, ROW)
-    for name in ("width", "white", "fall"):
+    for name in ("width", "white", "fall", "speed"):
         rows[name] = ndimage.gaussian_filter1d(rows[name], 1.5)
+    rows["way"] = ndimage.gaussian_filter1d(rows["way"], 2.0, axis=0)
+    rows["way"] /= np.linalg.norm(rows["way"], axis=1, keepdims=True)
     rows["lift"] = ndimage.gaussian_filter(rows["lift"], (1.2, 0.6))
     # The last splash is where the stream meets the lake.
     end = rows[-1]
-    splashes.append((end["place"], stream["width"], end["way"] * [1, 0, 1], 1.5 * stream["flow"]))
+    splashes.append((end["place"], stream["width"], end["way"] * [1, 0, 1], 0.6 * (rows["place"][-30, 1] - end["place"][1]) * stream["flow"]))
     return rows, np.array(splashes, SPLASH)
 
 

@@ -23,7 +23,9 @@ vertex GroundPoint raiseGround(uint id [[vertex_id]], constant Frame &f [[buffer
                                constant float4 *grid [[buffer(1)]], constant Survey &survey [[buffer(2)]],
                                texture2d<float> basin [[texture(0)]], texture2d<float> shore [[texture(1)]],
                                texture2d<float> falls [[texture(2)]],
-                               texture2d_array<float> reliefs [[texture(3)]]) {
+                               texture2d_array<float> reliefs [[texture(3)]],
+                               texture2d<float> cover [[texture(4)]],
+                               texture2d<float> fallsCover [[texture(5)]]) {
     Land land{basin, shore, falls};
     float4 g = grid[id];
     float step = g.z, half_ = g.w;
@@ -42,6 +44,8 @@ vertex GroundPoint raiseGround(uint id [[vertex_id]], constant Frame &f [[buffer
         float3 n = groundNormal(at, step, survey, land);
         float stands =
             shown * cliffShare(n.y, .5) * ledges(float3(at.x, h, at.y), n.xz, log2(step / .002), reliefs);
+        // Streams have worn their beds smooth.
+        stands *= 1. - saturate(smoothstep(.35, .7, standing(at, survey, cover, fallsCover).y));
         at += n.xz * stands;
         h += n.y * stands * .4;
     }
@@ -123,7 +127,7 @@ inline Sample bank(float3 world, float3 n, float pick, float3 seen, thread Cover
     stones = blend(stones, coarse, smoothstep(.4, .6, broad));
     // Where the wood comes down to the lake, moss and fallen leaves darken the stones.
     stones.color *= mix(1., .55, on.wood);
-    ground = blend(ground, stones, max(on.beach, on.wet * .8));
+    ground = blend(ground, stones, max(on.beach, smoothstep(.4, .8, on.wet) * .8));
     if (on.cliff > 0.) {
         float2 side = at;
         Sample crag = matter(rock, side / 3.7, side, colors, reliefs);
@@ -143,6 +147,10 @@ inline Sample bank(float3 world, float3 n, float pick, float3 seen, thread Cover
         crag.color = mix(crag.color, float3(.040, .060, .015) * (.5 + crag.relief.z), ledge * .85);
         ground = blend(ground, crag, on.cliff);
     }
+    // Moss covers whatever the spray of a fall keeps damp and its water does not scour.
+    float damp = smoothstep(.03, .26, on.wet + (grain - .5) * .12) * smoothstep(.75, .5, on.wet);
+    float mossy = damp * smoothstep(.30, .55, brokenNoise(at * .7 + 51.) + ground.relief.z * .25 + n.y * .12);
+    ground.color = mix(ground.color, float3(.034, .056, .012) * (.45 + ground.relief.z), mossy * .9);
     return ground;
 }
 
@@ -207,13 +215,15 @@ fragment Shaded paintGround(GroundIn in [[stage_in]], constant Frame &f [[buffer
         float silt = smoothstep(-1.5, -6., world.y + (grain - .5) * 3.) * (1. - on.cliff);
         ground.color = mix(ground.color, float3(.17, .165, .125), silt * .75);
         ground.relief.xy *= 1. - silt * .7;
-        ground.roughness = mix(ground.roughness, .25, wet * step(0., world.y));
+        ground.roughness = mix(ground.roughness, mix(.25, .5, on.wood), wet * step(0., world.y));
+        // Light under leaves has lost its blue.
+        ground.color *= mix(float3(1.), float3(1.12, 1.08, .70), on.wood);
         s.albedo = mix(s.albedo, ground.color, near);
         s.roughness = mix(s.roughness, ground.roughness, near);
         float3 fine = bend(n, float3(1., 0., 0.), ground.relief.xy * float2(1., -1.) * .9, 1.);
         s.normal = normalize(mix(n, fine, near * saturate(1.2 - footprint * 4.)));
         s.open *=
-            mix(1., (.5 + .5 * ground.relief.z) * mix(1., .30, on.wood * smoothstep(.2, 2., world.y)), near);
+            mix(1., (.5 + .5 * ground.relief.z) * mix(1., .30, on.wood * smoothstep(-.2, .6, world.y)), near);
     }
     // Gaps between crowns and gullies in rock see less of the sky than what stands above them.
     float hollow = groundHeight(at, max(footprint, 5.), survey, land) -

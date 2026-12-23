@@ -15,7 +15,7 @@ final class StreamRenderer {
     private static let rowBytes = 112
     private static let across = 13
     /// Puffs of mist and drops at each splash.
-    private static let sprites = 90 + 170
+    private static let sprites = 150 + 170
 
     private let water: MTLRenderPipelineState
     private let spray, foam: MTLRenderPipelineState

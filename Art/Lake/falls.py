@@ -106,6 +106,8 @@ def damp(streams, size, spacing, centre):
             away = ndimage.distance_transform_edt(dry, sampling=spacing)
             half = stream["width"] / 2
             wet = np.maximum(wet, np.clip(1 - (away - half) / (half + 1.5), 0, 1))
+            # Spray drifts further, and moss grows as far as it reaches.
+            wet = np.maximum(wet, 0.38 * np.exp(-np.maximum(0, away - half) / (2.5 * half)))
     return wet
 
 

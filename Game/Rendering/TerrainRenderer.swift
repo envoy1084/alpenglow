@@ -71,7 +71,7 @@ final class TerrainRenderer {
         encoder.setCullMode(.none)
         encoder.set(survey, at: 2)
         encoder.setFragmentBuffer(sky.ambient, offset: 0, index: 3)
-        encoder.setVertexTextures([basin, shore, falls, reliefs])
+        encoder.setVertexTextures([basin, shore, falls, reliefs, cover, fallsCover])
         encoder.setFragmentTextures([
             basin, shore, photo, cover, colors, reliefs, sky.sky, sky.air, ridges, shadows.map,
             falls, fallsCover,

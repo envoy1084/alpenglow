@@ -1,7 +1,7 @@
 #include "Streams.h"
 
 // Mist, drops and foam round the foot of each fall, laid over the finished picture.
-constant int puffs = 90;
+constant int puffs = 150;
 
 struct SprayPoint {
     float4 clip [[position]];
@@ -71,7 +71,10 @@ vertex SprayPoint throwSpray(uint id [[vertex_id]], uint one [[instance_id]], co
     out.drop = drop;
     out.size = size;
     out.strength = drop ? fine * .75 * step(b.x, power * .12) * step(range, 140.)
-                        : smoothstep(0., .12, share) * pow(1. - share, 1.4) * min(.24, .07 + .016 * power);
+                        : smoothstep(0., .12, share) * pow(1. - share, 1.4) * min(.13, .015 + .013 * power);
+    // A trickle throws up only a few puffs.
+    out.strength *= smoothstep(.3, 1.2, power);
+    out.strength *= drop || float(which) < 8. + power * 40.;
     // Do not fill the lens.
     out.strength *= smoothstep(.4, 2.5, range);
     if (out.strength < .002)
@@ -86,7 +89,9 @@ inline float3 mistLight(float3 offset, float3 world, constant Frame &f, device c
     float phase = .6 * (1. - g2) / (4. * pi * powr(1. + g2 - 2. * g * c, 1.5)) + .4 / (4. * pi);
     float2 far = farShadow(world, ridges);
     float lit = far.x * nearShadow(offset, float3(0., 1., 0.), pixel, f, shadow);
-    return f.sunlight.rgb * lit * phase * 2.2 + skylight(float3(0., 1., 0.), sh) / pi * far.y * .85;
+    // Light scatters about inside the cloud, so a patch of sun lights more than itself.
+    lit = mix(.18 * far.x, 1., lit);
+    return f.sunlight.rgb * lit * phase * 1.1 + skylight(float3(0., 1., 0.), sh) / pi * far.y;
 }
 
 fragment float4 paintSpray(SprayPoint in [[stage_in]], constant Frame &f [[buffer(0)]],
@@ -99,7 +104,7 @@ fragment float4 paintSpray(SprayPoint in [[stage_in]], constant Frame &f [[buffe
         a *= saturate(1. - in.at.x * in.at.x) * saturate(1.3 - in.at.y * in.at.y);
     else {
         float r = dot(in.at, in.at);
-        a *= smoothstep(1., .0, r) * smoothstep(.18, .72, brokenNoise(in.at * 2.1 + in.seed) + .22 * (1. - r)) * 1.5;
+        a *= smoothstep(1., .0, r) * smoothstep(.30, .80, brokenNoise(in.at * 3.4 + in.seed) + .22 * (1. - r)) * 1.5;
     }
     if (a < .001)
         discard_fragment();

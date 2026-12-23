@@ -130,8 +130,13 @@ class Scatter:
         spin = turn(np.tile([0.0, 1.0, 0.0], (n, 1)), yaw)
         q = after(leaning(up), spin)
         tall = np.array([self.extent[self.names[k]][1] for k in kind]) * size
-        # What lies across a slope hangs over its lower side, so it sinks further there.
         y = self.bank.at(x, z) - tall * bury + lift
+        # The scans have no underside. On a slope each sinks until its lower edge is in the ground too.
+        reach = np.array([max(self.extent[self.names[k]][::2]) for k in kind]) * size * 0.45
+        for angle in np.arange(8) * np.pi / 4:
+            dx, dz = reach * np.cos(angle), reach * np.sin(angle)
+            rim = self.bank.at(x + dx, z + dz) + (up[:, 0] * dx + up[:, 2] * dz) / up[:, 1]
+            y = np.minimum(y, np.maximum(rim - 0.04, self.bank.at(x, z) - tall * 0.85))
         self.records.append((np.stack([x, y, z], 1), size, q, kind))
         for i in range(n):
             wide = self.extent[self.names[kind[i]]] * size[i]
@@ -181,7 +186,9 @@ class Scatter:
         self.place(["FaceA", "FaceB"], x - away[:, 0] * back, z - away[:, 1] * back, size, np.zeros(len(x)), 0.05, 0.0,
                    out + self.rng.normal(0, 0.18, len(x)))
         place, size, q, kind = self.records[-1]
-        place[:, 1] = self.bank.at(x, z) - 2.4 * size
+        # The lower edge has to be under the ground in front of it.
+        foot = [self.bank.at(x + away[:, 0] * r * size, z + away[:, 1] * r * size) for r in (0, 1.5, 3, 4.5)]
+        place[:, 1] = np.min(foot, 0) - 0.8
 
     def wood(self):
         rng = self.rng

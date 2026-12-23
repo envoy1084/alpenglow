@@ -117,7 +117,7 @@ inline Choice pebbles(Site s) {
 
 inline Choice stones(Site s) {
     float shore = smoothstep(1.3, .5, s.height) * smoothstep(-4.5, -2., s.height);
-    float thick = max(shore * smoothstep(.42, .66, brokenNoise(s.at * .16 + 40.)) * .8, max(s.wet * .75, .02));
+    float thick = max(shore * smoothstep(.42, .66, brokenNoise(s.at * .16 + 40.)) * .8, max(smoothstep(.4, .8, s.wet) * .7, .02));
     if (s.luck > thick || s.normal.y < .55)
         return nothing;
     int kinds[4] = {wedge, flat, round_, mossA};
@@ -126,7 +126,7 @@ inline Choice stones(Site s) {
 }
 
 inline Choice carpet(Site s) {
-    if (s.height < .35 || s.normal.y < .62 || s.wet > .25)
+    if (s.height < .35 || s.normal.y < .62 || s.wet > .42)
         return nothing;
     if (s.wood < .3 && s.green > .012) {
         float patch = brokenNoise(s.at * .19 + 60.);
@@ -134,7 +134,7 @@ inline Choice carpet(Site s) {
             return {patch > .62 ? daisies : patch > .55 ? buttercups : bells, .8 + .5 * s.size, .3, 0.};
         return {meadow, .75 + .6 * s.size, .7, .01};
     }
-    if (s.wood >= .3 && s.luck < .55)
+    if (s.wood >= .3 && s.wet < .2 && s.luck < .55)
         return {fallenLeaves, .8 + .5 * s.size, 1., 0.};
     return nothing;
 }
@@ -144,9 +144,10 @@ inline Choice undergrowth(Site s) {
     // Reeds stand in the few bays where the bed is almost flat.
     if (s.height > -.9 && s.height < .22 && s.normal.y > .982 && brokenNoise(s.at * .034 + 20.) > .54)
         return s.luck < .85 ? Choice{reed, .8 + .4 * s.size, 0., .02} : nothing;
-    if (s.height < .16 || s.wet > .25)
+    if (s.height < .16 || s.wet > .42)
         return nothing;
-    float edge = smoothstep(3.5, .5, s.height);
+    // Spray keeps the banks of a fall as green as the edge of the lake.
+    float edge = max(smoothstep(3.5, .5, s.height), smoothstep(.04, .2, s.wet));
     if (steep > .34) {
         if (s.luck < .75 * smoothstep(.36, .56, clump))
             return {ivy, .8 + .9 * s.size, 1., 0.};
@@ -156,7 +157,7 @@ inline Choice undergrowth(Site s) {
     }
     if (s.height < .8 && s.luck < .5 * smoothstep(.38, .6, clump))
         return {sedge, .7 + .8 * s.size, .3, .01};
-    if (s.wood < .3 && s.green < .012)
+    if (s.wood < .3 && s.green < .012 && s.wet < .05)
         return nothing;
     float shade = max(s.wood, edge);
     if (s.luck < .5 * shade * smoothstep(.36, .52, clump))
