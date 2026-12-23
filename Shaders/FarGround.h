@@ -1,28 +1,7 @@
 #pragma once
-#include "Light.h"
+#include "DistantWoods.h"
 
 // Ground too far for real trees and stones, where the photograph alone would blur.
-
-struct Crown {
-    float2 lean; // from the middle of the tree, in crown widths
-    float seed;
-};
-
-// The nearest of the trees that fill a jittered grid.
-inline Crown crownAt(float2 at, float size) {
-    float2 p = at / size + (brokenNoise(at / 3.) - .45) * .5, corner = floor(p - .5);
-    Crown best = {0., 0.};
-    float least = 9.;
-    for (int k = 0; k < 4; ++k) {
-        float2 cell = corner + float2(k & 1, k >> 1), o = p - cell - .5 - (hash2(cell) - .5) * .92;
-        float d = dot(o, o);
-        if (d < least) {
-            least = d;
-            best = {o, hash(cell + 31.7)};
-        }
-    }
-    return best;
-}
 
 // `seen` is the photograph, `trees` how much of the ground is under crowns, `footprint` metres in a pixel.
 inline void detailFarGround(thread Surface &s, float3 world, float3 seen, float trees, float range,
@@ -40,15 +19,11 @@ inline void detailFarGround(thread Surface &s, float3 world, float3 seen, float 
     float grey = smoothstep(.42, .20, (most - least) / max(most, .01)) * (1. - trees);
     float steep = 1. - n.y;
 
-    float fine = far * trees * smoothstep(5., 1.6, footprint);
-    if (fine > 0.) {
-        Crown c = crownAt(at, 7.5);
-        float d = saturate(length(c.lean) * mix(1.7, 1.25, c.seed)), dome = 1. - d * d;
-        s.normal = normalize(n + float3(c.lean.x, 0., c.lean.y) * 1.1 * fine);
-        s.open *= mix(1., .32 + .95 * dome, fine);
-        float3 tint = mix(float3(.80, .92, .82), float3(1.32, 1.16, .92), c.seed) * mix(.5, 1.22, dome) *
-                      (.78 + .44 * valueNoise(at / 1.1));
-        s.albedo *= mix(float3(1.), tint, fine);
+    if (trees > 0.) {
+        Canopy c = canopyAt(world, n, seen, footprint);
+        s.normal = normalize(n + c.lean * far * trees);
+        s.open *= mix(1., c.open, far * trees);
+        s.albedo = mix(s.albedo, c.leaf, far * trees);
     }
 
     float crag = far * grey * smoothstep(.16, .34, steep);

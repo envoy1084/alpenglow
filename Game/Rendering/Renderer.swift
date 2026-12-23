@@ -59,7 +59,8 @@ final class Renderer {
         craft = try CraftView(models)
         forest = try ForestRenderer(
             device, library, forest: Forest(assets: lake.folder.deletingLastPathComponent()), queue: setup)
-        farShore = try FarShore(device, library, life: farShoreLife)
+        farShore = try FarShore(
+            device, library, life: farShoreLife, lake: lake, assets: lake.folder.deletingLastPathComponent())
         mist = try MistRenderer(library)
         scatter = try ScatterRenderer(device, library, assets: lake.folder.deletingLastPathComponent())
         streams = try StreamRenderer(device, library, assets: lake.folder.deletingLastPathComponent())
@@ -198,6 +199,7 @@ final class Renderer {
             try wildlife.prepare(scene.wildlife.creatures, frame: frame, index: slot)
             try sky.update(command, frame, weather: scene.weather, whole: whole)
             try terrain.update(command, frame)
+            try sky.fillAir(command, frame, terrain: terrain)
             try sky.clouds.shade(command, frame, terrain: terrain, whole: whole)
             try scatter.update(command, frame, terrain: terrain)
             try water.update(
@@ -233,13 +235,13 @@ final class Renderer {
                         var f = frame; f.air.z = 1; return f
                     }())
                 encoder.set(below, at: 0)
-                farShore.drawAir(encoder, below, sky: sky, terrain: terrain, mirror: true)
+                farShore.drawAir(encoder, below, sky: sky, terrain: terrain, shadows: shadows, mirror: true)
             }
             try command.mipmaps(mirror)
             try command.render("Scene", color: color, depth: depth, secondary: motion) { encoder in
                 try solids(encoder, frame, objects, mirror: false)
                 backdrop(encoder, frame: frame)
-                farShore.drawAir(encoder, frame, sky: sky, terrain: terrain, mirror: false)
+                farShore.drawAir(encoder, frame, sky: sky, terrain: terrain, shadows: shadows, mirror: false)
             }
             try water.copyScene(command, color: color, depth: depth)
             try command.render("Lake", color: color, depth: depth, secondary: motion, keeping: true) { encoder in
@@ -295,7 +297,7 @@ final class Renderer {
         streams.draw(encoder, sky: sky, shadows: shadows, ridges: terrain.ridges)
         wildlife.draw(encoder, sky: sky, shadows: shadows, ridges: terrain.ridges, mirror: mirror)
         lantern.draw(encoder, sky: sky, shadows: shadows, ridges: terrain.ridges)
-        farShore.drawSolids(encoder, frame, sky: sky, terrain: terrain)
+        farShore.drawSolids(encoder, frame, sky: sky, terrain: terrain, shadows: shadows)
         person.draw(encoder, sky: sky, shadows: shadows, ridges: terrain.ridges, mirror: mirror)
         crowd.draw(encoder, sky: sky, shadows: shadows, ridges: terrain.ridges)
     }

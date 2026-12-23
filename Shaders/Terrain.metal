@@ -260,6 +260,7 @@ fragment Shaded paintGround(GroundIn in [[stage_in]], constant Frame &f [[buffer
     float3 here = standing(at, survey, cover, fallsCover);
     // Woods too far for single trees: the lidar's canopy, dark where the photograph shows conifers.
     here.x = max(here.x, smoothstep(3., 9., 40. * woods.sample(smooth_, at / farSpan + .5).r) * (1. - beyond));
+    here.x = max(here.x, darkWoods(seen, world.y, broad) * beyond);
     float3 leaves =
         mix(float3(.012, .026, .009), float3(.034, .060, .012), smoothstep(.03, .13, luminance(seen)));
     float grain = brokenNoise(at * .31);
@@ -294,7 +295,7 @@ fragment Shaded paintGround(GroundIn in [[stage_in]], constant Frame &f [[buffer
         // What lies back between the ledges sees less sky.
         s.open *= mix(1., clamp(.62 + crag.w * .55, .22, 1.), bare);
     }
-    float far_ = smoothstep(500., 1400., range);
+    float far_ = smoothstep(500., 1400., range) * smoothstep(1600., 1000., range);
     if (far_ > 0. && footprint < 6.) {
         float leafy = smoothstep(.13, .07, luminance(seen)) * smoothstep(.0, .012, seen.g - seen.r) * far_;
         float3 crown = crowns(at);
@@ -364,7 +365,8 @@ fragment Shaded paintGround(GroundIn in [[stage_in]], constant Frame &f [[buffer
 }
 
 // Trace every place of a square survey towards the sun and around the horizon. `wide` takes over at its edge.
-// Extents are lowest height, range, width and texel.
+// Extents are lowest height, range, width and texel. Writes the height of the shade, openness, a place for the
+// clouds' shade and half the width of the edge.
 kernel void castRidges(constant Frame &f [[buffer(0)]], constant float4 &extent [[buffer(1)]],
                        constant float4 &wideExtent [[buffer(2)]], texture2d<float> survey [[texture(0)]],
                        texture2d<float> wide [[texture(1)]], texture2d<float, access::write> out [[texture(2)]],
@@ -377,21 +379,28 @@ kernel void castRidges(constant Frame &f [[buffer(0)]], constant float4 &extent 
     float first = extent.z / 600.;
     float here = height(uv, 24.);
     float2 way = f.sun.xz / max(.001, length(f.sun.xz)) / extent.z;
-    float climb = f.sun.y / max(.001, length(f.sun.xz)), ceiling = -1000., t = first;
+    float climb = f.sun.y / max(.001, length(f.sun.xz)), ceiling = -1000., t = first, edge = 12.;
+    auto raise = [&](float top, float away) {
+        if (top > ceiling) {
+            ceiling = top;
+            edge = max(12., away * .0047);
+        }
+    };
     for (int i = 0; i < 170 && t < 36000.; ++i) {
         float2 p = uv + way * t;
         float blur = clamp(t / 66., 12., 96.);
         if (any(p < 0.) || any(p > 1.)) {
             p = (p - .5) * extent.z / wideExtent.z + .5;
             float h = wide.sample(smooth_, p, level(1.)).r * wideExtent.y + wideExtent.x;
-            ceiling = max(ceiling, h - climb * t);
+            raise(h - climb * t, t);
         } else
-            ceiling = max(ceiling, height(p, blur) - climb * t);
+            raise(height(p, blur) - climb * t, t);
         t *= 1.041;
     }
     // Once the sun is below the horizon, the Earth's own shadow climbs the slopes.
     float dip = min(0., f.sun.y + .004);
-    ceiling = max(ceiling, dip * dip * .5 * 6.36e6 - (dip < 0. ? 0. : 1000.));
+    if (dip < 0.)
+        raise(dip * dip * .5 * 6.36e6, -dip * 6.36e6);
     float open = 0.;
     for (int k = 0; k < 12; ++k) {
         float a = (float(k) + .5) * pi / 6., most = 0., r = first;
@@ -400,5 +409,5 @@ kernel void castRidges(constant Frame &f [[buffer(0)]], constant float4 &extent 
             most = max(most, (height(uv + step * r, clamp(r / 33., 12., 192.)) - here) / r);
         open += 1. / (1. + most * most);
     }
-    out.write(float4(ceiling, open / 12., 1., 1.), at);
+    out.write(float4(ceiling, open / 12., 1., edge), at);
 }

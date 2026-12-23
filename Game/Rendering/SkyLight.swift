@@ -17,6 +17,8 @@ final class SkyLight {
     let ambient: MTLBuffer
     private var count = 0
     private var known: Weather?
+    private var airIsOld = true
+    private var airEye = V3.zero
     private var seeded = false
 
     init(_ device: MTLDevice, _ library: MTLLibrary) throws {
@@ -48,8 +50,6 @@ final class SkyLight {
                 encoder.run(transmit, over: clear)
                 encoder.setTexture(scattered, index: 1)
                 encoder.run(many, over: scattered)
-                encoder.setTextures([clear, scattered, air])
-                encoder.run(reach, over: air)
             }
             // The first pass needs skylight before there is a sky, so it runs twice.
             for _ in 0..<(all ? 2 : 1) {
@@ -74,5 +74,19 @@ final class SkyLight {
         count += 1
         known = weather
         seeded = true
+        airIsOld = airIsOld || changed
+    }
+
+    /// Light the air between the eye and the mountains, once their shade is known.
+    func fillAir(_ command: MTLCommandBuffer, _ frame: Frame, terrain: TerrainRenderer) throws {
+        let eye = simd_make_float3(frame.eye)
+        guard airIsOld || terrain.shadeIsNew || distance(eye, airEye) > 40 else { return }
+        try command.compute("Aerial perspective") { encoder in
+            encoder.set(frame, at: 0)
+            encoder.setTextures([clear, scattered, air, terrain.ridges, terrain.mountains.shade])
+            encoder.run(reach, over: air)
+        }
+        airIsOld = false
+        airEye = eye
     }
 }

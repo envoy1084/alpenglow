@@ -14,7 +14,7 @@ struct Vapours {
     /// Across the lake, and in the village that the kayak passes.
     private let chimneys, hearths: [V3]
     /// Middle of each shred, with its half width.
-    private let shreds: [V4]
+    private let shreds, banks: [V4]
     /// 1 right after rain, and dry again some hours later.
     private(set) var dampness: Float = 0
     private var hour: Float?
@@ -39,6 +39,15 @@ struct Vapours {
             var z = 700 - 0.42 * x
             while z > -9000, lake.height(x, z) < level { z -= 25 }
             return z > -9000 ? V4(x, level + 45, z + 150, 110 + 190 * seed.next()) : nil
+        }
+        // Long flat banks between 900 and 1400 m above the sea, on both sides of the valley.
+        banks = (0..<16).compactMap { index in
+            let x = -5600 + 12000 * seed.next()
+            let level = 340 + 500 * seed.next()
+            let way: Float = index % 3 == 0 ? 25 : -25
+            var z = 700 - 0.42 * x
+            while abs(z) < 9000, lake.height(x, z) < level { z += way }
+            return abs(z) < 9000 ? V4(x, level + 70, z - 8 * way, 170 + 130 * seed.next()) : nil
         }
     }
 
@@ -66,21 +75,31 @@ struct Vapours {
     private func slopeCloud(_ wind: V3) -> [Puff] {
         let amount = simd_smoothstep(0.1, 0.8, dampness)
         guard amount > 0 else { return [] }
-        return shreds.enumerated().flatMap { index, shred in
-            let own = Float(index) * 0.618 - (Float(index) * 0.618).rounded(.down)
-            guard own < 0.35 + 0.65 * amount else { return [Puff]() }
-            return (0..<9).map { part in
-                let t = Float(part) / 8 - 0.5
-                let sway = sin(time / 90 + own * 40 + Float(part) * 1.7)
-                let radius = shred.w * (0.85 - 1.5 * t * t) * (0.75 + 0.35 * sin(own * 90 + Float(part) * 2.3))
-                let centre =
-                    simd_make_float3(shred)
-                    + V3(
-                        t * 2.6 * shred.w, sway * 9 + shred.w * 0.3 * sin(own * 50 + Float(part) * 1.9),
-                        -t * 1.1 * shred.w)
-                    + wind * 12 * sin(time / 240 + own * 6)
-                return Puff(place: V4(centre, radius), look: V4(0.6 * amount, own * 9 + Float(part), 0.58, 1))
+        return shreds.enumerated().flatMap {
+            Self.cloud($1, $0, long: 2.6, flat: 0.58, parts: 9, amount, wind, time)
+        }
+            + banks.enumerated().flatMap {
+                Self.cloud($1, $0 + shreds.count, long: 6.5, flat: 0.34, parts: 15, amount, wind, time)
             }
+    }
+
+    /// One cloud of several balls. `long` and `flat` are its length and height over its half width.
+    private static func cloud(
+        _ shred: V4, _ index: Int, long: Float, flat: Float, parts: Int, _ amount: Float, _ wind: V3, _ time: Float
+    ) -> [Puff] {
+        let own = Float(index) * 0.618 - (Float(index) * 0.618).rounded(.down)
+        guard own < 0.35 + 0.65 * amount else { return [] }
+        return (0..<parts).map { part in
+            let t = Float(part) / Float(parts - 1) - 0.5
+            let sway = sin(time / 90 + own * 40 + Float(part) * 1.7)
+            let radius = shred.w * (0.85 - 1.5 * t * t) * (0.75 + 0.35 * sin(own * 90 + Float(part) * 2.3))
+            let centre =
+                simd_make_float3(shred)
+                + V3(
+                    t * long * shred.w, sway * 9 + shred.w * 0.52 * flat * sin(own * 50 + Float(part) * 1.9),
+                    -t * 0.42 * long * shred.w)
+                + wind * 12 * sin(time / 240 + own * 6)
+            return Puff(place: V4(centre, radius), look: V4(0.72 * amount, own * 9 + Float(part), flat, 1))
         }
     }
 
