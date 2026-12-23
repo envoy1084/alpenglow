@@ -44,5 +44,6 @@ final class Soundscape {
             stage.knock(knock.rock ? .rock : .wood, at: knock.place, speed: knock.speed)
         }
         stage.update(scene, eye: scene.eye, dt: dt)
+        scene.camera.beat = stage.score.bar.map { FilmCamera.Beat(bar: $0.length, left: $0.left) }
     }
 }

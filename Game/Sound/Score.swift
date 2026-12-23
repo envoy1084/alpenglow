@@ -35,9 +35,23 @@ final class Score {
     private var calm: Float = 0
     private var noise = Noise(431)
     private(set) var levels = SIMD4<Float>.zero
+    /// Seconds at which the bars of each piece begin. See Art/Sound/bars.py.
+    private let bars: [String: [Float]]
+
+    /// The bar that plays now and how much of it is left, in seconds. Nil in silence.
+    var bar: (length: Float, left: Float)? {
+        guard let playing, let name, let starts = bars[name],
+            let next = starts.firstIndex(where: { $0 > playing.seconds }), next > 0
+        else { return nil }
+        return (starts[next] - starts[next - 1], starts[next] - playing.seconds)
+    }
 
     init(_ folder: URL) {
         self.folder = folder
+        // Without the list the film cuts on the paddle strokes, as it does in silence.
+        bars =
+            (try? JSONDecoder().decode(
+                [String: [Float]].self, from: Data(contentsOf: folder.appendingPathComponent("Bars.json")))) ?? [:]
         silence = 14
     }
 
