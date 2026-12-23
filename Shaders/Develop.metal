@@ -73,6 +73,13 @@ inline float3 bicubic(texture2d<float> t, float2 uv) {
     return max(sum / w, 0.);
 }
 
+// An eye opens in a wide shade and closes a little in a wide glare. Stops of light to add, from the
+// surroundings.
+inline float localStops(float around, float own) {
+    float stops = log2(max(mix(around, own, .3), 1e-4) / .18);
+    return .42 * clamp(-stops - 1., 0., 5.) - .22 * clamp(stops - 1.5, 0., 4.);
+}
+
 fragment float4 develop(Screen in [[stage_in]], constant Frame &f [[buffer(0)]],
                         device const float4 &reading [[buffer(1)]], constant Grade &grade [[buffer(2)]],
                         texture2d<float> scene [[texture(0)]], texture2d<float> motion [[texture(1)]],
@@ -95,7 +102,10 @@ fragment float4 develop(Screen in [[stage_in]], constant Frame &f [[buffer(0)]],
     const float weight[5] = {.30, .25, .2, .15, .10};
     for (int i = 0; i < 5; ++i)
         haze += glow[i].sample(smooth_, in.uv, level(0)).rgb * weight[i];
+    float around = luminance(glow[2].sample(smooth_, in.uv, level(0)).rgb) * .4 +
+                   luminance(glow[3].sample(smooth_, in.uv, level(0)).rgb) * .6;
     c = mix(c, haze, .045);
+    c *= exp2(localStops(around, luminance(c)) * (1. - .7 * f.night.x));
     float2 q = (in.uv - .5) * float2(f.size.x / f.size.y, 1.);
     c *= 1. - .16 * dot(q, q);
     // Eyes lose colour by moonlight and lean towards blue. A lamp is bright enough to keep its own.

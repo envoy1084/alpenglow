@@ -113,7 +113,7 @@ final class Renderer {
         let weather = scene.weather
         frame.sun = V4(weather.light, film.wet)
         let low = weather.sunlight
-        frame.sunlight = V4(low, weather.lightPower)
+        frame.sunlight = V4(low * weather.beam, weather.lightPower)
         frame.night = V4(weather.night, weather.hour * .pi / 12, scene.airPath.x, scene.airPath.y)
         frame.day = V4(weather.sun, elapsed)
         frame.high = V4(weather.sunlight(above: 3) / simd_max(low, V3(repeating: 1e-6)), 1)

@@ -18,6 +18,8 @@ inline float3 filmColor(float3 light) {
     float3 c = log2(max(toLog * max(light, 0.), 1.e-6));
     c = agxCurve(saturate((c + 12.47393) / 16.5));
     c = powr(max(c * 1.03, 0.), float3(1.22));
-    c = luminance(c) + (c - luminance(c)) * 1.22;
+    // Film holds less colour in its shadows.
+    float l = luminance(c);
+    c = l + (c - l) * mix(.92, 1.22, smoothstep(.02, .30, l));
     return toDisplay * c;
 }
