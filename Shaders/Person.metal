@@ -18,7 +18,7 @@ struct Look {
     float4 finish; // roughness, weave repeats per metre, fuzz, wet line
 };
 
-enum Kind { skinKind, clothKind, hardKind, hairKind, eyeKind };
+enum Kind { skinKind, clothKind, hardKind, hairKind, eyeKind, steelKind, sheetKind };
 
 struct PersonPoint {
     float4 clip [[position]];
@@ -107,11 +107,54 @@ inline float3 eyeColor(float2 spot, float2 slant, thread float &rough) {
     return mix(iris, white, smoothstep(.445, .50, r));
 }
 
+struct Beads {
+    float cover;
+    float2 slope;
+};
+
+// One bead in each cell of a grid `size` metres wide, if its luck is under `share`.
+inline Beads beadLayer(float2 at, float size, float share, float pixel) {
+    float2 cell = floor(at / size), luck = hash2(cell), q = fract(at / size) - .5 - (luck - .5) * .5;
+    float r = mix(.14, .34, luck.y), d = length(q) / r;
+    float here = step(fract(luck.x * 7.13), share) * saturate(1.6 - pixel / (size * .25));
+    float cover = smoothstep(1., .82, d) * here;
+    return {cover, q / r * smoothstep(1.05, .7, d) * here * 1.1};
+}
+
+inline Beads waterBeads(float2 uv, float time, float amount, float pixel) {
+    Beads a = beadLayer(uv, .0075, .5 * amount, pixel), b = beadLayer(uv + 3.7, .0032, .55 * amount, pixel);
+    // Runs: narrow lanes that a bead slides down, leaving the lane wet behind it.
+    float lane = floor(atan2(uv.x, -uv.y - .02) * 22.), away = length(uv + float2(0., .02));
+    float2 luck = hash2(float2(lane, 5.));
+    float across =
+        (fract(atan2(uv.x, -uv.y - .02) * 22.) - .5 + .25 * sin(away * 60. + luck.x * 6.)) * away / 22.;
+    float head = fract(time * (.10 + .12 * luck.x) + luck.y) * .9;
+    float behind = head - away, wide = .0016 + .0012 * luck.y;
+    float run = smoothstep(wide, wide * .6, abs(across)) * smoothstep(-.002, .002, behind) *
+                exp(-max(0., behind) * 9.) * step(luck.y, amount * .7);
+    Beads out = a.cover > b.cover ? a : b;
+    if (run > out.cover)
+        out = {run, float2(across / wide, 0.) * run * .5};
+    return out;
+}
+
+inline Beads faceDrops(float2 uv, float time, float amount, float pixel) {
+    // The atlas shows half a head over half its width: about 0.55 m.
+    float2 at = uv * .55;
+    Beads a = beadLayer(at, .0060, .30 * amount, pixel), b = beadLayer(at + 1.3, .0028, .45 * amount, pixel);
+    float lane = floor(at.x / .009);
+    float2 luck = hash2(float2(lane, 9.));
+    Beads c =
+        beadLayer(float2(at.x, at.y * .45 - time * .012 * (.3 + luck.x) + luck.y), .009, .10 * amount, pixel);
+    Beads out = a.cover > b.cover ? a : b;
+    return c.cover > out.cover ? c : out;
+}
+
 fragment Shaded paintPerson(PersonIn in [[stage_in]], constant Frame &f [[buffer(0)]],
                             constant Look &look [[buffer(2)]], device const float4 *sh [[buffer(3)]],
-                            texture2d<float> color [[texture(0)]], texture2d<float> map [[texture(1)]],
-                            texture2d<float> sky [[texture(2)]], texture3d<float> air [[texture(3)]],
-                            texture2d<float> ridges [[texture(4)]],
+                            constant float2 &water [[buffer(7)]], texture2d<float> color [[texture(0)]],
+                            texture2d<float> map [[texture(1)]], texture2d<float> sky [[texture(2)]],
+                            texture3d<float> air [[texture(3)]], texture2d<float> ridges [[texture(4)]],
                             depth2d_array<float> shadow [[texture(5)]]) {
     int kind = int(look.color.w + .5);
     float3 toEye = normalize(-in.offset), smoothNormal = normalize(in.normal);
@@ -134,7 +177,8 @@ fragment Shaded paintPerson(PersonIn in [[stage_in]], constant Frame &f [[buffer
         s.albedo = color.sample(smooth_, in.uv).rgb;
         s.normal = relief(smoothNormal, t, (m.xy * 2. - 1.) * float2(1., -1.));
         s.roughness = m.z;
-        s.open *= mix(.6, 1., m.w);
+        // The eye sockets, the nose and the jaw model a face only if their hollows stay dark.
+        s.open = pow(s.open, 1.7) * mix(.6, 1., m.w);
     } else if (kind == eyeKind) {
         float2 slant = float2(dot(toEye, t.u), dot(toEye, t.v));
         s.albedo = eyeColor(in.uv, slant, s.roughness);
@@ -154,7 +198,7 @@ fragment Shaded paintPerson(PersonIn in [[stage_in]], constant Frame &f [[buffer
         float side = smoothstep(-.0008 - pixel * .5, .0008 + pixel * .5, seam);
         s.albedo = mix(look.trim.rgb, look.color.rgb, side);
         s.roughness = clamp(s.roughness * mix(.85, 1.1, m.z), .05, 1.);
-        if (kind == clothKind) {
+        if (kind == clothKind || kind == sheetKind) {
             // A folded edge, a groove, and a row of stitches beside it.
             float away = abs(seam), near = saturate(1.5 - pixel / .0012);
             float groove = exp(-away * away / 6e-7);
@@ -166,10 +210,10 @@ fragment Shaded paintPerson(PersonIn in [[stage_in]], constant Frame &f [[buffer
             s.albedo = mix(s.albedo, s.albedo * 1.35 + .02, stitch * near * .6);
             // Sun, salt and handling leave cloth uneven.
             float worn = brokenNoise(in.uv * 7.);
-            s.albedo *= mix(.88, 1.10, worn) * mix(.8, 1., m.w);
-            s.open *= mix(.5, 1., m.w);
+            s.albedo *= mix(.96, 1.04, worn) * mix(.9, 1., m.w);
+            s.open *= mix(.7, 1., m.w);
         } else {
-            s.metal = look.color.r > .3 ? 1. : 0.;
+            s.metal = kind == steelKind ? 1. : 0.;
         }
     }
 
@@ -178,11 +222,30 @@ fragment Shaded paintPerson(PersonIn in [[stage_in]], constant Frame &f [[buffer
     float wet = smoothstep(.03, -.03, world.y - look.finish.w - ragged);
     float drops = smoothstep(.70, .74, valueNoise(in.uv * (kind == skinKind ? 420. : 150.))) *
                   smoothstep(.55, .0, world.y - look.finish.w) * saturate(1.4 - pixel / .001);
+    wet = max(wet, water.x * smoothstep(-.1, .25, water.x - brokenNoise(in.uv * 6. + 4.) * .2));
+    float beads = 0.;
+    if (kind == sheetKind) {
+        // Water stands on neoprene in beads, and runs off towards the rim until it finds a way over.
+        Beads b = waterBeads(in.uv, water.y, .35 + .65 * water.x, pixel);
+        beads = b.cover;
+        s.normal = relief(s.normal, t, b.slope);
+        s.albedo *= mix(1., .55, beads);
+    }
     if (kind == clothKind)
         s.albedo *= mix(1., .52, wet);
+    else if (kind == hairKind)
+        s.albedo *= mix(1., .55, water.x);
     else if (kind == skinKind)
-        dark = 1.;
-    wet = max(wet * (kind == clothKind ? .28 : .5), kind == hairKind || kind == eyeKind ? 0. : drops * .5);
+        dark = .65;
+    if (kind == skinKind && water.x > .02) {
+        // Drops cling to a wet face, and now and then one runs down.
+        Beads b = faceDrops(in.uv, water.y, water.x, pixel);
+        s.normal = relief(s.normal, t, b.slope);
+        s.roughness = mix(s.roughness, .22, wet * .7);
+        drops = max(drops, b.cover);
+    }
+    wet = max(wet * (kind == clothKind || kind == sheetKind ? .28 : .5),
+              kind == hairKind || kind == eyeKind ? 0. : max(drops * .5, beads));
     s.coat = max(s.coat, wet);
     fuzz *= 1. - wet;
 
@@ -217,7 +280,7 @@ fragment Shaded paintPerson(PersonIn in [[stage_in]], constant Frame &f [[buffer
         c += sun * float3(.42, .075, .028) * in.more.z * behind * farShadow(world, ridges).x * .35;
         c += skylight(-smoothNormal, sh) * float3(.05, .009, .004) * in.more.z;
         // Hollows of a face are lit by the skin around them.
-        c += skylight(smoothNormal, sh) * (1. - s.open) * s.albedo * s.albedo / pi;
+        c += skylight(smoothNormal, sh) * (1. - s.open) * s.albedo * s.albedo * .35 / pi;
         // A second, sharper film of oil.
         c += sun * cast * nl * .006 * glint(s.roughness * .6, nl, nv, saturate(dot(s.normal, h)));
     }
