@@ -113,8 +113,10 @@ inline float3 refracted(float3 offset, float3 toEye, float3 n, float2 uv, float 
     float2 at = screenPlace(from + way * path, f);
     // Past the edge of the picture, fold back in. More bed looks like the bed beside it.
     at = clamp(1. - abs(1. - abs(at)), .001, .999);
-    bool hidden = .05 / max(bed.sample(smooth_, at), 1e-6) < from.w + way.w * path - .25;
-    return float3(hidden ? uv : at, path);
+    if (.05 / max(bed.sample(smooth_, at), 1e-6) > from.w + way.w * path - .25)
+        return float3(at, path);
+    // Something nearer hides it, so show what lies straight ahead.
+    return float3(uv, max(.02, .05 / max(bed.sample(smooth_, uv), 1e-6) - from.w));
 }
 
 inline float3 foamed(float3 c, float foam, float2 at, float seen, float3 day) {
