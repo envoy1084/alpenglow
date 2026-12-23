@@ -14,6 +14,9 @@ import numpy as np
 from PIL import Image, ImageDraw
 from scipy import ndimage
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "Models"))
+from skins import compress_layers  # noqa: E402
+
 LIBRARY = Path(os.environ.get("KAYAK_ASSETS", Path.home() / "Projects/kayak-assets")) / "Poly Haven"
 OUT = Path(__file__).resolve().parents[2] / "Assets/Forest"
 SIZE = 1024
@@ -343,11 +346,11 @@ def main():
     seeds = dict(zip(BROAD, [5, 8, 13, 17]))
     sprays = [spruce(3), *(broad(n, s) for n, s in seeds.items()), spruce(4, True), *(broad(n, s + 1, True) for n, s in seeds.items())]
     layers = sprays + [bark("pine_bark", (0.098, 0.086, 0.076)), smooth_bark(6), bark("bark_brown_02", (0.13, 0.12, 0.10))]
-    for index, name in enumerate(["Leaves.png", "LeavesRelief.png"]):
+    for index, name in enumerate(["Leaves", "LeavesRelief"]):
         strip = Image.new("RGBA", (SIZE, SIZE * len(layers)))
         for i, pair in enumerate(layers):
             strip.paste(pair[index], (0, i * SIZE))
-        strip.save(OUT / name)
+        compress_layers(strip, OUT / name, index == 0)
     (OUT / "Leaves.json").write_text(json.dumps(coverage(sprays)))
 
 

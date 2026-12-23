@@ -140,9 +140,11 @@ struct StrokeInput {
             controls.edge = falling > 0 ? 0.12 : -0.12
             return
         }
+        // Turning on the move the paddler drops the outside edge, and the hull carves round.
+        if wish.drive > 0, wish.lean == 0 { controls.edge -= controls.turn * 0.55 * min(1, max(0, kayak.speed)) }
         // Small corrections keep a straight course while nobody steers.
-        if steady, wish.drive != 0, wish.turn == 0, abs(kayak.speed) > 0.5 {
-            controls.turn = max(-0.3, min(0.3, kayak.spin.y * 1.6))
+        if wish.drive != 0, wish.turn == 0, abs(kayak.speed) > 0.5 {
+            controls.turn = max(-0.3, min(0.3, kayak.spin.y * (steady ? 1.6 : 0.8)))
         }
     }
 }
