@@ -13,7 +13,7 @@ NUMBERS = (680, 789, 1154, 2118, 2676, 3068, 3348, 3710, 5356, 5473, 5739)
 class Boathouse(House):
     dress = Style(lower=("Built_Board", (0.95, 0.84, 0.75)), upper=("Built_Board", (0.95, 0.84, 0.75)), base_high=0.45, balconies=False, chimneys=0, window=(0.8, 0.7),
                   pitch=2.6, shutter=None, flowers=False, trim=(0.5, 0.42, 0.36), door=("Built_GreyBoard", (1.1, 1.0, 0.9)),
-                  roof=roofing.Look(tint=(0.85, 0.66, 0.58), moss=0.4))
+                  roof=roofing.Look(tint=(0.64, 0.43, 0.35), moss=0.4))
 
     def __init__(self, *rest):
         super().__init__(*rest)

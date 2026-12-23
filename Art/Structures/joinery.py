@@ -61,7 +61,7 @@ def window(wall, u, v, w, h, style, arch=False):
         half = w / 2
         for k in (0, 1):
             wall.face("Built_Window", (u + 0.05 + k * half, u + half - 0.05 + k * half), (v + 0.06, v + h - 0.06), 0.032,
-                      [[k / 2, 0], [k / 2 + 0.5, 0], [k / 2 + 0.5, 1], [k / 2, 1]], seed=seed)
+                      [[k / 2, 0], [k / 2 + 0.5, 0], [k / 2 + 0.5, 1], [k / 2, 1]], seed=seed, moss=1)
         return
     opening = shapely.box(u, v, u + w, v + h)
     if arch:

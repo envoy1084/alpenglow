@@ -7,6 +7,7 @@ final class Scene {
     let lake: LakeSurvey
     let kayak: Kayak
     let moorings: Moorings
+    private let around: FreeSpace
     private(set) var steamer = Steamer()
     let wildlife: Fauna
     private(set) var body: Body
@@ -46,6 +47,7 @@ final class Scene {
         self.lake = lake
         farShore = try FarShoreLife(assets: assets, lake: lake)
         moorings = try Moorings(assets)
+        around = try FreeSpace(lake, assets: assets)
         crowd = try Crowd(assets: assets, lake: lake, moorings: moorings)
         kayak = Kayak(
             try HullShape(assets.appendingPathComponent("Models/Kayak.hull")), at: Start.all[0].place,
@@ -53,7 +55,26 @@ final class Scene {
         body = Body(try Skeleton(assets.appendingPathComponent("Models/Paddler.person")))
         swell = Swell(wind: weather.windSpeed, direction: weather.windDirection)
         wildlife = Fauna(lake, try Forest(assets: assets))
-        eye = fixedEye ?? camera.update(0, kayak: kayak, swell: swell, lake: lake)
+        eye = look(0)
+    }
+
+    var subject: CameraSubject {
+        CameraSubject(
+            kayak: kayak, swell: swell, lake: lake, around: around, steamer: steamer,
+            wind: weather.windDirection * weather.windSpeed, time: time, eyes: body.eyes)
+    }
+
+    /// The film camera sets its own lens. Everywhere else the player's settings hold.
+    var optics: LensSettings {
+        guard var set = eye.lens else { return lens }
+        set.veil = lens.veil
+        return set
+    }
+
+    private func look(_ dt: Float) -> Eye {
+        if let fixedEye { return fixedEye }
+        around.update(moorings, steamer, near: kayak.position)
+        return camera.update(dt, subject)
     }
 
     func restart() {
@@ -71,6 +92,7 @@ final class Scene {
 
     func update(_ dt: Float) {
         if !frozen {
+            if camera.view == .title { controls = camera.opening.helm(kayak, still: camera.reduceMotion) }
             for _ in 0..<clock.advance(dt) {
                 swell.advance(clock.seconds)
                 ticks += 1
@@ -90,6 +112,6 @@ final class Scene {
             body.update(dt, kayak, rain: weather.rain)
             crowd.update(dt, scene: self)
         }
-        eye = fixedEye ?? camera.update(dt, kayak: kayak, swell: swell, lake: lake)
+        eye = look(dt)
     }
 }

@@ -188,21 +188,31 @@ struct Paddler {
             let wet = path.wet.contains(phase)
             var pace = (0.72 + 0.62 * power) / path.seconds * tempo
             if controls.sprint { pace *= 1.18 }
+            // A sweep has to outrun the water passing the boat.
+            if stroke == .sweep { pace *= 1 + 0.25 * max(0, senses.speed) }
             // The pull is quick and the recovery relaxed, about 0.5 s of each.
             pace *= wet ? 1.05 : 0.77
             // The arms can only pull so hard. Heavy water slows the blade, a light catch lets it run.
             let hard = controls.sprint || stroke == .stop ? 1 : power
             // Pushing on the back of the blade uses smaller muscles, and nobody hurries it.
             let backward: Float = stroke == .reverse ? 0.6 : 1
+            // A light stroke on the inside of a turn leaves the work to the sweep.
+            let inside: Float = stroke == .forward && controls.turn * side.sign > 0.35 ? 0.45 : 1
             pace *= mix(1, backward, t: 0.6)
             let limit =
                 mix(Self.strength.lowerBound, Self.strength.upperBound, t: hard) * endurance.strength * backward
+                * inside
             if wet, resistance > limit { pace *= max(0.12, (limit / resistance).squareRoot()) }
             // A paddle still crossing the boat is not yet at the start of its stroke.
             pace *= transition.pace
             phase += dt * pace
             let released = phase > path.wet.upperBound + 0.12
-            guard phase >= 1 || (released && wanted == nil) else { return }
+            // Stopping, steering and bracing cannot wait for the stroke to end. The blade slices out of it.
+            let urgent =
+                wanted.map {
+                    $0.stroke != stroke && self.path($0.stroke) == nil || $0.stroke == .stop && stroke != .stop
+                } ?? false
+            guard phase >= 1 || urgent || (released && wanted == nil) else { return }
             guard let wanted else { return begin(.rest, side, dt) }
             if wanted.stroke == .draw, stroke == .draw, wanted.side == side {
                 phase = StrokePath.drawRepeat
@@ -233,7 +243,8 @@ struct Paddler {
         rudderPitch.pull(to: target, speed: 9, dt)
         let hard = controls.sprint ? 1 : 0.55 * max(0, abs(controls.drive) - 0.3) / 0.7
         height.pull(to: hard * (1 - 0.6 * fatigue), speed: 2.5, dt)
-        width.pull(to: stroke == .forward ? abs(controls.turn) * 0.4 : 0, speed: 7, dt)
+        // Only the outside blade goes wide. The same on the inside would undo the turn.
+        width.pull(to: stroke == .forward ? max(0, -controls.turn * side.sign) * 0.4 : 0, speed: 7, dt)
         // A brace slaps down when the boat falls towards it, slices back up on edge, and slaps again while needed.
         let falling = (senses.heel + 0.3 * senses.heelRate) * side.sign
         if press.value > 0.85 { slicingBack = true } else if press.value < 0.12 { slicingBack = false }
