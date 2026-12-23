@@ -8,6 +8,7 @@ import simd
 /// Alpenglow --capture out.png [--eye x,y,z --look x,y,z --fov 48 | --view 0] [--drive 1] [--after 4] [--hour 17.4]
 /// [--weather clear|fair|breezy|mist|overcast|rain]
 /// [--rain 0] [--beside x,y,z --at x,y,z]
+/// [--place x,z,heading]
 /// [--size 3024x1964] [--frames 60] [--watch grebe --from 2,0.5,3]
 enum Capture {
     static func value(_ name: String) -> String? {
@@ -64,6 +65,9 @@ enum Capture {
         if let edge = value("edge").flatMap(Float.init) { scene.controls.edge = edge }
         if let turn = vector("orbit") { scene.camera.turn(SIMD2(turn.x, turn.y)) }
         if let name = value("start") { scene.begin(at: Start.all.first { $0.name == name } ?? Start.all[0]) }
+        if let place = vector("place") {
+            scene.begin(at: Start(name: "", note: "", place: [place.x, place.y], heading: place.z))
+        }
         if let look = value("film").flatMap(Int.init).flatMap(FilmLook.init) { scene.grade = look.grade }
         if let aperture = value("aperture").flatMap(Float.init) { scene.lens.aperture = aperture }
         if let focus = value("focus").flatMap(Float.init) { scene.lens.focus = focus }
