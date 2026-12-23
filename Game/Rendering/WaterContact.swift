@@ -29,7 +29,8 @@ final class WaterContact {
     private var blades = [Blade(), Blade()]
     private var bowWet = false
     /// Parts of a drop owed to later frames.
-    private var owed: [Float] = [0, 0, 0, 0, 0]
+    private var owed: [Float] = [0, 0, 0, 0, 0, 0]
+    private var pumping: Float = 0
 
     private func drops(_ rate: Float, _ dt: Float, _ line: Int) -> Int {
         owed[line] += rate * dt
@@ -45,6 +46,7 @@ final class WaterContact {
         pushes = animals
         for side in Side.allCases { blade(side, dt, kayak) }
         bow(dt, kayak, swell)
+        pump(dt, kayak)
         whirls = whirls.compactMap { whirl in
             var whirl = whirl
             whirl.age += dt
@@ -171,6 +173,27 @@ final class WaterContact {
                 .droplet, from: lowest + low * 0.4, to: mix(lowest, middle, t: 0.3 + 0.6 * flat) + low,
                 count: count,
                 speed: motion * 0.95, scatter: 0.05, radius: 0.0015...0.0034))
+    }
+
+    /// A hand pump throws half a litre over the side on each pull, one pull a second.
+    private func pump(_ dt: Float, _ kayak: Kayak) {
+        guard kayak.bilge.isPumping else { return pumping = 0 }
+        pumping = (pumping + dt).truncatingRemainder(dividingBy: 1)
+        let push = sin(pumping / 0.55 * .pi)
+        guard pumping < 0.55, push > 0.1 else { return }
+        let spout = kayak.point([0.20, 0.44, -0.30])
+        let throwing =
+            kayak.attitude.act([1.7 * push, 0.7 * push, -0.15]) + kayak.pointVelocity([0.2, 0.44, -0.3])
+        // One frame of flight, so the drops of two frames join into one jet.
+        let end = spout + throwing * dt
+        spouts.append(
+            .init(
+                .droplet, from: spout, to: end, count: drops(2600 * push, dt, 5), speed: throwing, scatter: 0.10,
+                radius: 0.0025...0.0075))
+        spouts.append(
+            .init(
+                .sheet, from: spout, to: end, count: 2, speed: throwing, scatter: 0.04, radius: 0.010...0.018,
+                life: 0.32))
     }
 
     private func bow(_ dt: Float, _ kayak: Kayak, _ swell: Swell) {
