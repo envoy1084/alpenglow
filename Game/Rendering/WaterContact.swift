@@ -81,7 +81,7 @@ final class WaterContact {
                     place: V4(middle.x, middle.z, 0.12, 0),
                     force: V4(
                         -motion.y * 0.12 * near, motion.x * 0.75 * near, motion.z * 0.75 * near,
-                        max(0, speed - 0.35) * near * 4.5)))
+                        max(0, speed - 0.35) * near * 7)))
             let pull = length(kayak.bladeForce[i]) / 150
             if depth > 0.02 {
                 blades[i].slip += (SIMD2(motion.x, motion.z) - blades[i].slip) * min(1, dt * 8)
@@ -113,7 +113,7 @@ final class WaterContact {
         let up = V3(motion.x * 0.15, 0.45 + hard * 0.34, motion.z * 0.15)
         spouts.append(
             .init(
-                .droplet, from: place - edge, to: place + edge, count: Int(45 * hard), speed: up, scatter: 0.65,
+                .droplet, from: place - edge, to: place + edge, count: Int(70 * hard), speed: up, scatter: 0.65,
                 radius: 0.0007...0.0045))
         spouts.append(
             .init(
@@ -150,7 +150,7 @@ final class WaterContact {
                 radius: 0.012...0.034, life: 0.26))
         spouts.append(
             .init(
-                .droplet, from: tip - edge, to: middle + edge, count: Int(130 * hard), speed: throwing,
+                .droplet, from: tip - edge, to: middle + edge, count: Int(260 * hard), speed: throwing,
                 scatter: 0.42, radius: 0.0007...0.0048))
     }
 
@@ -160,7 +160,7 @@ final class WaterContact {
     ) {
         let out = blades[i].out
         guard out < 3.5, blades[i].depth < 0 else { return }
-        let count = drops(420 * exp(-out / 0.2) + 60 * exp(-out / 1.1), dt, 2 + i)
+        let count = drops(800 * exp(-out / 0.22) + 130 * exp(-out / 1.2), dt, 2 + i)
         guard count > 0 else { return }
         let low = across * (across.y > 0 ? -1 : 1) * Self.bladeHalf.width
         let flat = 1 - abs(along.y)
@@ -193,7 +193,7 @@ final class WaterContact {
                             force: V4(
                                 speed * speed * 0.27 * share, right.x * side * speed * 0.2,
                                 right.z * side * speed * 0.2,
-                                max(0, speed - 1.0) * 8 * share)))
+                                max(0, speed - 0.9) * 14 * share)))
                 }
             }
         }

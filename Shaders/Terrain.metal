@@ -213,7 +213,8 @@ fragment Shaded paintGround(GroundIn in [[stage_in]], constant Frame &f [[buffer
         // The wash climbs with the wind and leaves stones wet, then damp.
         float reach = .05 + .03 * f.wind.z;
         float damp = max(.55 * smoothstep(reach + .06, reach - .03, line), smoothstep(.03, -.01, line));
-        float wet = max(max(damp, line < .6 && range < 160. ? swashFilm(at, line, f) : 0.), max(on.wet, f.air.w * mix(1., .6, on.wood)) * .9);
+        float wet = max(max(damp, line < .6 && range < 160. ? swashFilm(at, line, f) : 0.),
+                        max(on.wet, f.air.w * mix(1., .6, on.wood)) * .9);
         ground.color *= mix(1., .45, wet);
         float slime = smoothstep(.02, -.5, line) * (.45 + .4 * brokenNoise(at * 1.7));
         ground.color = mix(ground.color, float3(.060, .064, .022) * (.6 + ground.relief.z), slime);

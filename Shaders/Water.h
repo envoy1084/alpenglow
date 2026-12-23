@@ -112,7 +112,9 @@ struct Shoal {
 inline float swashBeat(float2 at, float ground, constant Frame &f) {
     return f.eye.w * .42 + brokenNoise(at * .16) * 3. + min(ground, .4) * -1.1;
 }
-inline float swashSize(float beat) { return .5 + .5 * hash(float2(floor(beat), 3.)); }
+inline float swashSize(float beat) {
+    return .5 + .5 * hash(float2(floor(beat), 3.));
+}
 
 inline float waveHeight(constant Frame &f) {
     return .037 * f.wind.z + .012; // fetch law for 5 km of open water

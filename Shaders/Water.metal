@@ -2,6 +2,7 @@
 #include "Foam.h"
 #include "Wash.h"
 #include "Water.h"
+#include "Whirl.h"
 
 struct WaterPoint {
     float4 clip [[position]];
@@ -50,8 +51,8 @@ inline float4 inMirror(float4 clip, constant Frame &f) {
 }
 
 // Follow a ray through a depth picture until it goes behind something there. Metres, or 0 for nothing.
-// A thin thing, like a paddle, only counts while the ray is close behind it. A ray that slips behind something and
-// never comes out gives minus the metres where it went in.
+// A thin thing, like a paddle, only counts while the ray is close behind it. A ray that slips behind something
+// and never comes out gives minus the metres where it went in.
 inline float meet(float4 from, float4 way, float first, float growth, int steps, constant Frame &f,
                   depth2d<float> depths) {
     float last = 0., reach = first, lost = 0.;
@@ -137,7 +138,8 @@ inline float3 fromBelow(float3 offset, float3 toEye, float3 n, float3 day, const
 
 fragment Shaded paintWater(WaterPoint in [[stage_in]], bool under [[front_facing]],
                            constant Frame &f [[buffer(0)]], constant Survey &survey [[buffer(2)]],
-                           device const float4 *sh [[buffer(3)]], texture2d<float> swell [[texture(0)]],
+                           device const float4 *sh [[buffer(3)]], constant Swirl *swirls [[buffer(6)]],
+                           constant int &whirls [[buffer(7)]], texture2d<float> swell [[texture(0)]],
                            texture2d<float> wake [[texture(1)]], texture2d<float> ripple [[texture(2)]],
                            texture2d<float> square [[texture(3)]], texture2d<float> mirror [[texture(4)]],
                            texture2d<float> behind [[texture(5)]], depth2d<float> bed [[texture(6)]],
@@ -167,6 +169,8 @@ fragment Shaded paintWater(WaterPoint in [[stage_in]], bool under [[front_facing
     Wash wash = washAt(at, f);
     float foam = saturate(drift.x + wash.foam);
     float2 slope = s.slope + w.yz + wash.slope;
+    if (range < 25.)
+        slope += whirlSlope(at, swirls, whirls, f.eye.w);
     float ground = groundHeight(at, range * f.up.w, survey, Land{basin, shore, falls});
     if (range < 160.) {
         Shoal swash = shoaling(at, ground, f);
@@ -189,9 +193,9 @@ fragment Shaded paintWater(WaterPoint in [[stage_in]], bool under [[front_facing
     Shaded out;
     out.motion = screenMotion(f.clip * float4(in.offset, 1.), in.before, f);
     if (under) {
-        out.color = float4(
-            foamed(fromBelow(in.offset, toEye, n, day, f, behind, sky), foam, at, range * f.up.w, day * .5, float2(0.)),
-            1.);
+        out.color = float4(foamed(fromBelow(in.offset, toEye, n, day, f, behind, sky), foam, at, range * f.up.w,
+                                  day * .5, float2(0.)),
+                           1.);
         return out;
     }
 

@@ -20,6 +20,7 @@ final class WaterRenderer {
     private(set) var bed: MTLTexture?
     /// Where the picture is lake, for the temporal rebuild.
     private(set) var restless: MTLTexture?
+    private var swirls: [WakeField.Swirl] = []
     private let mark: MTLComputePipelineState
 
     init(_ device: MTLDevice, _ library: MTLLibrary) throws {
@@ -47,7 +48,7 @@ final class WaterRenderer {
 
     func update(
         _ command: MTLCommandBuffer, _ frame: Frame, swell: Swell, hull: WakeField.Hull, contact: WaterContact,
-        terrain: TerrainRenderer
+        solids: [Obstacle], terrain: TerrainRenderer
     ) throws {
         try command.compute("Waves") { encoder in
             let waves = swell.packed
@@ -68,7 +69,9 @@ final class WaterRenderer {
         }
         try command.mipmaps(shape, slope, ripple, square)
         try spray.update(command, frame, spouts: contact.spouts, shape: shape, wake: wake)
-        try wake.advance(command, frame, hull: hull, contact: contact, terrain: terrain)
+        try wake.advance(
+            command, frame, hull: hull, contact: contact, solids: solids, swell: shape, terrain: terrain)
+        swirls = contact.swirls
         try caustics.update(command, frame, waves: [slope, ripple, square, wake.shape, wake.trail])
     }
 
@@ -104,6 +107,8 @@ final class WaterRenderer {
         encoder.setRenderPipelineState(paint)
         encoder.set(terrain.survey, at: 2)
         encoder.setVertexTextures([shape, wake.shape, terrain.basin, terrain.shore, terrain.falls])
+        encoder.setFragmentList(swirls, at: 6)
+        encoder.set(Int32(swirls.count), at: 7)
         encoder.setFragmentBuffer(sky.ambient, offset: 0, index: 3)
         encoder.setFragmentTextures([
             slope, wake.shape, ripple, square, mirror, behind, bed, sky.sky, sky.air, terrain.ridges, shadows.map,

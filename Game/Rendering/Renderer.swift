@@ -152,6 +152,7 @@ final class Renderer {
         guard let color, let motion, let depth, let mirror, let mirrorMotion, let mirrorDepth else {
             throw MetalFailure.allocation("scene targets")
         }
+        if let reading = water.wake.reading() { scene.hear(reading, over: dt) }
         contact.update(dt, scene.kayak, scene.swell)
         film.update(dt, eye: scene.eye.position, scene.swell, contact, rain: scene.weather.rain)
         var frame = try compose(
@@ -176,7 +177,7 @@ final class Renderer {
             try scatter.update(command, frame, terrain: terrain)
             try water.update(
                 command, frame, swell: scene.swell, hull: craft.hull(scene.kayak), contact: contact,
-                terrain: terrain)
+                solids: scene.moorings.standing(near: scene.kayak.position, within: 10), terrain: terrain)
 
             var below = frame
             let turn = Matrix([1, 0, 0, 0], [0, -1, 0, 0], [0, 0, 1, 0], [0, -2 * scene.eye.position.y, 0, 1])

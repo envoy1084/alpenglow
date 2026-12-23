@@ -14,8 +14,8 @@ inline float foamHoles(float2 p) {
     return sqrt(second) - sqrt(first);
 }
 
-// Share of the lake that foam hides. Fresh foam is a white mat. As it ages holes open in it, until a net of thin
-// threads is left and that breaks up. `seen` is the width of a pixel in metres.
+// Share of the lake that foam hides. Fresh foam is a white mat. As it ages holes open in it, until a net of
+// thin threads is left and that breaks up. `seen` is the width of a pixel in metres.
 inline float foamCover(float foam, float2 at, float seen) {
     float2 stir = float2(brokenNoise(at * 1.3), brokenNoise(at * 1.3 + 19.)) - .47;
     float2 curl = float2(brokenNoise(at * 7. + stir * 3.), brokenNoise(at * 7. + 31.)) - .47;
@@ -31,8 +31,7 @@ inline float foamCover(float foam, float2 at, float seen) {
     return smoothstep(level_ + soft, level_ - soft, field) * smoothstep(.015, .10, foam);
 }
 
-inline float3 foamed(float3 c, float foam, float2 at, float seen, float3 day,
-                     float2 sunward) {
+inline float3 foamed(float3 c, float foam, float2 at, float seen, float3 day, float2 sunward) {
     if (foam < .015)
         return c;
     float cover = foamCover(foam, at, seen);

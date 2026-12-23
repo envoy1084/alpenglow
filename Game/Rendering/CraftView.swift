@@ -32,9 +32,9 @@ final class CraftView {
         let objects = [
             ModelRenderer.Placed(
                 model: hull, far: hullFar, now: shift * boat, before: shift * before.hull,
-                moves: ["SM_Kayak_Skeg": drop], wetLine: 0.06),
+                moves: ["SM_Kayak_Skeg": drop], wetLine: 0.05 + 0.03 * min(2, abs(kayak.speed))),
             ModelRenderer.Placed(
-                model: paddle, far: paddleFar, now: shift * shaft, before: shift * before.paddle, wetLine: 0.03),
+                model: paddle, far: paddleFar, now: shift * shaft, before: shift * before.paddle, wetLine: 0.4),
             ModelRenderer.Placed(model: gear, far: gearFar, now: shift * boat, before: shift * before.hull),
             ModelRenderer.Placed(model: tow, far: towFar, now: shift * boat, before: shift * before.hull),
         ]

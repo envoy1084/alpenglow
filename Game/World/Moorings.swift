@@ -151,6 +151,15 @@ final class Moorings {
         near += rocks.obstacles(near: kayak, within: 3.2)
     }
 
+    /// What breaks the surface within `reach` metres and throws waves back.
+    func standing(near place: V3, within reach: Float) -> [Obstacle] {
+        let here = SIMD2(place.x, place.z)
+        return (standing + bodies.indices.flatMap(boxes)).filter {
+            abs($0.position.y) < $0.halfExtents.y
+                && distance(SIMD2($0.position.x, $0.position.z), here) < $0.reach + reach
+        } + rocks.obstacles(near: place, within: reach).filter { abs($0.position.y) < $0.halfExtents.y }
+    }
+
     private func float(_ body: inout Body, _ dt: Float, _ swell: Swell, _ weather: Weather) {
         let hull = body.hull
         let area = 4 * hull.long * hull.wide * (hull.round ? 0.785 : 0.72)
