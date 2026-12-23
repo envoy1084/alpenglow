@@ -96,6 +96,13 @@ enum Trials {
         scene.controls = Controls()
         run(scene, 4)
         check("comes back upright", abs(boat.heel) * 180 / .pi, 0...2, "degrees")
+
+        var swell = Swell(wind: 3, direction: [0.85, -0.53])
+        let still = (0..<200).map { swell.surface(Float($0) * 3.7, 0).height }
+        swell.follow(wind: 9, direction: [0.2, -0.98])
+        swell.advance(1.0 / 240)
+        let jump = (0..<200).map { abs(swell.surface(Float($0) * 3.7, 0).height - still[$0]) }.max()!
+        check("lake keeps its shape when the wind shifts", jump * 100, 0...0.3, "cm")
         if failures > 0 { exit(1) }
     }
 }

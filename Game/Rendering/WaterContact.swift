@@ -81,7 +81,7 @@ final class WaterContact {
                     place: V4(middle.x, middle.z, 0.12, 0),
                     force: V4(
                         -motion.y * 0.12 * near, motion.x * 0.75 * near, motion.z * 0.75 * near,
-                        max(0, speed - 0.35) * near * 2.4)))
+                        max(0, speed - 0.35) * near * 4.5)))
             let pull = length(kayak.bladeForce[i]) / 150
             if depth > 0.02 {
                 blades[i].slip += (SIMD2(motion.x, motion.z) - blades[i].slip) * min(1, dt * 8)
@@ -183,14 +183,18 @@ final class WaterContact {
         let line = V3(place.x, surface.height, place.z)
         // Water climbs the stem by its stagnation height and rolls off to both sides.
         if depth > -0.12, speed > 0.5 {
-            for side in [Float(-1), 1] {
-                let at = line + ahead * 0.02 + right * side * 0.05
-                pushes.append(
-                    WakeField.Push(
-                        place: V4(at.x, at.z, 0.10, 0),
-                        force: V4(
-                            speed * speed * 0.36, right.x * side * speed * 0.10, right.z * side * speed * 0.10,
-                            max(0, speed - 1.1) * 3)))
+            // The shoulders behind it keep pushing the water aside.
+            for (back, out, share) in [(Float(-0.02), Float(0.05), Float(1)), (0.42, 0.17, 0.42)] {
+                for side in [Float(-1), 1] {
+                    let at = line - ahead * back + right * side * out
+                    pushes.append(
+                        WakeField.Push(
+                            place: V4(at.x, at.z, 0.10, 0),
+                            force: V4(
+                                speed * speed * 0.27 * share, right.x * side * speed * 0.2,
+                                right.z * side * speed * 0.2,
+                                max(0, speed - 1.0) * 8 * share)))
+                }
             }
         }
         let fall = (surface.flow.y - kayak.pointVelocity(local).y) + max(0, speed - 1.9) * 0.4

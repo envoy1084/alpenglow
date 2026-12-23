@@ -39,6 +39,6 @@ final class CraftView {
         let flat = normalize(SIMD2(ahead.x, ahead.z) + SIMD2(0, 1e-5))
         return WakeField.Hull(
             place: V4(kayak.position.x, kayak.position.z, flat.x, flat.y),
-            shape: V4(1.95, 0.285, 0.112, kayak.capsized ? 0.4 : 0.62), motion: V4(kayak.speed, 0, 0, 0))
+            shape: V4(1.95, 0.285, 0.112, kayak.capsized ? 0.35 : 0.52), motion: V4(kayak.speed, 0, 0, 0))
     }
 }

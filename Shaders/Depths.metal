@@ -18,13 +18,13 @@ fragment float4 drown(Screen in [[stage_in]], float4 scene [[color(0)]], constan
     float range = min(60., .05 / max(depth.sample(smooth_, in.uv), 1e-6) * stretch);
     float far = farShadow(f.eye.xyz, ridges).x;
     float3 sun = f.sunlight.rgb * saturate(f.sun.y) * far, open = skylight(float3(0., 1., 0.), sh);
-    const float3 loss = waterLoss + .13, fall = float3(.30, .115, .105);
+    const float3 loss = waterLoss * .8 + .03, fall = float3(.30, .115, .105);
     float c = dot(ray, f.sun.xyz);
     // Flour throws most light forward, so the water glows around the sun.
-    float forward = .55 + 1.1 * pow(saturate(c * .5 + .5), 6.);
+    float forward = (.5 + 1.3 * pow(saturate(c * .5 + .5), 6.)) * mix(.5, 1.25, smoothstep(-.8, .5, ray.y));
     float turn = dither(in.clip.xy, f.jitter.w);
     float3 glow = 0.;
-    const int steps = 16;
+    const int steps = 24;
     for (int i = 0; i < steps; ++i) {
         float s = (float(i) + turn) / float(steps), t = range * s * s, dt = range * (2. * s) / float(steps);
         float3 p = f.eye.xyz + ray * t;
@@ -32,7 +32,7 @@ fragment float4 drown(Screen in [[stage_in]], float4 scene [[color(0)]], constan
         float shaft = pow(causticSun(p, t, f, caustics), 1.6);
         if (t < 9.)
             shaft *= nearShadow(ray * t, float3(0.), in.clip.xy, f, shadow);
-        float3 light = sun * mix(1., shaft, .8) * forward + open * .8;
+        float3 light = sun * mix(1., shaft, .8) * forward + open * mix(.4, 1., smoothstep(-.8, .5, ray.y));
         glow += light * exp(-fall * down - loss * t) * dt;
     }
     float3 color = scene.rgb * exp(-loss * range) + glow * waterGlow * 1.7 / pi * loss.g * 1.6;
@@ -73,7 +73,7 @@ vertex MotePoint driftMotes(uint corner [[vertex_id]], uint id [[instance_id]], 
                    : f.clip * float4(q + (side * out.corner.x + up * out.corner.y) * drawn, 1.);
     float3 sun = f.sunlight.rgb * saturate(f.sun.y) * causticSun(world, range, f, caustics);
     out.light = (sun + skylight(float3(0., 1., 0.), sh)) * .16 *
-                exp(-(waterLoss + .13) * range + .105 * world.y) * pow(size / drawn, 2.) *
+                exp(-(waterLoss * .8 + .03) * range + .105 * world.y) * pow(size / drawn, 2.) *
                 smoothstep(box * .5, box * .3, range);
     return out;
 }

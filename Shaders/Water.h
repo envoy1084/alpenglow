@@ -51,15 +51,15 @@ inline void addRipples(thread Facets &s, texture2d<float> ripple, texture2d<floa
 inline float2 rainRings(float2 at, float time, float rain) {
     float2 slope = 0.;
     for (int layer = 0; layer < 3; ++layer) {
-        float2 p = at * (5.5 + float(layer) * 2.7) + float(layer) * 17.3, cell = floor(p);
+        float2 p = at * (6.5 + float(layer) * 3.1) + float(layer) * 17.3, cell = floor(p);
         float beat = time * 1.6 + hash(cell + 3.1), age = fract(beat);
         float2 seed = hash2(cell + floor(beat) * 7.7);
         if (seed.x > rain)
             continue;
         float2 d = p - cell - (.3 + .4 * hash2(cell + floor(beat) * 3.3));
         float r = length(d), front = age * .42;
-        float ring = sin((r - front) * 62.) * exp(-pow((r - front) * 15., 2.)) * (1. - age) * (1. - age);
-        slope += d / max(r, .01) * ring * .42;
+        float ring = sin((r - front) * 48.) * exp(-pow((r - front) * 11., 2.)) * (1. - age) * (1. - age);
+        slope += d / max(r, .01) * ring * 1.5;
     }
     return slope;
 }

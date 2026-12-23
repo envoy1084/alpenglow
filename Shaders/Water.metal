@@ -89,17 +89,19 @@ inline float2 roughenSlope(float2 pixel, float frame, int i, float rough) {
 }
 
 // Where the ray bent at the surface lands on what lies below: a place on the screen and metres of water.
-inline float3 refracted(float3 offset, float3 toEye, float3 n, float2 uv, constant Frame &f,
+inline float3 refracted(float3 offset, float3 toEye, float3 n, float2 uv, float water, constant Frame &f,
                         depth2d<float> bed) {
     float3 ray = refract(-toEye, n, 1. / 1.333);
     float4 from = f.clip * float4(offset, 1.), way = f.clip * float4(ray, 0.);
     float path = meet(from, way, .025, 1.45, 17, f, bed);
     if (path > 0.)
         return float3(screenPlace(from + way * path, f), path);
-    // Nothing on the screen there: take the depth straight behind.
-    float straight = .05 / max(bed.sample(smooth_, uv), 1e-6) - from.w;
-    float drop = max(0., straight) * toEye.y / max(dot(-toEye, normalize(f.forward.xyz)), .05);
-    return float3(uv, max(2.5, drop / max(-ray.y, .3)));
+    // Nothing on the screen there, so go down to the surveyed bed.
+    path = max(.02, water) / max(-ray.y, .3);
+    float2 at = screenPlace(from + way * path, f);
+    // Past the edge of the picture, fold back in. More bed looks like the bed beside it.
+    at = clamp(1. - abs(1. - abs(at)), .001, .999);
+    return float3(.05 / max(bed.sample(smooth_, at), 1e-6) < from.w ? uv : at, path);
 }
 
 inline float3 foamed(float3 c, float foam, float2 at, float seen, float3 day) {
@@ -108,7 +110,7 @@ inline float3 foamed(float3 c, float foam, float2 at, float seen, float3 day) {
     // Bubbles too small to see leave their average.
     float cells = mix(.47, brokenNoise(at * 31.), smoothstep(.05, .012, seen)) * .55 +
                   mix(.5, valueNoise(at * 118.), smoothstep(.012, .003, seen)) * .45;
-    float cover = smoothstep(1. - foam, 1.3 - foam * .55, cells + .12);
+    float cover = smoothstep(.8 - foam * .8, 1.04 - foam * .62, cells + .12);
     // Thin foam is a film of bubbles you can look through. Thick foam is white.
     return mix(c, day * mix(.42, .8, foam) / pi, cover * mix(.55, .96, foam));
 }
@@ -161,11 +163,11 @@ fragment Shaded paintWater(WaterPoint in [[stage_in]], bool under [[front_facing
     Facets s = waterFacets(at, dfdx(at), dfdy(at), range, drift.y, f, swell, ripple, square);
     float foam = saturate(drift.x);
     float2 slope = s.slope + w.yz;
+    float ground = groundHeight(at, range * f.up.w, survey, basin, shore);
     if (range < 160.) {
-        float ground = groundHeight(at, range * f.up.w, survey, basin, shore);
         Shoal wash = shoaling(at, ground, f);
-        float lip = smoothstep(.055, .0, abs(world.y - ground - .012));
-        foam = saturate(foam + wash.front * lip * .75 * smoothstep(.02, .2, wash.height));
+        float lip = smoothstep(.07, .0, abs(world.y - ground - .015));
+        foam = saturate(foam + wash.front * lip * 1.1 * smoothstep(.02, .2, wash.height));
         slope *= mix(1., wash.gain, .7);
     }
     float4 shapeHere = shape.sample(tiled, at / swellSpan);
@@ -224,7 +226,7 @@ fragment Shaded paintWater(WaterPoint in [[stage_in]], bool under [[front_facing
         f.sunlight.rgb * lit * chance * (.02 + .98 * pow(1. - vh, 5.)) / (4. * nv * pow(max(h.y, .05), 4.));
 
     // Down into the lake.
-    float3 land = refracted(in.offset, toEye, n, uv, f, bed);
+    float3 land = refracted(in.offset, toEye, n, uv, world.y - ground, f, bed);
     float path = land.z;
     float depth = path * max(.3, -refract(-toEye, n, 1. / 1.333).y);
     float3 pass = exp(-waterLoss * min(path, 60.));
