@@ -77,8 +77,9 @@ test: $(OUT)/Tests
 check: lint test app
 
 # Rebuild everything in Assets from its sources. Needs Blender, about 6 GB of disk for the surveys, and:
-#   PYTHON         a Python with numpy, scipy, pillow, rasterio, shapely, matplotlib, scikit-image, xatlas,
-#                  fast-simplification and embreex
+#   ffmpeg         on the PATH, for the sounds
+#   PYTHON         Python 3.12 (3.15 has no wheel of scikit-image) with numpy, scipy, pillow, rasterio,
+#                  shapely, matplotlib, scikit-image, xatlas, fast-simplification and embreex
 #   KAYAK_SOURCES  the kayak and paddle project
 #   KAYAK_ASSETS   the material library
 #   BODY_MESHES    human_base_meshes_bundle.blend, from the zip named in Art/Paddler/SOURCES.md

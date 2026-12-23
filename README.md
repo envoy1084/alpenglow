@@ -13,7 +13,14 @@ make run      # build and open the game
 make check    # lint, tests and a signed build
 ```
 
-`Assets/` is not in the repository. `make assets` rebuilds it from the surveys and the sources named in the Makefile. It needs Blender and several GB of downloads. `make waterfront`, `make paddler` and `make people` rebuild those parts alone.
+`Assets/` is not in the repository. `make assets` rebuilds it from the surveys and the sources named in the Makefile. It needs Blender and ffmpeg on the PATH, Xcode's TextureConverter, several GB of downloads and Python 3.12 with these packages:
+
+```sh
+python3.12 -m venv research/scratchpad/venv
+research/scratchpad/venv/bin/pip install numpy scipy pillow rasterio shapely matplotlib scikit-image xatlas fast-simplification embreex
+```
+
+The Makefile names three folders and a Blender file that it reads besides. `make waterfront`, `make paddler` and `make people` rebuild those parts alone.
 
 ## Play
 
