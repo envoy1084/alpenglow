@@ -9,7 +9,8 @@ final class CloudLayer {
     private static let slices = 128
     private static let shadeSlices = 8
     private let vapour, cumulus, cast: MTLComputePipelineState
-    private let volume: MTLTexture
+    /// Tiling noise: soft masses, puffs, fine puffs.
+    let volume: MTLTexture
     private var paintings: [MTLTexture]
     /// Cloud clock at which each painting was begun, oldest first. The last is in progress.
     private var times: [Float] = [0, 0, 0]

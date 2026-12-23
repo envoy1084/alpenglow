@@ -16,7 +16,7 @@ struct Frame {
     float4 sun;        // direction towards the sun
     float4 sunlight;   // illuminance at the lake
     float4 wind;       // direction towards which it blows on XZ, speed, seconds of cloud drift
-    float4 air;        // haze, cloud cover, mirror pass, spare
+    float4 air;        // haze, cloud cover, mirror pass, rain
     float4 cascade[3]; // centre relative to the eye, half width
     float4 sunRight;
     float4 sunUp;

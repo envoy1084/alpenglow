@@ -15,6 +15,12 @@ struct Weather: Equatable {
     var clouds: Float = 0.46
     /// High ice cloud, 0 to 1.
     var cirrus: Float = 0.5
+    /// Low mist on the lake, 0 to 1.
+    var mist: Float = 0
+    var rain: Float = 0
+
+    /// Stops of compensation. Grey days are meant to look grey.
+    var exposure: Float { 0.35 - 0.75 * simd_smoothstep(0.7, 1.15, clouds) }
 
     var windDirection: SIMD2<Float> {
         let a = windFrom * .pi / 180
@@ -69,5 +75,39 @@ struct Weather: Equatable {
             from = t
         }
         return V3(exp(-depth.x), exp(-depth.y), exp(-depth.z)) * Self.sunPower
+    }
+}
+
+/// Days worth going out for, and one or two that are not.
+extension Weather {
+    enum Kind: String, CaseIterable, Codable {
+        case clear, fair, breezy, mist, overcast, rain
+    }
+
+    init(_ kind: Kind, hour: Float) {
+        self.init()
+        self.hour = hour
+        switch kind {
+        case .clear: (windSpeed, clouds, cirrus, haze) = (1.6, 0.2, 0.35, 0.7)
+        case .fair: break
+        case .breezy: (windSpeed, clouds, cirrus, haze) = (7.5, 0.62, 0.4, 0.6)
+        case .mist: (windSpeed, clouds, cirrus, haze, mist) = (0.6, 0.35, 0.6, 1.1, 0.9)
+        case .overcast: (windSpeed, clouds, cirrus, haze) = (3.4, 1.25, 0, 1.6)
+        case .rain: (windSpeed, clouds, cirrus, haze, mist, rain) = (4.6, 1.3, 0, 3.2, 0.25, 0.8)
+        }
+    }
+
+    /// One moment on the way from this weather to another. The hour stays this one's.
+    func turning(to next: Weather, by share: Float) -> Weather {
+        func mix(_ from: Float, _ to: Float) -> Float { from + (to - from) * share }
+        var now = self
+        now.windSpeed = mix(windSpeed, next.windSpeed)
+        now.windFrom = mix(windFrom, next.windFrom)
+        now.haze = mix(haze, next.haze)
+        now.clouds = mix(clouds, next.clouds)
+        now.cirrus = mix(cirrus, next.cirrus)
+        now.mist = mix(mist, next.mist)
+        now.rain = mix(rain, next.rain)
+        return now
     }
 }

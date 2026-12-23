@@ -17,6 +17,7 @@ final class Renderer {
     private let models: ModelRenderer
     private let craft: CraftView
     private let settlement: Settlement
+    private let mist: MistRenderer
     private let backdrop: MTLRenderPipelineState
     private let solid, still: MTLDepthStencilState
     private let governor: ResolutionGovernor
@@ -39,6 +40,7 @@ final class Renderer {
         temporal = TemporalImage(device)
         models = try ModelRenderer(device, library, assets: lake.folder.deletingLastPathComponent())
         craft = try CraftView(models)
+        mist = try MistRenderer(library)
         settlement = try Settlement(models, assets: lake.folder.deletingLastPathComponent())
         backdrop = try library.pipeline("fullscreen", "drawSky") {
             $0.colorAttachments[1].pixelFormat = .rg16Float
@@ -79,7 +81,7 @@ final class Renderer {
         }
         last = (matrix, eye.position, eye.shot, scene.time)
         frame.eye = V4(eye.position, scene.time)
-        frame.right = V4(simd_make_float3(axes.columns.0) * half * aspect, 0.35)
+        frame.right = V4(simd_make_float3(axes.columns.0) * half * aspect, scene.weather.exposure)
         frame.up = V4(simd_make_float3(axes.columns.1) * half, 2 * half / Float(height))
         frame.forward = V4(-simd_make_float3(axes.columns.2), frame.forward.w)
         frame.size = V4(Float(width), Float(height), 1 / Float(width), 1 / Float(height))
@@ -91,7 +93,7 @@ final class Renderer {
         frame.high = V4(weather.sunlight(above: 3) / simd_max(low, V3(repeating: 1e-6)), 1)
         let wind = weather.windDirection
         frame.wind = V4(wind.x, wind.y, weather.windSpeed, 4000 + scene.time * 3)
-        frame.air = V4(weather.haze, weather.clouds, 0, 0)
+        frame.air = V4(weather.haze, weather.clouds, 0, weather.rain)
         frame.wake = V4(scene.kayak.position.x, scene.kayak.position.z, WaterRenderer.wakeWidth, dt)
         return frame
     }
@@ -147,8 +149,12 @@ final class Renderer {
                 encoder.set(frame, at: 0)
                 water.draw(encoder, sky: sky, shadows: shadows, ridges: terrain.ridges, mirror: mirror)
             }
+            try mist.layMist(
+                command, frame, amount: scene.weather.mist, over: color, depth: depth, sky: sky,
+                ridges: terrain.ridges)
             temporal.resolve(command, color: color, depth: depth, motion: motion, fresh: frame.forward.w == 0)
             guard let resolved = temporal.resolved else { throw MetalFailure.encoding("temporal upscaler") }
+            try mist.drawRain(command, frame, over: resolved, depth: depth, sky: sky)
             try lens.measure(command, frame, scene: resolved)
             try lens.develop(command, frame, scene: resolved, motion: motion, output: output)
             governor.watch(command)

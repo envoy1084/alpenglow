@@ -101,6 +101,9 @@ kernel void bakeAir(constant Frame &f [[buffer(0)]], texture2d<float> clear [[te
     float w = float(at.z) / float(out.get_depth() - 1);
     float3 p = float3(0., earth + lakeHeight + .002, 0.);
     Scatter s = gather(p, skyDirection(uv.xy), w * w * airReach, 4 + int(at.z) / 2, f, clear, many);
+    // Under a closed sky the air between here and there is lit by cloud, not by the sun.
+    float closed = smoothstep(.62, .98, f.air.y);
+    s.light = mix(s.light, float3(luminance(s.light)) * float3(.40, .43, .47), closed);
     out.write(float4(s.light, luminance(s.through)), at);
 }
 
