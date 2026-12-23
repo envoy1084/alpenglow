@@ -80,7 +80,7 @@ struct CameraRig {
         let level = simd_slerp(
             kayak.attitude, simd_quatf(angle: -atan2(kayak.forward.x, -kayak.forward.z), axis: [0, 1, 0]), 0.62)
         let yaw = look.x - trunk * 0.05
-        let pitch = -0.13 + look.y
+        let pitch = -0.21 + look.y
         let up = level.act([0, 1, 0])
         return Eye(
             position: kayak.point(bob), forward: level.act(Self.direction(yaw, pitch)), up: up, fov: 62, shot: shot
