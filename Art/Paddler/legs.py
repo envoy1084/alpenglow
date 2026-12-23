@@ -7,6 +7,34 @@ from scipy.interpolate import PchipInterpolator
 from shapes import Piece, grid, noise, ribbon
 
 
+def seat():
+    """The seat continues behind both hips and tucks inside the lower hem of the jacket."""
+    # Height, half width, half depth and centre of the seat from the cockpit centre.
+    profile = np.array(
+        [
+            [0.014, 0.000, 0.000, 0.131],
+            [0.025, 0.129, 0.092, 0.136],
+            [0.058, 0.166, 0.114, 0.129],
+            [0.096, 0.172, 0.121, 0.122],
+            [0.134, 0.164, 0.118, 0.124],
+            [0.151, 0.148, 0.111, 0.126],
+            [0.166, 0.140, 0.104, 0.127],
+            [0.201, 0.132, 0.098, 0.128],
+        ]
+    )
+    heights = np.linspace(profile[0, 0], profile[-1, 0], 48)
+    a, y = np.meshgrid(np.linspace(-np.pi, np.pi, 93), heights)
+    w, d, z = PchipInterpolator(profile[:, 0], profile[:, 1:], axis=0)(heights).T[..., None]
+    uv = np.stack([0.131 * a, y], -1).reshape(-1, 2)
+    gather = sk.step(0.06, 0.13, y) * sk.step(0.159, 0.139, y)
+    fold = gather * (0.0018 * noise(uv, 0.016, 12).reshape(y.shape) + 0.0016 * np.sin(174 * y + 5 * np.cos(3 * a)))
+    place = np.stack([(w + fold) * np.sin(a), y, z - (d + fold) * np.cos(a)], -1).reshape(-1, 3)
+    seam = np.minimum(abs(uv[:, 0]) - 0.004, 0.136 - uv[:, 1])
+    cover = Piece("Trousers", place, grid(*a.shape)[:, ::-1], uv, seam)
+    cover.weights = sk.trunk_weights(place)
+    return cover
+
+
 def trousers(joints, side):
     hip, knee, ankle = (sk.extra(side, name) for name in ("thigh", "knee", "foot"))
     points = joints[[hip, knee, ankle]]

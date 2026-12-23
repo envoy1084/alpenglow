@@ -94,7 +94,7 @@ def dress(folder):
     rng = np.random.default_rng(4)
     torso = jacket.Torso()
     shell = jacket.raglan(joints, torso)
-    pieces = [shell, *jacket.neck_seal(), fc.collar_floor(joints), *vest.build(torso, shell)]
+    pieces = [shell, legs.seat(), *jacket.neck_seal(), fc.collar_floor(joints), *vest.build(torso, shell)]
     for side in "LR":
         pieces.extend([*jacket.wrist_seal(side, joints), legs.trousers(joints, side), *legs.shoe(joints, side)])
     deck = spraydeck.build(np.load(folder / "kayak.npz")["Coaming"], torso)

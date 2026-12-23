@@ -5,7 +5,7 @@ Panels are drawn flat, as (metres round the trunk from the breastbone, height), 
 
 import numpy as np
 from hands import unit
-from scipy.ndimage import gaussian_filter
+from scipy.ndimage import gaussian_filter, gaussian_filter1d
 from scipy.spatial import cKDTree
 from shapes import (
     Piece,
@@ -164,20 +164,32 @@ def build(trunk, jacket):
         top = np.mean(jacket.place[sample], axis=1)
         blend = np.clip((path[:, 1] - 0.553) / 0.032, 0, 1)[:, None]
         gap = np.sum((top - path) * out, axis=1, keepdims=True)
-        path += out * (gap + 0.005) * blend
-        path = soften(path, 7)
+        path += out * (gap + 0.006) * blend
+        path = soften(path, 14)
         ahead = unit(np.gradient(path, axis=0))
-        band = ribbon("VestSide", path, out, 0.048, 0.013, 0.45, sides=10)
-
-        web = ribbon("Webbing", path[2:-2] + out[2:-2] * 0.0075, out[2:-2], 0.022, 0.0022, sides=6)
-
-        trim.append(band)
-        straps.append(web)
-        straps.append(ribbon("Reflector", path[15:23] + out[15:23] * 0.009, out[15:23], 0.018, 0.001))
+        out = unit(np.cross(ahead, [1, 0, 0]) + [s * 0.31, 0, 0])
+        # The pad, tape and webbing bend together. Separate nearest-point weights on the
+        # outer strap and its lining let them shear through one another in a high brace.
+        weights = trunk.weights(path)
+        weights += blend * (jacket.weights[sample].mean(1) - weights)
+        weights = gaussian_filter1d(weights, 4, axis=0)
+        layers = [
+            ("VestSide", 0, len(path), 0.0, 0.046, 0.013),
+            ("Webbing", 2, len(path) - 2, 0.0076, 0.022, 0.0025),
+            ("Reflector", 15, 23, 0.0090, 0.018, 0.0012),
+        ]
+        for look, first, end, lift, width, depth in layers:
+            line = path[first:end] + out[first:end] * lift
+            piece = ribbon(look, line, out[first:end], width, depth, 0.39, sides=8)
+            # Ribbon closes each end with one additional row.
+            rows = np.pad(weights[first:end], ((1, 1), (0, 0)), mode="edge")
+            piece.weights = np.repeat(rows, len(piece.place) // len(rows), axis=0)
+            straps.append(piece)
         k = 10
         axes = np.stack([unit(np.cross(ahead[k], out[k])), ahead[k], out[k]])
         lock = block("Plastic", path[k] + out[k] * 0.0085, axes, (0.032, 0.026, 0.006), 0.35)
 
+        lock.weights = np.broadcast_to(weights[k], (len(lock.place), len(weights[k])))
         hard.append(lock)
     cloth.append(back.piece(trunk, "Vest", 0.0055))
     trim.append(back.piping(trunk, "Piping"))
@@ -216,6 +228,8 @@ def build(trunk, jacket):
     hard.append(buckle(trunk, middle[0], 0.0275, (0.056, 0.036)))
     pieces = cloth + trim + straps + hard
     for piece in pieces:
+        if piece.weights is not None:
+            continue
         piece.weights = trunk.weights(piece.place)
         if piece.place[:, 1].max() > 0.56:
             _, near = shell.query(piece.place, k=8)
@@ -236,9 +250,12 @@ def harness(trunk, front, back, sign):
         sample = flat.copy()
         if reverse and sign < 0:
             sample[:, 0] += 2 * np.pi * GIRTH
-        lift = gaussian_filter(panel.top(sample), 4) + 0.007
+        # Sink the sewn end into the foam. The centreline bends out around the neck seal.
+        end = np.clip((height - 0.504) / 0.025, 0, 1)
+        lift = gaussian_filter(panel.top(sample), 4) + 0.006 * end
         path = trunk.wrap(flat, lift)
-        path[:, 0] = sign * (0.096 + 0.007 * np.cos((height - 0.504) * 34))
+        neck = np.clip((height - 0.54) / 0.09, 0, 1)
+        path[:, 0] += neck * (sign * 0.107 - path[:, 0])
         return path
 
     chest = strap_side(front, sign * theta, False)
