@@ -6,14 +6,8 @@ import simd
 /// The mountains around the lake out to fifty kilometres. The mesh is fine where a boat can see it. See
 /// Art/FarShore/horizon.py.
 final class Mountains {
-    private struct Block {
-        let middle: SIMD2<Float>
-        let reach: Float
-        let triangles: Range<Int>
-    }
-
     private let mesh: IndexedMesh
-    private let blocks: [Block]
+    private let blocks: [SkylineBlock]
     let photo, normals, heights: MTLTexture
     /// Like the mountain shade of the basin, over the whole survey.
     let shade: MTLTexture
@@ -39,15 +33,15 @@ final class Mountains {
             guard raw.count == faces + counts[2] * 12 else {
                 throw BuildError.resource("Mountains.mesh is cut short. Run make assets.")
             }
-            let blocks = (0..<counts[1]).map { index -> Block in
+            let blocks = (0..<counts[1]).map { index -> SkylineBlock in
                 func number(_ field: Int) -> Float {
                     raw.load(fromByteOffset: 16 + index * 28 + field * 4, as: Float.self)
                 }
                 func count(_ field: Int) -> Int {
                     Int(raw.load(fromByteOffset: 16 + index * 28 + field * 4, as: UInt32.self))
                 }
-                return Block(
-                    middle: SIMD2(number(0), number(1)), reach: number(2), triangles: count(5)..<count(6))
+                return SkylineBlock(
+                    middle: SIMD2(number(0), number(1)), reach: number(2), items: count(5)..<count(6))
             }
             let mesh = try IndexedMesh(
                 device: device, name: "Mountains", vertices: UnsafeRawBufferPointer(rebasing: raw[points..<faces]),
@@ -57,18 +51,6 @@ final class Mountains {
     }
 
     func draw(_ encoder: MTLRenderCommandEncoder, _ frame: Frame) {
-        let ahead = SIMD2(frame.forward.x, frame.forward.z)
-        let eye = SIMD2(frame.eye.x, frame.eye.z)
-        // A view bent far down or up takes in a wider part of the horizon.
-        let half = atan(length(simd_make_float3(frame.right))) / max(0.1, length(ahead))
-        for block in blocks {
-            let offset = block.middle - eye
-            let range = length(offset)
-            if range > block.reach {
-                let aside = acos(simd_clamp(dot(normalize(offset), normalize(ahead)), -1, 1))
-                guard aside < half * 1.15 + asin(block.reach / range) else { continue }
-            }
-            mesh.draw(encoder, triangles: block.triangles)
-        }
+        for block in blocks where block.isSeen(frame) { mesh.draw(encoder, triangles: block.items) }
     }
 }

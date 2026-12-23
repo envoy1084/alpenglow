@@ -242,6 +242,7 @@ fragment Shaded paintGround(GroundIn in [[stage_in]], constant Frame &f [[buffer
     float3 here = standing(at, survey, cover, fallsCover);
     // Woods too far for single trees: the lidar's canopy, dark where the photograph shows conifers.
     here.x = max(here.x, smoothstep(3., 9., 40. * woods.sample(smooth_, at / farSpan + .5).r) * (1. - beyond));
+    here.x = max(here.x, darkWoods(seen, world.y, broad) * beyond);
     float3 leaves =
         mix(float3(.012, .026, .009), float3(.034, .060, .012), smoothstep(.03, .13, luminance(seen)));
     float grain = brokenNoise(at * .31);
@@ -271,7 +272,7 @@ fragment Shaded paintGround(GroundIn in [[stage_in]], constant Frame &f [[buffer
         // What lies back between the ledges sees less sky.
         s.open *= mix(1., clamp(.62 + crag.w * .55, .22, 1.), bare);
     }
-    float far_ = smoothstep(500., 1400., range);
+    float far_ = smoothstep(500., 1400., range) * smoothstep(1600., 1000., range);
     if (far_ > 0. && footprint < 6.) {
         float leafy = smoothstep(.13, .07, luminance(seen)) * smoothstep(.0, .012, seen.g - seen.r) * far_;
         float3 crown = crowns(at);

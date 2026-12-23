@@ -39,6 +39,7 @@ final class FarShore {
 
     private let device: MTLDevice
     private let shapes: FarShoreShapes
+    private let crestTrees: CrestTrees
     private let houses, streetLamps: MTLBuffer
     private let streetLampCount: Int
     private let blocks: [Block]
@@ -51,9 +52,10 @@ final class FarShore {
     private var lamps, puffs: (buffer: MTLBuffer, count: Int)?
     private var liners: [(place: V4, velocity: V4)] = []
 
-    init(_ device: MTLDevice, _ library: MTLLibrary, life: FarShoreLife) throws {
+    init(_ device: MTLDevice, _ library: MTLLibrary, life: FarShoreLife, lake: LakeSurvey) throws {
         self.device = device
         shapes = try FarShoreShapes(device)
+        crestTrees = try CrestTrees(device, library, lake: lake)
         blocks = Self.blocks(life.houses)
         // Kinds follow Art/FarShore/bake.py: warm and white street lamps, landing stages, huts, the summit.
         let glows: [V3] = [
@@ -204,6 +206,7 @@ final class FarShore {
             encoder.setVertexBuffer(batch.bodies, offset: 0, index: 5)
             batch.mesh.draw(encoder, instances: batch.count)
         }
+        crestTrees.draw(encoder, frame, terrain: terrain)
     }
 
     /// Lights, vapours and lightning, laid over the finished sky.
