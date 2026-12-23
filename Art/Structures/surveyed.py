@@ -203,6 +203,14 @@ class Ground:
         return self.photo[j, i].astype(float)
 
 
+def clearings(found):
+    """Where the lidar canopy must give way: under buildings and along the funicular. Read by Art/Lake/bake.py."""
+    rings = [np.array(b.foot.buffer(5).convex_hull.exterior.coords) + b.centre[[0, 2]] for b in found if b.foot.area]
+    track = shapely.LineString([[3345, -1990], [3690, -2042]]).buffer(5)
+    rings.append(np.array(track.exterior.coords))
+    (CACHE / "clearings.json").write_text(json.dumps([r.round(1).tolist() for r in rings]))
+
+
 def main():
     fetch()
     found = []
@@ -212,6 +220,7 @@ def main():
         print(sheet.name, len(found), flush=True)
     with STORE.open("wb") as sink:
         pickle.dump(found, sink)
+    clearings(found)
 
 
 if __name__ == "__main__":
