@@ -105,9 +105,12 @@ def walls(line, stairs):
     if ground(*(points[1] + water[1] * 4)) > ground(*(points[1] - water[1] * 4)):
         water = -water
     reach = np.arange(-4, 4, 0.1)
-    shore = [next((s for s in reach if ground(*(p + w * s)) < 0.1), 0.0) for p, w in zip(points, water)]
+    # Every metre or so, since a boulder in the bank can lie between two corners.
+    fine = np.linspace(0, count, 8 * count + 1)
+    spots, faces = (np.stack([np.interp(fine, np.arange(count + 1), v[:, k]) for k in (0, 1)], 1) for v in (points, water))
+    dry = [next((s for s in reach if ground(*(p + w * s)) < 0.1), 0.0) for p, w in zip(spots, faces)]
     # Neighbours share their corners, set out as far as the shore bulges between them.
-    shore = [max(shore[max(0, i - 1) : i + 2]) for i in range(len(shore))]
+    shore = [max(dry[max(0, 8 * i - 8) : 8 * i + 9]) for i in range(count + 1)]
     points = points + water * (np.array(shore) + 0.4)[:, None]
     out = []
     for i, (a, b) in enumerate(zip(points, points[1:])):
