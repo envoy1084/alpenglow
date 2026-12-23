@@ -15,8 +15,9 @@ struct Body {
     private var look: Float = 0
     private var tilt = simd_quatf.still
     private var breath: Float = 0
-    /// How far the trunk moves with the arms. It is quick to follow a hand and slow to settle back.
+    /// How far the trunk moves with the arms, and how fast that changes. It has weight, so it never jerks.
     private var reach = V3.zero
+    private var reachRate = V3.zero
     /// Which way each elbow points, in the chest's axes. Muscle keeps it from snapping round.
     private var elbows: [V3?] = [nil, nil]
     /// Which way each forearm meets the shaft, in the chest's axes.
@@ -42,18 +43,23 @@ struct Body {
 
         // World up as the boat sees it. The paddler sits up straight while the hull rolls under them.
         let level = kayak.attitude.inverse.act([0, 1, 0])
-        let upright = V3(level.z * 0.45, 0, -level.x * 0.60 - paddler.lean * .pi / 180)
+        let slump = 0.05 * paddler.fatigue
+        let upright = V3(
+            level.z * 0.45 + (paddler.layback + 5) * .pi / 180 - slump, 0,
+            -level.x * 0.60 - paddler.lean * .pi / 180)
         let air = sin(breath) * mix(0.006, 0.016, t: min(1, paddler.effort))
-        reach *= exp(-dt * 5)
-        for _ in 0..<4 {
-            trunk(turn: paddler.trunk * .pi / 180, upright + V3(air, 0, 0) + reach)
-            var more = V3.zero
-            for side in Side.allCases {
-                clavicle(side, paddler.pose)
-                more += pull(side, paddler.pose)
-            }
+        let rest = upright + V3(air, 0, 0)
+        trunk(turn: paddler.trunk * .pi / 180, rest)
+        let wanted = pull(paddler.pose, Self.easyReach)
+        reachRate += ((wanted - reach) * 484 - reachRate * 44) * min(dt, 0.02)
+        reach += reachRate * min(dt, 0.02)
+        // Whatever the trunk's weight kept out of reach has to give at once.
+        var strain = V3.zero
+        for _ in 0..<5 {
+            trunk(turn: paddler.trunk * .pi / 180, rest + reach + strain)
+            let more = pull(paddler.pose, Self.fullReach)
             guard length_squared(more) > 1e-8 else { break }
-            reach += more
+            strain += more
         }
         head()
         for side in Side.allCases { arm(side, paddler.pose) }
@@ -123,18 +129,32 @@ struct Body {
         follow(joint, root)
     }
 
-    /// How the trunk must move further so this arm can hold its grip.
-    private func pull(_ side: Side, _ pose: PaddlePose) -> V3 {
-        let shoulder = places[Skeleton.index(side, .shoulder)]
-        let (a, b) = armLength(side)
-        let goal = wrist(side, pose, along: pose.grip(side) - shoulder).place
-        let way = goal - shoulder
-        let far = length(way)
-        // Lean in for a hand that is out of reach, and away from one that crowds the shoulder.
-        let short = max(0, far - (a + b) * 0.95) + min(0, far - 0.27)
-        guard short != 0 else { return .zero }
-        let lever = shoulder - places[Skeleton.Trunk.spine.rawValue]
-        return cross(lever, normalize(way) * short) / length_squared(lever) * 1.15
+    /// Shares of an arm's length, and metres from the shoulder, between which the trunk starts to help the arms.
+    private struct Limits {
+        let far: ClosedRange<Float>
+        let near: ClosedRange<Float>
+    }
+    private static let easyReach = Limits(far: 0.76...0.93, near: 0.32...0.50)
+    private static let fullReach = Limits(far: 0.92...0.99, near: 0.06...0.12)
+
+    /// How the trunk must move further so both arms can hold their grips.
+    private mutating func pull(_ pose: PaddlePose, _ limits: Limits) -> V3 {
+        var turn = V3.zero
+        for side in Side.allCases {
+            clavicle(side, pose)
+            let shoulder = places[Skeleton.index(side, .shoulder)]
+            let (a, b) = armLength(side)
+            let way = wrist(side, pose, along: pose.grip(side) - shoulder).place - shoulder
+            let far = length(way)
+            // Lean in for a hand that is out of reach, and away from one that crowds the shoulder.
+            let start = limits.far.lowerBound * (a + b)
+            let short =
+                past(far - start, limits.far.upperBound * (a + b) - start)
+                - past(limits.near.upperBound - far, limits.near.upperBound - limits.near.lowerBound)
+            let lever = shoulder - places[Skeleton.Trunk.spine.rawValue]
+            turn += cross(lever, way / far * short) / length_squared(lever) * 1.15
+        }
+        return turn
     }
 
     /// Where the hand is when it holds the shaft and its knuckles follow the forearm.
@@ -168,9 +188,12 @@ struct Body {
         for _ in 0..<5 {
             hold = wrist(side, pose, along: forearm)
             way = normalize(hold.place - shoulder)
-            // Elbows hang down and out. They swing behind when the hand is low, so the pole never lines up with the arm.
+            // Elbows hang down and out. They swing behind a low hand and out from under a high one, so the pole never
+            // lines up with the arm.
             let low = ease(-way.y)
-            var pole = normalize(V3(side.sign * 0.42, -1 + 0.75 * low, 0.22 + 0.85 * low))
+            let high = ease(way.y / 0.7)
+            var pole = normalize(
+                V3(side.sign * (0.42 + 0.7 * high), -1 + 0.75 * low + 0.3 * high, 0.22 + 0.85 * low))
             if let before { pole = mix(before, pole, t: settle) }
             bend = flat(pole, way)
             let far = min(length(hold.place - shoulder), (a + b) * 0.999)
@@ -204,6 +227,11 @@ struct Body {
         turns[i] = turn
         places[i] = place
     }
+}
+
+/// How far `x` is past zero, with a soft start over `ease`.
+private func past(_ x: Float, _ ease: Float) -> Float {
+    x < ease ? max(0, x) * max(0, x) / (2 * ease) : x - ease / 2
 }
 
 /// `v` without its part along `axis`, unit length.
