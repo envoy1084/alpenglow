@@ -186,7 +186,9 @@ class Scatter:
         x, z, h = np.concatenate([x, x2]), np.concatenate([z, z2]), np.concatenate([h, h2])
         slope = self.bank.slope(x, z, 2.5)
         steep = np.linalg.norm(slope, axis=1)
-        keep = steep > 0.72
+        # A wall this wide would stick out into the water beside it.
+        clear = np.min(np.hypot(x[:, None] - self.stream[:, 0], z[:, None] - self.stream[:, 1]), 1) > 9
+        keep = (steep > 0.72) & clear
         x, z, slope, steep = x[keep], z[keep], slope[keep], steep[keep]
         shells = {n: self.shell(n) for n in ("FaceA", "FaceB")}
         placed = np.zeros((0, 2))

@@ -6,6 +6,7 @@ python Art/Shore/stock.py [NAME ...]    Writes Assets/Shore/NAME.model, SKIN.col
 import json
 import os
 import struct
+import subprocess
 import sys
 from pathlib import Path
 
@@ -99,8 +100,19 @@ def relief(luma, strength):
     return np.dstack([0.5 - dx * strength, 0.5 + dy * strength])
 
 
-def skin(name, alpha_file):
+def fetched(name, size, kind):
+    """A map of a Poly Haven scan, finer than the library's copy. Kept beside what extract.py took."""
+    file = TAKEN / f"{name}_{kind}_{size}.jpg"
+    if not file.exists():
+        address = f"https://dl.polyhaven.org/file/ph-assets/Models/jpg/{size}/{name}/{file.name}"
+        subprocess.run(["curl", "-sfL", "-A", "asset-fetch", "-o", str(file), address], check=True)
+    return np.asarray(Image.open(file).convert("RGB"), np.float32) / 255
+
+
+def skin(name, alpha_file, maps):
     def read(kind):
+        if maps and kind != "alpha":
+            return fetched(*maps, {"color": "diff", "normal": "nor_gl", "rough": "rough"}[kind])
         file = TAKEN / f"{name}.{kind}.npy"
         return np.load(file).astype(np.float32) / 255 if file.exists() else None
 
@@ -124,7 +136,7 @@ def skin(name, alpha_file):
     else:
         color = limestone(color)
     even = color @ LUMA
-    open_ = np.clip(0.55 + 0.45 * even / (ndimage.gaussian_filter(even, 5) + 1e-3), 0.35, 1)
+    open_ = np.clip(0.55 + 0.45 * even / (ndimage.gaussian_filter(even, len(even) / 205) + 1e-3), 0.35, 1)
     rough = np.full(luma.shape, 0.82, np.float32) if rough is None else np.clip(rough[..., 0], 0.35, 1)
     write_skin(name, color, normal, rough, open_, alpha)
 
@@ -137,7 +149,7 @@ def main(names):
         scan = stock[name]
         set_ = scan.get("skin", name)
         if set_ not in done:
-            skin(set_, scan.get("alpha"))
+            skin(set_, scan.get("alpha"), scan.get("maps"))
             done.add(set_)
         if name.startswith("Blades"):
             continue

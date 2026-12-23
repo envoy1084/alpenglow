@@ -18,6 +18,7 @@ final class SoundStage {
     private let paddle: PaddleSound
     private let hull: HullSound
     private let paddler: PaddlerSound
+    private let bilge: BilgeSound
     private let shore: ShoreSound
     private let falls: Falls
     private let air: AirSound
@@ -44,6 +45,7 @@ final class SoundStage {
         paddle = try PaddleSound(board)
         hull = try HullSound(board)
         paddler = try PaddlerSound(board)
+        bilge = try BilgeSound(board)
         shore = try ShoreSound(board)
         falls = try Falls(board, lake, assets: assets)
         air = try AirSound(board, forest)
@@ -80,21 +82,20 @@ final class SoundStage {
         paddle.update(kayak, dt)
         hull.update(kayak, scene.swell, dt)
         paddler.update(kayak, dt)
+        bilge.update(kayak, dt)
         shore.update(scene.lake, scene.swell, eye: eye.position, dt)
         falls.update(eye: eye.position)
-        air.update(scene.weather, eye: eye, rain: scene.weather.rain, dt)
+        air.update(scene.weather, eye: eye, path: scene.airPath, rain: scene.weather.rain, dt)
         wildlife.update(
             scene.weather, eye: eye.position, rain: scene.weather.rain, animals: scene.wildlife.animals, dt)
         valley.update(scene.weather, listener: eye.position, dt)
-        trains.update(scene.farShore.traffic, dt)
+        trains.update(scene.farShore.traffic, listener: eye.position, dt)
         steamer.update(scene.steamer)
         happenings.update(scene, hull: hull, valley: valley, listener: eye.position)
         dive(scene, eye.position)
         for (name, place, reach) in Self.landmarks
         where simd_distance(place, [kayak.position.x, kayak.position.z]) < reach { discover(name) }
-        score.update(
-            hour: scene.weather.hour, speed: kayak.speed, open: min(1, max(0, (shore.distance - 40) / 160)),
-            journey: journey, waiting: waiting, dt)
+        score.update(mood(scene), waiting: waiting, dt)
 
         let right = cross(eye.forward, eye.up)
         let hearing = Hearing(
@@ -104,6 +105,15 @@ final class SoundStage {
             enclosed: max(enclosed, shelter.cover(eye.position)))
         mixer.post(hearing, board.textures, board.cues, music: score.playing)
         board.clear()
+    }
+
+    private func mood(_ scene: Scene) -> Mood {
+        let weather = scene.weather
+        return Mood(
+            hour: weather.hour, sun: weather.sun.y, storm: Storm.anger(weather),
+            clear: 1 - simd_smoothstep(0.7, 1.05, weather.clouds), speed: scene.kayak.speed,
+            open: min(1, max(0, (shore.distance - 40) / 160)), journey: journey,
+            overboard: scene.kayak.capsized || scene.kayak.crew != .aboard)
     }
 
     private func dive(_ scene: Scene, _ eye: V3) {

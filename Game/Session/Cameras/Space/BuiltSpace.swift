@@ -13,6 +13,8 @@ struct BuiltSpace {
 
     private(set) var posts: [Post] = []
     private var found: [SIMD2<Int32>: Int] = [:]
+    /// Points come in rows, so the next one mostly falls into the same post.
+    private var last: (cell: SIMD2<Int32>, index: Int)?
 
     private struct Place: Decodable {
         let model: String
@@ -92,11 +94,13 @@ struct BuiltSpace {
 
     private mutating func fill(_ x: Float, _ z: Float, _ span: ClosedRange<Float>) {
         let cell = SIMD2(Int32((x / Self.width).rounded(.down)), Int32((z / Self.width).rounded(.down)))
-        if let index = found[cell] {
+        if let index = last?.cell == cell ? last?.index : found[cell] {
+            last = (cell, index)
             posts[index].low = min(posts[index].low, span.lowerBound)
             posts[index].high = max(posts[index].high, span.upperBound)
         } else {
             found[cell] = posts.count
+            last = (cell, posts.count)
             posts.append(
                 Post(
                     x: (Float(cell.x) + 0.5) * Self.width, z: (Float(cell.y) + 0.5) * Self.width,

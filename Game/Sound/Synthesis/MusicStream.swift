@@ -73,12 +73,12 @@ final class MusicStream {
         }
     }
 
-    /// Audio thread. Adds the piece with each stem at its own gliding level.
+    /// Audio thread. Adds the piece with each stem at its own level. The score makes the slow turns, this only keeps them smooth.
     func render(_ left: Samples, _ right: Samples, levels: SIMD4<Float>, count: Int) {
         let start = played.load(ordering: .relaxed)
         let ready = min(count, written.load(ordering: .acquiring) - start)
         guard ready > 0 else { return }
-        let share: Float = 1 / (1.6 * soundRate)
+        let share: Float = 1 / (0.06 * soundRate)
         for n in 0..<ready {
             let at = ((start + n) & (Self.size - 1)) * Self.stems * 2
             for stem in 0..<Self.stems {

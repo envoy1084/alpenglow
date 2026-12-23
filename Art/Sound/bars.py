@@ -5,11 +5,12 @@ Run from the repository root. Writes Assets/Sound/Score/Bars.json. It plays noth
 
 import json
 
+from hours import HOURS
 from pieces import PIECES
 from sources import OUT
 
 bars = {}
-for make in PIECES:
+for make in PIECES + HOURS:
     piece, _ = make()
     piece.clock()
     count = sum(length for length, *_ in piece.sections)
