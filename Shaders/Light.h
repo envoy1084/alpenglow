@@ -59,10 +59,10 @@ inline float nearShadow(float3 offset, float3 normal, float2 pixel, constant Fra
 
 constant float farSpan = 24576.;
 
-// Shade of mountains and clouds, and how open the sky is.
+// Shade of mountains and clouds, and how open the sky is. The edge is as wide as the sun's disk makes it.
 inline float2 farShadow(float3 world, texture2d<float> ridges, float span = farSpan) {
     float4 r = ridges.sample(smooth_, world.xz / span + .5, level(0));
-    return float2(smoothstep(-12., 12., world.y - r.r) * r.b, r.g);
+    return float2(smoothstep(-r.a, r.a, world.y - r.r) * r.b, r.g);
 }
 
 // At dusk the summits stand in light the lake has already lost: their own, redder, sun.

@@ -109,7 +109,7 @@ struct Weather: Equatable {
             let altitude = max(0, length(origin + sun * (from + t) * 0.5) - earth)
             let rayleigh = V3(0.005802, 0.013558, 0.0331) * exp(-altitude / 8)
             let mie = 0.00444 * haze * exp(-max(0, altitude - lake) / 1.2)
-            let ozone = V3(0.00065, 0.001881, 0.000085) * max(0, 1 - abs(altitude - 25) / 15)
+            let ozone = V3(0.0021, 0.001881, 0.00022) * max(0, 1 - abs(altitude - 25) / 15)
             depth += (rayleigh + V3(repeating: mie) + ozone) * (t - from)
             from = t
         }

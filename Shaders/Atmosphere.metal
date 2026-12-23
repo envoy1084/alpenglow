@@ -1,4 +1,4 @@
-#include "Sky.h"
+#include "Mountains.h"
 
 kernel void bakeTransmittance(constant Frame &f [[buffer(0)]],
                               texture2d<float, access::write> out [[texture(0)]],
@@ -19,8 +19,10 @@ struct Scatter {
     float3 through;
 };
 
+// `sunny` tells which share of the sun a place, in kilometres, receives past the mountains.
+template <typename Sunny>
 inline Scatter gather(float3 origin, float3 d, float reach, int steps, constant Frame &f,
-                      texture2d<float> clear, texture2d<float> many) {
+                      texture2d<float> clear, texture2d<float> many, Sunny sunny) {
     Scatter s = {0., 1.};
     float c = dot(d, f.sun.xyz), done = 0.;
     for (int i = 0; i < steps; ++i) {
@@ -31,7 +33,7 @@ inline Scatter gather(float3 origin, float3 d, float reach, int steps, constant 
         float height = length(p), altitude = max(0., height - earth);
         Medium m = medium(altitude, f.air.x);
         float2 spot = transmittanceSpot(altitude, dot(p / height, f.sun.xyz));
-        float3 direct = clear.sample(smooth_, spot).rgb;
+        float3 direct = clear.sample(smooth_, spot).rgb * sunny(float3(p.x, altitude - lakeHeight, p.z));
         float3 wide = many.sample(smooth_, spot).rgb;
         float3 source =
             direct * (m.rayleigh * phaseRayleigh(c) + m.mie * phaseMie(c)) + wide * (m.rayleigh + m.mie);
@@ -88,7 +90,8 @@ kernel void bakeSky(constant Frame &f [[buffer(0)]], texture2d<float> clear [[te
     float3 d = skyDirection(uv), p = float3(0., earth + lakeHeight + .002, 0.);
     float ground = sphere(p, d, earth + lakeHeight - .01);
     bool hits = d.y < 0. && ground > 0.;
-    Scatter s = gather(p, d, hits ? ground : sphere(p, d, airTop), 40, f, clear, many);
+    Scatter s =
+        gather(p, d, hits ? ground : sphere(p, d, airTop), 40, f, clear, many, [](float3) { return 1.; });
     float4 cloud = cloudAt(d, older, newer, f);
     if (hits)
         s.light += s.through * float3(.05, .09, .06) / pi * f.sunlight.rgb * saturate(f.sun.y);
@@ -98,11 +101,21 @@ kernel void bakeSky(constant Frame &f [[buffer(0)]], texture2d<float> clear [[te
 
 kernel void bakeAir(constant Frame &f [[buffer(0)]], texture2d<float> clear [[texture(0)]],
                     texture2d<float> many [[texture(1)]], texture3d<float, access::write> out [[texture(2)]],
+                    texture2d<float> ridges [[texture(3)]], texture2d<float> wideShade [[texture(4)]],
                     uint3 at [[thread_position_in_grid]]) {
     float3 uv = (float3(at) + .5) / float3(out.get_width(), out.get_height(), out.get_depth());
     float w = float(at.z) / float(out.get_depth() - 1);
     float3 p = float3(0., earth + lakeHeight + .002, 0.);
-    Scatter s = gather(p, skyDirection(uv.xy), w * w * airReach, 4 + int(at.z) / 2, f, clear, many);
+    // Air in the shade of a mountain is lit by the sky alone, so valleys lie blue under bright summits.
+    auto sunny = [&](float3 km) {
+        float3 world = km * 1000. + float3(f.eye.x, 0., f.eye.z);
+        float2 shade =
+            mix(ridges.sample(smooth_, world.xz / farSpan + .5, level(0)).ra,
+                wideShade.sample(smooth_, world.xz / mountainSpan + .5, level(0)).ra, outsideBasin(world.xz));
+        float edge = max(shade.y, 150.);
+        return smoothstep(-edge, edge, world.y - shade.x);
+    };
+    Scatter s = gather(p, skyDirection(uv.xy), w * w * airReach, 6 + int(at.z) / 2, f, clear, many, sunny);
     // Under a closed sky the air between here and there is lit by cloud, not by the sun.
     float closed = smoothstep(.62, .98, f.air.y);
     s.light = mix(s.light, float3(luminance(s.light)) * float3(.40, .43, .47), closed);

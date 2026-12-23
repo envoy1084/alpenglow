@@ -179,6 +179,7 @@ final class Renderer {
             try wildlife.prepare(scene.wildlife.creatures, frame: frame, index: slot)
             try sky.update(command, frame, weather: scene.weather, whole: whole)
             try terrain.update(command, frame)
+            try sky.fillAir(command, frame, terrain: terrain)
             try sky.clouds.shade(command, frame, terrain: terrain, whole: whole)
             try scatter.update(command, frame, terrain: terrain)
             try water.update(

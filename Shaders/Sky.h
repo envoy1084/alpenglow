@@ -4,7 +4,8 @@
 // Distances in this file are kilometres. The lake lies 0.564 km above the sea.
 constant float earth = 6360., airTop = 6440., lakeHeight = .564;
 constant float3 rayleigh = float3(.005802, .013558, .0331);
-constant float3 ozone = float3(.00065, .001881, .000085);
+// Taken where a screen has its red, green and blue. Ozone swallows most at 600 nm, which keeps twilight blue.
+constant float3 ozone = float3(.0021, .001881, .00022);
 constant float mieScatter = .003996, mieLoss = .00444;
 
 struct Medium {
