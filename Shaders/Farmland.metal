@@ -157,7 +157,7 @@ vertex ThingPoint standThing(uint v [[vertex_id]], uint id [[instance_id]], cons
     foot.y = groundHeight(t.xz, 1., survey, land) + settle(t.xz, f, survey, land) - f.eye.y - sunk(range);
     out.q = float2(float(v & 1) * 2. - 1., float(v >> 1));
     out.right = normalize(float3(-foot.z, 0., foot.x));
-    out.offset = (foot + out.right * out.q.x * size.x + float3(0., out.q.y * size.y - .1, 0.)) * .999;
+    out.offset = (foot + out.right * out.q.x * size.x + float3(0., out.q.y * size.y - .1, 0.)) * .998;
     out.clip = f.clip * float4(out.offset, 1.);
     out.before = f.previous * float4(out.offset, 1.);
     out.look = float2(floor(t.w), fract(t.w));
