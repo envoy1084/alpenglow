@@ -6,11 +6,16 @@ import simd
 struct Woods {
     private static let cell: Float = 16
     private let cells: [SIMD2<Int32>: [V4]]
-    /// Shrubs and boughs that hang over the water.
+    /// Shrubs and boughs that hang over the water, each as place and how far it spreads.
     private let low: [SIMD2<Int32>: [V4]]
 
+    /// How far a plant spreads from its foot, as a share of its height. An overhanging one leans out over the water.
+    private static let spread: [String: Float] = ["HazelA": 0.5, "HazelB": 0.6, "Overhang": 1.3, "Thicket": 1]
+    private static let crown: Float = 0.27
+    private static let widest: Float = 10
+
     init(_ forest: Forest) {
-        let shrubs = Forest.kinds.firstIndex(of: "HazelA") ?? Forest.kinds.count
+        let spreads = Forest.kinds.map { Self.spread[$0] }
         var cells: [SIMD2<Int32>: [V4]] = [:]
         var low: [SIMD2<Int32>: [V4]] = [:]
         forest.plants.withUnsafeBytes { raw in
@@ -20,10 +25,10 @@ struct Woods {
                 }
                 let plant = V4(value(0), value(1), value(2), value(3))
                 let key = Self.key(plant.x, plant.z)
-                if raw[start + 16] < shrubs {
-                    cells[key, default: []].append(plant)
+                if let spread = spreads[Int(raw[start + 16])] {
+                    low[key, default: []].append(V4(plant.x, plant.y, plant.z, plant.w * spread))
                 } else {
-                    low[key, default: []].append(plant)
+                    cells[key, default: []].append(plant)
                 }
             }
         }
@@ -38,9 +43,14 @@ struct Woods {
     /// Trees within `radius` metres, each as place and height.
     func trees(near place: SIMD2<Float>, _ radius: Float) -> [V4] { find(cells, place, radius) }
 
-    /// Nothing but short grass within `radius` metres.
-    func open(_ place: SIMD2<Float>, _ radius: Float) -> Bool {
-        find(low, place, radius).isEmpty && find(cells, place, radius).isEmpty
+    /// Nothing but short grass and clear air within `room` metres, counting how far each plant spreads.
+    func open(_ place: SIMD2<Float>, _ room: Float) -> Bool {
+        func clear(_ plant: V4, _ spread: Float) -> Bool {
+            distance(SIMD2(plant.x, plant.z), place) > spread + room
+        }
+        let search = room + Self.widest
+        return find(low, place, search).allSatisfy { clear($0, $0.w) }
+            && find(cells, place, search).allSatisfy { clear($0, $0.w * Self.crown) }
     }
 
     private func find(_ cells: [SIMD2<Int32>: [V4]], _ place: SIMD2<Float>, _ radius: Float) -> [V4] {

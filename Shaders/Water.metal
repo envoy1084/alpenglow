@@ -54,7 +54,7 @@ inline float4 inMirror(float4 clip, constant Frame &f) {
 // A thin thing, like a paddle, only counts while the ray is close behind it. A ray that slips behind something
 // and never comes out gives minus the metres where it went in.
 inline float meet(float4 from, float4 way, float first, float growth, int steps, constant Frame &f,
-                  depth2d<float> depths) {
+                  depth2d<float> depths, bool strict = false) {
     float last = 0., reach = first, lost = 0.;
     for (int i = 0; i < steps; ++i, last = reach, reach *= growth) {
         float4 p = from + way * reach;
@@ -73,6 +73,10 @@ inline float meet(float4 from, float4 way, float first, float growth, int steps,
             last = behind ? last : middle;
             reach = behind ? middle : reach;
         }
+        // Still well behind it means the ray passed under an edge and never touched that surface.
+        float4 q = from + way * reach;
+        if (strict && q.w - .05 / max(depths.sample(smooth_, screenPlace(q, f)), 1e-6) > .06 + .13 * reach)
+            continue;
         return reach;
     }
     return lost;
@@ -102,9 +106,12 @@ inline bool insideHull(float3 p) {
 // Where the ray bent at the surface lands on what lies below: a place on the screen and metres of water.
 inline float3 refracted(float3 offset, float3 toEye, float3 n, float2 uv, float water, constant Frame &f,
                         depth2d<float> bed) {
-    float3 ray = refract(-toEye, n, 1. / 1.333);
+    // Ripples act as lenses that tear what lies deeper than their focus into bits, so they bend light less over
+    // deep water. A fish wobbles and stays whole.
+    float bend = .5 / (.5 + clamp(water, 0., 2.));
+    float3 ray = refract(-toEye, normalize(float3(n.x * bend, n.y, n.z * bend)), 1. / 1.333);
     float4 from = f.clip * float4(offset, 1.), way = f.clip * float4(ray, 0.);
-    float path = meet(from, way, .025, 1.45, 17, f, bed);
+    float path = meet(from, way, .025, 1.45, 17, f, bed, true);
     if (path > 0.)
         return float3(screenPlace(from + way * path, f), path);
     // Nothing on the screen there, so go down to the surveyed bed.
@@ -112,7 +119,10 @@ inline float3 refracted(float3 offset, float3 toEye, float3 n, float2 uv, float 
     float2 at = screenPlace(from + way * path, f);
     // Past the edge of the picture, fold back in. More bed looks like the bed beside it.
     at = clamp(1. - abs(1. - abs(at)), .001, .999);
-    return float3(.05 / max(bed.sample(smooth_, at), 1e-6) < from.w ? uv : at, path);
+    if (.05 / max(bed.sample(smooth_, at), 1e-6) > from.w + way.w * path - .25)
+        return float3(at, path);
+    // Something nearer hides it, so show what lies straight ahead.
+    return float3(uv, max(.02, .05 / max(bed.sample(smooth_, uv), 1e-6) - from.w));
 }
 
 // The lake from below: the world above squeezed into Snell's window, and the deep mirrored around it.
