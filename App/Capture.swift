@@ -4,11 +4,12 @@ import EngineMetal
 import Foundation
 import ImageIO
 import Metal
+import simd
 import UniformTypeIdentifiers
 
 /// Draws stills and measures frames without a window:
 /// Alpenglow --capture out.png [--eye x,y,z --look x,y,z --fov 48 | --view 0] [--drive 1] [--after 4] [--hour 17.4]
-/// [--size 3024x1964] [--frames 60]
+/// [--size 3024x1964] [--frames 60] [--watch grebe --from 2,0.5,3]
 enum Capture {
     private static func value(_ name: String) -> String? {
         let all = CommandLine.arguments
@@ -54,8 +55,18 @@ enum Capture {
         guard let output = device.makeTexture(descriptor: spec) else { throw MetalFailure.allocation("capture") }
         var times: [Double] = []
         let count = value("frames").flatMap(Int.init) ?? 48
+        var watched: Int?
         for index in 0..<count {
             scene.update(1.0 / 60)
+            // Follow the nearest animal of a kind from a fixed offset.
+            if let kind = value("watch").flatMap(AnimalKind.init), let from = vector("from") {
+                watched = watched ?? scene.wildlife.nearest(kind, to: scene.kayak.position)?.id
+                if let animal = scene.wildlife.creatures.first(where: { $0.id == watched }) {
+                    scene.fixedEye = Eye(
+                        position: animal.position + from, forward: normalize(-from),
+                        fov: value("fov").flatMap(Float.init) ?? 30)
+                }
+            }
             let command = try renderer.draw(scene, dt: 1.0 / 60, output: output, whole: index == 0)
             command.waitUntilCompleted()
             if let error = command.error { throw error }
