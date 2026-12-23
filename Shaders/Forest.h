@@ -98,8 +98,8 @@ inline float3 sway(float3 p, float limb, Plant plant, Stance t, constant Frame &
     return lean * gust + swing * wave.z * gust + flutter * wave.w;
 }
 
-// No two trees are the same green, nor two limbs of one tree. Ash and young beech stand out light and yellow among
-// darker crowns, and spruce is nearly black beside them.
+// No two trees are the same green, nor two limbs of one tree. Ash and young beech stand out light and yellow
+// among darker crowns, and spruce is nearly black beside them.
 inline float3 leafTint(Plant p, Kind k, float limb) {
     float own = (float(p.hue) / 255. - .5) * 1.5 + .5, l = float(p.light) / 255.;
     float h = saturate(own + (limb - .5) * .30), fresh = hash(float2(p.heading, p.hue) + p.kind * 17.);
