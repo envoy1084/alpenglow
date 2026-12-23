@@ -82,7 +82,7 @@ inline Stance stand(Plant p, Kind k, constant Frame &f) {
 inline float3 sway(float3 p, float limb, Plant plant, Stance t, float time, constant Frame &f) {
     float wind = min(f.wind.z, 14.), phase = float(plant.hue) * .11 + dot(plant.place.xz, float2(.031, .027));
     float rise = p.y * t.scale.y, share = saturate(rise / plant.height);
-    float gust = .6 + .4 * sin(time * .53 - phase) + .25 * sin(time * 1.31 + phase * 2.7);
+    float gust = .2 + .85 * gustOver(plant.place.xz, time, f) + .22 * sin(time * 1.31 + phase * 2.7);
     float3 along = float3(f.wind.x, 0., f.wind.y);
     float3 move = along * (.00075 * wind * plant.height * share * share * gust);
     float swing = sin(time * 1.9 + phase * 3. + dot(p, float3(.9, .5, .7)));

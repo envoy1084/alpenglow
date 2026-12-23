@@ -70,6 +70,17 @@ inline float valueNoise(float2 p) {
     return mix(mix(hash(i), hash(i + float2(1, 0)), t.x), mix(hash(i + float2(0, 1)), hash(i + 1.), t.x), t.y);
 }
 
+// Strength of the gust over a place, 0 to 1: the broad patches that darken the lake, drifting with the wind.
+// Game/World/Gusts.swift gives the same number to the sound.
+inline float gustOver(float2 p, float time, constant Frame &f) {
+    const float2 valley = float2(.848, -.530);
+    float2 q = p - f.night.zw + f.wind.xy * f.wind.z * .6 * (f.eye.w - time);
+    float2 along = float2(dot(q, valley), dot(q, float2(-valley.y, valley.x)));
+    return smoothstep(.22, .74,
+                      valueNoise(along * float2(.0042, .011) + 11.) * .62 +
+                          valueNoise(along * float2(.031, .071)) * .38);
+}
+
 inline float brokenNoise(float2 p) {
     float sum = 0., weight = .5;
     for (int i = 0; i < 4; ++i, weight *= .5) {
