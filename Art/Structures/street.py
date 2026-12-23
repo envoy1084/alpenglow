@@ -12,7 +12,8 @@ def ribbon(mesh, line, half, ground, skin, tint, lift=0.05):
     """A paved strip that follows the ground. `line` holds (x, z) at close steps, from the mesh's own middle."""
     way = unit(np.gradient(line, axis=0))
     side = np.stack([-way[:, 1], way[:, 0]], 1)
-    across = np.linspace(-half, half, 5)
+    wide = max(5, round(half * 2 / 1.2))
+    across = np.linspace(-half, half, wide)
     at = line[:, None] + side[:, None] * across[None, :, None]
     y = ground(at[..., 0], at[..., 1])
     # Level across, as roads are built, and never under the ground.
@@ -23,9 +24,9 @@ def ribbon(mesh, line, half, ground, skin, tint, lift=0.05):
     uv = np.stack(np.broadcast_arrays(across[None] / 3.0, run[:, None] / 3.0), 2)
     normals = np.cross(np.gradient(points, axis=0), np.gradient(points, axis=1))
     normals = unit(np.where(normals[..., 1:2] < 0, -normals, normals))
-    i, j = np.meshgrid(np.arange(len(line) - 1), np.arange(4), indexing="ij")
-    a = (i * 5 + j).ravel()
-    faces = np.concatenate([np.stack([a, a + 5, a + 6], 1), np.stack([a, a + 6, a + 1], 1)])
+    i, j = np.meshgrid(np.arange(len(line) - 1), np.arange(wide - 1), indexing="ij")
+    a = (i * wide + j).ravel()
+    faces = np.concatenate([np.stack([a, a + wide, a + wide + 1], 1), np.stack([a, a + wide + 1, a + 1], 1)])
     up = np.cross(points.reshape(-1, 3)[faces[0, 1]] - points.reshape(-1, 3)[faces[0, 0]], points.reshape(-1, 3)[faces[0, 2]] - points.reshape(-1, 3)[faces[0, 0]])[1]
     mesh.add(skin, points.reshape(-1, 3), normals.reshape(-1, 3), uv.reshape(-1, 2), faces if up > 0 else faces[:, ::-1], tint=tint, grime=0.3)
 

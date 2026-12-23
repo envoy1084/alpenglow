@@ -25,7 +25,7 @@ HOME = shapely.box(-1000, 430, -180, 830)
 ROADS = ROOT / "research/scratchpad/geodata/roads.json"
 # Half width and lift of each kind of road in swissTLM3D: 3 m and 4 m roads, lanes, footpaths.
 WIDTHS = {9: 3.0, 10: 2.7, 11: 2.1, 15: 1.1, 16: 0.8}
-ASPHALT, GRAVEL = ("Built_Asphalt", (1.0, 1.0, 1.02)), ("Built_Limestone", (0.85, 0.8, 0.7))
+ASPHALT, GRAVEL, SLABS = ("Built_Asphalt", (1.0, 1.0, 1.02)), ("Built_Limestone", (0.85, 0.8, 0.7)), ("Built_Limestone", (1.05, 1.03, 0.98))
 
 
 def turned(way):
@@ -82,13 +82,20 @@ class Village:
             skin, tint = GRAVEL if kind == 16 else ASPHALT
             count = max(2, round(line.length / 1.5))
             points = np.array([line.interpolate(k / count, normalized=True).coords[0] for k in range(count + 1)])
-            for k in range(0, count, 16):
-                piece = points[k : k + 17]
-                middle = piece[len(piece) // 2]
-                self.put(*middle, None, lambda mesh, at, near, p=piece, h=half, s=skin, t=tint: street.ribbon(
-                    mesh, p - at[[0, 2]], h, lambda x, z: self.ground.height(x + at[0], z + at[2]), s, t), False)
+            self.pave(points, half, skin, tint)
             if kind <= 11:
                 self.lakeside(points, half + 0.35)
+
+        for line, half, slabs in places.PAVED:
+            line = shapely.LineString(line)
+            points = np.array([line.interpolate(k / 24, normalized=True).coords[0] for k in range(25)])
+            self.pave(points, half, *(SLABS if slabs else ASPHALT), 0.03)
+
+    def pave(self, points, half, skin, tint, lift=0.05):
+        for k in range(0, len(points) - 1, 16):
+            piece = points[k : k + 17]
+            self.put(*piece[len(piece) // 2], None, lambda mesh, at, near, p=piece: street.ribbon(
+                mesh, p - at[[0, 2]], half, lambda x, z: self.ground.height(x + at[0], z + at[2]), skin, tint, lift), False)
 
     def lakeside(self, points, away):
         """A tube rail wherever the lake lies close beside the road."""

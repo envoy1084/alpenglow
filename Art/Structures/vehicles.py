@@ -58,10 +58,11 @@ def car(spot, kind="hatch", paint=None):
         spot.quads("Built_Gloss", [face], tint=paint)
     cabin = shell(body["cabin"], half * 0.93, body["cabin"][0][1] - 0.06, 0.8, 0.03, count)
     spot.loft("Built_Gloss", cabin, tint=GLASS)
-    roof = np.array(body["cabin"][1:4])
-    for a, b in zip(roof[:-1], roof[1:]):
-        w = half * 0.93 * 0.79
-        spot.quads("Built_Gloss", [[[-w, a[1] + 0.012, -a[0]], [w, a[1] + 0.012, -a[0]], [w, b[1] + 0.012, -b[0]], [-w, b[1] + 0.012, -b[0]]]], tint=paint)
+    # The painted roof, folded a little down the sides.
+    ahead, w = np.linspace(body["cabin"][1][0] - 0.06, body["cabin"][3][0] + 0.04, count), half * 0.93
+    tops = np.interp(ahead, *np.array(body["cabin"]).T)
+    edge = [(w * 0.845, -0.1), (w * 0.83, -0.05), (w * 0.8, 0.0), (w * 0.72, 0.022), (w * 0.4, 0.035)]
+    spot.loft("Built_Gloss", [[(x, t + y, -a) for x, y in edge] + [(-x, t + y, -a) for x, y in edge[::-1]] for a, t in zip(ahead, tops)], tint=paint)
     axle = body["long"] / 2 - 0.82
     for z in (-axle, axle):
         for s in (-1, 1):
@@ -73,9 +74,9 @@ def car(spot, kind="hatch", paint=None):
     long = body["long"] / 2
     for s in (-1, 1):
         # Pillars, lamps, mirrors.
-        for z in (-0.35, 0.62):
-            p, q = [s * half * 0.925, body["cabin"][0][1], z], [s * half * 0.75, body["cabin"][2][1] - 0.03, z + 0.05]
-            spot.tube("Built_Gloss", [p, q], 0.035, 6, tint=paint)
+        rear, front = body["cabin"][:2], body["cabin"][:2:-1]
+        for (a0, low), (a1, high), r in ((*rear, 0.075), (*front, 0.05), ((-0.3, front[0][1]), (-0.36, 1.45 * body["cabin"][2][1] / 1.5), 0.045)):
+            spot.tube("Built_Gloss", [[s * half * 0.9, low - 0.02, -a0], [s * half * 0.775, high - 0.05, -a1]], r, 6, tint=paint)
         spot.box("Built_Gloss", (s * half * 0.5, 0.62, -long + 0.06), (s * half * 0.88, 0.76, -long + 0.35), tint=LAMP)
         spot.box("Built_Gloss", (s * half * 0.62, 0.76, long - 0.25), (s * half * 0.9, 0.95, long - 0.02), tint=(0.35, 0.01, 0.01))
         spot.box("Built_Gloss", (s * half * 0.98, 0.95, -0.72), (s * (half + 0.17), 1.08, -0.6), tint=paint)
