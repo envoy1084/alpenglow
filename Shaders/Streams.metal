@@ -32,8 +32,8 @@ struct StreamIn {
 };
 
 // Falling water is drawn as three curtains, one behind the other. Elsewhere the outer two fold away.
-vertex StreamPoint pourStream(uint id [[vertex_id]], uint layer [[instance_id]], constant Frame &f [[buffer(0)]],
-                              const device StreamRow *rows [[buffer(1)]]) {
+vertex StreamPoint pourStream(uint id [[vertex_id]], uint layer [[instance_id]],
+                              constant Frame &f [[buffer(0)]], const device StreamRow *rows [[buffer(1)]]) {
     const device StreamRow &r = rows[id / rowPoints];
     int k = id % rowPoints;
     float across = float(k) / float(rowPoints - 1) * 2. - 1.;
@@ -42,7 +42,8 @@ vertex StreamPoint pourStream(uint id [[vertex_id]], uint layer [[instance_id]],
     float wide = r.width * (1. + .10 * (float(layer) - 1.) * r.fall);
     float born = r.time - f.eye.w, a = across * wide * .5;
     // Lumps ride down with the water. Standing waves stay over the stones that make them.
-    float lumps = valueNoise(float2(a * .9 + float(layer) * 17., born * 2.2)) * .6 + valueNoise(float2(a * 2.1, born * 4.1)) * .4 - .5;
+    float lumps = valueNoise(float2(a * .9 + float(layer) * 17., born * 2.2)) * .6 +
+                  valueNoise(float2(a * 2.1, born * 4.1)) * .4 - .5;
     float stand = brokenNoise(float2(a * .8, r.run * .7) + 5.) - .45;
     float quick = saturate(r.speed / 7.);
     float bulge = lumps * mix(.10 + .22 * quick * r.white, .75, r.fall) + stand * .5 * quick * (1. - r.fall);
@@ -87,7 +88,8 @@ fragment Shaded paintStream(StreamIn in [[stage_in]], constant Frame &f [[buffer
     float body = strands(in.at, in.layer, footprint);
     float e = max(.03, footprint * 1.5);
     float2 slope = float2(strands(in.at + float2(e, 0.), in.layer, footprint) - body,
-                          strands(in.at + float2(0., e / max(in.speed, 1.)), in.layer, footprint) - body) / e;
+                          strands(in.at + float2(0., e / max(in.speed, 1.)), in.layer, footprint) - body) /
+                   e;
     // Water that has fallen a while comes apart into plumes with air between them.
     float rim = pow(abs(in.edge), 4.);
     float torn = mix(.68 - in.white * .30, .40 + .05 * abs(in.layer - 1.), in.fall) + rim * .22;
@@ -109,7 +111,8 @@ fragment Shaded paintStream(StreamIn in [[stage_in]], constant Frame &f [[buffer
     s.normal = n;
     s.metal = 0.;
     s.coat = 0.;
-    s.albedo = mix(float3(.018, .040, .038), mix(float3(.20, .27, .28), float3(.78, .81, .82), smoothstep(.36, .70, body)), share);
+    s.albedo = mix(float3(.018, .040, .038),
+                   mix(float3(.20, .27, .28), float3(.78, .81, .82), smoothstep(.36, .70, body)), share);
     s.roughness = mix(.12, .55, share);
     s.leaf = s.albedo * share * .55;
     float2 far = farShadow(world, ridges);

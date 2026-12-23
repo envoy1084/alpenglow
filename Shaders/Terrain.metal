@@ -211,7 +211,8 @@ fragment Shaded paintGround(GroundIn in [[stage_in]], constant Frame &f [[buffer
         float line = world.y + (grain - .5) * .12;
         // The wash climbs with the wind.
         float reach = .10 + .025 * f.wind.z;
-        float wet = max(smoothstep(reach + .06, reach - .03, line), max(on.wet, f.air.w * mix(1., .6, on.wood)) * .9);
+        float wet =
+            max(smoothstep(reach + .06, reach - .03, line), max(on.wet, f.air.w * mix(1., .6, on.wood)) * .9);
         ground.color *= mix(1., .45, wet);
         float slime = smoothstep(.02, -.5, line) * (.45 + .4 * brokenNoise(at * 1.7));
         ground.color = mix(ground.color, float3(.060, .064, .022) * (.6 + ground.relief.z), slime);

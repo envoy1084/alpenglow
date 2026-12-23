@@ -147,8 +147,7 @@ final class Renderer {
             try shadows.draw(command, frame, views: views) { encoder, index in
                 models.castShadows(encoder, objects)
                 forest.castShadows(encoder, index)
-                // The widest square holds only what is as large as a tree.
-                if index < 3 { scatter.castShadows(encoder) }
+                scatter.castShadows(encoder, index)
             }
 
             try command.render("Mirror", color: mirror, depth: mirrorDepth, secondary: mirrorMotion) { encoder in

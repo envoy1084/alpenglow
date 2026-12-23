@@ -117,7 +117,8 @@ inline Choice pebbles(Site s) {
 
 inline Choice stones(Site s) {
     float shore = smoothstep(1.3, .5, s.height) * smoothstep(-4.5, -2., s.height);
-    float thick = max(shore * smoothstep(.42, .66, brokenNoise(s.at * .16 + 40.)) * .8, max(smoothstep(.4, .8, s.wet) * .7, .02));
+    float thick = max(shore * smoothstep(.42, .66, brokenNoise(s.at * .16 + 40.)) * .8,
+                      max(smoothstep(.4, .8, s.wet) * .7, .02));
     if (s.luck > thick || s.normal.y < .55)
         return nothing;
     int kinds[4] = {wedge, flat, round_, mossA};

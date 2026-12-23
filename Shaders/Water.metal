@@ -146,8 +146,7 @@ fragment Shaded paintWater(WaterPoint in [[stage_in]], bool under [[front_facing
                            texture2d<float> ridges [[texture(9)]], depth2d_array<float> shadow [[texture(10)]],
                            texture2d<float> trail [[texture(11)]], texture2d<float> basin [[texture(12)]],
                            texture2d<float> shore [[texture(13)]], texture2d<float> shape [[texture(14)]],
-                           depth2d<float> mirrorDepth [[texture(15)]],
-                           texture2d<float> falls [[texture(16)]]) {
+                           depth2d<float> mirrorDepth [[texture(15)]], texture2d<float> falls [[texture(16)]]) {
     if (insideHull((f.boat * float4(in.offset, 1.)).xyz))
         discard_fragment();
     float2 uv = in.clip.xy * f.size.zw;

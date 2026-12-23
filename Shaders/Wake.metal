@@ -44,8 +44,8 @@ kernel void disturbWater(constant Frame &f [[buffer(0)]], constant Hull &hull [[
                          constant Push *pushes [[buffer(2)]], constant int &count [[buffer(3)]],
                          constant Survey &survey [[buffer(4)]], device int *splashes [[buffer(5)]],
                          texture2d<float, access::read_write> grid [[texture(0)]],
-                         texture2d<float> basin [[texture(1)]], texture2d<float> shore [[texture(2)]], texture2d<float> falls [[texture(3)]],
-                         uint2 at [[thread_position_in_grid]]) {
+                         texture2d<float> basin [[texture(1)]], texture2d<float> shore [[texture(2)]],
+                         texture2d<float> falls [[texture(3)]], uint2 at [[thread_position_in_grid]]) {
     uint n = grid.get_width();
     float2 p = cellPlace(at, float(n), f);
     float4 v = grid.read(at);

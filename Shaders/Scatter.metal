@@ -125,7 +125,8 @@ fragment Shaded paintStone(PlantIn in [[stage_in]], constant Frame &f [[buffer(0
     float moss =
         smoothstep(.45, .8, n.y * .55 + grain * .6 + here.x * .22 - .12) * dryish * (isStone ? .85 : .6);
     s.albedo = mix(s.albedo, float3(.045, .066, .014) * (.55 + map.w * .7), moss);
-    float spots = smoothstep(.70, .73, brokenNoise(side * 9. + 13.) + (map.w - .8) * .2) * dryish * (1. - moss) * float(isStone);
+    float spots = smoothstep(.70, .73, brokenNoise(side * 9. + 13.) + (map.w - .8) * .2) * dryish *
+                  (1. - moss) * float(isStone);
     s.albedo = mix(s.albedo, float3(.30, .30, .22), spots * .4);
     // A dark band of blue-green algae sits at the waterline. Below it stone wears a coat of green and brown.
     float band = smoothstep(.62, .22, line) * smoothstep(-.35, .0, line);
@@ -147,12 +148,14 @@ fragment Shaded paintStone(PlantIn in [[stage_in]], constant Frame &f [[buffer(0
     s.normal = n;
     // Light under leaves has lost its blue.
     s.albedo *= mix(float3(1.), float3(1.12, 1.08, .74), saturate(here.x * 1.5));
-    s.open *= mix(.35, 1., smoothstep(-.05, .45, lift)) * mix(1., .40, saturate(here.x * 1.5) * smoothstep(-.2, .6, world.y));
+    s.open *= mix(.35, 1., smoothstep(-.05, .45, lift)) *
+              mix(1., .40, saturate(here.x * 1.5) * smoothstep(-.2, .6, world.y));
     float2 far = farShadow(world, ridges);
     s.open *= far.y;
     float lit = far.x * nearShadow(in.offset, broad, in.clip.xy, f, shadow);
     float3 toEye = normalize(-in.offset);
-    float3 c = shade(s, toEye, lit * heightLight(world.y, f) * causticSun(world, range, f, caustics), f, sh, sky);
+    float3 c =
+        shade(s, toEye, lit * heightLight(world.y, f) * causticSun(world, range, f, caustics), f, sh, sky);
     c += s.albedo * lit * rippleLight(world, s.normal, range, f, caustics);
     // The lake throws light back up at what hangs over it.
     float3 bounce = float3(.012, .036, .038) / pi *
@@ -177,8 +180,7 @@ fragment Shaded paintHerb(PlantIn in [[stage_in]], bool front [[front_facing]], 
                           texture2d<float> fallsCover [[texture(4)]], texture2d<float> sky [[texture(7)]],
                           texture3d<float> air [[texture(8)]], texture2d<float> ridges [[texture(9)]],
                           depth2d_array<float> shadow [[texture(10)]], texture2d<float> color [[texture(11)]],
-                          texture2d<float> surface [[texture(12)]],
-                           texture2d<float> caustics [[texture(20)]]) {
+                          texture2d<float> surface [[texture(12)]], texture2d<float> caustics [[texture(20)]]) {
     float4 paint = color.sample(tiled, in.uv);
     if (leafShare(paint.a, in.uv, float2(color.get_width(), color.get_height())) < .5)
         discard_fragment();
@@ -205,7 +207,9 @@ fragment Shaded paintHerb(PlantIn in [[stage_in]], bool front [[front_facing]], 
     float2 far = farShadow(world, ridges);
     s.open *= far.y;
     float lit = far.x * nearShadow(in.offset, float3(0., 1., 0.), in.clip.xy, f, shadow) * mix(.45, 1., depth);
-    float3 c = shade(s, toEye, lit * heightLight(world.y, f) * causticSun(world, length(in.offset), f, caustics), f, sh, sky);
+    float3 c =
+        shade(s, toEye, lit * heightLight(world.y, f) * causticSun(world, length(in.offset), f, caustics), f,
+              sh, sky);
     Shaded out;
     out.color = delivered(c, world, in.offset, air);
     out.motion = screenMotion(f.clip * float4(in.offset, 1.), in.before, f);

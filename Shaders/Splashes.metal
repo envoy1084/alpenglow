@@ -14,7 +14,8 @@ struct SprayPoint {
 };
 
 inline float3 thrown(float key, float turn) {
-    return float3(hash(float2(key, turn)), hash(float2(key + 61.7, turn * 1.3)), hash(float2(key * 1.7, turn + 9.1)));
+    return float3(hash(float2(key, turn)), hash(float2(key + 61.7, turn * 1.3)),
+                  hash(float2(key * 1.7, turn + 9.1)));
 }
 
 vertex SprayPoint throwSpray(uint id [[vertex_id]], uint one [[instance_id]], constant Frame &f [[buffer(0)]],
@@ -47,7 +48,8 @@ vertex SprayPoint throwSpray(uint id [[vertex_id]], uint one [[instance_id]], co
         size = (.35 + .16 * power * .6) * (.5 + a.z) * (.35 + 1.9 * sqrt(share));
         centre.y += size * .3;
     }
-    float2 corner = float2(id % 6 == 1 || id % 6 == 2 || id % 6 == 4, id % 6 == 2 || id % 6 == 4 || id % 6 == 5) * 2. - 1.;
+    float2 corner =
+        float2(id % 6 == 1 || id % 6 == 2 || id % 6 == 4, id % 6 == 2 || id % 6 == 4 || id % 6 == 5) * 2. - 1.;
     float3 offset = centre - f.eye.xyz;
     float range = length(offset);
     float3 right = normalize(f.right.xyz), up = normalize(f.up.xyz);
@@ -98,13 +100,16 @@ fragment float4 paintSpray(SprayPoint in [[stage_in]], constant Frame &f [[buffe
                            device const float4 *sh [[buffer(3)]], depth2d<float> depth [[texture(0)]],
                            texture2d<float> ridges [[texture(1)]], depth2d_array<float> shadow [[texture(2)]]) {
     float behind = .05 / max(depth.sample(smooth_, in.clip.xy * f.size.zw), 1e-6), here = in.clip.w;
-    float soft = in.drop > .5 ? step(here, behind) : saturate((behind - here) / max(.15, in.size * .6) + .15) * step(here, behind + .3);
+    float soft = in.drop > .5
+                     ? step(here, behind)
+                     : saturate((behind - here) / max(.15, in.size * .6) + .15) * step(here, behind + .3);
     float a = in.strength * soft;
     if (in.drop > .5)
         a *= saturate(1. - in.at.x * in.at.x) * saturate(1.3 - in.at.y * in.at.y);
     else {
         float r = dot(in.at, in.at);
-        a *= smoothstep(1., .0, r) * smoothstep(.30, .80, brokenNoise(in.at * 3.4 + in.seed) + .22 * (1. - r)) * 1.5;
+        a *= smoothstep(1., .0, r) * smoothstep(.30, .80, brokenNoise(in.at * 3.4 + in.seed) + .22 * (1. - r)) *
+             1.5;
     }
     if (a < .001)
         discard_fragment();
@@ -152,24 +157,30 @@ fragment float4 paintFoam(ApronPoint in [[stage_in]], constant Frame &f [[buffer
     float fade = smoothstep(in.reach, in.reach * .35, r);
     // The jet carries foam straight out and slows, so foam gathers in lanes and then in rafts.
     float out_ = max(in.at.y, 0.), speed = 1.1 * sqrt(max(in.power, .2));
-    float jet = exp(-pow(abs(in.at.x) / (in.width * .55 + out_ * .28), 2.)) * exp(-out_ / (in.width * 1.1 + 1.5));
+    float jet =
+        exp(-pow(abs(in.at.x) / (in.width * .55 + out_ * .28), 2.)) * exp(-out_ / (in.width * 1.1 + 1.5));
     float2 q = float2(in.at.x + (valueNoise(in.at * .8 + t * .3) - .5) * .9, in.at.y - t * speed * .45);
     float lace = 1. - abs(brokenNoise(q * 1.6) * 2. - .94) * 2.4;
     float fine = 1. - abs(brokenNoise(q * 5.3 + 7.) * 2. - .94) * 2.;
-    float foam = smoothstep(.95 - jet * 1.15, 1.35 - jet * .8, saturate(lace) * .65 + saturate(fine) * .45 * smoothstep(.1, .02, seen) + jet * .35);
+    float foam =
+        smoothstep(.95 - jet * 1.15, 1.35 - jet * .8,
+                   saturate(lace) * .65 + saturate(fine) * .45 * smoothstep(.1, .02, seen) + jet * .35);
     foam *= fade * saturate(jet * 3.) * .9;
     // Rings from the plunge, crossed by the chop the jet makes.
     float k = 5.2, w = sqrt(9.81 * k), phase = k * r - w * t;
     float2 out2 = in.at / max(r, .1);
     float2 slope = out2 * cos(phase + 2.5 * valueNoise(in.at * .7)) * .05 * exp(-r / (in.reach * .4));
     float2 p = in.at * 2.3 - float2(0., t * 1.6);
-    slope += (float2(valueNoise(p), valueNoise(p + 40.)) - .5) * .5 * jet + (float2(valueNoise(p * 2.7), valueNoise(p * 2.7 + 9.)) - .5) * .35 * jet;
+    slope += (float2(valueNoise(p), valueNoise(p + 40.)) - .5) * .5 * jet +
+             (float2(valueNoise(p * 2.7), valueNoise(p * 2.7 + 9.)) - .5) * .35 * jet;
     slope *= fade * smoothstep(.12, .03, seen) * sqrt(min(in.power, 2.));
     float3 toEye = -in.offset / range, flat = float3(0., 1., 0.), n = normalize(float3(slope.x, 1., slope.y));
     float3 a = reflect(-toEye, flat), b = reflect(-toEye, n);
     b.y = abs(b.y);
-    float fa = .02 + .98 * pow(1. - saturate(toEye.y), 5.), fb = .02 + .98 * pow(1. - saturate(dot(n, toEye)), 5.);
-    float3 change = sky.sample(around, skySpot(b), level(1.)).rgb * fb - sky.sample(around, skySpot(a), level(1.)).rgb * fa;
+    float fa = .02 + .98 * pow(1. - saturate(toEye.y), 5.),
+          fb = .02 + .98 * pow(1. - saturate(dot(n, toEye)), 5.);
+    float3 change =
+        sky.sample(around, skySpot(b), level(1.)).rgb * fb - sky.sample(around, skySpot(a), level(1.)).rgb * fa;
     float3 world = in.offset + f.eye.xyz;
     float2 far = farShadow(world, ridges);
     float lit = far.x * nearShadow(in.offset, flat, in.clip.xy, f, shadow);

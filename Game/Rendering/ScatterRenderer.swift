@@ -186,18 +186,21 @@ final class ScatterRenderer {
         each(encoder, view, solid: stone, cut: leaf, kindSlot: 4)
     }
 
-    func castShadows(_ encoder: MTLRenderCommandEncoder) {
+    /// `square` counts the shadow maps from the nearest. Leaves matter only in that one, and nothing here is as large as
+    /// a tree, which is all the widest holds.
+    func castShadows(_ encoder: MTLRenderCommandEncoder, _ square: Int) {
+        guard square < 3 else { return }
         encoder.setCullMode(.none)
         encoder.setVertexBuffer(seen, offset: 0, index: 2)
-        each(encoder, .near, solid: castStone, cut: castLeaf, kindSlot: 5)
+        each(encoder, .near, solid: castStone, cut: castLeaf, kindSlot: 5) { square == 0 || $0.use.x < 2 }
     }
 
     private func each(
         _ encoder: MTLRenderCommandEncoder, _ view: View, solid: MTLRenderPipelineState,
-        cut: MTLRenderPipelineState, kindSlot: Int
+        cut: MTLRenderPipelineState, kindSlot: Int, where wanted: (Kind) -> Bool = { _ in true }
     ) {
         let stride = MemoryLayout<MTLDrawIndexedPrimitivesIndirectArguments>.stride
-        for (index, model) in models.enumerated() where view == .seen || casts[index] {
+        for (index, model) in models.enumerated() where (view == .seen || casts[index]) && wanted(kinds[index]) {
             guard let skin = skins[model.parts[0].skin] else { continue }
             encoder.setRenderPipelineState(kinds[index].use.x < 2 ? solid : cut)
             encoder.set(kinds[index], at: kindSlot)
