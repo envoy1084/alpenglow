@@ -58,7 +58,9 @@ inline float2 rippleSeed(uint2 at, uint n, float width, float low, float high, f
         return 0.;
     float level_ = (.0001 + .00512 * speed * smoothstep(.2, 2.6, speed)) / 3.4;
     float c = dot(k / m, wind);
-    float spread = mix(.35, 1., saturate(c * .5 + .5)) * (.45 + 1.1 * c * c) / (pi * 1.2);
+    // Longer ripples run with the wind, short ones every way.
+    float fan = smoothstep(2., 5.5, log(m)), ahead = saturate(c * .5 + .5);
+    float spread = mix(pow(ahead, 7.) / 1.32, (.25 + ahead * ahead) / 3.93, fan);
     // Capillary waves die out below a few millimetres.
     float energy = level_ * spread / (m * m * m * m) * exp(-pow(m / 520., 2.));
     float cell = 2. * pi / width;

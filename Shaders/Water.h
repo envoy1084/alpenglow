@@ -9,8 +9,10 @@ constant float3 waterGlow = float3(.016, .076, .083);
 
 // Gusts drift down the lake as darker patches with glassy lanes between them.
 inline float gustiness(float2 p, constant Frame &f) {
-    float2 q = p - f.wind.xy * f.eye.w * f.wind.z * .6;
-    float2 along = float2(dot(q, f.wind.xy), dot(q, float2(-f.wind.y, f.wind.x)));
+    // Wind follows the valley, so the streaks keep its axis while the wind veers.
+    const float2 valley = float2(.848, -.530);
+    float2 q = p - f.night.zw;
+    float2 along = float2(dot(q, valley), dot(q, float2(-valley.y, valley.x)));
     float broad = brokenNoise(along * float2(.0042, .011) + 11.),
           fine = brokenNoise(along * float2(.031, .071)), paw = brokenNoise(along * float2(.17, .31) + 5.);
     float g = smoothstep(.24, .66, broad * .55 + fine * .29 + paw * .16);
@@ -77,7 +79,7 @@ inline Facets waterFacets(float2 at, float2 dx, float2 dy, float range, float ca
     s.slope = near.xy * sqrt(1. - far) + lean * sqrt(far);
     s.spread =
         max(0., near.zw - near.xy * near.xy) * (1. - far) + max(0., other.zw - other.xy * other.xy) * far;
-    float gust = gustiness(at, f) * (1. - .8 * saturate(calm));
+    float gust = gustiness(at, f) * (1. - .55 * saturate(calm));
     // Two copies of each tile, traded by noise, never line up twice.
     float pick = smoothstep(.3, .7, brokenNoise(at * .11 + 31.)), a = sqrt(pick) * gust,
           b = sqrt(1. - pick) * gust;
@@ -105,9 +107,8 @@ struct Shoal {
 inline Shoal shoaling(float2 at, float ground, constant Frame &f) {
     Shoal s;
     s.height = .037 * f.wind.z + .012; // fetch law for 5 km of open water
-    float beat = 1. / (1. + .32 * sqrt(f.wind.z));
     float near = smoothstep(.55, .02, -ground) * smoothstep(1., .4, ground);
-    float turn = f.eye.w * beat * .7 + brokenNoise(at * .16) * 3. + min(ground, .4) * -1.1;
+    float turn = f.eye.w * .42 + brokenNoise(at * .16) * 3. + min(ground, .4) * -1.1;
     float t = fract(turn), up = t < .3 ? smoothstep(0., .3, t) : 1. - smoothstep(.3, 1., t);
     float size = .5 + .5 * hash(float2(floor(turn), 3.));
     s.gain = mix(.25, 1., smoothstep(.03, .3, -ground));

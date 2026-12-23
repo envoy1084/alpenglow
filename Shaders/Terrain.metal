@@ -150,7 +150,8 @@ fragment Shaded paintGround(GroundIn in [[stage_in]], constant Frame &f [[buffer
     float lit = far.x * nearShadow(in.offset, n, in.clip.xy, f, shadow);
     s.open *= far.y;
     Shaded out;
-    float3 c = shade(s, normalize(-in.offset), lit * causticSun(world, range, f, caustics), f, sh, sky);
+    float3 c = shade(s, normalize(-in.offset),
+                     lit * heightLight(world.y, f) * causticSun(world, range, f, caustics), f, sh, sky);
     c += s.albedo * lit * rippleLight(world, s.normal, range, f, caustics);
     // Light reaching the bed has crossed the water above it. Water.metal takes off the way back.
     if (world.y < 0.)
@@ -179,6 +180,9 @@ kernel void castRidges(constant Frame &f [[buffer(0)]], constant Survey &survey 
         ceiling = max(ceiling, height(p, clamp(log2(t / 400.), 1., 4.)) - climb * t);
         t *= 1.036;
     }
+    // Once the sun is below the horizon, the Earth's own shadow climbs the slopes.
+    float dip = min(0., f.sun.y + .004);
+    ceiling = max(ceiling, dip * dip * .5 * 6.36e6 - (dip < 0. ? 0. : 1000.));
     float open = 0.;
     for (int k = 0; k < 12; ++k) {
         float a = (float(k) + .5) * pi / 6., most = 0., r = 40.;
@@ -187,5 +191,5 @@ kernel void castRidges(constant Frame &f [[buffer(0)]], constant Survey &survey 
             most = max(most, (height(uv + step * r, clamp(log2(r / 200.), 1., 5.)) - here) / r);
         open += 1. / (1. + most * most);
     }
-    out.write(float4(ceiling, open / 12., 0., 1.), at);
+    out.write(float4(ceiling, open / 12., 1., 1.), at);
 }

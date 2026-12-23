@@ -38,30 +38,29 @@ inline float2 screenPlace(float4 clip, constant Frame &f) {
     return (clip.xy / max(clip.w, .001) - f.jitter.xy) * float2(.5, -.5) + .5;
 }
 
-// Follow a reflected ray through the mirrored picture until it meets what is drawn there.
-inline float mirrorReach(float3 offset, float3 ray, constant Frame &f, depth2d<float> depths) {
-    float4 from = f.clip * float4(offset.x, -(offset.y + f.eye.y) - f.eye.y, offset.z, 1.),
-           way = f.clip * float4(ray.x, -ray.y, ray.z, 0.);
-    float last = 0., reach = .06;
-    for (int i = 0; i < 16; ++i, last = reach, reach *= 1.75) {
+// Follow a ray through a depth picture until it goes behind something there. Metres, or -1 for nothing.
+// A thin thing, like a paddle, only counts while the ray is close behind it.
+inline float meet(float4 from, float4 way, float first, float growth, int steps, constant Frame &f,
+                  depth2d<float> depths) {
+    float last = 0., reach = first;
+    for (int i = 0; i < steps; ++i, last = reach, reach *= growth) {
         float4 p = from + way * reach;
         float2 uv = screenPlace(p, f);
         if (p.w < .05 || any(uv < 0.) || any(uv > 1.))
-            break;
+            return -1.;
         float past = p.w - .05 / max(depths.sample(smooth_, uv), 1e-6);
-        // Something thin, like a paddle, only counts while the ray is close behind it.
-        if (past > 0. && past < (reach - last) * abs(way.w) + .4) {
-            for (int k = 0; k < 4; ++k) {
-                float half_ = .5 * (last + reach);
-                float4 q = from + way * half_;
-                bool behind = q.w * depths.sample(smooth_, screenPlace(q, f)) > .05;
-                last = behind ? last : half_;
-                reach = behind ? half_ : reach;
-            }
-            return reach;
+        if (past <= 0. || past > (reach - last) * (abs(way.w) + .15) + first * 2.)
+            continue;
+        for (int k = 0; k < 5; ++k) {
+            float middle = .5 * (last + reach);
+            float4 q = from + way * middle;
+            bool behind = q.w * depths.sample(smooth_, screenPlace(q, f)) > .05;
+            last = behind ? last : middle;
+            reach = behind ? middle : reach;
         }
+        return reach;
     }
-    return max(reach, 400.);
+    return -1.;
 }
 
 inline float3 mirrored(float3 offset, float3 ray, float reach, constant Frame &f, texture2d<float> mirror,
@@ -82,28 +81,18 @@ inline float2 roughenSlope(float2 pixel, float frame, int i, float rough) {
     return sqrt(-log(max(1e-3, 1. - u * .96))) * rough * float2(cos(a), sin(a));
 }
 
-// Where the ray bent at the surface lands on what lies below, as a place on the screen and metres of water.
+// Where the ray bent at the surface lands on what lies below: a place on the screen and metres of water.
 inline float3 refracted(float3 offset, float3 toEye, float3 n, float2 uv, constant Frame &f,
                         depth2d<float> bed) {
-    float3 forward = normalize(f.forward.xyz);
-    float near = dot(offset, forward), straight = .05 / max(bed.sample(smooth_, uv), 1e-6) - near;
     float3 ray = refract(-toEye, n, 1. / 1.333);
-    float drop = max(0., straight) * toEye.y / max(dot(-toEye, forward), .05), path = drop / max(-ray.y, .3);
-    float3 best = float3(uv, path);
-    for (int i = 0; i < 2; ++i) {
-        float3 p = offset + ray * min(path, 25.);
-        float2 at = screenPlace(f.clip * float4(p, 1.), f);
-        if (any(at < 0.) || any(at > 1.))
-            break;
-        float z = .05 / max(bed.sample(smooth_, at), 1e-6);
-        float3 seen = cameraRay(at, f);
-        float under = offset.y - seen.y * (z / dot(seen, forward));
-        if (under < .0 || z < near)
-            break;
-        path = under / max(-ray.y, .3);
-        best = float3(at, path);
-    }
-    return best;
+    float4 from = f.clip * float4(offset, 1.), way = f.clip * float4(ray, 0.);
+    float path = meet(from, way, .025, 1.45, 17, f, bed);
+    if (path > 0.)
+        return float3(screenPlace(from + way * path, f), path);
+    // Nothing on the screen there: take the depth straight behind.
+    float straight = .05 / max(bed.sample(smooth_, uv), 1e-6) - from.w;
+    float drop = max(0., straight) * toEye.y / max(dot(-toEye, normalize(f.forward.xyz)), .05);
+    return float3(uv, max(2.5, drop / max(-ray.y, .3)));
 }
 
 inline float3 foamed(float3 c, float foam, float2 at, float seen, float3 day) {
@@ -151,7 +140,7 @@ fragment Shaded paintWater(WaterPoint in [[stage_in]], bool under [[front_facing
     // The lake stays out of the hull.
     float3 aboard = (f.boat * float4(in.offset, 1.)).xyz;
     float end = aboard.z / 2.02;
-    if (abs(aboard.y) < .4 && abs(aboard.x) < .27 * powr(saturate(1. - end * end), .62))
+    if (abs(aboard.y) < .4 && abs(aboard.x) < .235 * powr(saturate(1. - end * end), .62))
         discard_fragment();
     float2 uv = in.clip.xy * f.size.zw;
     // A lens half under water sees each side of the surface only from its own side.
@@ -177,7 +166,7 @@ fragment Shaded paintWater(WaterPoint in [[stage_in]], bool under [[front_facing
     }
     float4 shapeHere = shape.sample(tiled, at / swellSpan);
     float ragged = brokenNoise(at * 1.3 + 3.) * .6 + brokenNoise(at * float2(6., 5.)) * .4;
-    foam = saturate(foam + shapeHere.w * smoothstep(.36, .62, ragged));
+    foam = saturate(foam + shapeHere.w * smoothstep(.34, .56, ragged));
     float variance = clamp(s.spread.x + s.spread.y, 2e-5, .25);
     float3 n = normalize(float3(-slope.x, 1., -slope.y));
 
@@ -205,7 +194,10 @@ fragment Shaded paintWater(WaterPoint in [[stage_in]], bool under [[front_facing
     // Reflections, spread over the waves that are too small to draw.
     float3 middle = reflect(-toEye, n);
     middle.y = abs(middle.y) + .003;
-    float reach = mirrorReach(in.offset, normalize(middle), f, mirrorDepth);
+    middle = normalize(middle);
+    float reach = meet(f.clip * float4(in.offset.x, -(in.offset.y + f.eye.y) - f.eye.y, in.offset.z, 1.),
+                       f.clip * float4(middle.x, -middle.y, middle.z, 0.), .06, 1.75, 16, f, mirrorDepth);
+    reach = reach > 0. ? reach : 600.;
     float3 image = 0.;
     const int taps = 4;
     for (int i = 0; i < taps; ++i) {

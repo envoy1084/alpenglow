@@ -32,6 +32,14 @@ inline float2 hullPlace(float2 p, constant Hull &hull) {
     return float2(along, dot(d, float2(-axis.y, axis.x)) / max(beam, .012));
 }
 
+// Metres of hull under the still lake here.
+inline float hullDraft(float2 p, constant Hull &hull) {
+    float2 h = hullPlace(p, hull);
+    if (abs(h.x) >= 1. || abs(h.y) >= 1.)
+        return 0.;
+    return hull.shape.z * hull.shape.w * powr(1. - h.x * h.x, .35) * smoothstep(1., .5, abs(h.y));
+}
+
 kernel void disturbWater(constant Frame &f [[buffer(0)]], constant Hull &hull [[buffer(1)]],
                          constant Push *pushes [[buffer(2)]], constant int &count [[buffer(3)]],
                          constant Survey &survey [[buffer(4)]], device int *splashes [[buffer(5)]],
@@ -42,12 +50,7 @@ kernel void disturbWater(constant Frame &f [[buffer(0)]], constant Hull &hull [[
     float2 p = cellPlace(at, float(n), f);
     float4 v = grid.read(at);
     float dt = f.wake.w;
-    float2 h = hullPlace(p, hull);
-    if (abs(h.x) < 1. && abs(h.y) < 1.) {
-        // The skin of the hull, so the lake meets it at its waterline and not in a trench beside it.
-        float depth = hull.shape.z * powr(1. - h.x * h.x, .35) * smoothstep(1., .72, abs(h.y));
-        v.y -= 9.81 * depth * hull.shape.w * dt;
-    }
+    v.y -= 9.81 * hullDraft(p, hull) * dt;
     for (int i = 0; i < count; ++i) {
         float2 r = p - pushes[i].place.xy;
         float size = pushes[i].place.z, reach = dot(r, r) / (size * size);
@@ -130,14 +133,19 @@ kernel void carryFoam(constant Frame &f [[buffer(0)]], constant Hull &hull [[buf
     to.write(float4(saturate(v), flow), at);
 }
 
-kernel void storeWake(constant Frame &f [[buffer(0)]], constant Swirl *swirls [[buffer(6)]],
-                      constant int &whirls [[buffer(7)]], texture2d<float, access::write> grid [[texture(0)]],
+kernel void storeWake(constant Frame &f [[buffer(0)]], constant Hull &hull [[buffer(1)]],
+                      constant Swirl *swirls [[buffer(6)]], constant int &whirls [[buffer(7)]],
+                      texture2d<float, access::write> grid [[texture(0)]],
                       texture2d<float, access::read> moved [[texture(1)]],
                       texture2d<float, access::write> shape [[texture(2)]],
                       uint2 at [[thread_position_in_grid]]) {
     uint n = grid.get_width();
     float cell = f.wake.z / float(n);
-    auto h = [&](int2 o) { return moved.read(uint2(int2(at + n) + o) % n).x; };
+    // The dent the hull fills is not lake you can see. Adding it back leaves the waves alone.
+    auto h = [&](int2 o) {
+        uint2 q = uint2(int2(at + n) + o) % n;
+        return moved.read(q).x + hullDraft(cellPlace(q, float(n), f), hull);
+    };
     float2 slope = float2(h(int2(1, 0)) - h(int2(-1, 0)), h(int2(0, 1)) - h(int2(0, -1))) / (2. * cell);
     float height = h(0);
     float2 p = cellPlace(at, float(n), f);

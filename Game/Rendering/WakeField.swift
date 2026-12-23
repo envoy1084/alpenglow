@@ -89,6 +89,7 @@ final class WakeField {
             encoder.run(move, over: moved)
             encoder.transform(backRows, moved)
             encoder.transform(backColumns, moved)
+            encoder.set(hull, at: 1)
             encoder.setList(contact.swirls, at: 6)
             encoder.set(Int32(contact.swirls.count), at: 7)
             encoder.setTextures([pool, moved, shape])

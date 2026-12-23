@@ -8,8 +8,9 @@ import UniformTypeIdentifiers
 import simd
 
 /// Draws stills and measures frames without a window:
-/// Alpenglow --capture out.png [--eye x,y,z --look x,y,z --fov 48 | --view 0] [--drive 1] [--after 4] [--hour 17.4] [--rain 0]
-/// [--beside x,y,z --at x,y,z]
+/// Alpenglow --capture out.png [--eye x,y,z --look x,y,z --fov 48 | --view 0] [--drive 1] [--after 4] [--hour 17.4]
+/// [--weather clear|fair|breezy|mist|overcast|rain]
+/// [--rain 0] [--beside x,y,z --at x,y,z]
 /// [--size 3024x1964] [--frames 60]
 enum Capture {
     private static func value(_ name: String) -> String? {
@@ -32,10 +33,17 @@ enum Capture {
         let lake = try LakeSurvey(assets: resources.appendingPathComponent("Assets"))
         let scene = try Scene(lake, assets: resources.appendingPathComponent("Assets"))
         if let hour = value("hour").flatMap(Float.init) { scene.weather.hour = hour }
+        if let kind = value("weather").flatMap(Weather.Kind.init) {
+            scene.weather = Weather(kind, hour: scene.weather.hour)
+        }
         if let wind = value("wind").flatMap(Float.init) { scene.weather.windSpeed = wind }
         if let clouds = value("clouds").flatMap(Float.init) { scene.weather.clouds = clouds }
-        if let haze = value("haze").flatMap(Float.init) { scene.weather.haze = haze }
+        if let age = value("moon").flatMap(Float.init) { scene.weather.moonAge = age }
+        if let cirrus = value("cirrus").flatMap(Float.init) { scene.weather.cirrus = cirrus }
+        if let mist = value("mist").flatMap(Float.init) { scene.weather.mist = mist }
         if let rain = value("rain").flatMap(Float.init) { scene.weather.rain = rain }
+        if let haze = value("haze").flatMap(Float.init) { scene.weather.haze = haze }
+        scene.days.pace = value("pace").flatMap(Float.init) ?? 0
         if let eye = vector("eye") {
             scene.fixedEye = Eye(
                 position: eye, forward: vector("look") ?? [0, 0, -1], fov: value("fov").flatMap(Float.init) ?? 48)

@@ -60,7 +60,7 @@ vertex MotePoint driftMotes(uint corner [[vertex_id]], uint id [[instance_id]], 
     float3 sway = float3(sin(f.eye.w * .3 + seed.x * 40.), sin(f.eye.w * .23 + seed.y * 40.),
                          cos(f.eye.w * .27 + seed.z * 40.)) *
                   .04;
-    float3 p = seed * box + sway + float3(f.wind.x, -.15, f.wind.y) * f.eye.w * .02;
+    float3 p = seed * box + sway + float3(.012, -.003, -.008) * f.eye.w;
     float3 q = (fract((p - f.eye.xyz) / box) - .5) * box;
     float3 world = q + f.eye.xyz;
     MotePoint out;

@@ -49,8 +49,9 @@ final class WaterRenderer {
         terrain: TerrainRenderer
     ) throws {
         try command.compute("Waves") { encoder in
-            encoder.setList(swell.packed, at: 0)
-            encoder.set(Int32(Swell.count), at: 1)
+            let waves = swell.packed
+            encoder.setList(waves, at: 0)
+            encoder.set(Int32(waves.count), at: 1)
             encoder.set(frame.wake.w, at: 2)
             encoder.setTextures([shape, slope])
             encoder.run(raise, over: shape)

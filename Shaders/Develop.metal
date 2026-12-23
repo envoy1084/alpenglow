@@ -91,6 +91,8 @@ fragment float4 develop(Screen in [[stage_in]], constant Frame &f [[buffer(0)]],
     c = mix(c, haze, .045);
     float2 q = (in.uv - .5) * float2(f.size.x / f.size.y, 1.);
     c *= 1. - .16 * dot(q, q);
+    // Eyes lose colour by moonlight and lean towards blue.
+    c = mix(c, luminance(c) * float3(.66, .90, 1.42), f.night.x * .55);
     c = saturate(filmColor(c));
     c += (hash(in.clip.xy + fmod(f.jitter.w, 97.)) - .5) / 255.;
     return float4(c, 1.);
@@ -100,5 +102,6 @@ fragment float4 develop(Screen in [[stage_in]], constant Frame &f [[buffer(0)]],
 kernel void markWater(depth2d<float> before [[texture(0)]], depth2d<float> after [[texture(1)]],
                       texture2d<float, access::write> mask [[texture(2)]],
                       uint2 at [[thread_position_in_grid]]) {
-    mask.write(before.read(at) == after.read(at) ? 0. : .45, at);
+    float z = after.read(at);
+    mask.write(before.read(at) == z ? 0. : mix(.08, .38, smoothstep(45., 6., .05 / z)), at);
 }
