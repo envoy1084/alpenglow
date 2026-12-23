@@ -7,7 +7,7 @@ import Metal
 import UniformTypeIdentifiers
 
 /// Draws stills and measures frames without a window:
-/// Alpenglow --capture out.png [--eye x,y,z --look x,y,z --fov 48 | --view 0] [--drive 1] [--after 4] [--hour 17.4]
+/// Alpenglow --capture out.png [--eye x,y,z --look x,y,z --fov 48 | --view 0] [--drive 1] [--after 4] [--hour 17.4] [--rain 0]
 /// [--size 3024x1964] [--frames 60]
 enum Capture {
     private static func value(_ name: String) -> String? {
@@ -33,6 +33,7 @@ enum Capture {
         if let wind = value("wind").flatMap(Float.init) { scene.weather.windSpeed = wind }
         if let clouds = value("clouds").flatMap(Float.init) { scene.weather.clouds = clouds }
         if let haze = value("haze").flatMap(Float.init) { scene.weather.haze = haze }
+        if let rain = value("rain").flatMap(Float.init) { scene.weather.rain = rain }
         if let eye = vector("eye") {
             scene.fixedEye = Eye(
                 position: eye, forward: vector("look") ?? [0, 0, -1], fov: value("fov").flatMap(Float.init) ?? 48)

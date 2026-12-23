@@ -1,4 +1,5 @@
 #include "Film.h"
+#include "LensDrops.h"
 
 // Log average of the picture, weighted to the middle, with the brightest and darkest parts held back.
 kernel void meterLight(constant Frame &f [[buffer(0)]], device float4 &reading [[buffer(1)]],
@@ -70,6 +71,8 @@ fragment float4 develop(Screen in [[stage_in]], constant Frame &f [[buffer(0)]],
                         texture2d<float> motion [[texture(1)]],
                         array<texture2d<float>, 5> glow [[texture(2)]]) {
     float gain = exp2(reading.x);
+    if (f.sun.w > .01)
+        in.uv += lensDrops(in.uv, f.size.x / f.size.y, f.eye.w, f.sun.w);
     float2 move = motion.sample(smooth_, in.uv, level(0)).xy * f.jitter.z;
     move *= min(1., .03 / max(1e-6, length(move)));
     float3 c = bicubic(scene, in.uv);

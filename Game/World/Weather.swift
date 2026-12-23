@@ -13,6 +13,8 @@ struct Weather: Equatable {
     var windFrom: Float = 238
     var haze: Float = 0.9
     var clouds: Float = 0.46
+    /// 0 is dry, 1 a downpour.
+    var rain: Float = 0
 
     var windDirection: SIMD2<Float> {
         let a = windFrom * .pi / 180

@@ -17,6 +17,9 @@ final class Renderer {
     private let models: ModelRenderer
     private let craft: CraftView
     private let settlement: Settlement
+    private let depths: DepthsRenderer
+    private let contact = WaterContact()
+    private var film = LensFilm()
     private let backdrop: MTLRenderPipelineState
     private let solid, still: MTLDepthStencilState
     private let governor: ResolutionGovernor
@@ -40,6 +43,7 @@ final class Renderer {
         models = try ModelRenderer(device, library, assets: lake.folder.deletingLastPathComponent())
         craft = try CraftView(models)
         settlement = try Settlement(models, assets: lake.folder.deletingLastPathComponent())
+        depths = try DepthsRenderer(device, library)
         backdrop = try library.pipeline("fullscreen", "drawSky") {
             $0.colorAttachments[1].pixelFormat = .rg16Float
         }
@@ -53,11 +57,10 @@ final class Renderer {
         color = try device.renderTarget(.rgba16Float, width, height, label: "Scene")
         motion = try device.renderTarget(.rg16Float, width, height, label: "Motion")
         depth = try device.renderTarget(.depth32Float, width, height, label: "Depth")
-        mirror = try device.renderTarget(.rgba16Float, width / 2, height / 2, label: "Mirror")
+        mirror = try device.renderTarget(.rgba16Float, width, height, label: "Mirror")
         mirrorMotion = try device.renderTarget(
-            .rg16Float, width / 2, height / 2, label: "Mirror motion", transient: true)
-        mirrorDepth = try device.renderTarget(
-            .depth32Float, width / 2, height / 2, label: "Mirror depth", transient: true)
+            .rg16Float, width, height, label: "Mirror motion", transient: true)
+        mirrorDepth = try device.renderTarget(.depth32Float, width, height, label: "Mirror depth")
     }
 
     private func compose(_ scene: Scene, dt: Float, width: Int, height: Int, output: MTLTexture) throws -> Frame {
@@ -85,12 +88,12 @@ final class Renderer {
         frame.size = V4(Float(width), Float(height), 1 / Float(width), 1 / Float(height))
         frame.jitter = V4(jitter.x, jitter.y, frame.jitter.z, count)
         let weather = scene.weather
-        frame.sun = V4(weather.sun, 0)
+        frame.sun = V4(weather.sun, film.wet)
         frame.sunlight = V4(weather.sunlight, Weather.sunPower)
         let wind = weather.windDirection
         frame.wind = V4(wind.x, wind.y, weather.windSpeed, 4000 + scene.time * 5)
-        frame.air = V4(weather.haze, weather.clouds, 0, 0)
-        frame.wake = V4(scene.kayak.position.x, scene.kayak.position.z, WaterRenderer.wakeWidth, dt)
+        frame.air = V4(weather.haze, weather.clouds, 0, weather.rain)
+        frame.wake = V4(scene.kayak.position.x, scene.kayak.position.z, WakeField.width, dt)
         return frame
     }
 
@@ -105,6 +108,8 @@ final class Renderer {
         guard let color, let motion, let depth, let mirror, let mirrorMotion, let mirrorDepth else {
             throw MetalFailure.allocation("scene targets")
         }
+        contact.update(dt, scene.kayak, scene.swell)
+        film.update(dt, eye: scene.eye.position, scene.swell, contact, rain: scene.weather.rain)
         var frame = try compose(scene, dt: dt, width: width, height: height, output: output)
         let views = shadows.prepare(
             &frame, eye: scene.eye.position, forward: scene.eye.forward, focus: scene.kayak.position)
@@ -115,8 +120,8 @@ final class Renderer {
             try sky.update(command, frame, weather: scene.weather, whole: whole)
             try terrain.update(command, frame)
             try water.update(
-                command, frame, swell: scene.swell, footprint: craft.footprint(scene.kayak),
-                pushes: craft.pushes(scene.kayak))
+                command, frame, swell: scene.swell, hull: craft.hull(scene.kayak), contact: contact,
+                terrain: terrain)
             try shadows.draw(command, frame, views: views) { encoder, _ in
                 models.castShadows(encoder, objects)
             }
@@ -141,8 +146,13 @@ final class Renderer {
             try command.render("Lake", color: color, depth: depth, secondary: motion, keeping: true) { encoder in
                 encoder.setDepthStencilState(solid)
                 encoder.set(frame, at: 0)
-                water.draw(encoder, sky: sky, shadows: shadows, ridges: terrain.ridges, mirror: mirror)
+                water.draw(
+                    encoder, sky: sky, shadows: shadows, terrain: terrain, mirror: mirror, mirrorDepth: mirrorDepth
+                )
             }
+            try depths.draw(
+                command, frame, color: color, depth: depth, water: water, sky: sky, shadows: shadows,
+                ridges: terrain.ridges)
             temporal.resolve(command, color: color, depth: depth, motion: motion, fresh: frame.forward.w == 0)
             guard let resolved = temporal.resolved else { throw MetalFailure.encoding("temporal upscaler") }
             try lens.measure(command, frame, scene: resolved)
@@ -157,6 +167,7 @@ final class Renderer {
     ) throws {
         encoder.setDepthStencilState(solid)
         encoder.set(frame, at: 0)
+        encoder.setFragmentTexture(water.caustics.map, index: CausticMap.slot)
         terrain.draw(encoder, sky: sky, shadows: shadows, mirror: mirror)
         models.draw(encoder, objects, sky: sky, shadows: shadows, ridges: terrain.ridges, far: mirror)
     }
