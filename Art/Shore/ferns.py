@@ -6,7 +6,7 @@ python Art/Shore/ferns.py    Run after stock.py. Writes Malefern.model and the F
 import numpy as np
 
 import stock
-from herbs import UP, Bush, Painting, arch, ring
+from cards import UP, Bush, Painting, arch, ring
 
 # Whole fronds for the distance on the left of the map, single leaflets beside them.
 FROND = (0, 0, 8, 16)
