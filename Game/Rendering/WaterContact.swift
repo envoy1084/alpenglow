@@ -7,6 +7,7 @@ final class WaterContact {
     private(set) var pushes: [WakeField.Push] = []
     private(set) var swirls: [WakeField.Swirl] = []
     private(set) var spouts: [SprayRenderer.Spout] = []
+    private(set) var deck = DeckWater()
 
     private struct Whirl {
         var place: SIMD2<Float>
@@ -29,7 +30,7 @@ final class WaterContact {
     private var blades = [Blade(), Blade()]
     private var bowWet = false
     /// Parts of a drop owed to later frames.
-    private var owed: [Float] = [0, 0, 0, 0, 0, 0, 0]
+    private var owed: [Float] = [Float](repeating: 0, count: 7 + DeckWater.stations)
     private var pumping: Float = 0
 
     private func drops(_ rate: Float, _ dt: Float, _ line: Int) -> Int {
@@ -46,6 +47,8 @@ final class WaterContact {
         pushes = animals
         for side in Side.allCases { blade(side, dt, kayak) }
         bow(dt, kayak, swell)
+        deck.update(dt, kayak, swell)
+        for station in 0..<DeckWater.stations { pour(station, dt, kayak) }
         pump(dt, kayak)
         tumble(dt, kayak, swell)
         whirls = whirls.compactMap { whirl in
@@ -215,6 +218,32 @@ final class WaterContact {
                     .bubble, from: kayak.point([-0.3, 0.1, z]), to: kayak.point([0.3, 0.75, z + 0.6]),
                     count: count / 2, speed: kayak.pointVelocity([0, 0.4, z]) * 0.4, scatter: 0.4,
                     radius: 0.0006...0.004, life: 2.6))
+        }
+    }
+
+    /// The sheet on the deck falls off both gunwales as torn water and drops.
+    private func pour(_ station: Int, _ dt: Float, _ kayak: Kayak) {
+        let film = deck.film[station]
+        guard film > 0.0015 else { return }
+        let count = drops(film * 9000, dt, 7 + station)
+        guard count > 0 else { return }
+        let z = DeckWater.place(station).z
+        let half = 0.29 * pow(max(0, 1 - z * z / 4.2), 0.6)
+        for side in [Float(-1), 1] {
+            let from = kayak.point([side * half, Deck.top(half * 0.6, z) - 0.02, z - DeckWater.spacing / 2])
+            let to = kayak.point([side * half, Deck.top(half * 0.6, z) - 0.02, z + DeckWater.spacing / 2])
+            let speed =
+                kayak.attitude.act([side * 0.35, 0, 0]) + kayak.pointVelocity([side * half, 0.2, z]) * 0.6
+            spouts.append(
+                .init(
+                    .droplet, from: from, to: to, count: count, speed: speed, scatter: 0.10,
+                    radius: 0.0008...0.0042))
+            if film > 0.005 {
+                spouts.append(
+                    .init(
+                        .sheet, from: from, to: to, count: 1 + count / 8, speed: speed, scatter: 0.08,
+                        radius: 0.010...0.024, life: 0.24))
+            }
         }
     }
 

@@ -13,6 +13,8 @@ final class ModelRenderer {
         var tint: V4
         var finish: V4
         var glow: V4
+        var film: simd_float2x4
+        var damp: simd_float2x4
     }
 
     private struct Skin {
@@ -33,6 +35,8 @@ final class ModelRenderer {
         var lamp: Float = 0
         /// Height above the lake up to which it is wet.
         var wetLine: Float = -10
+        /// Water on the kayak's fore deck.
+        var deck: DeckWater?
     }
 
     private let paint, paintBuilt, cast: MTLRenderPipelineState
@@ -88,6 +92,10 @@ final class ModelRenderer {
         return (0, 0.03)
     }
 
+    private static func lanes(_ stations: [Float]?) -> simd_float2x4 {
+        stations.map { simd_float2x4(V4($0[0..<4]), V4($0[4..<8])) } ?? simd_float2x4()
+    }
+
     private func item(_ placed: Placed, _ part: Model.Part) -> Item {
         let local = translation(part.origin) * (placed.moves[part.name] ?? identity)
         let earlier = placed.movesBefore[part.name].map { translation(part.origin) * $0 } ?? local
@@ -96,7 +104,8 @@ final class ModelRenderer {
             now: placed.now * local, before: placed.before * earlier, tint: V4(part.tint, look.metal),
             finish: V4(
                 look.coat, part.skin == "Built_Leaf" ? 1 : placed.model.dressing == nil ? placed.wetLine : 0, 1, 1),
-            glow: V4(repeating: part.name == "Lamp" ? placed.lamp * 14 : 0))
+            glow: V4(repeating: part.name == "Lamp" ? placed.lamp * 14 : 0),
+            film: Self.lanes(placed.deck?.film), damp: Self.lanes(placed.deck?.damp))
     }
 
     func draw(
