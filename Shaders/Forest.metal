@@ -5,6 +5,8 @@ struct Sight {
     float4 planes[4]; // facing in, from the eye
     float4 near;      // distances at which levels 1, 2 and the picture take over; w: lens scale
     float4 far;       // least size over distance, first level, last level, share of a band spent fading
+    float4 depth;     // towards the sun
+    float2 span;      // metres along it between which plants count
 };
 
 struct DrawArguments {
@@ -34,6 +36,9 @@ kernel void findPlants(uint id [[thread_position_in_grid]], constant Frame &f [[
     for (int i = 0; i < 4; ++i)
         if (dot(sight.planes[i].xyz, middle) + sight.planes[i].w < -reach)
             return;
+    float along = dot(sight.depth.xyz, middle);
+    if (along < sight.span.x - reach || along > sight.span.y + reach)
+        return;
     float away = max(length(middle) - reach * .5, .1) * sight.near.w;
     if (p.height / away < sight.far.x)
         return;

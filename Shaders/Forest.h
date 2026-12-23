@@ -144,6 +144,7 @@ inline float3 lightFoliage(Foliage a, Plant p, float rise, float3 offset, float2
     float3 fill = mix(luminance(sky) * float3(.75, 1.15, .45), sky, saturate(open * 1.6));
     c = c * sun + fill * open * (a.albedo + through * .25);
     // Sunlit leaves all around throw some of their light into the shade.
-    c += a.albedo * float3(.050, .078, .018) * f.sunlight.rgb * saturate(f.sun.y) * far.x * (.35 + .65 * a.open);
+    c +=
+        a.albedo * float3(.050, .078, .018) * f.sunlight.rgb * saturate(f.sun.y) * far.x * (.35 + .65 * a.open);
     return throughAir(c / pi, offset, air);
 }

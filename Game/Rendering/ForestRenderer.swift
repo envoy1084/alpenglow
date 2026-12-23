@@ -11,6 +11,9 @@ final class ForestRenderer {
         var planes = (V4.zero, V4.zero, V4.zero, V4.zero)
         var near: V4
         var far: V4
+        /// Towards the sun, and between which two distances along it a tree still matters.
+        var depth = V4(0, 0, 0, 0)
+        var span = SIMD2<Float>(-1, 1)
     }
 
     /// What one view found: draw arguments for each kind and level, then for the pictures, and the plants they list.
@@ -112,6 +115,15 @@ final class ForestRenderer {
         return (side(right), side(-right), side(up), side(-up))
     }
 
+    /// How far down and up the sun's rays trees can shade a square, from its centre. Low light would otherwise
+    /// gather the whole wood behind it, and what is farther off belongs to the shadow of the slopes.
+    private static func casting(_ view: ShadowMaps.View) -> SIMD2<Float> {
+        let width = view.centre.w
+        let middle = dot(simd_make_float3(view.centre), simd_make_float3(view.sun))
+        guard view.sun.y > -0.06 else { return [middle, middle] }
+        return [middle - 4 * width, middle + max(4 * width, 160)]
+    }
+
     /// List what each view of this frame shows. The shadow views come in the order of `ShadowMaps.widths`.
     func find(_ command: MTLCommandBuffer, _ frame: Frame, mirror: Frame, shadows: [ShadowMaps.View]) throws {
         // Half the height of the view at one metre, against that of the lens the distances are meant for.
@@ -127,7 +139,10 @@ final class ForestRenderer {
         ]
         for (index, view) in shadows.enumerated() {
             let level = index < Self.meshShadows ? Float(index + 1) : Self.pictureLevel
-            sights.append(Sight(planes: Self.sides(view), near: V4(0, 0, 0, 1), far: V4(0, level, level, 0)))
+            sights.append(
+                Sight(
+                    planes: Self.sides(view), near: V4(0, 0, 0, 1), far: V4(0, level, level, 0),
+                    depth: view.sun, span: Self.casting(view)))
         }
         guard let blit = command.makeBlitCommandEncoder() else { throw MetalFailure.encoding("tree draws") }
         for finding in findings {
