@@ -109,15 +109,20 @@ kernel void bakeAir(constant Frame &f [[buffer(0)]], texture2d<float> clear [[te
     out.write(float4(s.light, luminance(s.through)), at);
 }
 
-// Second order harmonics of the whole sky, for soft light from every side.
+// Second order harmonics of all that stands round the lake, for soft light from every side.
 kernel void gatherSkylight(constant Frame &f [[buffer(0)]], device float4 *sh [[buffer(1)]],
                            texture2d<float> sky [[texture(0)]], uint at [[thread_position_in_grid]]) {
     float3 sum[9] = {};
     const int count = 1024;
+    float3 high = sky.sample(around, skySpot(float3(0., 1., 0.)), level(5)).rgb;
+    float3 slopes =
+        float3(.075, .092, .040) * (f.sunlight.rgb / pi * (.15 + .45 * saturate(f.sun.y)) + high * .6);
     for (int i = 0; i < count; ++i) {
         float y = 1. - 2. * (float(i) + .5) / float(count), a = float(i) * 2.39996, r = sqrt(1. - y * y);
         float3 d = float3(cos(a) * r, y, sin(a) * r);
         float3 c = sky.sample(around, skySpot(d), level(2)).rgb;
+        // Wooded slopes shut off the lowest sky and send back a greener, warmer light.
+        c = mix(c, slopes, smoothstep(.34, .10, d.y) * smoothstep(-.06, .02, d.y) * .75);
         float basis[9] = {.282095,
                           .488603 * d.y,
                           .488603 * d.z,
@@ -193,8 +198,12 @@ inline float3 moonFace(float3 d, constant Frame &f) {
 fragment Backdrop drawSky(Screen in [[stage_in]], constant Frame &f [[buffer(0)]],
                           texture2d<float> blue [[texture(0)]], texture2d<float> older [[texture(1)]],
                           texture2d<float> newer [[texture(2)]]) {
-    float3 ray = cameraRay(in.uv, f), d = normalize(ray);
-    if (f.air.z > 0.)
+    bool mirrored = f.air.z > 0.;
+    float2 uv = in.uv;
+    if (mirrored)
+        uv.y = .5 - .5 * (1. - 2. * uv.y - f.wash.w) / f.wash.z;
+    float3 ray = cameraRay(uv, f), d = normalize(ray);
+    if (mirrored)
         d.y = -d.y;
     float4 cloud = cloudAt(d, older, newer, f);
     float3 c = blue.sample(around, skySpot(d), level(0)).rgb * cloud.a + cloud.rgb;

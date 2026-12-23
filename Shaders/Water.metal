@@ -11,7 +11,8 @@ struct WaterPoint {
 vertex WaterPoint raiseWater(uint id [[vertex_id]], constant Frame &f [[buffer(0)]],
                              constant float4 *grid [[buffer(1)]], constant Survey &survey [[buffer(2)]],
                              texture2d<float> swell [[texture(0)]], texture2d<float> wake [[texture(1)]],
-                             texture2d<float> basin [[texture(2)]], texture2d<float> shore [[texture(3)]]) {
+                             texture2d<float> basin [[texture(2)]], texture2d<float> shore [[texture(3)]],
+                             texture2d<float> falls [[texture(4)]]) {
     float4 g = grid[id];
     float step = g.z;
     float2 at = floor(f.eye.xz / (2. * step)) * 2. * step + g.xy;
@@ -24,7 +25,7 @@ vertex WaterPoint raiseWater(uint id [[vertex_id]], constant Frame &f [[buffer(0
     float3 move = swell.sample(tiled, at / swellSpan, level(max(0., log2(step / .25)))).xyz * detail;
     move.y += wakeAt(at, f, wake).x * saturate(1.5 - step * 2.);
     if (range < 160.) {
-        Shoal s = shoaling(at, groundHeight(at, step, survey, basin, shore), f);
+        Shoal s = shoaling(at, groundHeight(at, step, survey, Land{basin, shore, falls}), f);
         move = move * s.gain + float3(0., s.runUp, 0.);
     }
     move.y += washAt(at, f).height * (1. - smoothstep(200., 420., range));
@@ -38,6 +39,12 @@ vertex WaterPoint raiseWater(uint id [[vertex_id]], constant Frame &f [[buffer(0
 
 inline float2 screenPlace(float4 clip, constant Frame &f) {
     return (clip.xy / max(clip.w, .001) - f.jitter.xy) * float2(.5, -.5) + .5;
+}
+
+// The mirror's picture reaches further down than the screen, because waves show what stands high above it.
+inline float4 inMirror(float4 clip, constant Frame &f) {
+    clip.y = (clip.y - f.jitter.y * clip.w) * f.wash.z + (f.wash.w + f.jitter.y) * clip.w;
+    return clip;
 }
 
 // Follow a ray through a depth picture until it goes behind something there. Metres, or -1 for nothing.
@@ -69,8 +76,8 @@ inline float3 mirrored(float3 offset, float3 ray, float reach, float blur, const
                        texture2d<float> mirror, texture2d<float> sky) {
     float3 hit = offset + ray * reach;
     hit.y = -(hit.y + f.eye.y) - f.eye.y;
-    float2 uv = screenPlace(f.clip * float4(hit, 1.), f);
-    // The picture ends at the edge of the screen. The sky goes on all round.
+    float2 uv = screenPlace(inMirror(f.clip * float4(hit, 1.), f), f);
+    // The picture ends somewhere. The sky goes on all round.
     float2 rim = max(-uv, uv - 1.);
     float3 c = mirror.sample(smooth_, clamp(uv, .001, .999), level(blur)).rgb;
     float outside = smoothstep(0., .12, rim.y);
@@ -81,7 +88,9 @@ inline float3 mirrored(float3 offset, float3 ray, float reach, float blur, const
 inline bool insideHull(float3 p) {
     float end = saturate(1. - p.z * p.z / 3.8);
     float sink = saturate(-p.y / (.112 * powr(end, .6) + 1e-4));
-    return abs(p.y) < .4 && abs(p.x) < .27 * powr(end, .9) * sqrt(1. - sink * sink) - .015;
+    // Up to the deck, and the coaming round the seat: on its side the boat has water against the deck.
+    float top = abs(p.z - .1) < .48 ? .27 : .16;
+    return p.y > -.4 && p.y < top && abs(p.x) < .27 * powr(end, .9) * sqrt(1. - sink * sink) - .015;
 }
 
 // Where the ray bent at the surface lands on what lies below: a place on the screen and metres of water.
@@ -141,7 +150,7 @@ fragment Shaded paintWater(WaterPoint in [[stage_in]], bool under [[front_facing
                            texture2d<float> ridges [[texture(9)]], depth2d_array<float> shadow [[texture(10)]],
                            texture2d<float> trail [[texture(11)]], texture2d<float> basin [[texture(12)]],
                            texture2d<float> shore [[texture(13)]], texture2d<float> shape [[texture(14)]],
-                           depth2d<float> mirrorDepth [[texture(15)]]) {
+                           depth2d<float> mirrorDepth [[texture(15)]], texture2d<float> falls [[texture(16)]]) {
     if (insideHull((f.boat * float4(in.offset, 1.)).xyz))
         discard_fragment();
     float2 uv = in.clip.xy * f.size.zw;
@@ -160,7 +169,7 @@ fragment Shaded paintWater(WaterPoint in [[stage_in]], bool under [[front_facing
     Wash wash = washAt(at, f);
     float foam = saturate(drift.x + wash.foam);
     float2 slope = s.slope + w.yz + wash.slope;
-    float ground = groundHeight(at, range * f.up.w, survey, basin, shore);
+    float ground = groundHeight(at, range * f.up.w, survey, Land{basin, shore, falls});
     if (range < 160.) {
         Shoal swash = shoaling(at, ground, f);
         float lip = smoothstep(.07, .0, abs(world.y - ground - .015));
@@ -200,8 +209,9 @@ fragment Shaded paintWater(WaterPoint in [[stage_in]], bool under [[front_facing
     float3 middle = reflect(-toEye, n);
     middle.y = abs(middle.y) + .003;
     middle = normalize(middle);
-    float reach = meet(f.clip * float4(in.offset.x, -(in.offset.y + f.eye.y) - f.eye.y, in.offset.z, 1.),
-                       f.clip * float4(middle.x, -middle.y, middle.z, 0.), .06, 1.75, 16, f, mirrorDepth);
+    float reach =
+        meet(inMirror(f.clip * float4(in.offset.x, -(in.offset.y + f.eye.y) - f.eye.y, in.offset.z, 1.), f),
+             inMirror(f.clip * float4(middle.x, -middle.y, middle.z, 0.), f), .06, 1.75, 16, f, mirrorDepth);
     reach = reach > 0. ? reach : 600.;
     // Unseen ripples smear a reflection towards the eye far more than sideways, so the samples stand in a line
     // and a blurred copy of the picture fills the gaps between them.

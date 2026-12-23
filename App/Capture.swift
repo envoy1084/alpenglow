@@ -8,8 +8,8 @@ import simd
 /// Alpenglow --capture out.png [--eye x,y,z --look x,y,z --fov 48 | --view 0] [--drive 1] [--after 4] [--hour 17.4]
 /// [--weather clear|fair|breezy|mist|overcast|rain]
 /// [--rain 0] [--beside x,y,z --at x,y,z]
-/// [--place x,z,heading]
-/// [--size 3024x1964] [--frames 60] [--watch grebe --from 2,0.5,3]
+/// [--script "drive=1:6 slide=1:0.8"] [--place x,z,heading] [--watch grebe --from 2,0.5,3]
+/// [--size 3024x1964] [--frames 60]
 enum Capture {
     static func value(_ name: String) -> String? {
         let all = CommandLine.arguments
@@ -54,7 +54,7 @@ enum Capture {
         if let rain = value("rain").flatMap(Float.init) { scene.weather.rain = rain }
         if let haze = value("haze").flatMap(Float.init) { scene.weather.haze = haze }
         scene.days.pace = value("pace").flatMap(Float.init) ?? 0
-        if let rate = value("storm").flatMap(Float.init).flatMap(StormWarning.init) { scene.warning = rate }
+        if let rate = value("storm").flatMap(Float.init).flatMap(StormWarning.init) { scene.calledWarning = rate }
         if let eye = vector("eye") {
             scene.fixedEye = Eye(
                 position: eye, forward: vector("look") ?? [0, 0, -1], fov: value("fov").flatMap(Float.init) ?? 48)
@@ -75,6 +75,7 @@ enum Capture {
         if let spot = vector("lantern") { scene.lantern = SIMD2(spot.x, spot.z) }
         // Let the boat find its stroke before the first frame.
         for _ in 0..<Int((value("after").flatMap(Float.init) ?? 0) * 60) { scene.update(1.0 / 60) }
+        if let script = value("script") { try ControlScript(script).play(scene) }
         return scene
     }
 
@@ -90,7 +91,7 @@ enum Capture {
         let scene = try scene(lake, resources: resources)
         ride(scene)
         let renderer = try Renderer(
-            device, resources: resources, lake: lake, output: .bgra8Unorm,
+            device, resources: resources, lake: lake, farShore: scene.farShore, output: .bgra8Unorm,
             scale: value("scale").flatMap(Float.init) ?? 0.5)
         let spec = MTLTextureDescriptor.texture2DDescriptor(
             pixelFormat: .bgra8Unorm, width: size[0], height: size[1], mipmapped: false)
@@ -114,6 +115,12 @@ enum Capture {
                         position: animal.position + from, forward: normalize(-from),
                         fov: value("fov").flatMap(Float.init) ?? 30)
                 }
+            }
+            if let place = vector("aboard") {
+                let from = scene.kayak.point(place)
+                scene.fixedEye = Eye(
+                    position: from, forward: normalize(scene.kayak.point(vector("at") ?? [0, 0.6, 0]) - from),
+                    fov: value("fov").flatMap(Float.init) ?? 30)
             }
             let command = try renderer.draw(scene, dt: 1.0 / 60, output: output, whole: index == 0)
             command.waitUntilCompleted()

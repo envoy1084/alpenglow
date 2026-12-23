@@ -45,7 +45,7 @@ kernel void disturbWater(constant Frame &f [[buffer(0)]], constant Hull &hull [[
                          constant Survey &survey [[buffer(4)]], device int *splashes [[buffer(5)]],
                          texture2d<float, access::read_write> grid [[texture(0)]],
                          texture2d<float> basin [[texture(1)]], texture2d<float> shore [[texture(2)]],
-                         uint2 at [[thread_position_in_grid]]) {
+                         texture2d<float> falls [[texture(3)]], uint2 at [[thread_position_in_grid]]) {
     uint n = grid.get_width();
     float2 p = cellPlace(at, float(n), f);
     float4 v = grid.read(at);
@@ -63,7 +63,7 @@ kernel void disturbWater(constant Frame &f [[buffer(0)]], constant Hull &hull [[
     v.x -= float(splashes[cell]) * 1e-6;
     splashes[cell] = 0;
     // Water has no height over dry land. A steep bank sends waves back, a flat beach eats them.
-    float ground = groundHeight(p, .5, survey, basin, shore);
+    float ground = groundHeight(p, .5, survey, Land{basin, shore, falls});
     v.xy *= 1. - smoothstep(-.12, .05, ground) * min(1., dt * 40.);
     // Waves leave through a soft border instead of coming back from the far side.
     float2 rim = abs(p - f.wake.xy) / (f.wake.z * .5);

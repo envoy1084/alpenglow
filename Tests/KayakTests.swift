@@ -31,6 +31,25 @@ enum Trials {
         }
     }
 
+    /// Fastest any railcar moves over two hours, which hold a whole round of the line.
+    static func topSpeed(of traffic: ValleyTraffic) -> Float {
+        var traffic = traffic
+        func places() -> [V3] {
+            traffic.vehicles(Weather()).filter { $0.vehicle == .carriage }.map {
+                simd_make_float3($0.pose.columns.3)
+            }
+        }
+        var last = places()
+        var most: Float = 0
+        for _ in 0..<7200 {
+            traffic.update(1, Weather())
+            let now = places()
+            most = max(most, zip(now, last).map { simd_distance($0, $1) }.max() ?? 0)
+            last = now
+        }
+        return most
+    }
+
     static func main() throws {
         try input()
         try tour()
@@ -98,15 +117,133 @@ enum Trials {
         scene.controls = Controls()
         run(scene, 4)
         check("comes back upright", abs(boat.heel) * 180 / .pi, 0...2, "degrees")
-
         var swell = Swell(wind: 3, direction: [0.85, -0.53])
         let still = (0..<200).map { swell.surface(Float($0) * 3.7, 0).height }
         swell.follow(wind: 9, direction: [0.2, -0.98])
         swell.advance(1.0 / 240)
         let jump = (0..<200).map { abs(swell.surface(Float($0) * 3.7, 0).height - still[$0]) }.max()!
         check("lake keeps its shape when the wind shifts", jump * 100, 0...0.3, "cm")
+        let traffic = scene.farShore.traffic
+        check("trains neither jump nor speed", topSpeed(of: traffic), 15...21, "m/s")
+        try stability(boat.shape)
+        try handling()
+        try capsizes()
         try shore()
         try wildlife()
         if failures > 0 { exit(1) }
+    }
+
+    /// Righting torque of the hull with a stiff 106 kg crew, against the Seaward Chilco measured in
+    /// Sea Kayaker, April 2002: most at 30 degrees (22 N m for a 68 kg paddler), still upright at 45.
+    static func stability(_ hull: HullShape) throws {
+        func righting(_ degrees: Float) -> Float {
+            let turn = simd_float3x3(simd_quatf(angle: -degrees * .pi / 180, axis: [0, 0, 1]))
+            var low: Float = -0.5
+            var high: Float = 0.5
+            var pressure = hull.pressure(rotation: turn) { _ in 0 }
+            for _ in 0..<30 {
+                let sink = (low + high) / 2
+                pressure = hull.pressure(rotation: turn) { sink - $0.y }
+                if pressure.force.y > 106 * 9.81 { high = sink } else { low = sink }
+            }
+            let centre = turn * V3(0, 0.155, 0)
+            return pressure.moment.z - centre.x * 106 * 9.81
+        }
+        let curve = stride(from: Float(5), through: 60, by: 5).map { ($0, righting($0)) }
+        let peak = curve.max { $0.1 < $1.1 }!
+        check("rights hardest when heeled", peak.0, 20...35, "degrees")
+        check("righting torque at its best", peak.1, 20...40, "N m")
+        check("still rights itself", righting(45), 0...30, "N m at 45 degrees")
+    }
+
+    static func heading(_ boat: Kayak) -> Float { atan2(boat.forward.x, -boat.forward.z) }
+
+    static func handling() throws {
+        /// Degrees turned to the right in `seconds` after a run-up, with nothing but what `ask` sets.
+        func turned(_ seconds: Float, wind: Float = 0, from side: Float = 90, _ ask: (inout Controls) -> Void)
+            throws -> Float
+        {
+            let scene = try calm()
+            if wind > 0 {
+                scene.weather.windSpeed = wind
+                scene.weather.windFrom = heading(scene.kayak) * 180 / .pi + side
+            }
+            scene.controls.drive = 1
+            run(scene, 10)
+            let start = heading(scene.kayak)
+            ask(&scene.controls)
+            run(scene, seconds)
+            return angleDelta(heading(scene.kayak) - start) * 180 / .pi
+        }
+        // Half the difference between the edges, so the swing left by the last stroke drops out.
+        let right = try turned(9) { $0 = Controls(edge: 1) }
+        let left = try turned(9) { $0 = Controls(edge: -1) }
+        check("glides away from its low edge", (left - right) / 2, 8...60, "degrees")
+        // Wind and waves together, from the right and from the left.
+        // https://paddling.com/learn/weathercocking-handling-beam-winds-in-a-sea-kayak
+        func upwind(skeg: Float) throws -> Float {
+            let right = try turned(15, wind: 7, from: 90) { $0.skeg = skeg }
+            let left = try turned(15, wind: 7, from: -90) { $0.skeg = skeg }
+            return (right - left) / 2
+        }
+        check("turns into a beam wind", try upwind(skeg: 0), 12...80, "degrees")
+        check("falls off the wind with the skeg down", try upwind(skeg: 1), -45...5, "degrees")
+
+        let breeze = try calm()
+        breeze.weather.windSpeed = 4
+        breeze.weather.windFrom = heading(breeze.kayak) * 180 / .pi + 90
+        breeze.controls.drive = 1
+        var heel: Float = 0
+        run(breeze, 40) { _ in heel = max(heel, abs(breeze.kayak.heel) * 180 / .pi) }
+        check("stays steady in a gentle breeze", heel, 1...25, "degrees")
+
+        // Every stroke into the next: the shaft never jumps, whatever is asked.
+        let scene = try calm()
+        let asks: [Controls] = [
+            Controls(drive: 1), Controls(turn: 1), Controls(slide: -1), Controls(drive: -1),
+            Controls(slide: 1), Controls(drive: 1), Controls(turn: -1, rudder: true), Controls(brace: true),
+            Controls(edge: -1, brace: true), Controls(slide: 1, brace: true),
+            Controls(),
+        ]
+        var poses: [PaddlePose] = []
+        for ask in asks {
+            scene.controls = ask
+            run(scene, 2.7) { _ in poses.append(scene.kayak.paddler.pose) }
+        }
+        let tips = poses.map { $0.blade(.left) }
+        let speeds = zip(tips.dropFirst(), tips).map { ($0 - $1) * 60 }
+        let jolt = zip(speeds.dropFirst(), speeds).map { length($0 - $1) }.max()!
+        check("moves the paddle", speeds.map { length($0) }.max()!, 2...10, "m/s")
+        check("never jumps between strokes", jolt, 0...2.2, "m/s in a frame")
+    }
+
+    static func capsizes() throws {
+        /// Rolls without help, flicking the hips up or not once the blade sweeps. Returns the heel left, in degrees.
+        func rolled(flick: Bool) throws -> Float {
+            let scene = try calm()
+            scene.controls.assist = 0
+            scene.controls.roll = true
+            var under: Float = 0
+            run(scene, 7) { _ in
+                under = max(under, abs(scene.kayak.heel))
+                guard let roll = scene.kayak.paddler.roll else { return }
+                scene.controls.edge = flick && roll.stage == .sweep && roll.clock > 0.05 ? roll.side.sign : 0
+            }
+            check("goes right under", under * 180 / .pi, 150...180, "degrees")
+            return abs(scene.kayak.heel) * 180 / .pi
+        }
+        check("rolls up with a hip flick", try rolled(flick: true), 0...25, "degrees")
+        check("stays down without one", try rolled(flick: false), 60...180, "degrees")
+
+        let scene = try calm()
+        scene.controls.roll = true
+        run(scene, 1.5)
+        scene.controls = Controls(exit: true)
+        run(scene, 1)
+        check("leaves the boat", scene.kayak.crew == .aboard ? 0 : 1, 1...1, "")
+        scene.controls = Controls()
+        run(scene, 20)
+        check("climbs back in", scene.kayak.crew == .aboard ? 1 : 0, 1...1, "")
+        check("sits upright again", abs(scene.kayak.heel) * 180 / .pi, 0...5, "degrees")
     }
 }

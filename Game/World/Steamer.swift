@@ -29,6 +29,8 @@ struct Steamer {
     private(set) var heading: Float = 0
     private(set) var speed: Float = 0
     private(set) var wheelAngle: Float = 0
+    /// She sounds her whistle as she casts off and before she comes alongside.
+    private(set) var whistling = false
     private var bend: Float = 0
 
     /// Mooring places alongside the two landings, and the water between. Closed.
@@ -104,10 +106,12 @@ struct Steamer {
             speed = Self.cruise
             done = Self.cruise * (t - ramp / 2)
         } else {
-            let left = max(0, whole - t)
-            speed = Self.pull * left
-            done = length - speed * left / 2
+            let rest = max(0, whole - t)
+            speed = Self.pull * rest
+            done = length - speed * rest / 2
         }
+        let left = whole - t
+        whistling = clock > stop.leaves - 3 && t < 1 || left < 70 && left > 67
         let travelled = stop.distance + done
         let here = spot(travelled)
         let bow = spot(travelled + 14)

@@ -15,11 +15,15 @@ CACHE = Path(__file__).resolve().parents[2] / "research/scratchpad/geodata"
 # West, south, east, north in degrees.
 BASIN = (7.80, 46.635, 8.13, 46.80)
 SHORE = (7.955, 46.703, 8.005, 46.730)
+# The Giessbach falls and their landing.
+FALLS = (8.012, 46.728, 8.036, 46.742)
 SETS = {
     "ground": ("ch.swisstopo.swissalti3d", "_2_2056_5728.tif", BASIN),
     "surface": ("ch.swisstopo.swisssurface3d-raster", "_0.5_2056_5728.tif", SHORE),
     "photo": ("ch.swisstopo.swissimage-dop10", "_2_2056.tif", BASIN),
     "ground-fine": ("ch.swisstopo.swissalti3d", "_0.5_2056_5728.tif", SHORE),
+    "falls-ground": ("ch.swisstopo.swissalti3d", "_0.5_2056_5728.tif", FALLS),
+    "falls-surface": ("ch.swisstopo.swisssurface3d-raster", "_0.5_2056_5728.tif", FALLS),
     "bed": ("ch.swisstopo.swissbathy3d", ".esriasciigrid.zip", (7.96, 46.71, 7.97, 46.72)),
 }
 

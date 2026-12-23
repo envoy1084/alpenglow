@@ -59,15 +59,21 @@ final class LakeSurvey: Sendable {
     let folder: URL
     let basin: HeightGrid
     let shore: HeightGrid
+    /// The Giessbach ravine and its landing.
+    let falls: HeightGrid
+    static let fallsCentre = SIMD2<Float>(3650, -2050)
 
     init(assets: URL) throws {
         folder = assets.appendingPathComponent("Lake")
         basin = try HeightGrid(folder.appendingPathComponent("Basin.height"))
         shore = try HeightGrid(folder.appendingPathComponent("Shore.height"))
+        falls = try HeightGrid(folder.appendingPathComponent("Falls.height"))
     }
 
     func height(_ x: Float, _ z: Float) -> Float {
-        shore.covers(x, z) ? shore.height(x, z) : basin.height(x, z)
+        if shore.covers(x, z) { return shore.height(x, z) }
+        let there = SIMD2(x, z) - Self.fallsCentre
+        return falls.covers(there.x, there.y) ? falls.height(there.x, there.y) : basin.height(x, z)
     }
 
     func normal(_ x: Float, _ z: Float) -> V3 {

@@ -3,11 +3,12 @@
 Run fetch.py and survey.py first. Writes to Assets/Lake. Heights are little-endian UInt16 over a stated range.
 """
 
+import json
 import struct
 import sys
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw
 from scipy import ndimage
 
 import survey
@@ -64,6 +65,16 @@ def delight(photo):
     return np.clip(lifted, 0, 1)
 
 
+def built(size, spacing):
+    """Cells under buildings, which Art/Structures models, so that the lidar must not raise the ground there."""
+    file = survey.CACHE / "buildings/clearings.json"
+    mask = Image.new("1", (size, size))
+    draw = ImageDraw.Draw(mask)
+    for ring in json.loads(file.read_text()) if file.exists() else []:
+        draw.polygon([(x / spacing + size / 2 - 0.5, z / spacing + size / 2 - 0.5) for x, z in ring], fill=1, outline=1)
+    return np.asarray(mask)
+
+
 def basin():
     size, spacing = 4096, 6.0
     ground = holes(survey.tiles("ground", size, spacing)[0] - survey.LEVEL)
@@ -75,7 +86,9 @@ def basin():
     reach = np.hypot(x, z)
     canopy *= np.clip((reach - GROVE) / 60, 0, 1)
     lake = ~np.isnan(bed) & (bed < 0.3)
-    canopy[ndimage.binary_dilation(lake)] = 0
+    canopy[ndimage.binary_dilation(lake) | built(size, spacing)] = 0
+    # Houses and tracks across the lake are drawn on their own. Art/FarShore/bake.py marks where they stand.
+    canopy[np.array(Image.open(survey.CACHE / "open-ground.png")) > 0] = 0
     write_height("Basin.height", (shoreline(ground, bed) + canopy).astype(np.float32), spacing)
 
 
@@ -89,18 +102,11 @@ def colour():
     print("Basin.png", image.reshape(-1, 3).mean(0), flush=True)
 
 
-def grove():
-    """The shore survey at half a metre and one record per real tree."""
-    size, spacing = 4096, 0.5
-    ground = survey.tiles("ground-fine", size, spacing)[0] - survey.LEVEL
-    bed = ndimage.gaussian_filter(holes(survey.bed(size, spacing)), 1.0)
-    bed[np.isnan(survey.bed(size, spacing))] = np.nan
-    write_height("Shore.height", shoreline(holes(ground), bed).astype(np.float32), spacing)
-
-    size = int(2 * GROVE / spacing) + 200
-    ground = holes(survey.tiles("ground-fine", size, spacing)[0] - survey.LEVEL)
-    surface = holes(survey.tiles("surface", size, spacing)[0] - survey.LEVEL)
-    photo = np.stack([holes(b) for b in survey.tiles("photo", size, spacing)], -1).astype(np.float32) / 255
+def crowns(size, spacing, sets=("ground-fine", "surface"), centre=(0.0, 0.0), reach_limit=GROVE):
+    """One record per real tree: place, height, conifer, a random number, brightness and greenness."""
+    ground = holes(survey.tiles(sets[0], size, spacing, centre=centre)[0] - survey.LEVEL)
+    surface = holes(survey.tiles(sets[1], size, spacing, centre=centre)[0] - survey.LEVEL)
+    photo = np.stack([holes(b) for b in survey.tiles("photo", size, spacing, centre=centre)], -1).astype(np.float32) / 255
     height = ndimage.gaussian_filter(np.clip(surface - ground, 0, 50), 1.1)
     trees = []
     x, z = axes(size, spacing)
@@ -109,7 +115,7 @@ def grove():
     taken = np.zeros_like(height, bool)
     for low, high, window in [(24, 60, 11), (14, 24, 9), (7, 14, 7), (2.5, 7, 5)]:
         top = (height == ndimage.maximum_filter(height, window)) & (height >= low) & (height < high) & ~taken
-        for j, i in np.argwhere(top & (reach < GROVE)):
+        for j, i in np.argwhere(top & (reach < reach_limit)):
             trees.append((j, i))
         taken |= ndimage.binary_dilation(top, iterations=window // 3)
     j, i = np.array(trees).T
@@ -119,7 +125,7 @@ def grove():
     green = soft[:, 1] - 0.5 * (soft[:, 0] + soft[:, 2])
     rough = ndimage.generic_gradient_magnitude(np.clip(surface - ground, 0, 50), ndimage.sobel)
     rough = ndimage.uniform_filter(rough, 7)[j, i]
-    alive = (green > 0.004) & ((rough > 4) | (tall < 7)) & (ground[j, i] > -0.2)
+    alive = ~built(size, spacing)[j, i] & (green > 0.004) & ((rough > 4) | (tall < 7)) & (ground[j, i] > -0.2)
     # Conifers are darker, bluer and drop away faster from the tip.
     drop = np.zeros(len(j), np.float32)
     for dj, di in [(5, 0), (-5, 0), (0, 5), (0, -5)]:
@@ -130,13 +136,26 @@ def grove():
     conifer = pointed > np.percentile(pointed[alive], 62)
     rng = np.random.default_rng(1084)
     records = np.zeros((alive.sum(), 8), "<f4")
-    records[:, 0] = x[0, i[alive]] + rng.uniform(-0.2, 0.2, alive.sum())
+    records[:, 0] = centre[0] + x[0, i[alive]] + rng.uniform(-0.2, 0.2, alive.sum())
     records[:, 1] = ground[j[alive], i[alive]]
-    records[:, 2] = z[j[alive], 0] + rng.uniform(-0.2, 0.2, alive.sum())
+    records[:, 2] = centre[1] + z[j[alive], 0] + rng.uniform(-0.2, 0.2, alive.sum())
     records[:, 3] = tall[alive]
     records[:, 4] = conifer[alive]
     records[:, 5] = rng.uniform(0, 1, alive.sum())
     records[:, 6:8] = np.stack([luma[alive], green[alive]], -1)
+    return records
+
+
+def grove():
+    """The shore survey at half a metre and one record per real tree."""
+    size, spacing = 4096, 0.5
+    ground = survey.tiles("ground-fine", size, spacing)[0] - survey.LEVEL
+    bed = ndimage.gaussian_filter(holes(survey.bed(size, spacing)), 1.0)
+    bed[np.isnan(survey.bed(size, spacing))] = np.nan
+    write_height("Shore.height", shoreline(holes(ground), bed).astype(np.float32), spacing)
+
+    size = int(2 * GROVE / spacing) + 200
+    records = crowns(size, spacing)
     records[np.argsort(np.hypot(records[:, 0], records[:, 2]))].tofile(OUT / "Trees.bin")
     print("Trees.bin", len(records), "trees", int(records[:, 4].sum()), "conifers", flush=True)
     near = np.hypot(records[:, 0], records[:, 2]) < 400

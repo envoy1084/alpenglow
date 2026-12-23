@@ -116,6 +116,13 @@ inline float3 shade(Surface s, float3 toEye, float3 sunShare, constant Frame &f,
     return c;
 }
 
+// Soft light that comes down through a roof of leaves, and off the leaves around.
+inline float3 leafLight(float roof, constant Frame &f, device const float4 *sh) {
+    return roof / pi *
+           (float3(.030, .046, .010) * f.sunlight.rgb * saturate(f.sun.y) +
+            float3(.14, .19, .08) * skylight(float3(0., 1., 0.), sh));
+}
+
 inline float3 bend(float3 n, float3 tangent, float2 slope, float side) {
     float3 t = normalize(tangent - n * dot(n, tangent)), b = cross(n, t) * side;
     return normalize(n * sqrt(max(.05, 1. - dot(slope, slope))) + t * slope.x + b * slope.y);

@@ -1,0 +1,239 @@
+#include "Caustics.h"
+#include "Normals.h"
+#include "Planted.h"
+
+// Mirrors `ModelVertex` in Models.metal: the baked model format.
+struct ScanVertex {
+    packed_float3 place;
+    packed_short2 normal;
+    packed_float2 uv;
+};
+
+struct PlantPoint {
+    float4 clip [[position]];
+    float4 before;
+    float3 offset;
+    float3 normal;
+    float2 uv;
+    float up; // height in the model, metres
+    float seed [[flat]];
+    float above [[clip_distance]][1];
+};
+
+struct PlantIn {
+    float4 clip [[position]];
+    float4 before;
+    float3 offset;
+    float3 normal;
+    float2 uv;
+    float up;
+    float seed [[flat]];
+};
+
+// How far the wind, or the slow water, carries a point `up` metres above the root.
+inline float3 swayed(float3 root, float up, float seed, Kind kind, float time, constant Frame &f) {
+    if (kind.shape.w == 0. || up <= 0.)
+        return 0.;
+    float bend = kind.shape.w * up * (.4 + up);
+    if (kind.use.x == weed) {
+        float a = time * .55 + dot(root.xz, float2(.21, .34));
+        return float3(sin(a), 0., cos(a * .83 + 1.)) * bend + float3(f.wind.x, 0., f.wind.y) * bend * .5;
+    }
+    float2 way = f.wind.xy;
+    float along = dot(root.xz, way);
+    float gust =
+        .5 + .5 * sin(along * .23 - time * (.8 + f.wind.z * .22) + sin(root.x * .11 + root.z * .07) * 2.);
+    float shiver = sin(time * (5. + seed * 3.) + seed * 40.) * .22 + sin(time * 2.3 + seed * 90. + along) * .35;
+    float push = bend * min(f.wind.z * .32, 2.4);
+    float2 side = float2(-way.y, way.x);
+    float2 move = way * push * (.35 + gust * .8 + shiver * .4) + side * push * shiver * .4;
+    return float3(move.x, -dot(move, move) * .5 / max(up, .05), move.y);
+}
+
+vertex PlantPoint placeScatter(uint id [[vertex_id]], uint one [[instance_id]], constant Frame &f [[buffer(0)]],
+                               const device ScanVertex *points [[buffer(1)]],
+                               const device Planted *seen [[buffer(2)]], constant Kind &kind [[buffer(4)]]) {
+    ScanVertex v = points[id];
+    Planted p = seen[one];
+    float4 q = turnOf(p);
+    float3 local = spin(q, float3(v.place)) * p.size, root = float3(p.place);
+    float seed = float(p.seed) / 65535.;
+    PlantPoint out;
+    float3 now = root - f.eye.xyz + local;
+    out.offset = now + swayed(root, local.y, seed, kind, f.eye.w, f);
+    out.clip = f.clip * float4(out.offset, 1.);
+    out.before = f.previous * float4(now + swayed(root, local.y, seed, kind, f.eye.w - f.wake.w, f), 1.);
+    out.normal = spin(q, unfold(short2(v.normal)));
+    out.uv = v.uv;
+    out.up = local.y;
+    out.seed = seed;
+    out.above[0] = f.air.z > 0. ? out.offset.y + f.eye.y + .01 : 1.;
+    return out;
+}
+
+// Light on its way down through the lake, and the air between the eye and what stands above it.
+inline float4 delivered(float3 c, float3 world, float3 offset, texture3d<float> air) {
+    if (world.y < 0.)
+        return float4(c * exp(float3(.30, .115, .105) * world.y), 1.);
+    return float4(throughAir(c, offset, air), 1.);
+}
+
+fragment Shaded paintStone(PlantIn in [[stage_in]], constant Frame &f [[buffer(0)]],
+                           constant Survey &survey [[buffer(2)]], device const float4 *sh [[buffer(3)]],
+                           constant Kind &kind [[buffer(4)]], texture2d<float> basin [[texture(0)]],
+                           texture2d<float> shore [[texture(1)]], texture2d<float> falls [[texture(2)]],
+                           texture2d<float> cover [[texture(3)]], texture2d<float> fallsCover [[texture(4)]],
+                           texture2d_array<float> colors [[texture(5)]],
+                           texture2d_array<float> reliefs [[texture(6)]], texture2d<float> sky [[texture(7)]],
+                           texture3d<float> air [[texture(8)]], texture2d<float> ridges [[texture(9)]],
+                           depth2d_array<float> shadow [[texture(10)]], texture2d<float> color [[texture(11)]],
+                           texture2d<float> surface [[texture(12)]],
+                           texture2d<float> caustics [[texture(20)]]) {
+    Land land{basin, shore, falls};
+    float3 world = in.offset + f.eye.xyz, n = normalize(in.normal), broad = n;
+    float range = length(in.offset);
+    float4 map = surface.sample(tiled, in.uv);
+    n = mapNormal(n, in.offset, in.uv, map.xy * 2. - 1.);
+    bool isStone = kind.use.x == stone;
+    float3 tone = isStone ? mix(float3(.82, .85, .88), float3(1.04, 1.02, .97), fract(in.seed * 7.)) : 1.;
+    Surface s;
+    s.albedo = color.sample(tiled, in.uv).rgb * tone * (isStone ? .56 + .30 * in.seed : .82 + .36 * in.seed);
+    s.roughness = map.z;
+    s.open = map.w;
+    s.metal = 0.;
+    s.leaf = 0.;
+    s.coat = 0.;
+    float2 side = abs(broad.y) > .7 ? world.xz : abs(broad.x) > abs(broad.z) ? world.zy : world.xy;
+    float grain = brokenNoise(side * 2.3 + in.seed * 50.);
+    float2 here = standing(world.xz, survey, cover, fallsCover);
+    // Up close the scan runs out of detail, so a finer one takes over.
+    float close = smoothstep(14., 4., range) * (isStone ? 1. : .4);
+    if (close > 0.) {
+        float4 fine = colors.sample(tiled, side / .83, rock), dent = reliefs.sample(tiled, side / .83, rock);
+        // Only its grain counts: what is broader than a hand is already in the scan.
+        float3 mean = colors.sample(tiled, side / .83, rock, level(5.5)).rgb;
+        float crisp = luminance(fine.rgb) / max(luminance(mean), .02);
+        s.albedo *= mix(1., clamp(crisp * crisp, .25, 2.2), close);
+        float2 slope = (dent.xy * 2. - 1.) * close * .8;
+        float3 t = abs(broad.y) > .7 ? float3(1., 0., 0.) : normalize(float3(broad.z, 0., -broad.x));
+        n = bend(n, t, slope * float2(1., -1.), 1.);
+    }
+    float ground = groundHeight(world.xz, .5, survey, land), lift = world.y - ground;
+    // Moss and lichen hold on where waves do not reach.
+    float line = world.y + (grain - .5) * .16;
+    float dryish = smoothstep(.45, 1.1, line);
+    float moss =
+        smoothstep(.45, .8, n.y * .55 + grain * .6 + here.x * .22 - .12) * dryish * (isStone ? .85 : .6);
+    s.albedo = mix(s.albedo, float3(.045, .066, .014) * (.55 + map.w * .7), moss);
+    float spots = smoothstep(.70, .73, brokenNoise(side * 9. + 13.) + (map.w - .8) * .2) * dryish *
+                  (1. - moss) * float(isStone);
+    s.albedo = mix(s.albedo, float3(.30, .30, .22), spots * .4);
+    // A dark band of blue-green algae sits at the waterline. Below it stone wears a coat of green and brown.
+    float band = smoothstep(.62, .22, line) * smoothstep(-.35, .0, line);
+    s.albedo *= mix(1., .55, band * (.5 + grain * .6));
+    float slime = smoothstep(.04, -.35, line) * (.5 + .4 * grain);
+    s.albedo = mix(s.albedo, float3(.058, .066, .022) * (.7 + map.w * .5), slime);
+    float wet =
+        max(smoothstep(.24 + grain * .16, .07, world.y), max(here.y, f.air.w * mix(1., .5, here.x)) * .95);
+    s.albedo *= mix(1., .40, wet);
+    s.roughness = mix(s.roughness, .30, wet * .7);
+    s.coat = wet * step(0., world.y) * saturate(.4 + n.y * .5) * .8;
+    s.roughness = mix(s.roughness, .95, moss);
+    // Soil, leaves and gravel gather against the foot of everything that lies on the bank.
+    float foot = smoothstep(.10, .0, lift - (grain - .35) * .16) * step(.05, broad.y + .6);
+    int layer = world.y < .9 && here.x < 2. ? int(shingle) : here.x > .2 ? int(litter) : int(soil);
+    float3 dirt = colors.sample(tiled, world.xz / (layer == shingle ? .9 : 1.9), layer).rgb * mix(1., .5, wet);
+    if (range < 60.)
+        s.albedo = mix(s.albedo, dirt, foot * .85);
+    s.normal = n;
+    // Light under leaves has lost its blue.
+    s.albedo *= mix(float3(1.), float3(1.12, 1.08, .74), saturate(here.x * 1.5));
+    float roof = overhung(world.xz, survey, cover, fallsCover),
+          corner = mix(.35, 1., smoothstep(-.05, .45, lift));
+    s.open *= corner * mix(1., .25, roof);
+    float2 far = farShadow(world, ridges);
+    s.open *= far.y;
+    float lit = far.x * nearShadow(in.offset, broad, in.clip.xy, f, shadow);
+    float3 toEye = normalize(-in.offset);
+    float3 c =
+        shade(s, toEye, lit * heightLight(world.y, f) * causticSun(world, range, f, caustics), f, sh, sky);
+    c += s.albedo * lit * rippleLight(world, s.normal, range, f, caustics);
+    c += s.albedo * leafLight(roof, f, sh) * corner * map.w * far.x;
+    // The lake throws light back up at what hangs over it.
+    float3 bounce = float3(.012, .036, .038) / pi *
+                    (f.sunlight.rgb * saturate(f.sun.y) * .9 + skylight(float3(0., 1., 0.), sh));
+    c += s.albedo * bounce * saturate(.5 - .5 * n.y) * smoothstep(5., .5, world.y) * step(0., world.y);
+    Shaded out;
+    out.color = delivered(c, world, in.offset, air);
+    out.motion = screenMotion(f.clip * float4(in.offset, 1.), in.before, f);
+    return out;
+}
+
+// Small gaps close in distant levels of the map, so keep the share of leaf that the finest one has.
+inline float leafShare(float alpha, float2 uv, float2 texels) {
+    float2 a = dfdx(uv) * texels, b = dfdy(uv) * texels;
+    float level_ = max(0., .5 * log2(max(dot(a, a), dot(b, b))));
+    return alpha * (1. + level_ * .28);
+}
+
+fragment Shaded paintHerb(PlantIn in [[stage_in]], bool front [[front_facing]], constant Frame &f [[buffer(0)]],
+                          constant Survey &survey [[buffer(2)]], device const float4 *sh [[buffer(3)]],
+                          constant Kind &kind [[buffer(4)]], texture2d<float> cover [[texture(3)]],
+                          texture2d<float> fallsCover [[texture(4)]], texture2d<float> sky [[texture(7)]],
+                          texture3d<float> air [[texture(8)]], texture2d<float> ridges [[texture(9)]],
+                          depth2d_array<float> shadow [[texture(10)]], texture2d<float> color [[texture(11)]],
+                          texture2d<float> surface [[texture(12)]], texture2d<float> caustics [[texture(20)]]) {
+    float4 paint = color.sample(tiled, in.uv);
+    if (leafShare(paint.a, in.uv, float2(color.get_width(), color.get_height())) < .5)
+        discard_fragment();
+    float4 map = surface.sample(tiled, in.uv);
+    float3 world = in.offset + f.eye.xyz, n = normalize(in.normal), toEye = normalize(-in.offset);
+    if (dot(n, toEye) < 0.)
+        n = -n;
+    n = mapNormal(n, in.offset, in.uv, (map.xy * 2. - 1.) * .8);
+    // Thin blades scatter light among themselves, so a clump shades more like the ground it stands on.
+    n = normalize(n + float3(0., .9, 0.));
+    Surface s;
+    s.albedo = paint.rgb * mix(float3(.80, .86, .8), float3(1.16, 1.06, .9), in.seed);
+    s.normal = n;
+    s.roughness = mix(max(map.z, .5), .32, f.air.w);
+    s.metal = 0.;
+    s.coat = 0.;
+    // Deep in a clump little sky is left.
+    float depth = saturate(in.up / max(.12, kind.shape.y * .7));
+    float roof = overhung(world.xz, survey, cover, fallsCover), clear = map.w * mix(.35, 1., depth);
+    s.open = clear * mix(1., .3, roof);
+    s.leaf = s.albedo * float3(.75, .85, .4);
+    float under = smoothstep(0., -.3, world.y);
+    s.albedo = mix(s.albedo, s.albedo * float3(.7, .75, .6), under) * mix(1., .75, f.air.w);
+    float2 far = farShadow(world, ridges);
+    s.open *= far.y;
+    float lit = far.x * nearShadow(in.offset, float3(0., 1., 0.), in.clip.xy, f, shadow) * mix(.45, 1., depth);
+    float3 c =
+        shade(s, toEye, lit * heightLight(world.y, f) * causticSun(world, length(in.offset), f, caustics), f,
+              sh, sky);
+    c += s.albedo * leafLight(roof, f, sh) * clear * far.x;
+    Shaded out;
+    out.color = delivered(c, world, in.offset, air);
+    out.motion = screenMotion(f.clip * float4(in.offset, 1.), in.before, f);
+    return out;
+}
+
+struct Cast {
+    float4 clip [[position]];
+    float2 uv;
+};
+
+vertex Cast castScatter(uint id [[vertex_id]], uint one [[instance_id]], constant Frame &f [[buffer(0)]],
+                        const device ScanVertex *points [[buffer(1)]], const device Planted *seen [[buffer(2)]],
+                        constant ShadowView &view [[buffer(4)]], constant Kind &kind [[buffer(5)]]) {
+    Planted p = seen[one];
+    float3 local = spin(turnOf(p), float3(points[id].place)) * p.size, root = float3(p.place);
+    float3 at = root - f.eye.xyz + local + swayed(root, local.y, float(p.seed) / 65535., kind, f.eye.w, f);
+    return {onShadow(at - view.centre.xyz, view), points[id].uv};
+}
+
+fragment void cutShade(Cast in [[stage_in]], texture2d<float> color [[texture(11)]]) {
+    if (color.sample(tiled, in.uv).a < .4)
+        discard_fragment();
+}

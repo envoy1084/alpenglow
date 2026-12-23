@@ -19,9 +19,12 @@ struct World {
         let assets = resources.appendingPathComponent("Assets")
         let lake = try LakeSurvey(assets: assets)
         surveyed(Skyline(lake, from: Start.all[0].place))
+        let scene = try Scene(lake, assets: assets)
         return World(
-            scene: try Scene(lake, assets: assets),
-            renderer: try Renderer(device, resources: resources, lake: lake, output: .bgra8Unorm, scale: scale),
+            scene: scene,
+            renderer: try Renderer(
+                device, resources: resources, lake: lake, farShore: scene.farShore, output: .bgra8Unorm,
+                scale: scale),
             sound: try SoundStage(lake, assets: assets), places: try Place.load(resources),
             tour: try Tour.load(resources),
             credits: try CreditSection.load(resources))

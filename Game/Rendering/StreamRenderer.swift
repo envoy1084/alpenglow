@@ -1,0 +1,127 @@
+import EngineCore
+import EngineMetal
+import Foundation
+import Metal
+import simd
+
+/// The Giessbach and the small streams beside the lake, from Art/Shore/water.py: water, mist, drops, and foam at the mouth.
+final class StreamRenderer {
+    /// Mirrors `Splash` in Shaders/Streams.h.
+    private struct Splash {
+        var place: SIMD4<Float>
+        var way: SIMD4<Float>
+    }
+
+    private static let rowBytes = 112
+    private static let across = 13
+    /// Puffs of mist and drops at each splash.
+    private static let sprites = 150 + 170
+
+    private let water: MTLRenderPipelineState
+    private let spray, foam: MTLRenderPipelineState
+    private let rows, triangles: MTLBuffer
+    private let triangleCount: Int
+    private let splashes, mouths: [Splash]
+
+    init(_ device: MTLDevice, _ library: MTLLibrary, assets: URL) throws {
+        let data = try Data(contentsOf: assets.appendingPathComponent("Shore/Streams.water"))
+        guard data.prefix(4) == Data("AWTR".utf8) else {
+            throw BuildError.resource("Streams.water is not a stream file. Run make assets.")
+        }
+        func number(_ at: Int) -> Int {
+            Int(data.withUnsafeBytes { $0.loadUnaligned(fromByteOffset: at, as: UInt32.self) })
+        }
+        let sizes = (0..<number(4)).map { (rows: number(8 + $0 * 8), splashes: number(12 + $0 * 8)) }
+        var indices: [UInt32] = []
+        var first = 0
+        for size in sizes {
+            for row in first..<first + size.rows - 1 {
+                for k in 0..<Self.across - 1 {
+                    let a = UInt32(row * Self.across + k)
+                    let b = a + UInt32(Self.across)
+                    indices += [a, b, a + 1, a + 1, b, b + 1]
+                }
+            }
+            first += size.rows
+        }
+        triangleCount = indices.count
+        let start = 8 + sizes.count * 8
+        var next = start + first * Self.rowBytes
+        var splashes: [Splash] = []
+        var mouths: [Splash] = []
+        for size in sizes {
+            let here = (0..<size.splashes).map { index in
+                data.withUnsafeBytes {
+                    $0.loadUnaligned(fromByteOffset: next + index * MemoryLayout<Splash>.stride, as: Splash.self)
+                }
+            }
+            splashes += here
+            mouths += here.suffix(1)
+            next += size.splashes * MemoryLayout<Splash>.stride
+        }
+        (self.splashes, self.mouths) = (splashes, mouths)
+        guard
+            let rows = data.withUnsafeBytes({
+                device.makeBuffer(bytes: $0.baseAddress! + start, length: first * Self.rowBytes)
+            }), let triangles = device.makeBuffer(bytes: indices, length: indices.count * 4)
+        else { throw MetalFailure.allocation("streams") }
+        (self.rows, self.triangles) = (rows, triangles)
+        water = try library.pipeline("pourStream", "paintStream") {
+            $0.colorAttachments[1].pixelFormat = .rg16Float
+        }
+        func layer(_ vertex: String, _ fragment: String) throws -> MTLRenderPipelineState {
+            try library.pipeline(vertex, fragment, depth: .invalid) {
+                let color = $0.colorAttachments[0]!
+                color.isBlendingEnabled = true
+                color.sourceRGBBlendFactor = .one
+                color.destinationRGBBlendFactor = .sourceAlpha
+                color.sourceAlphaBlendFactor = .zero
+                color.destinationAlphaBlendFactor = .one
+            }
+        }
+        spray = try layer("throwSpray", "paintSpray")
+        foam = try layer("spreadFoam", "paintFoam")
+    }
+
+    func draw(_ encoder: MTLRenderCommandEncoder, sky: SkyLight, shadows: ShadowMaps, ridges: MTLTexture) {
+        encoder.setRenderPipelineState(water)
+        encoder.setCullMode(.none)
+        encoder.setVertexBuffer(rows, offset: 0, index: 1)
+        encoder.setFragmentBuffer(sky.ambient, offset: 0, index: 3)
+        encoder.setFragmentTextures([sky.sky, sky.air, ridges, shadows.map])
+        encoder.drawIndexedPrimitives(
+            type: .triangle, indexCount: triangleCount, indexType: .uint32, indexBuffer: triangles,
+            indexBufferOffset: 0, instanceCount: 3)
+    }
+
+    /// After the lake. `bed` is the depth of the picture before the lake was drawn.
+    func drawSpray(
+        _ command: MTLCommandBuffer, _ frame: Frame, over color: MTLTexture, depth: MTLTexture, bed: MTLTexture?,
+        sky: SkyLight, shadows: ShadowMaps, ridges: MTLTexture
+    ) throws {
+        func near(_ all: [Splash], _ reach: Float) -> [Splash] {
+            all.filter { distance(simd_make_float3($0.place), simd_make_float3(frame.eye)) < reach }
+                .sorted {
+                    distance_squared(simd_make_float3($0.place), simd_make_float3(frame.eye))
+                        > distance_squared(simd_make_float3($1.place), simd_make_float3(frame.eye))
+                }
+        }
+        let falls = near(splashes, 900)
+        let foams = near(mouths, 250)
+        guard !falls.isEmpty, let bed else { return }
+        try command.render("Spray", color: color, keeping: true) { encoder in
+            encoder.set(frame, at: 0)
+            encoder.setFragmentBuffer(sky.ambient, offset: 0, index: 3)
+            encoder.setFragmentTextures([depth, ridges, shadows.map, sky.sky, bed])
+            if !foams.isEmpty {
+                encoder.setRenderPipelineState(foam)
+                encoder.setVertexBytes(foams, length: foams.count * MemoryLayout<Splash>.stride, index: 1)
+                encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 6, instanceCount: foams.count)
+            }
+            encoder.setRenderPipelineState(spray)
+            encoder.setVertexBytes(falls, length: falls.count * MemoryLayout<Splash>.stride, index: 1)
+            encoder.drawPrimitives(
+                type: .triangle, vertexStart: 0, vertexCount: Self.sprites * 6, instanceCount: falls.count)
+        }
+    }
+}

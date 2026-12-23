@@ -77,7 +77,7 @@ test: $(OUT)/Tests
 check: lint test app
 
 # Rebuild everything in Assets from its sources. Needs Blender, about 6 GB of disk for the surveys, and:
-#   PYTHON         a Python with numpy, scipy, pillow, rasterio, scikit-image and xatlas
+#   PYTHON         a Python with numpy, scipy, pillow, rasterio, shapely, matplotlib, scikit-image and xatlas
 #   KAYAK_SOURCES  the kayak and paddle project
 #   KAYAK_ASSETS   the material library
 PYTHON ?= research/scratchpad/venv/bin/python
@@ -90,15 +90,28 @@ EXPORT := --python Art/Models/export_model.py --
 assets:
 	mkdir -p Assets/Models
 	$(PYTHON) Art/Lake/fetch.py
+	$(PYTHON) Art/FarShore/fetch.py
+	$(PYTHON) Art/FarShore/houses.py
+	$(PYTHON) Art/FarShore/bake.py
+	$(PYTHON) Art/Structures/surveyed.py
 	$(PYTHON) Art/Lake/bake.py
+	$(PYTHON) Art/Lake/falls.py
 	xcrun TextureConverter --compression_format=ASTC6x6 --compression_quality=Normal --compressor=ISPC \
 		--gamma_in=sRGB --gamma_out=sRGB --output=Assets/Lake/Basin.ktx Assets/Lake/Basin.png
 	$(PYTHON) Art/Materials/ground.py
+	$(BLENDER) --python Art/Shore/extract.py
+	$(PYTHON) Art/Shore/stock.py
+	$(PYTHON) Art/Shore/herbs.py
+	$(PYTHON) Art/Shore/scatter.py
+	$(PYTHON) Art/Shore/water.py
+	$(PYTHON) Art/Structures/skins.py
+	$(PYTHON) Art/Structures/build.py
 	$(PYTHON) Art/Forest/leaves.py
 	$(PYTHON) Art/Forest/grow.py
 	$(PYTHON) Art/Forest/plant.py
+	$(PYTHON) Art/Forest/shade.py
 	$(PYTHON) Art/Wildlife/build_birds.py
-	$(PYTHON) Art/Wildlife/lakefish.py
+	$(PYTHON) Art/Wildlife/fish.py
 	$(PYTHON) Art/Wildlife/grazers.py
 	$(PYTHON) Art/Wildlife/insects.py
 	$(PYTHON) Art/Sound/clips.py

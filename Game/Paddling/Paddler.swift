@@ -2,62 +2,88 @@ import EngineCore
 import Foundation
 import simd
 
-/// What the player asks for, whatever the device.
-struct Controls {
-    /// 1 paddles forward, -1 back.
-    var drive: Float = 0
-    /// 1 turns right, -1 left.
-    var turn: Float = 0
-    /// Lean the boat: 1 drops the right edge.
-    var edge: Float = 0
-    /// Slide sideways: 1 to the right.
-    var slide: Float = 0
-    /// Hold the blade at the stern (positive turns right) while gliding.
-    var rudder = false
-    var brace = false
-    /// Harder, faster strokes.
-    var sprint = false
-    var skeg: Float = 0
-    /// Hold to roll up after a capsize.
-    var roll = false
-    /// Leave the boat after a capsize.
-    var exit = false
-    /// Help with balance: 1 the most, 0 none.
-    var assist: Float = 1
-}
-
 /// Chooses strokes, moves the paddle through them and feels the water push back.
 struct Paddler {
     enum Stroke: String {
-        case rest, forward, reverse, sweep, reverseSweep, draw, sternRudder, bowRudder, lowBrace, highBrace
+        case rest, forward, reverse, stop, sweep, reverseSweep, draw, scullingDraw, sternRudder, bowRudder
+        case lowBrace, highBrace, lowBraceTurn, scullingBrace
+        /// Upside down, rolling, and out of the boat.
+        case capsized, roll, swim
+    }
+
+    /// What the paddler feels. Angles in radians, positive to the right.
+    struct Senses {
+        var speed: Float = 0
+        /// The water's push on the working blade, in newtons.
+        var load: Float = 0
+        var heel: Float = 0
+        var heelRate: Float = 0
+        /// Trunk against hull.
+        var lean: Float = 0
+        var leanRate: Float = 0
+        /// Water level at each blade, in metres above the kayak's own waterline.
+        var water: SIMD2<Float> = .zero
+        /// Share of the trunk under water.
+        var under: Float = 0
     }
 
     private(set) var stroke = Stroke.rest
     private(set) var side = Side.right
     private(set) var phase: Float = 0
+    /// Kayak axes. This is the paddle that the water feels and the picture shows.
     private(set) var pose = Hold.rest.paddle
     /// Trunk turn in degrees, positive to the left (the right shoulder forward).
     private(set) var trunk: Float = 0
-    /// How far the trunk leans towards the right, in degrees.
+    /// How far the trunk leans against the hull towards the right, in degrees.
     private(set) var lean: Float = 0
-    /// Share of full strength in use, for breathing and posture.
-    private(set) var effort: Float = 0
+    /// How far the trunk leans back from upright, in degrees. Negative leans forward.
+    private(set) var layback: Float = -5
     /// Strokes since the start, for rhythm and sound.
     private(set) var strokes = 0
-    private var width: Float = 0
-    private var from = Hold.rest.paddle
-    private var fromTrunk: Float = 0
-    private var blend: Float = 1
+    private(set) var endurance = Endurance()
+    private(set) var roll: RollMotion?
+    private(set) var balance = Balance()
+
+    /// Share of full strength in use, for breathing and posture.
+    var effort: Float { endurance.effort }
+    /// How square the blades are held against the water. A paddler slices them through on the way to a new place.
+    private(set) var bite: Float = 1
+    /// 0 fresh, 1 spent.
+    var fatigue: Float { 1 - endurance.reserve }
+
+    private var plan = Hold.rest
+    private var planBefore = Hold.rest
+    private var transition = PoseTransition()
+    private var width = Follow(0)
     private var resistance: Float = 0
-    private var rudderPitch: Float = 0
+    private var rudderPitch = Follow(0)
+    private var press = Follow(0)
+    private var slicingBack = false
+    private var level = Follow(0)
+    private var water: SIMD2<Float> = .zero
+    private var back = Follow(-0.08)
+    /// Seconds in this hold, and how long it must last.
+    private var idle: Float = 0
+    private var steady: Float = 0
+    /// The last roll worked. Another needs a new press.
+    private var rolled = false
+    private var seed = Seed(value: 77)
+    /// No two strokes land in quite the same place or take quite the same time.
+    private var wander = V3.zero
+    private var tempo: Float = 1
 
     /// Steady pull of a fit touring paddler, and a hard sprint, in newtons at the blade.
     private static let strength: ClosedRange<Float> = 95...215
+
+    /// Seconds for one figure of eight.
+    private static let scull: Float = 1.35
+    private var isSculling: Bool { stroke == .scullingDraw || stroke == .scullingBrace }
 
     private func path(_ stroke: Stroke) -> StrokePath? {
         switch stroke {
         case .forward: return .forward
         case .reverse: return .reverse
+        case .stop: return .stop
         case .sweep: return .sweep
         case .reverseSweep: return .reverseSweep
         case .draw: return .draw
@@ -65,103 +91,244 @@ struct Paddler {
         }
     }
 
-    private func choose(_ controls: Controls, speed: Float) -> (Stroke, Side)? {
-        if controls.brace {
-            return (abs(controls.edge) > 0.5 ? .highBrace : .lowBrace, controls.edge < -0.1 ? .left : .right)
-        }
-        if controls.rudder, speed > 0.4 {
-            return controls.edge != 0 && abs(controls.turn) > 0.6
-                ? (.bowRudder, controls.turn > 0 ? .right : .left)
-                : (.sternRudder, controls.turn > 0.05 ? .right : .left)
-        }
-        if abs(controls.slide) > 0.2 { return (.draw, controls.slide > 0 ? .right : .left) }
-        let next = side.other
-        // The outside blade sweeps wide to turn. Turning right sweeps on the left.
-        let outside: Side = controls.turn > 0 ? .left : .right
-        if controls.drive > 0.1 {
-            return abs(controls.turn) > 0.35 && next == outside ? (.sweep, next) : (.forward, next)
-        }
-        if controls.drive < -0.1 {
-            return abs(controls.turn) > 0.35 && next != outside ? (.reverseSweep, next) : (.reverse, next)
-        }
-        if abs(controls.turn) > 0.1 {
-            // Forward sweep outside, reverse sweep inside: the boat spins on the spot.
-            return next == outside ? (.sweep, next) : (.reverseSweep, next)
-        }
-        return nil
-    }
-
-    private mutating func begin(_ stroke: Stroke, _ side: Side) {
-        from = pose
-        fromTrunk = trunk
-        blend = 0
+    private mutating func begin(_ stroke: Stroke, _ side: Side, _ dt: Float, pitch: Float = 0) {
+        let linked = path(self.stroke) != nil && path(stroke) != nil
         self.stroke = stroke
         self.side = side
         phase = 0
-        if path(stroke) != nil { strokes += 1 }
+        press = Follow(0)
+        idle = 0
+        steady = 0
+        if let path = path(stroke) {
+            strokes += 1
+            let tired = 1 + fatigue
+            wander = V3(seed.next() - 0.5, (seed.next() - 0.5) * 0.6, seed.next() - 0.5) * 0.05 * tired
+            tempo = 1 + (seed.next() - 0.5) * 0.07 * tired
+            phase = 0
+            let first = shape()
+            phase = dt * 0.8 / path.seconds
+            let second = shape()
+            transition.begin(
+                shown: plan, shownBefore: planBefore, plan: first, planNext: second, dt: dt,
+                seconds: linked ? 0.26 : 0.34, linked: linked)
+        } else {
+            let first = shape()
+            if isSculling { phase = dt / Self.scull }
+            let second = shape()
+            phase = 0
+            transition.begin(
+                shown: plan, shownBefore: planBefore, plan: first, planNext: second, dt: dt,
+                seconds: stroke == .rest || stroke == .capsized ? 0.65 : 0.42)
+        }
     }
 
-    /// `load` is the water's push on the blades during the last step, in newtons.
-    mutating func update(_ dt: Float, _ controls: Controls, speed: Float, load: Float) {
-        let wanted = choose(controls, speed: speed)
-        resistance += (load - resistance) * min(1, dt * 30)
-        let power = controls.sprint ? 1 : max(abs(controls.drive), abs(controls.turn), abs(controls.slide)) * 0.62
-        effort += (power - effort) * min(1, dt * 0.8)
+    mutating func update(_ dt: Float, _ controls: Controls, _ senses: Senses, aboard: Bool = true) {
+        resistance += (senses.load - resistance) * min(1, dt * 30)
+        let asked = max(abs(controls.drive), abs(controls.turn), abs(controls.slide))
+        let busy = path(stroke) != nil || stroke == .roll
+        let power: Float = busy ? (controls.sprint || stroke == .roll ? 1 : asked * 0.62) : 0.05
+        endurance.update(dt, power: power, underWater: senses.under > 0.8)
 
+        if !aboard {
+            if stroke != .swim { begin(.swim, side, dt) }
+        } else {
+            recover(dt, controls, senses)
+            if roll == nil, stroke != .capsized { paddle(dt, controls, senses, power) }
+        }
+        shapeInputs(dt, controls, senses)
+        transition.advance(dt)
+        planBefore = plan
+        plan = transition.apply(shape())
+        show(dt, senses)
+    }
+
+    /// Capsize and roll come before every other wish.
+    private mutating func recover(_ dt: Float, _ controls: Controls, _ senses: Senses) {
+        let over = abs(senses.heel) > 1.35
+        if !controls.roll { rolled = false }
+        if var motion = roll {
+            motion.update(dt, controls: controls, senses: senses, strength: endurance.strength)
+            roll = motion
+            if motion.stage == .done {
+                roll = nil
+                begin(.lowBrace, motion.side, dt)
+                steady = 1.2
+                rolled = true
+            } else if motion.stage == .failed {
+                roll = nil
+                begin(over ? .capsized : .rest, side, dt)
+            }
+        } else if controls.roll, !rolled, stroke != .capsized || abs(senses.heel) > 2.2 {
+            let chosen: Side = controls.edge < -0.1 ? .left : .right
+            // Someone already on their side comes up on that side.
+            let near: Side = senses.heel > 0 ? .right : .left
+            let side = over && abs(senses.heel) < 2.7 ? near : chosen
+            roll = RollMotion(side: side, capsized: over)
+            begin(.roll, side, dt)
+        } else if over, stroke != .capsized {
+            begin(.capsized, side, dt)
+        } else if !over, idle > steady || stroke != .lowBrace, controls.assist > 0.3, stroke != .capsized,
+            stroke != .highBrace, stroke != .scullingBrace,
+            abs(senses.heel + 0.2 * senses.heelRate) > 0.75 - 0.25 * controls.assist
+        {
+            // Falling: the nearer blade slaps down before the player could ask.
+            begin(.lowBrace, senses.heel + 0.2 * senses.heelRate > 0 ? .right : .left, dt)
+            steady = 0.7
+        } else if stroke == .capsized || stroke == .swim, abs(senses.heel) < 0.6 {
+            begin(.rest, side, dt)
+        }
+    }
+
+    private mutating func paddle(_ dt: Float, _ controls: Controls, _ senses: Senses, _ power: Float) {
+        let wanted = StrokeChoice.next(
+            controls, speed: senses.speed, heel: senses.heel, after: side, during: stroke)
         if let path = path(stroke) {
-            var pace = (0.72 + 0.62 * power) / path.seconds
+            let wet = path.wet.contains(phase)
+            var pace = (0.72 + 0.62 * power) / path.seconds * tempo
             if controls.sprint { pace *= 1.18 }
             // The pull is quick and the recovery relaxed, about 0.5 s of each.
-            pace *= path.wet.contains(phase) ? 1.34 : 0.70
+            pace *= wet ? 1.05 : 0.77
             // The arms can only pull so hard. Heavy water slows the blade, a light catch lets it run.
-            let limit = mix(Self.strength.lowerBound, Self.strength.upperBound, t: controls.sprint ? 1 : power)
-            if path.wet.contains(phase), resistance > limit {
-                pace *= max(0.12, (limit / resistance).squareRoot())
-            }
+            let hard = controls.sprint || stroke == .stop ? 1 : power
+            // Pushing on the back of the blade uses smaller muscles, and nobody hurries it.
+            let backward: Float = stroke == .reverse ? 0.6 : 1
+            pace *= mix(1, backward, t: 0.6)
+            let limit =
+                mix(Self.strength.lowerBound, Self.strength.upperBound, t: hard) * endurance.strength * backward
+            if wet, resistance > limit { pace *= max(0.12, (limit / resistance).squareRoot()) }
+            // A paddle still crossing the boat is not yet at the start of its stroke.
+            pace *= transition.pace
             phase += dt * pace
             let released = phase > path.wet.upperBound + 0.12
-            if phase >= 1 || (released && wanted == nil) {
-                if let wanted {
-                    if wanted.0 == .draw, stroke == .draw, wanted.1 == side {
-                        phase = 0
-                    } else {
-                        begin(wanted.0, wanted.1)
-                    }
-                } else {
-                    begin(.rest, side)
-                }
+            guard phase >= 1 || (released && wanted == nil) else { return }
+            guard let wanted else { return begin(.rest, side, dt) }
+            if wanted.stroke == .draw, stroke == .draw, wanted.side == side {
+                phase = StrokePath.drawRepeat
+            } else {
+                begin(wanted.stroke, wanted.side, dt)
             }
-        } else if let wanted, stroke == .rest || (wanted.0 != stroke || wanted.1 != side) {
-            begin(wanted.0, wanted.1)
+        } else if stroke == .lowBrace, idle < steady {
+            return
+        } else if stroke == .highBrace || stroke == .scullingBrace, controls.edge == 0, abs(senses.heel) > 0.15 {
+            // The blade carries the paddler until the hull is back under them.
+            return
+        } else if let wanted, wanted.stroke != stroke || wanted.side != side {
+            begin(wanted.stroke, wanted.side, dt)
         } else if wanted == nil, stroke != .rest {
-            begin(.rest, side)
+            begin(.rest, side, dt)
         }
-
-        let target: Float = stroke == .sternRudder || stroke == .bowRudder ? controls.turn * side.sign : 0
-        rudderPitch += (target - rudderPitch) * min(1, dt * 6)
-        width += ((stroke == .forward ? abs(controls.turn) * 0.4 : 0) - width) * min(1, dt * 5)
-        var (paddle, turn) = shape()
-        if side == .left { paddle = paddle.mirrored }
-        turn *= -side.sign
-        blend = min(1, blend + dt / (path(stroke) == nil ? 0.42 : 0.24))
-        let share = ease(blend)
-        pose = from.mixed(paddle, share)
-        trunk = mix(fromTrunk, turn, t: share)
-        let tilt = controls.edge * 5.5
-        lean += (tilt - lean) * min(1, dt * 5)
     }
 
-    private func shape() -> (PaddlePose, Float) {
-        switch stroke {
-        case .sternRudder: return Hold.sternRudder(rudderPitch)
-        case .bowRudder: return Hold.bowRudder(rudderPitch)
-        case .lowBrace: return Hold.lowBrace
-        case .highBrace: return Hold.highBrace
-        case .forward where width > 0.01:
-            let a = StrokePath.forward.pose(phase)
-            let b = StrokePath.sweep.pose(phase)
-            return (a.paddle.mixed(b.paddle, width), mix(a.trunk, b.trunk, t: width))
-        default: return path(stroke)?.pose(phase) ?? Hold.rest
+    private mutating func shapeInputs(_ dt: Float, _ controls: Controls, _ senses: Senses) {
+        idle += dt
+        let slicing =
+            stroke == .rest || stroke == .capsized || stroke == .swim
+            || transition.far && stroke != .lowBrace && stroke != .highBrace
+            || press.rate < -0.1
+            || roll.map { $0.stage == .tipping || $0.stage == .setup } == true
+        bite += ((slicing ? 0.1 : 1) - bite) * min(1, dt * (slicing ? 30 : 12))
+        let target: Float = stroke == .sternRudder || stroke == .bowRudder ? controls.turn * side.sign : 0
+        rudderPitch.pull(to: target, speed: 9, dt)
+        width.pull(to: stroke == .forward ? abs(controls.turn) * 0.4 : 0, speed: 7, dt)
+        // A brace slaps down when the boat falls towards it, slices back up on edge, and slaps again while needed.
+        let falling = (senses.heel + 0.3 * senses.heelRate) * side.sign
+        if press.value > 0.85 { slicingBack = true } else if press.value < 0.12 { slicingBack = false }
+        let slap: Float = falling > 0.32 + 0.25 * abs(controls.edge) && !slicingBack && !transition.far ? 1 : 0
+        press.pull(to: slap, speed: slap > press.value ? 10 : 5, dt)
+        if isSculling {
+            phase += dt / Self.scull
+            if phase > 1 { phase -= 1 }
         }
+        let upright: Float = 0.06 + 0.10 * endurance.effort
+        back.pull(to: roll?.layback ?? (stroke == .capsized ? 0 : -upright), speed: roll == nil ? 4 : 9, dt)
+        layback = back.value * 180 / .pi
+        lean = senses.lean * 180 / .pi
+    }
+
+    /// The motion before it is fitted to the water, both sides.
+    private func shape() -> Hold.Shape {
+        var shape: Hold.Shape
+        switch stroke {
+        case .sternRudder: shape = Hold.sternRudder(rudderPitch.value)
+        case .bowRudder: shape = Hold.bowRudder(rudderPitch.value)
+        case .lowBrace: shape = Hold.lowBrace(press.value)
+        case .highBrace: shape = Hold.highBrace(press.value)
+        case .lowBraceTurn: shape = Hold.lowBraceTurn
+        case .scullingDraw: shape = Hold.scullingDraw(phase * 2 * .pi)
+        case .scullingBrace: shape = Hold.scullingBrace(phase * 2 * .pi)
+        case .roll: shape = roll?.pose(assist: rollCare) ?? Hold.hugged
+        case .capsized, .swim: shape = Hold.hugged
+        case .rest:
+            let ease = ease(min(1, max(0, (idle - 5) / 2.5)))
+            shape = (
+                Hold.rest.paddle.mixed(Hold.idle.paddle, ease), mix(Hold.rest.trunk, Hold.idle.trunk, t: ease)
+            )
+        default:
+            guard let path = path(stroke) else { return Hold.rest }
+            shape = path.pose(phase)
+            if stroke == .forward, width.value > 0.001 {
+                let wide = StrokePath.sweep.pose(phase)
+                shape = (
+                    shape.paddle.mixed(wide.paddle, width.value), mix(shape.trunk, wide.trunk, t: width.value)
+                )
+            }
+            shape.paddle = shape.paddle.moved(wander)
+        }
+        if side == .left { shape.paddle = shape.paddle.mirrored }
+        shape.trunk *= -side.sign
+        return shape
+    }
+
+    /// The paddler looks at the water, not at the deck: the paddle stays level and at its depth while the hull moves.
+    private mutating func show(_ dt: Float, _ senses: Senses) {
+        // A bracing paddler locks the elbows, so the blade is thrown down by the fall it stops.
+        // Between slaps it comes back to the surface.
+        let bracing =
+            stroke == .lowBrace || stroke == .highBrace || stroke == .scullingBrace || roll?.stage == .finish
+        if let roll, !bracing {
+            level.pull(to: roll.turned(senses.heel) * roll.side.sign, moving: senses.heelRate, speed: 16, dt)
+        } else {
+            let held = stroke == .capsized || stroke == .swim
+            let speed: Float = bracing && !slicingBack ? 3 : held ? 5 : 11
+            level.pull(to: held ? 0 : min(0.8, max(-0.8, senses.heel * 0.9)), speed: speed, dt)
+        }
+        water += (simd_clamp(senses.water, [-0.25, -0.25], [0.25, 0.25]) - water) * min(1, dt * 9)
+        let share: Float = stroke == .capsized || stroke == .swim ? 0 : 1
+        let rise = (path(stroke) == nil && stroke == .rest ? (water.x + water.y) * 0.5 : water[side.rawValue])
+        lift += (rise * share - lift) * min(1, dt * 14)
+        pose = plan.paddle.moved([0, lift, 0]).rolled(level.value)
+        trunk = plan.trunk
+    }
+
+    private var lift: Float = 0
+    private var rollCare: Float = 1
+
+    /// Hip torque on the trunk, positive towards the left. `load` is what the trunk already carries.
+    mutating func hips(_ dt: Float, _ controls: Controls, _ senses: Senses, load: Float) -> Float {
+        rollCare = controls.assist
+        let aim: Balance.Aim
+        if let roll {
+            aim = roll.aim
+        } else if stroke == .capsized || stroke == .swim {
+            aim = .limp
+        } else {
+            let far: Float = stroke == .scullingBrace ? 1.7 : 1
+            aim = .heel(controls.edge * Balance.fullEdge * far)
+        }
+        return balance.torque(dt, aim, senses: senses, load: load, steadiness: controls.assist)
+    }
+}
+
+/// A value that follows its target as a critically damped spring, so speed never jumps.
+struct Follow {
+    private(set) var value: Float
+    private(set) var rate: Float = 0
+
+    init(_ value: Float) { self.value = value }
+
+    /// `moving` is the target's own rate, if known, so a fast target is not trailed.
+    mutating func pull(to target: Float, moving: Float = 0, speed: Float, _ dt: Float) {
+        rate += (speed * speed * (target - value) + 2 * speed * (moving - rate)) * dt
+        value += rate * dt
     }
 }
