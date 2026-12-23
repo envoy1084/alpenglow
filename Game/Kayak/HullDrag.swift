@@ -17,7 +17,8 @@ struct HullDrag {
         let along = kayak.motion.velocity.z - stream.z
         let v = abs(along)
         // Sea Kayaker's tables scaled from a 5.0 m to this 4.0 m waterline: 16 N at 2.06 m/s, steep past 2.4 m/s.
-        let drag = 3.25 * v * (1 + pow(v / 2.5, 6) * 0.7) + 0.9 * min(1, v * 10)
+        // It grows with the weight afloat, as when the cockpit is full of water.
+        let drag = (3.25 * v * (1 + pow(v / 2.5, 6) * 0.7) + 0.9 * min(1, v * 10)) * kayak.body.mass / 106
         push(kayak.attitude.act([0, 0, -along * drag]), [0, -0.06, 0.1])
 
         let heel = kayak.heel

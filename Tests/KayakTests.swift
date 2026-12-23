@@ -254,5 +254,12 @@ enum Trials {
         run(scene, 20)
         check("climbs back in", scene.kayak.crew == .aboard ? 1 : 0, 1...1, "")
         check("sits upright again", abs(scene.kayak.heel) * 180 / .pi, 0...5, "degrees")
+        scene.controls = Controls(drive: 1)
+        run(scene, 20)
+        check("paddles a flooded boat slowly", scene.kayak.speed, 0.8...1.7, "m/s")
+        check("still holds the water", scene.kayak.bilge.litres, 35...60, "litres")
+        scene.controls = Controls()
+        run(scene, 120)
+        check("is pumped dry at rest", scene.kayak.bilge.litres, 0...0, "litres")
     }
 }
