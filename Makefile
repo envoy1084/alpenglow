@@ -99,6 +99,7 @@ assets:
 	$(PYTHON) Art/FarShore/fetch.py
 	$(PYTHON) Art/FarShore/houses.py
 	$(PYTHON) Art/FarShore/bake.py
+	$(PYTHON) Art/FarShore/meadows.py
 	$(PYTHON) Art/Structures/surveyed.py
 	$(PYTHON) Art/Lake/bake.py
 	$(PYTHON) Art/FarShore/horizon.py

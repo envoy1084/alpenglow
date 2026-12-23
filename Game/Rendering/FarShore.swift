@@ -1,5 +1,6 @@
 import EngineCore
 import EngineMetal
+import Foundation
 import Metal
 import simd
 
@@ -40,6 +41,7 @@ final class FarShore {
     private let device: MTLDevice
     private let shapes: FarShoreShapes
     private let crestTrees: CrestTrees
+    private let farmland: Farmland
     private let houses, streetLamps: MTLBuffer
     private let streetLampCount: Int
     private let blocks: [Block]
@@ -52,7 +54,7 @@ final class FarShore {
     private var lamps, puffs: (buffer: MTLBuffer, count: Int)?
     private var liners: [(place: V4, velocity: V4)] = []
 
-    init(_ device: MTLDevice, _ library: MTLLibrary, life: FarShoreLife, lake: LakeSurvey) throws {
+    init(_ device: MTLDevice, _ library: MTLLibrary, life: FarShoreLife, lake: LakeSurvey, assets: URL) throws {
         self.device = device
         shapes = try FarShoreShapes(device)
         crestTrees = try CrestTrees(device, library, lake: lake)
@@ -87,21 +89,25 @@ final class FarShore {
                 $0.colorAttachments[1].writeMask = []
             }
         }
+        /// Takes a share of the light already in the picture.
+        func shade(_ vertex: String, _ fragment: String) throws -> MTLRenderPipelineState {
+            try library.pipeline(vertex, fragment) {
+                let color = $0.colorAttachments[0]!
+                color.isBlendingEnabled = true
+                color.sourceRGBBlendFactor = .zero
+                color.destinationRGBBlendFactor = .sourceColor
+                color.sourceAlphaBlendFactor = .zero
+                color.destinationAlphaBlendFactor = .one
+                $0.colorAttachments[1].pixelFormat = .rg16Float
+                $0.colorAttachments[1].writeMask = []
+            }
+        }
         paintHouse = try solid("raiseHouse", "paintHouse")
         paintBody = try solid("placeBody", "paintBody")
         paintLamp = try veil("placeLamp", "paintSpark")
         paintHome = try veil("placeHomeLight", "paintSpark")
-        // Shade takes a share of the light already in the picture.
-        paintShade = try library.pipeline("layHouseShade", "paintHouseShade") {
-            let color = $0.colorAttachments[0]!
-            color.isBlendingEnabled = true
-            color.sourceRGBBlendFactor = .zero
-            color.destinationRGBBlendFactor = .sourceColor
-            color.sourceAlphaBlendFactor = .zero
-            color.destinationAlphaBlendFactor = .one
-            $0.colorAttachments[1].pixelFormat = .rg16Float
-            $0.colorAttachments[1].writeMask = []
-        }
+        paintShade = try shade("layHouseShade", "paintHouseShade")
+        farmland = try Farmland(device, library, folder: assets.appendingPathComponent("FarShore"), shade: shade)
         paintPuff = try veil("placePuff", "paintPuff")
         paintTrail = try veil("placeTrail", "paintTrail")
         paintFlash = try veil("fullscreen", "paintFlash")
@@ -223,6 +229,7 @@ final class FarShore {
             encoder.setVertexBuffer(batch.bodies, offset: 0, index: 5)
             batch.mesh.draw(encoder, instances: batch.count)
         }
+        farmland.drawSolids(encoder)
         crestTrees.draw(encoder, frame, terrain: terrain)
     }
 
@@ -233,7 +240,10 @@ final class FarShore {
     ) {
         bind(encoder, sky: sky, terrain: terrain, shadows: shadows)
         encoder.setDepthStencilState(covered)
-        if !mirror { drawHomes(encoder, frame, paintShade) }
+        if !mirror {
+            drawHomes(encoder, frame, paintShade)
+            farmland.drawShade(encoder)
+        }
         if !liners.isEmpty {
             encoder.setRenderPipelineState(paintTrail)
             encoder.setVertexBytes(liners, length: liners.count * 32, index: 1)

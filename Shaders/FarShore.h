@@ -14,6 +14,15 @@ struct House {
     float4 roof; // colour, look
 };
 
+// Kinds of things on the meadows, as Art/FarShore/meadows.py writes them.
+enum Thing { cow = 0, bale = 1, stack = 2, bush = 3, fruit = 4 };
+
+// Half the width and the height in metres. `look` is the kind plus a seed below one.
+inline float2 thingSize(float look) {
+    const float2 sizes[5] = {{1.25, 1.45}, {.70, 1.30}, {1.4, 2.1}, {1.35, 1.8}, {2.8, 5.0}};
+    return sizes[int(look)] * (.85 + .3 * fract(look * 17.));
+}
+
 struct Lamp {
     float4 place; // metres, w: 1 for one that moves
     float4 glow;  // colour times intensity, w: 1 comes on at dusk, 0 is always on, -1 is not on the ground

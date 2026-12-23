@@ -58,7 +58,8 @@ final class Renderer {
         craft = try CraftView(models)
         forest = try ForestRenderer(
             device, library, forest: Forest(assets: lake.folder.deletingLastPathComponent()), queue: setup)
-        farShore = try FarShore(device, library, life: farShoreLife, lake: lake)
+        farShore = try FarShore(
+            device, library, life: farShoreLife, lake: lake, assets: lake.folder.deletingLastPathComponent())
         mist = try MistRenderer(library)
         scatter = try ScatterRenderer(device, library, assets: lake.folder.deletingLastPathComponent())
         streams = try StreamRenderer(device, library, assets: lake.folder.deletingLastPathComponent())
