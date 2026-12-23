@@ -49,6 +49,10 @@ fragment Shaded paintWater(WaterPoint in [[stage_in]], constant Frame &f [[buffe
                            texture2d<float> behind [[texture(5)]], depth2d<float> bed [[texture(6)]],
                            texture2d<float> sky [[texture(7)]], texture3d<float> air [[texture(8)]],
                            texture2d<float> ridges [[texture(9)]], depth2d_array<float> shadow [[texture(10)]]) {
+    // The lake stays out of the cockpit.
+    float3 aboard = (f.boat * float4(in.offset, 1.)).xyz;
+    if (abs(aboard.y) < .4 && length(float2(aboard.x / .235, (aboard.z + .06) / .98)) < 1.)
+        discard_fragment();
     float2 at = in.rest;
     float range = length(in.offset);
     float3 toEye = -in.offset / range;

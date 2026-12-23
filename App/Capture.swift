@@ -7,7 +7,8 @@ import Metal
 import UniformTypeIdentifiers
 
 /// Draws stills and measures frames without a window:
-/// Alpenglow --capture out.png [--eye x,y,z] [--look x,y,z] [--fov 48] [--hour 17.4] [--size 3024x1964] [--frames 60]
+/// Alpenglow --capture out.png [--eye x,y,z --look x,y,z --fov 48 | --view 0] [--drive 1] [--after 4] [--hour 17.4]
+/// [--size 3024x1964] [--frames 60]
 enum Capture {
     private static func value(_ name: String) -> String? {
         let all = CommandLine.arguments
@@ -27,14 +28,22 @@ enum Capture {
         guard let device = MTLCreateSystemDefaultDevice() else { throw BuildError.resource("No Metal GPU.") }
         let size = (value("size") ?? "3024x1964").split(separator: "x").compactMap { Int($0) }
         let lake = try LakeSurvey(assets: resources.appendingPathComponent("Assets"))
-        let scene = Scene(lake)
+        let scene = try Scene(lake, assets: resources.appendingPathComponent("Assets"))
         if let hour = value("hour").flatMap(Float.init) { scene.weather.hour = hour }
         if let wind = value("wind").flatMap(Float.init) { scene.weather.windSpeed = wind }
         if let clouds = value("clouds").flatMap(Float.init) { scene.weather.clouds = clouds }
         if let haze = value("haze").flatMap(Float.init) { scene.weather.haze = haze }
-        if let eye = vector("eye") { scene.eye.position = eye }
-        if let look = vector("look") { scene.eye.forward = look }
-        if let fov = value("fov").flatMap(Float.init) { scene.eye.fov = fov }
+        if let eye = vector("eye") {
+            scene.fixedEye = Eye(
+                position: eye, forward: vector("look") ?? [0, 0, -1], fov: value("fov").flatMap(Float.init) ?? 48)
+        }
+        if let view = value("view").flatMap(Int.init).flatMap(CameraRig.View.init) { scene.camera.select(view) }
+        if let drive = value("drive").flatMap(Float.init) { scene.controls.drive = drive }
+        if let turn = value("turn").flatMap(Float.init) { scene.controls.turn = turn }
+        if let edge = value("edge").flatMap(Float.init) { scene.controls.edge = edge }
+        if let turn = vector("orbit") { scene.camera.turn(SIMD2(turn.x, turn.y)) }
+        // Let the boat find its stroke before the first frame.
+        for _ in 0..<Int((value("after").flatMap(Float.init) ?? 0) * 60) { scene.update(1.0 / 60) }
         let renderer = try Renderer(
             device, resources: resources, lake: lake, output: .bgra8Unorm, scale: value("scale").flatMap(Float.init) ?? 0.5)
         let spec = MTLTextureDescriptor.texture2DDescriptor(

@@ -15,25 +15,47 @@ struct Eye {
 
 /// Everything in the world that moves, and the light it moves in.
 final class Scene {
+    /// A quiet launch place off the wooded bank east of Iseltwald, looking up the lake.
+    static let launch = (place: SIMD2<Float>(-60, 30), heading: Float(0.98))
+
     let lake: LakeSurvey
+    let kayak: Kayak
+    var controls = Controls()
+    var camera = CameraRig()
     var weather = Weather() {
         didSet {
             if weather.windSpeed != oldValue.windSpeed || weather.windFrom != oldValue.windFrom {
-                swell = Swell(wind: weather.windSpeed, direction: weather.windDirection)
+                swell = Swell(wind: weather.windSpeed, direction: weather.windDirection, time: swell.time)
             }
         }
     }
     private(set) var swell: Swell
     private(set) var time: Float = 0
-    var eye = Eye(position: [40, 1.1, -60], forward: [0, 0, -1])
+    /// Set to hold the view still for a capture.
+    var fixedEye: Eye?
+    private(set) var eye = Eye(position: [0, 1, 0], forward: [0, 0, -1])
+    private var clock = FixedStep(hertz: 240)
 
-    init(_ lake: LakeSurvey) {
+    init(_ lake: LakeSurvey, assets: URL) throws {
         self.lake = lake
+        kayak = Kayak(
+            try HullShape(assets.appendingPathComponent("Models/Kayak.hull")), at: Self.launch.place,
+            heading: Self.launch.heading)
         swell = Swell(wind: weather.windSpeed, direction: weather.windDirection)
+        eye = fixedEye ?? camera.update(0, kayak: kayak, swell: swell)
+    }
+
+    func restart() {
+        kayak.reset(at: Self.launch.place, heading: Self.launch.heading)
+        camera.select(camera.view)
     }
 
     func update(_ dt: Float) {
+        for _ in 0..<clock.advance(dt) {
+            swell.advance(clock.seconds)
+            kayak.update(clock.seconds, controls, scene: self)
+        }
         time += dt
-        swell.advance(dt)
+        eye = fixedEye ?? camera.update(dt, kayak: kayak, swell: swell)
     }
 }

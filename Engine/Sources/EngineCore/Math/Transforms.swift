@@ -39,3 +39,5 @@ public let identity = matrix_identity_float4x4
 }
 
 @inlinable public func angleDelta(_ angle: Float) -> Float { atan2(sin(angle), cos(angle)) }
+
+@inlinable public func mix(_ a: Float, _ b: Float, t: Float) -> Float { a + (b - a) * t }

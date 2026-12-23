@@ -21,7 +21,7 @@ struct Frame {
     float4 sunRight;
     float4 sunUp;
     float4 wake;       // centre XZ, width, seconds in this step
-    float4x4 boat;     // kayak to metres relative to the eye
+    float4x4 boat;     // metres relative to the eye to kayak axes
 };
 
 struct Screen {

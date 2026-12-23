@@ -14,6 +14,8 @@ final class Renderer {
     private let shadows: ShadowMaps
     private let lens: LensStage
     private let temporal: TemporalImage
+    private let models: ModelRenderer
+    private let craft: CraftView
     private let backdrop: MTLRenderPipelineState
     private let solid, still: MTLDepthStencilState
     private let governor: ResolutionGovernor
@@ -33,6 +35,8 @@ final class Renderer {
         shadows = try ShadowMaps(device)
         lens = try LensStage(device, library, output: output)
         temporal = TemporalImage(device)
+        models = try ModelRenderer(device, library, assets: lake.folder.deletingLastPathComponent())
+        craft = try CraftView(models)
         backdrop = try library.pipeline("fullscreen", "drawSky") { $0.colorAttachments[1].pixelFormat = .rg16Float }
         solid = try device.depthTest(write: true)
         still = try device.depthTest(write: false)
@@ -80,7 +84,7 @@ final class Renderer {
         let wind = weather.windDirection
         frame.wind = V4(wind.x, wind.y, weather.windSpeed, 4000 + scene.time * 5)
         frame.air = V4(weather.haze, weather.clouds, 0, 0)
-        frame.wake = V4(eye.position.x, eye.position.z, WaterRenderer.wakeWidth, dt)
+        frame.wake = V4(scene.kayak.position.x, scene.kayak.position.z, WaterRenderer.wakeWidth, dt)
         return frame
     }
 
@@ -95,24 +99,29 @@ final class Renderer {
             throw MetalFailure.allocation("scene targets")
         }
         var frame = try compose(scene, dt: dt, width: width, height: height, output: output)
-        let views = shadows.prepare(&frame, eye: scene.eye.position, forward: scene.eye.forward, focus: scene.eye.position)
+        let views = shadows.prepare(&frame, eye: scene.eye.position, forward: scene.eye.forward, focus: scene.kayak.position)
+        let objects = craft.objects(scene.kayak, eye: scene.eye.position, moved: frame.forward.w > 0)
+        frame.boat = objects[0].now.inverse
         let command = try frames.submit(presenting: drawable) { command, _ in
             try sky.update(command, frame, weather: scene.weather, whole: whole)
             try terrain.update(command, frame)
-            let footprint = WaterRenderer.Footprint(place: V4(0, 0, 1, 0), shape: V4(1, 0, 0, 0))
-            try water.update(command, frame, swell: scene.swell, footprint: footprint, pushes: [])
-            try shadows.draw(command, frame, views: views) { _, _ in }
+            try water.update(
+                command, frame, swell: scene.swell, footprint: craft.footprint(scene.kayak),
+                pushes: craft.pushes(scene.kayak))
+            try shadows.draw(command, frame, views: views) { encoder, _ in
+                models.castShadows(encoder, objects)
+            }
 
             var below = frame
             let turn = Matrix([1, 0, 0, 0], [0, -1, 0, 0], [0, 0, 1, 0], [0, -2 * scene.eye.position.y, 0, 1])
             below.clip = frame.clip * turn
             below.air.z = 1
             try command.render("Mirror", color: mirror, depth: mirrorDepth, secondary: mirrorMotion) { encoder in
-                try solids(encoder, below, mirror: true)
+                try solids(encoder, below, objects, mirror: true)
                 backdrop(encoder, frame: { var f = frame; f.air.z = 1; return f }())
             }
             try command.render("Scene", color: color, depth: depth, secondary: motion) { encoder in
-                try solids(encoder, frame, mirror: false)
+                try solids(encoder, frame, objects, mirror: false)
                 backdrop(encoder, frame: frame)
             }
             try water.copyScene(command, color: color, depth: depth)
@@ -130,10 +139,11 @@ final class Renderer {
         return command
     }
 
-    private func solids(_ encoder: MTLRenderCommandEncoder, _ frame: Frame, mirror: Bool) throws {
+    private func solids(_ encoder: MTLRenderCommandEncoder, _ frame: Frame, _ objects: [ModelRenderer.Placed], mirror: Bool) throws {
         encoder.setDepthStencilState(solid)
         encoder.set(frame, at: 0)
         terrain.draw(encoder, sky: sky, shadows: shadows, mirror: mirror)
+        models.draw(encoder, objects, sky: sky, shadows: shadows, ridges: terrain.ridges, far: mirror)
     }
 
     /// Sky fills whatever nothing else covered.

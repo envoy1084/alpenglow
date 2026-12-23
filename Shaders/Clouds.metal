@@ -51,7 +51,7 @@ inline float vapour(float3 p, float altitude, bool detail, constant Frame &f, te
     p.xz -= f.wind.xy * f.wind.w * .001;
     float4 broad = noise.sample(wrap, float3(p.x, 2.3, p.z) / 26.);
     float4 n = noise.sample(wrap, p / 6.4);
-    float cover = saturate((broad.r - (1. - f.air.y)) * 2.6);
+    float cover = saturate((broad.r - (.86 - f.air.y)) * 2.6);
     // Fair weather cumulus: a flat base and a crown that narrows with height.
     float profile = smoothstep(0., .07, rise) * smoothstep(cover * .95 + .05, cover * .25, rise);
     float d = saturate((n.r * .45 + n.g * .75) * profile * (.35 + cover) - (.42 - .22 * cover));
@@ -96,13 +96,13 @@ kernel void bakeClouds(constant Frame &f [[buffer(0)]], constant uint2 &slice [[
         }
         const float loss = 26.;
         float rise = saturate((altitude - cloudBase) / (cloudTop - cloudBase));
-        // Three octaves stand in for light that bounces many times inside the cloud.
+        // Six octaves stand in for light that bounces many times inside the cloud.
         float glow = 0., a = 1., b = 1., e = 1.;
-        for (int k = 0; k < 3; ++k, a *= .5, b *= .5, e *= .5) {
+        for (int k = 0; k < 6; ++k, a *= .38, b *= .82, e *= .6) {
             float g = .72 * e, g2 = g * g;
             glow += b * exp(-shade * loss * a) * (1. - g2) / (4. * pi * powr(1. + g2 - 2. * g * c, 1.5));
         }
-        float3 source = sun * glow * 1.35 + above / (4. * pi) * (.55 + .75 * rise) * 1.6;
+        float3 source = sun * glow * 1.1 + above / (4. * pi) * (.55 + .75 * rise) * 1.6;
         float pass = exp(-amount * loss * step);
         light += through * source * (1. - pass);
         depth += t * through * (1. - pass);

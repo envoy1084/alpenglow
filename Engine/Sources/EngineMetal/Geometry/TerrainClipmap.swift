@@ -9,7 +9,8 @@ extension IndexedMesh {
     ) throws -> IndexedMesh {
         precondition(halfCells >= 4 && halfCells.isMultiple(of: 2) && spacing > 0 && levels > 0)
         let side = halfCells * 2 + 1
-        let inner = halfCells / 2
+        // Rings snap to their own grid, so each one reaches a cell under the ring inside it.
+        let inner = halfCells / 2 - 1
         var points: [SIMD4<Float>] = []
         var triangles: [UInt32] = []
         points.reserveCapacity(side * side * levels)

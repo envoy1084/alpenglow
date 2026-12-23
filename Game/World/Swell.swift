@@ -19,7 +19,8 @@ struct Swell {
     private(set) var time: Float = 0
 
     /// JONSWAP waves for the wind and the open water upwind (Hasselmann 1973).
-    init(wind: Float, direction: SIMD2<Float>, fetch: Float = 5200) {
+    init(wind: Float, direction: SIMD2<Float>, fetch: Float = 5200, time: Float = 0) {
+        self.time = time
         let g: Float = 9.81
         let u = max(0.4, wind)
         let peak = 22 * pow(g * g / (u * fetch), 1 / 3)
