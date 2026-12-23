@@ -99,7 +99,8 @@ inline float3 mistLight(float3 offset, float3 world, constant Frame &f, device c
 fragment float4 paintSpray(SprayPoint in [[stage_in]], constant Frame &f [[buffer(0)]],
                            device const float4 *sh [[buffer(3)]], depth2d<float> depth [[texture(0)]],
                            texture2d<float> ridges [[texture(1)]], depth2d_array<float> shadow [[texture(2)]]) {
-    float behind = .05 / max(depth.sample(smooth_, in.clip.xy * f.size.zw), 1e-6), here = in.clip.w;
+    float behind = .05 / max(depth.sample(smooth_, in.clip.xy * f.size.zw), 1e-6),
+          here = dot(in.offset, normalize(f.forward.xyz));
     float soft = in.drop > .5
                      ? step(here, behind)
                      : saturate((behind - here) / max(.15, in.size * .6) + .15) * step(here, behind + .3);
@@ -150,8 +151,8 @@ fragment float4 paintFoam(ApronPoint in [[stage_in]], constant Frame &f [[buffer
     float range = length(in.offset);
     float behind = .05 / max(depth.sample(smooth_, uv), 1e-6), under = .05 / max(bed.sample(smooth_, uv), 1e-6);
     // Only on the lake itself, which moves up and down a little under this flat sheet.
-    float slack = .25 + range * .04;
-    if (abs(behind - in.clip.w) > slack || under < behind + .002)
+    float slack = .25 + range * .04, here = dot(in.offset, normalize(f.forward.xyz));
+    if (abs(behind - here) > slack || under < behind + .002)
         discard_fragment();
     float r = length(in.at), t = f.eye.w, seen = range * f.up.w;
     float fade = smoothstep(in.reach, in.reach * .35, r);
@@ -163,8 +164,12 @@ fragment float4 paintFoam(ApronPoint in [[stage_in]], constant Frame &f [[buffer
     float lace = 1. - abs(brokenNoise(q * 1.6) * 2. - .94) * 2.4;
     float fine = 1. - abs(brokenNoise(q * 5.3 + 7.) * 2. - .94) * 2.;
     float foam =
-        smoothstep(.95 - jet * 1.15, 1.35 - jet * .8,
-                   saturate(lace) * .65 + saturate(fine) * .45 * smoothstep(.1, .02, seen) + jet * .35);
+        smoothstep(1.02 - jet * .75, 1.5 - jet * .6,
+                   saturate(lace) * .65 + saturate(fine) * .45 * smoothstep(.1, .02, seen) + jet * .30);
+    // Bubbles: thick foam is white, thin foam a film with holes.
+    float bubbles = mix(.5, valueNoise(q * 23.) * .6 + valueNoise(q * 61.) * .4, smoothstep(.03, .006, seen));
+    foam *= smoothstep(.0, .75, foam + bubbles - .35);
+    foam = max(foam, smoothstep(.45, .85, jet) * (.55 + .5 * bubbles));
     foam *= fade * saturate(jet * 3.) * .9;
     // Rings from the plunge, crossed by the chop the jet makes.
     float k = 5.2, w = sqrt(9.81 * k), phase = k * r - w * t;
@@ -185,5 +190,7 @@ fragment float4 paintFoam(ApronPoint in [[stage_in]], constant Frame &f [[buffer
     float2 far = farShadow(world, ridges);
     float lit = far.x * nearShadow(in.offset, flat, in.clip.xy, f, shadow);
     float3 day = f.sunlight.rgb * saturate(f.sun.y) * lit + skylight(flat, sh) * far.y;
-    return float4(day * .72 / pi * foam + change * .6 * (1. - foam), 1. - foam);
+    return float4(day * (.42 + .3 * bubbles) / pi * foam +
+                      change * .5 * smoothstep(.05, .3, toEye.y) * (1. - foam),
+                  1. - foam);
 }

@@ -152,8 +152,8 @@ inline Choice undergrowth(Site s) {
     if (steep > .34) {
         if (s.luck < .75 * smoothstep(.36, .56, clump))
             return {ivy, .8 + .9 * s.size, 1., 0.};
-        if (s.luck > .9 && steep < .62)
-            return {s.second < .35 ? alpenrose : fernB, .6 + .6 * s.size, .4, .02};
+        if (s.luck > (s.wet > .05 ? .76 : .9) && steep < .62)
+            return {s.second < .35 && s.wet < .05 ? alpenrose : fernB, .6 + .6 * s.size, .4, .02};
         return nothing;
     }
     if (s.height < .8 && s.luck < .5 * smoothstep(.38, .6, clump))
