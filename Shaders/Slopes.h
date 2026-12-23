@@ -40,10 +40,9 @@ inline float3 fields(float3 seen, float3 world, float3 n, float range, float foo
     return seen * mix(float3(1.), tint, lush);
 }
 
-// Steep ground where the photograph shows no green is rock.
-inline float stony(float3 seen, float3 n) {
-    float green = (2. * seen.g - seen.r - seen.b) / (seen.r + seen.g + seen.b + 1e-4);
-    return smoothstep(.10, .02, green) * smoothstep(.14, .24, 1. - n.y);
+// Share of the ground where the photograph shows no green.
+inline float barren(float3 seen) {
+    return smoothstep(.10, .02, (2. * seen.g - seen.r - seen.b) / (seen.r + seen.g + seen.b + 1e-4));
 }
 
 // The photograph looks straight down and smears over a wall. Rock scans laid on its face take over there.

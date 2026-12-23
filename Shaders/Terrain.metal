@@ -139,7 +139,8 @@ inline Sample bank(float3 world, float footprint, float3 n, float3 fine, float2 
             open = blend(open, matter(path, at / 1.7, at, colors, reliefs), bare);
         ground = on.wood > .02 ? blend(open, ground, on.wood) : open;
     }
-    float loose = smoothstep(.17, .3, steep + (grain - .5) * .22) * mix(.75, .22, on.wood);
+    float loose =
+        smoothstep(.17, .3, steep + (grain - .5) * .22) * mix(.75, .22, on.wood) * mix(.12, 1., barren(seen));
     if (loose > 0. && on.cliff < 1.)
         ground = blend(ground, matter(scree, at / 2.6, at, colors, reliefs), loose);
     float stony = max(on.beach, smoothstep(.4, .8, on.wet) * .8);
@@ -254,7 +255,7 @@ fragment Shaded paintGround(GroundIn in [[stage_in]], constant Frame &f [[buffer
         saturate(smoothstep(.95, .2, world.y + (grain - .5) * 1.1) * smoothstep(.55, .3, 1. - n.y) * 1.6);
     Surface s;
     s.albedo = mix(seen * .9, leaves, saturate(here.x));
-    float bare = max(on.cliff, stony(seen, broad)) * (1. - saturate(here.x));
+    float bare = max(on.cliff, barren(seen) * smoothstep(.14, .24, 1. - broad.y)) * (1. - saturate(here.x));
     if (bare > 0.)
         s.albedo = mix(s.albedo, limestone(seen, world, broad, footprint, colors), bare);
     s.roughness = .92;
