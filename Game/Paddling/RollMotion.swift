@@ -8,7 +8,12 @@ import simd
 struct RollMotion {
     enum Stage: String { case tipping, setup, sweep, finish, done, failed }
 
+    /// A screw roll sweeps out and flicks at once and ends over the rear deck. A C to C sets the blade square out
+    /// first, then flicks from one bend of the trunk to the other and stays upright.
+    enum Style: String, Codable, CaseIterable { case sweep, cToC }
+
     private(set) var stage: Stage
+    let style: Style
     /// The side the paddler comes up on.
     let side: Side
     private(set) var clock: Float = 0
@@ -26,8 +31,9 @@ struct RollMotion {
     /// Hands ride this far from the middle of the shaft, away from the working blade.
     private static let extended: Float = 0.12
 
-    init(side: Side, capsized: Bool) {
+    init(side: Side, capsized: Bool, style: Style = .sweep) {
         self.side = side
+        self.style = style
         stage = capsized ? .setup : .tipping
     }
 
@@ -65,8 +71,10 @@ struct RollMotion {
             sweep += dt / Self.sweepTime * (0.7 + 0.3 * strength)
             let late = (1 - controls.assist) * 0.25
             flicking =
-                flicking || (controls.assist > 0.01 ? sweep > 0.42 + late : controls.edge * side.sign > 0.3)
-            if flicking { flick = min(1, flick + dt / (0.55 / max(0.4, strength))) }
+                flicking
+                || (controls.assist > 0.01
+                    ? sweep > (style == .sweep ? 0.42 : 0.92) + late : controls.edge * side.sign > 0.3)
+            if flicking { flick = min(1, flick + dt / ((style == .sweep ? 0.55 : 0.42) / max(0.4, strength))) }
             if flicking { pressed = min(1, pressed + dt / 0.9) }
             if turned < 0.75 { enter(.finish) }
             if clock > 2.6 || (!controls.roll && sweep < 0.4) { enter(.failed) }
@@ -95,10 +103,11 @@ struct RollMotion {
 
     /// Tucked over the fore deck, then back over the rear deck, then upright. Radians, positive back.
     var layback: Float {
+        let end: Float = style == .sweep ? 0.85 : 0.10
         switch stage {
         case .tipping, .setup, .failed: return -0.60
-        case .sweep: return mix(Float(-0.60), 0.85, t: ease(min(1, max(0, (sweep - 0.2) / 0.7))))
-        case .finish: return mix(Float(0.85), -0.08, t: ease(min(1, max(0, (clock - 0.3) / 0.9))))
+        case .sweep: return mix(Float(-0.60), end, t: ease(min(1, max(0, (sweep - 0.2) / 0.7))))
+        case .finish: return mix(end, -0.08, t: ease(min(1, max(0, (clock - 0.3) / 0.9))))
         case .done: return -0.08
         }
     }

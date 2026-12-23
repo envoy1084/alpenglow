@@ -56,3 +56,53 @@ struct StrokeChoice: Equatable {
         return nil
     }
 }
+
+extension Paddler {
+    /// Where the eyes go before the boat does, in radians to the left: over to the blade in a draw, into a turn.
+    var glance: Float {
+        let left = -side.sign
+        return switch stroke {
+        case .draw, .bowDraw, .hangingDraw, .scullingDraw: 0.62 * left
+        case .pry, .scullingPry: -0.40 * left
+        case .bowRudder, .lowBraceTurn: 0.38 * left
+        case .sweep, .bowSweep, .sternSweep: -0.24 * left
+        case .reverseSweep, .reverseBowSweep, .reverseSternSweep: 0.30 * left
+        case .reverse: 0.34 * left
+        case .highBrace, .lowBrace, .scullingBrace: 0.22 * left
+        default: 0
+        }
+    }
+
+    /// What a paddler would call the stroke, with its side. Nil at rest.
+    var call: String? {
+        let name: String
+        switch stroke {
+        case .rest, .swim: return nil
+        case .capsized: return "Upside down"
+        case .roll: return roll?.style == .cToC ? "C to C roll" : "Screw roll"
+        case .forward: name = "Forward stroke"
+        case .reverse: name = "Reverse stroke"
+        case .stop: name = "Stopping stroke"
+        case .holdWater: name = "Holding water"
+        case .sweep: name = "Forward sweep"
+        case .reverseSweep: name = "Reverse sweep"
+        case .bowSweep: name = "Bow sweep"
+        case .sternSweep: name = "Stern sweep"
+        case .reverseBowSweep: name = "Reverse bow sweep"
+        case .reverseSternSweep: name = "Reverse stern sweep"
+        case .draw: name = "Draw"
+        case .bowDraw: name = "Bow draw"
+        case .hangingDraw: name = "Hanging draw"
+        case .scullingDraw: name = "Sculling draw"
+        case .pry: name = "Pry"
+        case .scullingPry: name = "Sculling pry"
+        case .sternRudder: name = "Stern rudder"
+        case .bowRudder: name = "Bow rudder"
+        case .lowBrace: name = "Low brace"
+        case .highBrace: name = "High brace"
+        case .lowBraceTurn: name = "Low brace turn"
+        case .scullingBrace: name = "Sculling brace"
+        }
+        return "\(name), \(side == .left ? "left" : "right")"
+    }
+}

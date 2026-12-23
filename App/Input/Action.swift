@@ -4,12 +4,32 @@ import EngineMac
 enum Action: String, CaseIterable, Codable {
     case forward, back, left, right, leanLeft, leanRight, drawLeft, drawRight
     case sternRudder, bowRudder, brace, braceLeft, braceRight, roll, exit, sprint, skeg
+    /// One hand on the strokes, the other on where the blade goes. Only in advanced controls.
+    case pullLeft, pullRight, pushLeft, pushRight, sideLeft, sideRight
+    case placeAhead, placeBehind, placeWide, placeSupport
+    case edgeLeft, edgeRight, openBlade, closeBlade, harder, easier, shaft
     case lookLeft, lookRight, lookUp, lookDown, ahead, camera, photo, readouts, restart
 
     enum Group: String, CaseIterable {
         case paddling = "Paddling"
         case steering = "Balance and steering"
+        case strokes = "Strokes"
+        case blade = "Where the blade goes"
         case view = "View"
+    }
+
+    /// The controls an action belongs to. Nil belongs to both, so its key is taken in both.
+    var mode: Settings.ControlMode? {
+        switch self {
+        case .forward, .back, .left, .right, .leanLeft, .leanRight, .drawLeft, .drawRight, .sternRudder,
+            .bowRudder,
+            .brace, .braceLeft, .braceRight, .sprint, .lookLeft, .lookRight, .lookUp, .lookDown:
+            .simple
+        case .pullLeft, .pullRight, .pushLeft, .pushRight, .sideLeft, .sideRight, .placeAhead, .placeBehind,
+            .placeWide, .placeSupport, .edgeLeft, .edgeRight, .openBlade, .closeBlade, .harder, .easier, .shaft:
+            .advanced
+        default: nil
+        }
     }
 
     var group: Group {
@@ -17,6 +37,10 @@ enum Action: String, CaseIterable, Codable {
         case .forward, .back, .left, .right, .drawLeft, .drawRight, .sprint: .paddling
         case .leanLeft, .leanRight, .sternRudder, .bowRudder, .brace, .braceLeft, .braceRight, .roll, .exit, .skeg:
             .steering
+        case .pullLeft, .pullRight, .pushLeft, .pushRight, .sideLeft, .sideRight, .harder, .easier, .shaft:
+            .strokes
+        case .placeAhead, .placeBehind, .placeWide, .placeSupport, .edgeLeft, .edgeRight, .openBlade, .closeBlade:
+            .blade
         default: .view
         }
     }
@@ -40,6 +64,23 @@ enum Action: String, CaseIterable, Codable {
         case .exit: "Leave the boat"
         case .sprint: "Paddle hard"
         case .skeg: "Skeg up or down"
+        case .pullLeft: "Pull left"
+        case .pullRight: "Pull right"
+        case .pushLeft: "Push left"
+        case .pushRight: "Push right"
+        case .sideLeft: "Sideways left"
+        case .sideRight: "Sideways right"
+        case .placeAhead: "Blade at the bow"
+        case .placeBehind: "Blade at the stern"
+        case .placeWide: "Blade far out"
+        case .placeSupport: "Lean on the blade"
+        case .edgeLeft: "Edge left"
+        case .edgeRight: "Edge right"
+        case .openBlade: "Open the blade"
+        case .closeBlade: "Close the blade"
+        case .harder: "Pull harder"
+        case .easier: "Pull easier"
+        case .shaft: "Low or high shaft"
         case .lookLeft: "Look left"
         case .lookRight: "Look right"
         case .lookUp: "Look up"
@@ -71,6 +112,23 @@ enum Action: String, CaseIterable, Codable {
         case .exit: .b
         case .sprint: .shift
         case .skeg: .x
+        case .pullLeft: .q
+        case .pullRight: .e
+        case .pushLeft: .a
+        case .pushRight: .d
+        case .sideLeft: .z
+        case .sideRight: .c
+        case .placeAhead: .w
+        case .placeBehind: .s
+        case .placeWide: .shift
+        case .placeSupport: .space
+        case .edgeLeft: .left
+        case .edgeRight: .right
+        case .openBlade: .up
+        case .closeBlade: .down
+        case .harder: .two
+        case .easier: .one
+        case .shaft: .g
         case .lookLeft: .left
         case .lookRight: .right
         case .lookUp: .up
@@ -84,7 +142,7 @@ enum Action: String, CaseIterable, Codable {
     }
 }
 
-/// Which key does what. Every action always has exactly one key.
+/// Which key does what. Every action always has exactly one key. Simple and advanced controls may share keys.
 struct Bindings: Codable, Equatable {
     private var keys: [Action: Key]
 
@@ -105,11 +163,20 @@ struct Bindings: Codable, Equatable {
 
     subscript(action: Action) -> Key { keys[action] ?? action.usualKey }
 
-    func action(_ key: Key) -> Action? { Action.allCases.first { self[$0] == key } }
+    /// What a key does in one of the two kinds of controls.
+    func action(_ key: Key, in mode: Settings.ControlMode) -> Action? {
+        Action.allCases.first { self[$0] == key && ($0.mode ?? mode) == mode }
+    }
 
-    /// If another action already uses the key, the two trade places.
+    /// Actions that hear the key at the same time as this one trade places with it. The other controls keep theirs.
     mutating func bind(_ action: Action, to key: Key) {
-        if let other = self.action(key) { keys[other] = self[action] }
+        let old = self[action]
+        for other in Action.allCases
+        where other != action && self[other] == key
+            && (other.mode == nil || action.mode == nil || other.mode == action.mode)
+        {
+            keys[other] = old
+        }
         keys[action] = key
     }
 }

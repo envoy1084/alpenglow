@@ -1,3 +1,10 @@
+/// One stroke the player called for by name.
+struct StrokeOrder: Equatable {
+    var choice: StrokeChoice
+    /// 0.3 easy, 1 all there is.
+    var power: Float
+}
+
 /// What the player asks for, whatever the device.
 struct Controls {
     /// 1 paddles forward, -1 back.
@@ -21,4 +28,12 @@ struct Controls {
     var exit = false
     /// 1 gives quick balance and a timed roll. 0 leaves the hip flick to `edge`, and the blade angle wavers.
     var assist: Float = 1
+    /// The player calls every stroke. `order` is the one to do now, nil lifts the blade out.
+    var direct = false
+    var order: StrokeOrder?
+    /// Blade angle while it steers: 1 opens it, -1 closes it. Only with `direct`.
+    var pitch: Float = 0
+    /// Forward stroke from 0, low and relaxed, to 1, high and close. Nil follows the effort.
+    var steepness: Float?
+    var rollStyle = RollMotion.Style.sweep
 }

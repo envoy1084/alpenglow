@@ -33,6 +33,58 @@ extension Trials {
         check("backing brakes at once", scene.kayak.speed / cruising, -0.3...0.6, "of its speed")
     }
 
+    /// Advanced controls: every press does the stroke it names, on the side it names.
+    static func strokes() throws {
+        /// Holds the keys for some seconds, then lets go. Returns what the boat and the paddler did.
+        func call(
+            _ row: DirectWish.Row, held: Float = 0.1, then: Float = 3, way: Bool = false,
+            _ place: (inout DirectWish) -> Void = { _ in }
+        ) throws -> (turn: Float, aside: Float, speed: Float, strokes: Int, first: Paddler.Stroke?) {
+            let scene = try calm()
+            if way {
+                scene.controls = Controls(drive: 1)
+                run(scene, 8)
+                scene.controls = Controls()
+                run(scene, 0.7)
+            }
+            var board = StrokeBoard()
+            var wish = DirectWish()
+            place(&wish)
+            wish[row, .right] = 1
+            let start = scene.kayak.paddler.strokes
+            let place = scene.kayak.position
+            let bow = scene.kayak.forward
+            let course = heading(scene.kayak)
+            var first: Paddler.Stroke?
+            for keys in [(wish, held), (DirectWish(), then)] {
+                run(scene, keys.1) { _ in
+                    scene.controls = board.update(1.0 / 60, keys.0, kayak: scene.kayak, assist: .natural)
+                    if first == nil, scene.controls.order != nil { first = scene.controls.order?.choice.stroke }
+                }
+            }
+            let way = scene.kayak.position - place
+            return (
+                angleDelta(heading(scene.kayak) - course) * 180 / .pi, way.z * bow.x - way.x * bow.z,
+                scene.kayak.speed,
+                scene.kayak.paddler.strokes - start, first
+            )
+        }
+        let pull = try call(.pull)
+        check("one press is one stroke", Float(pull.strokes), 1...1, "strokes")
+        check("a stroke on the right turns left", pull.turn, -40 ... -4, "degrees")
+        check("a push on the right turns right", try call(.push).turn, 4...40, "degrees")
+        let sweep = try call(.pull) { $0.wide = true }
+        check("a wide pull is a sweep", sweep.first == .sweep ? 1 : 0, 1...1, "")
+        check("a draw moves the boat to the blade", try call(.side, held: 3).aside, 0.12...1.5, "m")
+        check("a pry moves it away", try call(.side, held: 3) { $0.wide = true }.aside, -1.5 ... -0.02, "m")
+        check("a hanging draw slips aside on the move", try call(.side, held: 3, way: true).aside, 0.15...3, "m")
+        let still = try call(.push, held: 2.5, then: 0.1, way: true) { ($0.ahead, $0.behind) = (true, true) }
+        check("a still blade brakes", still.speed, -0.2...0.9, "m/s")
+        let cut = try call(.pull, held: 0.45, then: 2)
+        check(
+            "letting go lifts the blade out", cut.speed / max(0.01, pull.speed), -0.5...0.85, "of a whole stroke")
+    }
+
     static func keys() throws {
         check("help keeps a wild beginner upright", try mashed(.natural), 0...65, "degrees")
         check("without help the boat goes over", try mashed(.full), 80...180, "degrees")

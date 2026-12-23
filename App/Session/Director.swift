@@ -16,6 +16,7 @@ final class Director {
     private(set) var world: World?
     private var journey: Journey?
     private var strokes = StrokeInput()
+    private var board = StrokeBoard()
     private var hints = HintCoach()
     private(set) var fade = Fade()
     private var veil: Float = 0
@@ -29,6 +30,8 @@ final class Director {
     private var restartHeld: Float = 0
     /// Keys, sticks and buttons of the moment, set by the window before each tick.
     var wish = Wish()
+    /// The same for a player who calls every stroke.
+    var direct = DirectWish()
     var restartHeldDown = false
     /// Right, up and ahead in metres a second for the photo camera.
     var carry = V3.zero
@@ -116,6 +119,7 @@ final class Director {
     private func start(_ scene: Scene, guide: TourGuide? = nil) {
         journey = Journey(from: scene.start.place, guide: guide)
         strokes = StrokeInput()
+        board = StrokeBoard()
         interface.readout.speed = 0
         charted = nil
         interface.stage = .playing
@@ -221,7 +225,22 @@ final class Director {
 
     func toggleSkeg() {
         strokes.skeg.toggle()
+        board.skeg = strokes.skeg
         say(strokes.skeg ? "Skeg down" : "Skeg up")
+    }
+
+    /// Steps through easy, steady, hard and all out. `around` starts again after the last.
+    func changeEffort(_ step: Int, around: Bool = false) {
+        let levels: [(Float, String)] = [(0.35, "Easy"), (0.62, "Steady"), (0.85, "Hard"), (1, "All out")]
+        let now = levels.firstIndex { $0.0 >= board.effort - 0.01 } ?? 0
+        let next = around ? (now + step) % levels.count : min(levels.count - 1, max(0, now + step))
+        board.effort = levels[next].0
+        say("\(levels[next].1) strokes")
+    }
+
+    func changeShaft() {
+        board.steepness = board.steepness > 0.5 ? 0.1 : 0.9
+        say(board.steepness > 0.5 ? "High shaft: short, strong strokes" : "Low shaft: relaxed strokes")
     }
 
     // MARK: Every frame
@@ -261,7 +280,10 @@ final class Director {
         if let change = fade.update(dt) { change() }
         let playing = interface.stage == .playing
         if playing {
-            scene.controls = strokes.update(dt, wish, kayak: scene.kayak, assist: settings.assist)
+            scene.controls =
+                settings.controlMode == .advanced
+                ? board.update(dt, direct, kayak: scene.kayak, assist: settings.assist)
+                : strokes.update(dt, wish, kayak: scene.kayak, assist: settings.assist)
             restartHeld = restartHeldDown ? restartHeld + dt : 0
             if restartHeld > 0.7 {
                 restartHeld = -100
@@ -324,11 +346,15 @@ final class Director {
         readout.place = SIMD2(kayak.position.x, kayak.position.z)
         readout.hour = scene.weather.hour
         readout.skegDown = strokes.skeg
+        readout.stroke = settings.controlMode == .advanced ? kayak.paddler.call : nil
         interface.readout = readout
         chart(readout.place, scene.lake)
         hints.update(dt, wish: wish)
         for action in hints.learned where !progress.learned.contains(action) { progress.learned.insert(action) }
-        interface.setHints(hints.current(kayak, known: progress.learned).map { interface.hint($0.0, $0.1) })
+        interface.setHints(
+            hints.current(kayak, known: progress.learned, mode: settings.controlMode).map {
+                interface.hint($0.0, $0.1)
+            })
     }
 
     /// The horizon changes slowly, so it is only drawn afresh every 150 metres.

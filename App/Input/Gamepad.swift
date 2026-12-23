@@ -3,7 +3,7 @@ import GameController
 
 /// A press on the controller, named by what it means to the game.
 enum PadButton: CaseIterable {
-    case menu, options, choose, back, up, down, left, right, camera, ahead, skeg
+    case menu, options, choose, back, up, down, left, right, camera, ahead, skeg, effort
 }
 
 /// Reads the controller in use after any remapping in System Settings.
@@ -71,8 +71,30 @@ final class Gamepad: NSObject {
         return wish
     }
 
+    /// Each trigger pulls its own blade, each shoulder pushes it. The left stick says where the blade goes, ahead or
+    /// behind, and tips the boat. A holds the blade far out, B leans on it, X turns the triggers sideways.
+    var direct: DirectWish {
+        guard let pad else { return DirectWish() }
+        let stick = move
+        let sideways = pad.buttonX.isPressed
+        var wish = DirectWish()
+        wish[sideways ? .side : .pull, .left] = Self.shaped(pad.leftTrigger.value)
+        wish[sideways ? .side : .pull, .right] = Self.shaped(pad.rightTrigger.value)
+        wish[.push, .left] = pad.leftShoulder.value
+        wish[.push, .right] = pad.rightShoulder.value
+        wish.ahead = stick.y > 0.45
+        wish.behind = stick.y < -0.45
+        wish.edge = stick.x
+        wish.wide = pad.buttonA.isPressed
+        wish.support = pad.buttonB.isPressed
+        wish.pitch = pad.dpad.up.value - pad.dpad.down.value
+        wish.roll = pad.leftThumbstickButton?.isPressed ?? false
+        wish.exit = pad.buttonOptions?.isPressed ?? false
+        return wish
+    }
+
     /// Reports each press once. `menus` lets the stick step through lists.
-    func poll(menus: Bool) {
+    func poll(menus: Bool, direct: Bool) {
         guard let pad else { return }
         var now: Set<PadButton> = []
         func check(_ button: PadButton, _ down: Bool?) { if down == true { now.insert(button) } }
@@ -87,7 +109,8 @@ final class Gamepad: NSObject {
         check(.right, menus && (pad.dpad.right.isPressed || stick.xAxis.value > 0.6))
         check(.camera, pad.buttonY.isPressed)
         check(.ahead, pad.rightThumbstickButton?.isPressed)
-        check(.skeg, !menus && pad.dpad.down.isPressed)
+        check(.skeg, !menus && (direct ? pad.dpad.left : pad.dpad.down).isPressed)
+        check(.effort, !menus && direct && pad.dpad.right.isPressed)
         let fresh = now.subtracting(held)
         held = now
         for button in PadButton.allCases where fresh.contains(button) { pressed?(button) }
@@ -96,7 +119,7 @@ final class Gamepad: NSObject {
 
 extension Action {
     /// Symbols for the controller in the player's hands.
-    @MainActor func symbols(_ pad: GCExtendedGamepad) -> [String] {
+    @MainActor func symbols(_ pad: GCExtendedGamepad, _ mode: Settings.ControlMode) -> [String] {
         func name(_ element: GCControllerElement?) -> [String] {
             element?.sfSymbolsName.map { [$0] } ?? []
         }
@@ -113,10 +136,24 @@ extension Action {
         case .brace: name(pad.buttonB)
         case .braceLeft: name(pad.buttonB) + name(pad.leftShoulder)
         case .braceRight: name(pad.buttonB) + name(pad.rightShoulder)
+        case .roll where mode == .advanced: name(pad.leftThumbstickButton)
         case .roll: name(pad.leftShoulder) + name(pad.rightShoulder)
         case .exit: name(pad.buttonOptions)
         case .sprint: name(pad.buttonA)
-        case .skeg: name(pad.dpad.down)
+        case .skeg: name(mode == .advanced ? pad.dpad.left : pad.dpad.down)
+        case .pullLeft: name(pad.leftTrigger)
+        case .pullRight: name(pad.rightTrigger)
+        case .pushLeft: name(pad.leftShoulder)
+        case .pushRight: name(pad.rightShoulder)
+        case .sideLeft: name(pad.buttonX) + name(pad.leftTrigger)
+        case .sideRight: name(pad.buttonX) + name(pad.rightTrigger)
+        case .placeAhead, .placeBehind, .edgeLeft, .edgeRight: name(pad.leftThumbstick)
+        case .placeWide: name(pad.buttonA)
+        case .placeSupport: name(pad.buttonB)
+        case .openBlade: name(pad.dpad.up)
+        case .closeBlade: name(pad.dpad.down)
+        case .harder: name(pad.dpad.right)
+        case .easier, .shaft: []
         case .lookLeft, .lookRight, .lookUp, .lookDown: name(pad.rightThumbstick)
         case .ahead: name(pad.rightThumbstickButton)
         case .camera: name(pad.buttonY)

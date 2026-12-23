@@ -33,11 +33,23 @@ enum Hold {
         return place.facing(V3(-1, 0, 0) * cos(a) + (rise.z > 0 ? rise : -rise) * sin(a))
     }
 
-    /// Blade upright beside the knee, top arm across the forehead. `pitch` opens or closes it by up to 26 degrees.
+    /// Blade upright beside the knee, top arm across the forehead. `pitch` opens its leading edge by up to 30 degrees,
+    /// so the water it meets pulls the bow over to it, or closes it and pushes the bow away.
     static func bowRudder(_ pitch: Float) -> Shape {
-        let a = 0.12 + pitch * 0.45
-        return Place(blade: [0.57, -0.24, -0.57], up: [-0.44, 0.85, 0.28], trunk: 18).facing([-cos(a), 0, sin(a)])
+        let a = 0.06 + pitch * 0.46
+        return Place(blade: [0.57, -0.24, -0.57], up: [-0.44, 0.85, 0.28], trunk: 18).facing([-cos(a), 0, -sin(a)])
     }
+
+    /// Blade upright beside the hip, still, while the boat runs on. An open blade pulls the whole boat sideways.
+    static func hangingDraw(_ pitch: Float) -> Shape {
+        let a = 0.26 + pitch * 0.30
+        return Place(blade: [0.62, -0.30, -0.08], up: [-0.42, 0.90, -0.10], trunk: 38).facing([
+            -cos(a), 0, -sin(a),
+        ])
+    }
+
+    /// Blade square to the water beside the hip: the brake.
+    static let holdWater = Place(blade: [0.79, -0.17, 0.08], up: [-0.66, 0.66, -0.34], trunk: 24).facing([0, 0, 1])
 
     /// Back face down, knuckles down, elbows over the shaft, leading edge up 14 degrees so it skims.
     /// `press` pushes the blade from the surface to 0.27 m, over the gunwale as a lever.
@@ -64,6 +76,14 @@ enum Hold {
         return Place(blade: [0.66, -0.31, -0.29], up: [-0.49, 0.87, 0], trunk: 29)
             .mixed(Place(blade: [0.70, -0.32, 0.20], up: [-0.30, 0.95, 0.12], trunk: 43), 0.5 + 0.5 * sin(turn))
             .facing([-cos(a), 0, sin(a)])
+    }
+
+    /// The eight with its leading edge turned in, so lift pushes the boat away.
+    static func scullingPry(_ turn: Float) -> Shape {
+        let a = 0.42 * cos(turn)
+        return Place(blade: [0.60, -0.31, -0.27], up: [-0.44, 0.89, 0], trunk: 29)
+            .mixed(Place(blade: [0.64, -0.32, 0.20], up: [-0.28, 0.95, 0.12], trunk: 43), 0.5 + 0.5 * sin(turn))
+            .facing([-cos(a), 0, -sin(a)])
     }
 
     /// The same eight laid flat on the water far out: steady support for a boat held on its side.

@@ -57,7 +57,8 @@ enum Trials {
     /// Runs the trials named in the arguments, or all of them.
     static func main() throws {
         let trials: [(name: String, run: () throws -> Void)] = [
-            ("input", input), ("keys", keys), ("tour", tour), ("cameras", cameras), ("kayak", kayak),
+            ("input", input), ("strokes", strokes), ("keys", keys), ("tour", tour), ("cameras", cameras),
+            ("kayak", kayak),
             ("world", world), ("handling", handling), ("capsizes", capsizes), ("shore", shore),
             ("wildlife", wildlife),
         ]

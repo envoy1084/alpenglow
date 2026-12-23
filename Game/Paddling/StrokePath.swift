@@ -29,8 +29,11 @@ struct StrokePath {
     let wet: ClosedRange<Float>
     /// Seconds for the whole stroke at an easy pace.
     let seconds: Float
+    /// Where a held stroke goes on from once it is through, its blade still under water.
+    let again: Float?
 
-    init(keys: [Key], wet: ClosedRange<Float>, seconds: Float) {
+    init(keys: [Key], wet: ClosedRange<Float>, seconds: Float, again: Float? = nil) {
+        self.again = again
         self.keys = keys
         self.wet = wet
         self.seconds = seconds
@@ -143,18 +146,17 @@ struct StrokePath {
 
     static let draw = StrokePath(
         keys: [
-            Key(at: 0, blade: [0.99, 0.10, -0.03], up: [-0.81, 0.57, -0.12], face: [-1, -0.2, 0], trunk: 38),
+            Key(at: 0, blade: [1.06, 0.12, -0.03], up: [-0.86, 0.48, -0.12], face: [-1, -0.2, 0], trunk: 38),
             Key(
-                at: 0.14, blade: [0.92, -0.21, -0.02], up: [-0.62, 0.75, -0.23], face: [-1, -0.2, 0], trunk: 36),
+                at: 0.14, blade: [1.04, -0.16, -0.02], up: [-0.73, 0.63, -0.22], face: [-1, -0.2, 0], trunk: 36),
             Key(at: 0.40, blade: [0.71, -0.30, -0.03], up: [-0.49, 0.86, -0.16], face: [-1, 0, 0], trunk: 41),
             Key(at: 0.56, blade: [0.54, -0.31, -0.01], up: [-0.30, 0.94, -0.14], face: [-1, 0, 0.1], trunk: 38),
             // Turn the blade a quarter and slice it back out under water.
             Key(at: 0.66, blade: [0.56, -0.31, 0.01], up: [-0.32, 0.94, -0.14], face: [-0.1, 0, 1], trunk: 38),
-            Key(at: 0.90, blade: [0.88, -0.23, -0.02], up: [-0.63, 0.75, -0.22], face: [-0.1, 0, 1], trunk: 36),
+            Key(at: 0.90, blade: [0.99, -0.18, -0.02], up: [-0.71, 0.66, -0.22], face: [-0.1, 0, 1], trunk: 36),
             // Ends where the pull starts, so a held draw goes round and round.
-            Key(at: 1, blade: [0.92, -0.21, -0.02], up: [-0.62, 0.75, -0.23], face: [-1, -0.2, 0], trunk: 36),
-        ], wet: 0.05...1, seconds: 1.5)
-    static let drawRepeat: Float = 0.14
+            Key(at: 1, blade: [1.04, -0.16, -0.02], up: [-0.73, 0.63, -0.22], face: [-1, -0.2, 0], trunk: 36),
+        ], wet: 0.05...1, seconds: 1.5, again: 0.14)
 
     static let reverse = touring.reversed
 
