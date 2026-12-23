@@ -10,15 +10,24 @@ struct TreeMeshes {
     struct Kind {
         var height, radius: Float
         var conifer: Float
-        var spare: Float = 0
+        var start, count: UInt32
+    }
+
+    /// All four versions of the same branch, with a sphere enclosing even the coarsest sprays.
+    private struct Branch {
+        var bounds: V4
+        var first = SIMD4<UInt32>.zero
+        var count = SIMD4<UInt32>.zero
     }
 
     struct Part {
-        let indices, first, base: Int
+        let indices, first, base, wood: Int
     }
 
     private struct Head: Decodable {
-        let vertices, indices: Int
+        let vertices, indices, wood: Int
+        let clusters: [Int]
+        let bounds: [V4]
         let height, radius: Float
     }
 
@@ -28,12 +37,14 @@ struct TreeMeshes {
     private(set) var kinds: [Kind] = []
     /// By kind, then level.
     private(set) var parts: [Part] = []
-    let vertices, indices: MTLBuffer
+    let vertices, indices, branches: MTLBuffer
 
     init(_ device: MTLDevice, _ forest: Forest) throws {
         var points = Data()
         var faces = Data()
+        var branches: [Branch] = []
         for name in Forest.kinds {
+            let startBranch = branches.count
             for level in 0..<Forest.levels {
                 let file = "\(name)\(level).tree"
                 guard let data = try? Data(contentsOf: forest.folder.appendingPathComponent(file)),
@@ -44,12 +55,30 @@ struct TreeMeshes {
                 let start = 8 + length
                 let middle = start + head.vertices * Self.stride
                 guard data.count == middle + head.indices * 4 else { throw MetalFailure.invalidMesh(file) }
-                parts.append(Part(indices: head.indices, first: faces.count / 4, base: points.count / Self.stride))
+                parts.append(
+                    Part(
+                        indices: head.indices, first: faces.count / 4, base: points.count / Self.stride,
+                        wood: head.wood))
                 points.append(data[start..<middle])
                 faces.append(data[middle...])
                 if level == 0 {
                     kinds.append(
-                        Kind(height: head.height, radius: head.radius, conifer: Forest.conifer(name) ? 1 : 0))
+                        Kind(
+                            height: head.height, radius: head.radius, conifer: Forest.conifer(name) ? 1 : 0,
+                            start: UInt32(startBranch), count: UInt32(head.clusters.count)))
+                    branches += head.bounds.map { Branch(bounds: $0) }
+                }
+                guard head.clusters.count == branches.count - startBranch, head.bounds.count == head.clusters.count
+                else { throw MetalFailure.invalidMesh(file) }
+                var cursor = points.count / Self.stride - head.clusters.reduce(0, +)
+                for (index, count) in head.clusters.enumerated() {
+                    let i = startBranch + index
+                    let b = head.bounds[index]
+                    let spread = distance(simd_make_float3(b), simd_make_float3(branches[i].bounds)) + b.w
+                    branches[i].bounds.w = max(branches[i].bounds.w, spread)
+                    branches[i].first[level] = UInt32(cursor)
+                    branches[i].count[level] = UInt32(count)
+                    cursor += count
                 }
             }
         }
@@ -60,6 +89,18 @@ struct TreeMeshes {
             buffer.label = name
             return buffer
         }
+        // Each object group writes the list of meshlets for 32 branches. Include overlap during a fade.
+        for kind in kinds {
+            for start in Swift.stride(from: Int(kind.start), to: Int(kind.start + kind.count), by: 32) {
+                var maximum = 0
+                for branch in branches[start..<min(start + 32, Int(kind.start + kind.count))] {
+                    let sizes = branch.count.indices.map { (Int(branch.count[$0]) + 95) / 96 }
+                    maximum += zip(sizes, sizes.dropFirst()).map(+).max() ?? 0
+                }
+                guard maximum <= 512 else { throw MetalFailure.invalidMesh("Too many sprays per branch") }
+            }
+        }
+        self.branches = try upload(branches.withUnsafeBytes { Data($0) }, "Tree branches")
         vertices = try upload(points, "Tree vertices")
         indices = try upload(faces, "Tree triangles")
     }

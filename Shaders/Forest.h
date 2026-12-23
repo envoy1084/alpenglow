@@ -43,7 +43,8 @@ inline float wholeLeaf(float alpha, float lod, uint layer, constant float *cover
 
 struct Kind {
     float height, radius;
-    float conifer, spare;
+    float conifer;
+    uint start, count;
 };
 
 // The picture is rebuilt at twice the size it is drawn, so maps are read one level finer than the pixels ask.
@@ -80,10 +81,10 @@ inline Stance stand(Plant p, Kind k, constant Frame &f) {
 
 // Trunks lean with the gusts, limbs swing and leaves flutter. `limb` is how freely a point moves.
 // `past` receives the same a frame ago.
-inline float3 sway(float3 p, float limb, Plant plant, Stance t, constant Frame &f, thread float3 &past) {
+inline float3 sway(float3 p, float limb, Plant plant, constant Frame &f, thread float3 &past) {
     float time = f.eye.w, dt = f.wake.w;
     float wind = min(f.wind.z, 14.), phase = float(plant.hue) * .11 + dot(plant.place.xz, float2(.031, .027));
-    float rise = p.y * t.scale.y, share = saturate(rise / plant.height);
+    float share = saturate(p.y / plant.height);
     // Between two frames each wave moves on by a small step, so its slope gives where it was.
     float3 turn = float3(time * 1.31 + phase * 2.7, time * 1.9 + phase * 3. + dot(p, float3(.9, .5, .7)),
                          time * 6.3 + dot(p, float3(7.1, 5.3, 6.7)));

@@ -139,7 +139,7 @@ vertex CardPoint placeCard(uint id [[vertex_id]], uint instance [[instance_id]],
     out.turn = c.turn;
     out.tilt = c.tilt;
     float3 local = (c.local + middle) * t.scale.xyx, spot = t.offset + t.out(local);
-    float3 past, moved = sway(local, 0., p, t, f, past);
+    float3 past, moved = sway(local, 0., p, f, past);
     out.offset = spot + moved;
     out.clip = f.clip * float4(out.offset, 1.);
     out.before = f.previous * float4(spot + past, 1.);

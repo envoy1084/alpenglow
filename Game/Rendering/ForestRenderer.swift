@@ -16,6 +16,7 @@ final class ForestRenderer {
         var span = SIMD2<Float>(-1, 1)
         /// How much larger this view shows things than the one the distances are for.
         var lens: Float = 1
+        var padding: Float = 0
     }
 
     /// What one view found: draw arguments for each kind and level, then for the pictures, and the plants they list.
@@ -36,13 +37,16 @@ final class ForestRenderer {
     private let pictures: TreePictures
     private let leaves, reliefs: MTLTexture
     private let cover: [Float]
-    private let plants, blank: MTLBuffer
+    private let plants, blank, wood: MTLBuffer
+    let depths: DepthPyramid
+    private let branches: MTLRenderPipelineState
     private let count: Int
     private let findings: [Finding]
     private let search: MTLComputePipelineState
     private let paint, paintMirror, card, cast, castCard: MTLRenderPipelineState
     private static let arguments = MemoryLayout<MTLDrawIndexedPrimitivesIndirectArguments>.stride
     private var picturesAt: Int { meshes.parts.count * Self.arguments }
+    private var branchesAt: Int { picturesAt + MemoryLayout<MTLDrawPrimitivesIndirectArguments>.stride }
 
     init(_ device: MTLDevice, _ library: MTLLibrary, forest: Forest, queue: MTLCommandQueue) throws {
         let textures = TextureLibrary(device)
@@ -66,35 +70,56 @@ final class ForestRenderer {
         self.plants = plants
 
         // Any view may hold every plant at any level, so each list has room for all of them.
-        var room = 0
-        var draws = Data()
+        var room = count
+        var draws = Data(), trunks = Data()
         for (i, part) in meshes.parts.enumerated() {
             var item = MTLDrawIndexedPrimitivesIndirectArguments(
                 indexCount: UInt32(part.indices), instanceCount: 0, indexStart: UInt32(part.first),
                 baseVertex: Int32(part.base), baseInstance: UInt32(room))
             withUnsafeBytes(of: &item) { draws.append(contentsOf: $0) }
+            item.indexCount = UInt32(part.wood)
+            withUnsafeBytes(of: &item) { trunks.append(contentsOf: $0) }
             room += forest.tally[i / Forest.levels]
         }
         var item = MTLDrawPrimitivesIndirectArguments(
             vertexCount: 4, instanceCount: 0, vertexStart: 0, baseInstance: UInt32(room))
         withUnsafeBytes(of: &item) { draws.append(contentsOf: $0) }
+        let rows = (meshes.kinds.map(\.count).max()! + 31) / 32
+        withUnsafeBytes(of: &item) { trunks.append(contentsOf: $0) }
+        let grid: [UInt32] = [0, rows, 1]
+        grid.withUnsafeBytes {
+            draws.append(contentsOf: $0); trunks.append(contentsOf: $0)
+        }
         room += count
-        guard let blank = draws.withUnsafeBytes({ device.makeBuffer(bytes: $0.baseAddress!, length: $0.count) })
+        guard let wood = trunks.withUnsafeBytes({ device.makeBuffer(bytes: $0.baseAddress!, length: $0.count) }),
+            let blank = draws.withUnsafeBytes({ device.makeBuffer(bytes: $0.baseAddress!, length: $0.count) })
         else { throw MetalFailure.allocation("tree draws") }
         self.blank = blank
+        self.wood = wood
         findings = try (0..<(Self.shadow + ShadowMaps.widths.count)).map { _ in
             guard let draws = device.makeBuffer(length: blank.length, options: .storageModePrivate),
                 let seen = device.makeBuffer(length: room * 8, options: .storageModePrivate)
             else { throw MetalFailure.allocation("tree lists") }
             return Finding(draws: draws, seen: seen)
         }
+        depths = try DepthPyramid(library)
         search = try library.kernel("findPlants")
+        let canopy = MTLMeshRenderPipelineDescriptor()
+        canopy.objectFunction = try library.requiredFunction("chooseBoughs")
+        canopy.meshFunction = try library.requiredFunction("spreadLeaves")
+        canopy.fragmentFunction = try library.requiredFunction("paintLeaf")
+        canopy.colorAttachments[0].pixelFormat = .rgba16Float
+        canopy.colorAttachments[1].pixelFormat = .rg16Float
+        canopy.depthAttachmentPixelFormat = .depth32Float
+        canopy.maxTotalThreadsPerObjectThreadgroup = 32
+        canopy.maxTotalThreadsPerMeshThreadgroup = 96
+        branches = try device.makeRenderPipelineState(descriptor: canopy, options: []).0
         func moving(_ spec: MTLRenderPipelineDescriptor) { spec.colorAttachments[1].pixelFormat = .rg16Float }
         func leafPipeline(mirrored: Bool) throws -> MTLRenderPipelineState {
             let constants = MTLFunctionConstantValues()
             withUnsafePointer(to: mirrored) { constants.setConstantValue($0, type: .bool, index: 0) }
             let place = try library.makeFunction(name: "placeLeaf", constantValues: constants)
-            return try library.pipeline("placeCard", "paintLeaf") {
+            return try library.pipeline("placeCard", mirrored ? "paintLeaf" : "paintWood") {
                 moving($0)
                 $0.vertexFunction = place
             }
@@ -163,11 +188,14 @@ final class ForestRenderer {
             index < Self.shadow ? index == Self.scene || mirror != nil : redrawn(index - Self.shadow)
         }
         for (index, finding) in findings.enumerated() where needed(index) {
-            blit.copy(from: blank, sourceOffset: 0, to: finding.draws, destinationOffset: 0, size: blank.length)
+            blit.copy(
+                from: index == Self.scene ? wood : blank, sourceOffset: 0, to: finding.draws, destinationOffset: 0,
+                size: blank.length)
         }
         blit.endEncoding()
         try command.compute("Find plants") { encoder in
             encoder.setComputePipelineState(search)
+            encoder.setTexture(depths.map, index: 0)
             encoder.set(frame, at: 0)
             encoder.setBuffer(plants, offset: 0, index: 1)
             meshes.kinds.withUnsafeBytes { encoder.setBytes($0.baseAddress!, length: $0.count, index: 2) }
@@ -177,6 +205,7 @@ final class ForestRenderer {
                 encoder.setBuffer(finding.draws, offset: 0, index: 4)
                 encoder.setBuffer(finding.draws, offset: picturesAt, index: 5)
                 encoder.setBuffer(finding.seen, offset: 0, index: 6)
+                encoder.setBuffer(finding.draws, offset: branchesAt, index: 7)
                 encoder.dispatchThreads(
                     MTLSize(width: count, height: 1, depth: 1),
                     threadsPerThreadgroup: MTLSize(width: search.threadExecutionWidth, height: 1, depth: 1))
@@ -204,7 +233,8 @@ final class ForestRenderer {
     }
 
     func draw(
-        _ encoder: MTLRenderCommandEncoder, sky: SkyLight, shadows: ShadowMaps, ridges: MTLTexture, mirror: Bool
+        _ encoder: MTLRenderCommandEncoder, _ frame: Frame, sky: SkyLight, shadows: ShadowMaps, ridges: MTLTexture,
+        mirror: Bool
     ) {
         let finding = findings[mirror ? Self.mirror : Self.scene]
         encoder.setCullMode(.none)
@@ -220,6 +250,29 @@ final class ForestRenderer {
         encoder.setRenderPipelineState(mirror ? paintMirror : paint)
         encoder.setFragmentTextures([leaves, reliefs, sky.air, ridges, shadows.map])
         drawMeshes(encoder, finding, near: !mirror)
+        if !mirror {
+            encoder.setRenderPipelineState(branches)
+            var sight = Sight(planes: Self.sides(frame.clip), near: Self.swaps, far: .zero)
+            encoder.setObjectBytes(&sight, length: MemoryLayout<Sight>.stride, index: 5)
+            withUnsafeBytes(of: frame) {
+                encoder.setObjectBytes($0.baseAddress!, length: $0.count, index: 0)
+                encoder.setMeshBytes($0.baseAddress!, length: $0.count, index: 0)
+            }
+            meshes.kinds.withUnsafeBytes {
+                encoder.setObjectBytes($0.baseAddress!, length: $0.count, index: 3)
+                encoder.setMeshBytes($0.baseAddress!, length: $0.count, index: 3)
+            }
+            encoder.setObjectBuffer(meshes.branches, offset: 0, index: 1)
+            encoder.setObjectBuffer(plants, offset: 0, index: 2)
+            encoder.setObjectBuffer(finding.seen, offset: 0, index: 4)
+            encoder.setObjectTexture(depths.map, index: 0)
+            encoder.setMeshBuffer(meshes.vertices, offset: 0, index: 1)
+            encoder.setMeshBuffer(plants, offset: 0, index: 2)
+            encoder.drawMeshThreadgroups(
+                indirectBuffer: finding.draws, indirectBufferOffset: branchesAt,
+                threadsPerObjectThreadgroup: MTLSize(width: 32, height: 1, depth: 1),
+                threadsPerMeshThreadgroup: MTLSize(width: 96, height: 1, depth: 1))
+        }
         encoder.setRenderPipelineState(card)
         encoder.setFragmentTextures([pictures.colors, pictures.reliefs])
         encoder.setFragmentTexture(pictures.views, index: 5)

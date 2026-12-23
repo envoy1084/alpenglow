@@ -261,6 +261,7 @@ final class Renderer {
                 backdrop(encoder, frame: frame)
                 farShore.drawAir(encoder, frame, sky: sky, terrain: terrain, shadows: shadows, mirror: false)
             }
+            try forest.depths.capture(command, depth: depth)
             try water.copyScene(command, color: color, depth: depth)
             try command.render("Lake", color: color, depth: depth, secondary: motion, keeping: true) { encoder in
                 encoder.setDepthStencilState(solid)
@@ -306,7 +307,7 @@ final class Renderer {
         encoder.setDepthStencilState(solid)
         encoder.set(frame, at: 0)
         encoder.setFragmentTexture(water.caustics.map, index: CausticMap.slot)
-        forest.draw(encoder, sky: sky, shadows: shadows, ridges: terrain.ridges, mirror: mirror)
+        forest.draw(encoder, frame, sky: sky, shadows: shadows, ridges: terrain.ridges, mirror: mirror)
         terrain.draw(encoder, frame, sky: sky, shadows: shadows, mirror: mirror)
         models.draw(
             encoder, objects, sky: sky, shadows: shadows, ridges: terrain.ridges, view: frame.clip,
