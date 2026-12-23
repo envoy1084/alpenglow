@@ -106,6 +106,7 @@ assets:
 	$(PYTHON) Art/Shore/water.py
 	$(PYTHON) Art/Structures/skins.py
 	$(PYTHON) Art/Structures/build.py
+	$(PYTHON) Art/Structures/village.py
 	$(PYTHON) Art/Forest/leaves.py
 	$(PYTHON) Art/Forest/grow.py
 	$(PYTHON) Art/Forest/plant.py
