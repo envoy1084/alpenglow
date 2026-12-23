@@ -134,7 +134,7 @@ kernel void raiseSwell(constant Swell *waves [[buffer(0)]], constant int &count 
         squeeze -= w.z * c / length(k) * float3(k.x * k.x, k.y * k.y, k.x * k.y);
     }
     float crowd = (1. + squeeze.x) * (1. + squeeze.y) - squeeze.z * squeeze.z;
-    float foam = max(shape.read(at).w * exp(-seconds * .9), smoothstep(.75, .6, crowd));
+    float foam = max(shape.read(at).w * exp(-seconds * .38), smoothstep(.75, .6, crowd));
     shape.write(float4(move, isfinite(foam) ? foam : 0.), at);
     slope.write(float4(lean, lean * lean), at);
 }

@@ -179,10 +179,16 @@ fragment Shaded paintWater(WaterPoint in [[stage_in]], bool under [[front_facing
         slope *= mix(1., swash.gain, .7);
     }
     float4 shapeHere = shape.sample(tiled, at / swellSpan);
-    // A breaking crest is a ragged line across the wind with streaks trailing upwind.
-    float2 lane = float2(dot(at, f.wind.xy), dot(at, float2(-f.wind.y, f.wind.x)));
-    float ragged = brokenNoise(lane * float2(2.6, .9) + 3.) * .6 + brokenNoise(lane * float2(5., 9.)) * .4;
-    foam = saturate(foam + shapeHere.w * smoothstep(.36, .54, ragged) * .95);
+    // A crest breaks in torn clumps. What it leaves is drawn out along the wind and thins for some seconds.
+    float broken = shapeHere.w;
+    if (broken > .02) {
+        float2 lane = float2(dot(at, f.wind.xy), dot(at, float2(-f.wind.y, f.wind.x)));
+        float fresh = smoothstep(.45, .95, broken);
+        float clumps = brokenNoise(lane * float2(3.1, 1.7) + 3.) * .6 + brokenNoise(lane * 8.3) * .4;
+        float streaks = brokenNoise(lane * float2(.7, 4.6)) * .65 + brokenNoise(lane * float2(2.3, 13.)) * .35;
+        foam = saturate(foam + broken * mix(.75 * smoothstep(.42, .66, streaks),
+                                            smoothstep(.30, .70, clumps), fresh));
+    }
     float3 n = normalize(float3(-slope.x, 1., -slope.y));
 
     float2 far = farShadow(world, ridges);
@@ -253,11 +259,13 @@ fragment Shaded paintWater(WaterPoint in [[stage_in]], bool under [[front_facing
     float3 body = waterGlow / pi * day * (1. - pass * exp(-waterLoss * depth * .8));
     body *= .94 + .12 * sideways + .4 * through * sideways;
     // Air beaten into the water makes it milky before it turns white.
-    body += day / pi * float3(.05, .12, .12) * smoothstep(0., .7, foam);
+    body += day / pi * float3(.05, .12, .12) * smoothstep(0., .7, max(foam, broken * .55));
     float3 below = body + behind.sample(smooth_, land.xy, level(0)).rgb * pass;
 
     float3 c = mix(below, image, fresnel) + min(glitter, 4000.);
-    c = foamed(c, foam, at, range * f.up.w, day, f.sun.xz);
+    // Foam is matt, so the side of a wave that faces the sun is the brighter one.
+    float turned = clamp(dot(n, f.sun.xyz) / max(f.sun.y, .25), .45, 1.35);
+    c = foamed(c, foam, at, range * f.up.w, day * mix(1., turned, .7 * lit), f.sun.xz);
     // The film of water thins to nothing where it meets stones and the hull.
     float straight = .05 / max(bed.sample(smooth_, uv), 1e-7) - dot(in.offset, normalize(f.forward.xyz));
     c = mix(behind.sample(smooth_, uv, level(0)).rgb, c, saturate(straight * 40.));
