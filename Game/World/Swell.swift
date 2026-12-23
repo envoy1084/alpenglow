@@ -109,7 +109,8 @@ struct Swell {
     }
 
     /// Water surface above a fixed place. Crests lean, so step back once to the water that came from there.
-    func surface(_ x: Float, _ z: Float) -> Surface {
+    /// `below` gives what the water does that many metres down, where short waves have died away.
+    func surface(_ x: Float, _ z: Float, below: Float = 0) -> Surface {
         var at = SIMD2(x, z)
         var result = Surface()
         for pass in 0..<2 {
@@ -117,8 +118,9 @@ struct Swell {
             var shift = SIMD2<Float>.zero
             for wave in standing {
                 let a = dot(wave.number, at) - wave.pulse * time - wave.phase
-                let s = sin(a) * wave.amplitude
-                let c = cos(a) * wave.amplitude
+                let amplitude = below > 0 ? wave.amplitude * exp(-length(wave.number) * below) : wave.amplitude
+                let s = sin(a) * amplitude
+                let c = cos(a) * amplitude
                 shift -= wave.way * s
                 result.height += c
                 result.slope -= wave.number * s

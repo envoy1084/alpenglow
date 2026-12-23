@@ -8,6 +8,7 @@ final class Scene {
     let kayak: Kayak
     let moorings: Moorings
     private(set) var steamer = Steamer()
+    private(set) var body: Body
     var controls = Controls()
     var camera = CameraRig()
     var days = DayCycle()
@@ -46,6 +47,7 @@ final class Scene {
         kayak = Kayak(
             try HullShape(assets.appendingPathComponent("Models/Kayak.hull")), at: Start.all[0].place,
             heading: Start.all[0].heading)
+        body = Body(try Skeleton(assets.appendingPathComponent("Models/Paddler.person")))
         swell = Swell(wind: weather.windSpeed, direction: weather.windDirection)
         eye = fixedEye ?? camera.update(0, kayak: kayak, swell: swell, lake: lake)
     }
@@ -75,6 +77,7 @@ final class Scene {
             airPath += weather.windDirection * weather.windSpeed * 0.6 * dt
             days.advance(dt, &weather)
             farShore.update(dt, weather)
+            body.update(dt, kayak)
         }
         eye = fixedEye ?? camera.update(dt, kayak: kayak, swell: swell, lake: lake)
     }

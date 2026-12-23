@@ -3,11 +3,12 @@
 Run fetch.py and survey.py first. Writes to Assets/Lake. Heights are little-endian UInt16 over a stated range.
 """
 
+import json
 import struct
 import sys
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw
 from scipy import ndimage
 
 import survey
@@ -64,6 +65,16 @@ def delight(photo):
     return np.clip(lifted, 0, 1)
 
 
+def built(size, spacing):
+    """Cells under buildings, which Art/Structures models, so that the lidar must not raise the ground there."""
+    file = survey.CACHE / "buildings/clearings.json"
+    mask = Image.new("1", (size, size))
+    draw = ImageDraw.Draw(mask)
+    for ring in json.loads(file.read_text()) if file.exists() else []:
+        draw.polygon([(x / spacing + size / 2 - 0.5, z / spacing + size / 2 - 0.5) for x, z in ring], fill=1, outline=1)
+    return np.asarray(mask)
+
+
 def basin():
     size, spacing = 4096, 6.0
     ground = holes(survey.tiles("ground", size, spacing)[0] - survey.LEVEL)
@@ -75,7 +86,7 @@ def basin():
     reach = np.hypot(x, z)
     canopy *= np.clip((reach - GROVE) / 60, 0, 1)
     lake = ~np.isnan(bed) & (bed < 0.3)
-    canopy[ndimage.binary_dilation(lake)] = 0
+    canopy[ndimage.binary_dilation(lake) | built(size, spacing)] = 0
     # Houses and tracks across the lake are drawn on their own. Art/FarShore/bake.py marks where they stand.
     canopy[np.array(Image.open(survey.CACHE / "open-ground.png")) > 0] = 0
     write_height("Basin.height", (shoreline(ground, bed) + canopy).astype(np.float32), spacing)
@@ -114,7 +125,7 @@ def crowns(size, spacing, sets=("ground-fine", "surface"), centre=(0.0, 0.0), re
     green = soft[:, 1] - 0.5 * (soft[:, 0] + soft[:, 2])
     rough = ndimage.generic_gradient_magnitude(np.clip(surface - ground, 0, 50), ndimage.sobel)
     rough = ndimage.uniform_filter(rough, 7)[j, i]
-    alive = (green > 0.004) & ((rough > 4) | (tall < 7)) & (ground[j, i] > -0.2)
+    alive = ~built(size, spacing)[j, i] & (green > 0.004) & ((rough > 4) | (tall < 7)) & (ground[j, i] > -0.2)
     # Conifers are darker, bluer and drop away faster from the tip.
     drop = np.zeros(len(j), np.float32)
     for dj, di in [(5, 0), (-5, 0), (0, 5), (0, -5)]:
