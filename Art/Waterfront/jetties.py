@@ -76,7 +76,7 @@ def iseltwald(m):
 
 def rental(m):
     """The broad boat hire jetty in the bay: 17 by 4.5 m on tarred piles, with finger moorings and rubbing posts."""
-    deck, half, end = 0.72, 2.25, -17.2
+    deck, half, end = 0.95, 2.25, -17.2
     for i, z in enumerate(np.linspace(-0.7, end + 0.45, 7)):
         bent(m, z, (-2.0, 0, 2.0), 0.12, deck - 0.05, -3.0 - 0.12 * i, deck)
     for x in (-2.0, -1.0, 0.0, 1.0, 2.0):

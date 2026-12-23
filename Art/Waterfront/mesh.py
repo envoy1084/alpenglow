@@ -15,6 +15,8 @@ from bake_skins import BOARDS, PILE, WALL
 SCALE = dict(Deck=2.0, Siding=2.0, Timber=0.8, Concrete=2.7, Paint=1.2, SteelZinc=0.4, Rust=0.8, Canvas=0.5,
              Bark=0.7, Window=1.0, Ends=1.0, Tile=1.3, Rope=1.0)
 
+SHADED = ("Deck", "Siding", "Wall", "Concrete")
+
 
 def unit(v):
     return v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-12)
@@ -84,6 +86,10 @@ class Mesh:
     def add(self, skin, points, normals, uvs, faces, tint=(1, 1, 1)):
         """`tint` is linear and multiplies the skin."""
         tint = (tint,) * 3 if np.isscalar(tint) else tint
+        if skin in SHADED:
+            # Boards and stones differ in tone, but only by steps, so that a thousand of them share a few draws.
+            step = 2 if self.far else 5
+            tint = 2 ** (np.round(np.log2(np.maximum(tint, 1e-3)) * step) / step)
         points = np.asarray(points, float) @ self.place[:3, :3].T + self.place[:3, 3] - self.part[1]
         normals = unit(np.asarray(normals, float) @ np.linalg.inv(self.place[:3, :3]))
         table = np.empty(len(points), [("p", "<f4", 3), ("n", "<i2", 2), ("t", "<f4", 2)])

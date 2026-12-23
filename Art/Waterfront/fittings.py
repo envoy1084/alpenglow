@@ -6,6 +6,7 @@ from mesh import shift, spin
 
 ZINC, RUST = "SteelZinc", "Rust"
 IRON = (0.32, 0.32, 0.34)
+HEMP_LINE = (0.9, 0.85, 0.72)
 
 
 def arc(x, y, z, r, start, end, count=9, plane="xy"):
