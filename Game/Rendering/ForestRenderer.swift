@@ -14,6 +14,8 @@ final class ForestRenderer {
         /// Towards the sun, and between which two distances along it a tree still matters.
         var depth = V4(0, 0, 0, 0)
         var span = SIMD2<Float>(-1, 1)
+        /// How much larger this view shows things than the one the distances are for.
+        var lens: Float = 1
     }
 
     /// What one view found: draw arguments for each kind and level, then for the pictures, and the plants they list.
@@ -22,8 +24,8 @@ final class ForestRenderer {
     }
 
     /// Metres at which the next level takes over, for a tree of 24 m through a lens of 48 degrees.
-    private static let swaps = V3(34, 110, 240)
-    private static let pictureLevel: Float = 3
+    private static let swaps = V4(34, 60, 120, 240)
+    private static let pictureLevel = Float(Forest.levels)
     /// Squares of shadow fine enough to show single leaves. In the wider ones a texel is larger than a picture's.
     private static let meshShadows = 2
     private static let scene = 0
@@ -130,18 +132,18 @@ final class ForestRenderer {
         let lens = frame.up.w * frame.size.y / 2 / tan(24 * .pi / 180)
         var sights = [
             Sight(
-                planes: Self.sides(frame.clip), near: V4(Self.swaps, lens),
-                far: V4(0.0009, 0, Self.pictureLevel, 0.06)),
+                planes: Self.sides(frame.clip), near: Self.swaps,
+                far: V4(0.0009, 0, Self.pictureLevel, 0.06), lens: lens),
             // The lake breaks up what it reflects, so it can do with less.
             Sight(
-                planes: Self.sides(mirror.clip), near: V4(Self.swaps * 0.6, lens),
-                far: V4(0.003, 2, Self.pictureLevel, 0.06)),
+                planes: Self.sides(mirror.clip), near: Self.swaps * 0.6,
+                far: V4(0.003, 3, Self.pictureLevel, 0.06), lens: lens),
         ]
         for (index, view) in shadows.enumerated() {
-            let level = index < Self.meshShadows ? Float(index + 1) : Self.pictureLevel
+            let level = index < Self.meshShadows ? Float(index + 2) : Self.pictureLevel
             sights.append(
                 Sight(
-                    planes: Self.sides(view), near: V4(0, 0, 0, 1), far: V4(0, level, level, 0),
+                    planes: Self.sides(view), near: .zero, far: V4(0, level, level, 0),
                     depth: view.sun, span: Self.casting(view)))
         }
         guard let blit = command.makeBlitCommandEncoder() else { throw MetalFailure.encoding("tree draws") }

@@ -12,7 +12,13 @@ import numpy as np
 from scipy import ndimage
 
 OUT = Path(__file__).resolve().parents[2] / "Assets/Forest"
-SPRUCE, BEECH, MAPLE, HAZEL, ASH, SPRUCE_BARK, BEECH_BARK, MAPLE_BARK = range(8)
+SPRUCE, BEECH, MAPLE, HAZEL, ASH = range(5)
+# Each spray has a single twig of it, painted for close by, this many layers on.
+CLOSE = 5
+SPRUCE_BARK, BEECH_BARK, MAPLE_BARK = range(10, 13)
+# Metres one map of a single twig spans, and the part of its width that holds leaves.
+TWIG = {SPRUCE: (0.42, 0.06, 0.94), BEECH: (0.30, 0.18, 0.86), MAPLE: (0.40, 0.18, 0.86), HAZEL: (0.33, 0.20, 0.84),
+        ASH: (0.46, 0.02, 1.0)}
 UP = np.array([0.0, 1.0, 0.0])
 RECORD = [("p", "<f4", 3), ("n", "<i2", 2), ("t", "<f2", 2), ("g", "u1", 4), ("s", "u1", 4)]
 
@@ -121,8 +127,33 @@ class Mesh:
         self.areas.append(length * width * 0.5)
         self.add(place, normal, uv, np.tile([0, layer, 1.0, hue], (len(place), 1)), faces)
 
-    def finish(self, name, height, clump, bright=None):
-        """`clump` is the radius of the leaf clumps in metres. Coarser levels are held to how open the finest is."""
+    def twig(self, root, way, flat, scale, layer, droop, fold, hue):
+        """A single twig as two wings that fold along the stem and sink towards the tip."""
+        span, left, right = TWIG[layer]
+        span *= scale
+        way = unit(way)
+        across = unit(np.cross(way, flat))
+        flat = unit(np.cross(across, way))
+        t = np.array([0.0, 0.5, 1.0])
+        stem = root + np.outer(t, way) * span + np.outer(t * t, flat * -0.35 - UP * 0.65) * droop * span
+        face = flat + np.outer(t * droop, way) * 1.4
+        place, normal, uv = [], [], []
+        for u in (left, 0.5, right):
+            s = u - 0.5
+            place.append(stem + (across * s - flat * abs(s) * fold) * span)
+            normal.append(face + across * np.sign(s) * fold)
+            uv.append(np.stack([np.full(3, u), 1 - t], 1))
+        faces = [[c * 3 + r + a, c * 3 + r + b, c * 3 + r + d]
+                 for c in range(2) for r in range(2) for a, b, d in ((0, 3, 1), (3, 4, 1))]
+        normal = np.concatenate(normal)
+        self.middles.append(stem[1])
+        self.areas.append(span * span * (right - left) * 0.3)
+        self.add(np.concatenate(place), normal / np.linalg.norm(normal, axis=1, keepdims=True), np.concatenate(uv),
+                 np.tile([0, layer + CLOSE, 1.0, hue], (9, 1)), faces)
+
+    def finish(self, name, height, clump, bright=None, own=0.55):
+        """`clump` is the radius of the leaf clumps in metres. `bright` holds a level to how open
+        another is, `own` is how much a leaf keeps of its own tilt."""
         place, normal = np.concatenate(self.place), np.concatenate(self.normal)
         uv, tag = np.concatenate(self.uv), np.concatenate(self.tag)
         leaves = tag[:, 1] < SPRUCE_BARK
@@ -132,7 +163,7 @@ class Mesh:
         if bright:
             mean, slope, share = mean * bright / share, slope * bright / share, bright
         # A leaf answers the light by its own tilt and by that of the clump it lies on.
-        normal[leaves] = normal[leaves] * 0.55 + crown.facing(place[leaves], clump * 0.6) * 0.75
+        normal[leaves] = normal[leaves] * own + crown.facing(place[leaves], clump * 0.6) * (1.3 - own)
         normal /= np.linalg.norm(normal, axis=1, keepdims=True) + 1e-9
         n = normal / np.maximum(np.abs(normal).sum(1, keepdims=True), 1e-9)
         flat = np.where(n[:, 2:3] >= 0, n[:, :2], (1 - np.abs(n[:, 1::-1])) * np.where(n[:, :2] >= 0, 1, -1))

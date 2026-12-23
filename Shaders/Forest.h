@@ -31,7 +31,7 @@ inline bool notMine(float share, float noise) {
 }
 
 // Layers of the leaf map from here on are bark.
-constant uint firstBark = 5;
+constant uint firstBark = 10;
 
 // Cut-out that keeps the same share of a spray at every size: one row of `cover` per layer, one value per mip
 // level.
@@ -95,7 +95,7 @@ inline float3 sway(float3 p, float limb, Plant plant, Stance t, float time, cons
 // No two trees are the same green, nor two limbs of one tree.
 inline float3 leafTint(Plant p, Kind k, float limb) {
     float h = float(p.hue) / 255. + (limb - .5) * .34, l = float(p.light) / 255.;
-    float3 broad = mix(float3(.44, .56, 1.05), float3(.80, .68, .72), h);
+    float3 broad = mix(float3(.56, .58, .95), float3(.86, .68, .78), h);
     float3 dark = mix(float3(.70, .70, 1.05), float3(1.02, .78, .75), h);
     return mix(broad, dark, k.conifer) * mix(.46, 1.04, l);
 }
@@ -111,6 +111,7 @@ struct Foliage {
     float open;  // to the sky
     float sunny; // share of the sun its own crown lets by
     float leafy; // 0 on bark
+    float rough;
 };
 
 // How freely a leaf sees out of its own crown along `way`, in tree axes.
@@ -129,7 +130,7 @@ inline float3 lightFoliage(Foliage a, Plant p, float rise, float3 offset, float2
     float3 through = a.albedo * float3(.95, .85, .25) * a.leafy;
     float3 world = offset + f.eye.xyz;
     float2 far = farShadow(world, ridges);
-    float open = (.14 + .86 * a.open) * (1. - .74 * shut) * far.y;
+    float open = (.20 + .80 * a.open) * (1. - .74 * shut) * far.y;
     float3 sun = far.x * nearShadow(offset, n, pixel, f, shadow) * heightLight(world.y, f) * f.sunlight.rgb;
     // Close by the shadow maps draw each leaf's shadow. Farther off a texel holds whole clumps, so what the
     // tree knows of itself takes over.
@@ -137,14 +138,16 @@ inline float3 lightFoliage(Foliage a, Plant p, float rise, float3 offset, float2
     float nl = dot(n, l), nv = max(.05, dot(n, toEye));
     float3 h = normalize(l + toEye);
     float3 c = saturate(nl) * a.albedo + (saturate(-nl) * .45 + .12 * saturate(dot(-toEye, l))) * through;
-    // Among leaves the sky's reflection is mostly that of other leaves, so only the sun's glint is kept.
-    c += saturate(nl) * a.leafy * .02 * pi * glint(.62, saturate(nl), nv, saturate(dot(n, h)));
+    // The wax on a leaf throws back the sun.
+    c += saturate(nl) * a.leafy * .016 * pi * min(glint(a.rough, saturate(nl), nv, saturate(dot(n, h))), 5.);
     // Deep in the crown the light has met other leaves on its way and comes in green.
     float3 sky = skylight(n, sh);
-    float3 fill = mix(luminance(sky) * float3(.75, 1.15, .45), sky, saturate(open * 1.6));
+    float3 fill = mix(luminance(sky) * float3(.92, 1.08, .62), sky, saturate(open * 1.6));
     c = c * sun + fill * open * (a.albedo + through * .25);
+    // The same wax gives shaded leaves the colour of the sky where they can see it.
+    c += skylight(reflect(-toEye, n), sh) * a.leafy * open * (.022 + .16 * pow(1. - nv, 4.));
     // Sunlit leaves all around throw some of their light into the shade.
     c +=
-        a.albedo * float3(.050, .078, .018) * f.sunlight.rgb * saturate(f.sun.y) * far.x * (.35 + .65 * a.open);
+        a.albedo * float3(.082, .100, .050) * f.sunlight.rgb * saturate(f.sun.y) * far.x * (.35 + .65 * a.open);
     return throughAir(c / pi, offset, air);
 }

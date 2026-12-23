@@ -39,7 +39,6 @@ final class Valley {
         }
     }
 
-
     func sail(from place: V3, listener: V3) {
         let long = whistle[0]
         call(Shot(clip: long, group: .nature, place: place, gain: 0.9, near: 45), listener: listener, echo: 0.55)

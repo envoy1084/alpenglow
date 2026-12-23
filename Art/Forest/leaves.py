@@ -18,7 +18,8 @@ LIBRARY = Path(os.environ.get("KAYAK_ASSETS", Path.home() / "Projects/kayak-asse
 OUT = Path(__file__).resolve().parents[2] / "Assets/Forest"
 SIZE = 1024
 DRAW = 2048
-LAYERS = ["spruce", "beech", "maple", "hazel", "ash", "spruce bark", "beech bark", "maple bark"]
+BROAD = ["beech", "maple", "hazel", "ash"]
+LAYERS = ["spruce", *BROAD, "spruce shoot", *(f"{name} twig" for name in BROAD), "spruce bark", "beech bark", "maple bark"]
 
 
 class Sheet:
@@ -70,7 +71,7 @@ class Sheet:
             grid[fill] = grid[tuple(near)][fill]
         encode = lambda v: np.round(np.clip(v, 0, 1) * 255).astype(np.uint8)
         color = np.dstack([np.clip(self.color, 0, 1) ** (1 / 2.2), self.alpha])
-        relief = np.dstack([self.normal * 0.5 + 0.5, self.glow, np.full_like(self.glow, 0.52)])
+        relief = np.dstack([self.normal * 0.5 + 0.5, self.glow, np.full_like(self.glow, 0.44)])
         fit = lambda v: Image.fromarray(encode(v), "RGBA").resize((SIZE, SIZE), Image.BOX)
         return fit(color), fit(relief)
 
@@ -108,7 +109,8 @@ def outline(kind, u, v):
     return half - a, vein, np.sin(wave * 2 * np.pi) * s * 0.16
 
 
-def leaf(sheet, rng, kind, at, angle, length, light):
+def leaf(sheet, rng, kind, at, angle, length, light, curl=0.0):
+    """`curl` bends the blade: the halves fold up from the midrib and the tip sinks."""
     pad = int(length * 0.75)
     cx, cy = at[0] + np.cos(angle) * length / 2, at[1] + np.sin(angle) * length / 2
     x0, y0 = int(cx) - pad, int(cy) - pad
@@ -120,17 +122,18 @@ def leaf(sheet, rng, kind, at, angle, length, light):
     v = v + 0.10 * rng.uniform(-1, 1) * np.sin(np.pi * np.clip(u, 0, 1))
     inside, vein, ripple = outline(kind, u, v)
     cover = np.clip(inside * length + 0.5, 0, 1).astype(np.float32) * ((u > 0) & (u < 1) | (kind == "maple"))
-    base = {"beech": (0.052, 0.118, 0.016), "maple": (0.050, 0.105, 0.018), "hazel": (0.050, 0.106, 0.018),
-            "ash": (0.054, 0.112, 0.020)}[kind]
-    base = np.array(base) * light * rng.uniform(0.82, 1.2) * np.array([rng.uniform(0.85, 1.25), 1, rng.uniform(0.8, 1.2)])
+    base = {"beech": (0.055, 0.112, 0.024), "maple": (0.054, 0.102, 0.026), "hazel": (0.053, 0.102, 0.026),
+            "ash": (0.056, 0.107, 0.028)}[kind]
+    base = np.array(base) * light * rng.uniform(0.74, 1.26) * np.array([rng.uniform(0.84, 1.2), 1, rng.uniform(0.75, 1.25)])
     mottle = 1 + 0.10 * np.sin(px * 0.11 + rng.uniform(0, 6)) * np.sin(py * 0.13 + rng.uniform(0, 6))
     tone = base[None, None] * (mottle * (1 + 0.55 * vein))[..., None]
     brown = np.clip(1 - inside * 60, 0, 1) * 0.25
     tone = tone * (1 - brown[..., None]) + np.array([0.09, 0.075, 0.02]) * brown[..., None]
-    lean = rng.normal(0, 0.26, 2)
-    fold = np.sign(v) * -0.16
-    across = ripple + fold
-    normal = np.dstack([lean[0] - np.sin(angle) * across, lean[1] - np.cos(angle) * across])
+    lean = rng.normal(0, 0.34, 2)
+    across = ripple - np.tanh(v * 24) * (0.16 + 0.5 * curl)
+    along = curl * (np.clip(u, 0, 1) - 0.35)
+    normal = np.dstack([lean[0] - np.sin(angle) * across + np.cos(angle) * along,
+                        lean[1] - np.cos(angle) * across - np.sin(angle) * along])
     sheet.stamp(x0, y0, cover, tone.astype(np.float32), normal.astype(np.float32), rng.uniform(0.75, 1.0))
 
 
@@ -141,13 +144,22 @@ HABIT = {
     "hazel": (262, 112, 0.90, 0.42),
     "ash": (190, 330, 0.92, 0.66),
 }
+# The same for single twigs seen from close by, about a third of a metre long.
+TWIG = {
+    "beech": (500, 215, 0.86, 0.34),
+    "maple": (640, 330, 0.90, 0.40),
+    "hazel": (570, 260, 0.90, 0.36),
+    "ash": (330, 330, 0.92, 0.66),
+}
 
 
-def broad(kind, seed):
-    """One flat spray, stalk at the bottom middle, tip at the top. Side twigs fill an egg-shaped outline."""
+def broad(kind, seed, close=False):
+    """One flat spray, stalk at the bottom middle, tip at the top. Side twigs fill an egg-shaped outline.
+    `close` paints a single twig of it instead."""
     rng = np.random.default_rng(seed)
     sheet = Sheet()
-    size, gap, spread, full = HABIT[kind]
+    size, gap, spread, full = (TWIG if close else HABIT)[kind]
+    curl = 0.45 if close else 0.0
     twigs, leaves, taken = [], [], []
 
     def add(spot, angle, length):
@@ -164,6 +176,8 @@ def broad(kind, seed):
     def leaflets(spot, angle, length):
         """An ash leaf: pairs of leaflets along a stalk, one at the end."""
         steps = 6
+        if close:
+            length *= 0.8
         spots = [spot + np.array([np.cos(angle + 0.05 * i), np.sin(angle + 0.05 * i)]) * length * i / steps for i in range(steps + 1)]
         for i in range(steps):
             twigs.append((spots[i], spots[i + 1], 3.5, 2.5))
@@ -183,7 +197,8 @@ def broad(kind, seed):
         place = lambda t: spots[min(steps, int(round(t * steps)))]
         if kind == "ash":
             # Leaves stand in pairs, crowded towards the tip.
-            for t, turn, long in [(0.42, 1.25, 3.4), (0.62, 1.0, 4.0), (0.80, 0.72, 4.2), (0.96, 0.36, 3.8)]:
+            pairs = [(0.5, 0.85, 2.8)] if close else [(0.42, 1.25, 3.4), (0.62, 1.0, 4.0), (0.80, 0.72, 4.2), (0.96, 0.36, 3.8)]
+            for t, turn, long in pairs:
                 for s in (1, -1):
                     leaflets(place(t), home + s * turn * rng.uniform(0.92, 1.08), size * long * rng.uniform(0.85, 1.05))
             leaflets(spots[-1], home, size * 3.4)
@@ -205,24 +220,28 @@ def broad(kind, seed):
             for s in ([side, -side] if kind == "maple" else [side]):
                 add(place(t), home + s * rng.uniform(0.65, 1.05), size * rng.uniform(0.72, 1.05))
 
-    twig([DRAW / 2, DRAW - 6], -np.pi / 2, DRAW * (0.52 if kind == "ash" else 0.86), 9, 2 if kind == "beech" else 1)
+    if close:
+        twig([DRAW / 2, DRAW - 6], -np.pi / 2, DRAW * (0.34 if kind == "ash" else 0.66), 15, 0)
+    else:
+        twig([DRAW / 2, DRAW - 6], -np.pi / 2, DRAW * (0.52 if kind == "ash" else 0.86), 9, 2 if kind == "beech" else 1)
     order = rng.permutation(len(leaves))
     low = len(order) // 3
     for i in order[:low]:
-        leaf(sheet, rng, kind, *leaves[i], 0.74)
+        leaf(sheet, rng, kind, *leaves[i], 0.74, curl)
     for a, b, wa, wb in twigs:
         sheet.stick(a, b, wa, wb, (0.075, 0.055, 0.035))
     for i in order[low:]:
-        leaf(sheet, rng, kind, *leaves[i], 1.0)
+        leaf(sheet, rng, kind, *leaves[i], 1.0, curl)
     print(kind, len(leaves), "leaves", round(float((sheet.alpha > 0.5).mean()), 2), "covered", flush=True)
     return sheet.finish()
 
 
-def spruce(seed):
-    """A spray of Norway spruce, about 0.6 m long, with every needle drawn."""
+def spruce(seed, close=False):
+    """A spray of Norway spruce, about 0.6 m long, with every needle drawn. `close` paints one shoot of it, half as long."""
     rng = np.random.default_rng(seed)
     sheet = Sheet()
     shoots = []
+    big = 2.0 if close else 1.0
 
     def shoot(at, angle, length, width, depth):
         steps = max(4, int(length / 30))
@@ -232,7 +251,7 @@ def spruce(seed):
             spots.append(spots[-1] + np.array([np.cos(angle), np.sin(angle)]) * length / steps)
         shoots.append((spots, width, depth))
         if depth:
-            count = int(length / (205 if depth == 2 else 175))
+            count = int(length / (205 if depth == 2 else 175) / big)
             for i in range(1, count + 1):
                 t = i / (count + 0.8)
                 spot = spots[int(t * steps)]
@@ -241,7 +260,7 @@ def spruce(seed):
                         shoot(spot, angle + side * rng.uniform(0.72, 0.98), length * (1.02 - t) * rng.uniform(0.40, 0.58) + 60,
                               width * 0.62, depth - 1)
 
-    shoot([DRAW / 2, DRAW - 6], -np.pi / 2, DRAW * 0.93, 8, 2)
+    shoot([DRAW / 2, DRAW - 6], -np.pi / 2, DRAW * 0.93, 8 * big, 1 if close else 2)
     needles = 0
     for layer in (0, 1):
         for spots, width, depth in shoots:
@@ -252,16 +271,16 @@ def spruce(seed):
             for i in range(len(spots) - 1):
                 a, b = spots[i], spots[i + 1]
                 way = np.arctan2(*(b - a)[::-1])
-                for _ in range(int(np.hypot(*(b - a)) / 3.1)):
+                for _ in range(int(np.hypot(*(b - a)) / 3.1 / big ** 0.6)):
                     side = rng.choice([-1, 1])
                     root = a + (b - a) * rng.random()
                     turn = way + side * rng.uniform(0.35, 1.15) * (0.7 if layer else 1)
-                    length = rng.uniform(34, 50) * (1 if fresh else 0.9)
+                    length = rng.uniform(34, 50) * (1 if fresh else 0.9) * big
                     tip = root + np.array([np.cos(turn), np.sin(turn)]) * length
                     tone = np.array([0.026, 0.060, 0.017]) * (0.55 if layer == 0 else rng.uniform(0.75, 1.35))
                     if fresh and i > len(spots) * 0.6:
                         tone = tone * np.array([1.6, 1.45, 1.1])
-                    sheet.stick(root, tip, 2.7, 1.5, tone)
+                    sheet.stick(root, tip, 2.7 * big, 1.5 * big, tone)
                     needles += 1
     sheet.glow[:] = np.where(sheet.alpha > 0, 0.25, 0)
     print("spruce", needles, "needles", round(float((sheet.alpha > 0.5).mean()), 2), "covered", flush=True)
@@ -321,7 +340,8 @@ def coverage(sprays):
 
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
-    sprays = [spruce(3), broad("beech", 5), broad("maple", 8), broad("hazel", 13), broad("ash", 17)]
+    seeds = dict(zip(BROAD, [5, 8, 13, 17]))
+    sprays = [spruce(3), *(broad(n, s) for n, s in seeds.items()), spruce(4, True), *(broad(n, s + 1, True) for n, s in seeds.items())]
     layers = sprays + [bark("pine_bark", (0.105, 0.088, 0.072)), smooth_bark(6), bark("bark_brown_02", (0.13, 0.12, 0.10))]
     for index, name in enumerate(["Leaves.png", "LeavesRelief.png"]):
         strip = Image.new("RGBA", (SIZE, SIZE * len(layers)))
