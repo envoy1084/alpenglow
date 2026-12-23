@@ -30,3 +30,5 @@ Shapes and places come from swisstopo open data (free use, name the source: © s
 Lettering uses DejaVu Serif (Bitstream Vera licence, free to embed). Photographs on Wikimedia Commons were only looked at.
 
 Run `python Art/Structures/skins.py` before loading the game. Each building map has a second `.far` file with just the mip levels up to 512 px. The models on the shelf keep the larger maps alive while the camera is nearby.
+
+The [Poly Haven licence](https://polyhaven.com/license) covers the CC0 scans listed above. The close log walls use the 4K Weathered Brown Planks scan. Rough Wood supplies the grain under the paint. The scripts generate end grain, leaf veins, pits in metal and worn paint. The structures bake uses the same embreex package as the people bake for shadows in the joinery.

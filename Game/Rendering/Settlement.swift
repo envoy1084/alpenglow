@@ -35,7 +35,9 @@ final class Settlement {
         var closeUp: Float {
             // A whole street block can be 70 m across. Its detail is still the size of a door handle.
             let projected = reach * 14 + 12
-            return far.dressing == nil || reach > 70 ? projected : min(projected, reach + 82)
+            guard far.dressing != nil, reach <= 70 else { return projected }
+            let detail: Float = near?.hasPrefix("House") == true ? 37 : 61
+            return min(projected, reach + detail)
         }
     }
 
@@ -43,8 +45,8 @@ final class Settlement {
     private static let mergeBeyond: Float = 170
 
     /// Close-up models are fetched this much further out than they show, and kept a little beyond that.
-    private static let ahead: Float = 1.35
-    private static let behind: Float = 1.6
+    private static let ahead: Float = 1.22
+    private static let behind: Float = 1.4
 
     private var standing: [Standing] = []
     private let shelf: ModelShelf

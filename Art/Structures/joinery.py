@@ -3,11 +3,12 @@
 import numpy as np
 import shapely
 
-from mesh import WHITE, swatch, unit
+from flower_boxes import flower_box
+from mesh import swatch, unit
 from surveyed import UP
 
 CREAM = swatch("E9E4D6")
-PETALS = [swatch("C8202C"), swatch("D43A5E"), swatch("B3122A")]
+IRON = swatch("3D3630")
 
 
 class Wall:
@@ -101,6 +102,10 @@ def window(wall, u, v, w, h, style, arch=False):
         wall.box(paint, (u - wide, u), (v - 0.02, v + h), d, tint=casing, grime=0.25)
         wall.box(paint, (u + w, u + w + wide), (v - 0.02, v + h), d, tint=casing, grime=0.25)
         wall.box(paint, (u - wide - 0.03, u + w + wide + 0.03), (v + h, v + h + wide * 1.15), (0, t + 0.012), tint=casing, grime=0.25)
+        for centre in (u - wide * 0.72, u + w + wide * 0.72):
+            wall.box(paint, (centre - 0.009, centre + 0.009), (v, v + h), (t, t + 0.014), tint=casing, grime=0.4)
+        wall.box(paint, (u - wide - 0.035, u + w + wide + 0.035), (v + h + wide, v + h + wide + 0.024),
+                 (0, 0.067), tint=casing, grime=0.48)
         if style.hood:
             wall.box(paint, (u - wide - 0.08, u + w + wide + 0.08), (v + h + wide * 1.15, v + h + wide * 1.15 + 0.05), (0, 0.1), tint=casing)
     elif casing:
@@ -111,7 +116,8 @@ def window(wall, u, v, w, h, style, arch=False):
                                (u + w / 2 - 0.14, v + h + 0.3)])
         wall.mesh.prism(paint, key, wall.at(0, 0, 0), wall.u, UP, 0.11, back=False, tint=casing)
     skin, tint = style.sill
-    wall.box(skin, (u - 0.09, u + w + 0.09), (v - 0.07, v), (-deep, 0.075), tint=tint, grime=0.4)
+    wall.box(skin, (u - 0.11, u + w + 0.11), (v - 0.084, v), (-deep, 0.112), tint=tint, grime=0.5)
+    wall.box(skin, (u - 0.125, u + w + 0.125), (v - 0.042, v), (-deep, 0.143), tint=tint, grime=0.53)
 
 
 def shutters(wall, u, v, w, h, style):
@@ -142,6 +148,13 @@ def shutters(wall, u, v, w, h, style):
                 wall.mesh.quads("Built_Paint", [p], [[[0, 0], [leaf, 0], [leaf, 0.06], [0, 0.06]]], **look)
                 q = [p[1], p[0], p[0] - 0.006 * UP - 0.012 * wall.n, p[1] - 0.006 * UP - 0.012 * wall.n]
                 wall.mesh.quads("Built_Paint", [q], [[[0, 0], [leaf, 0], [leaf, 0.01], [0, 0.01]]], **look)
+        hinge = a + (0.025 if side > 0 else leaf - 0.025)
+        for y in (v + 0.044, v + h - 0.04):
+            wall.mesh.tube("Built_Metal", [wall.at(hinge, y + dy, 0.078) for dy in (-0.046, 0.046)], 0.013, 6, tint=IRON)
+            wall.box("Built_Metal", (hinge, hinge + side * leaf * 0.61), (y - 0.014, y + 0.014), (0.068, 0.075), tint=IRON)
+            for t in (0.16, 0.54):
+                wall.mesh.tube("Built_Metal", [wall.at(hinge + side * t * leaf, y, z) for z in (0.074, 0.081)],
+                               0.009, 5, tint=(0.16, 0.14, 0.115))
         # The iron catch that holds it back.
         wall.box("Built_Metal", (a + leaf / 2 - 0.012, a + leaf / 2 + 0.012), (v - 0.06, v + 0.03), (0, 0.085), tint=(0.06, 0.06, 0.06))
 
@@ -176,49 +189,33 @@ def door(wall, u, v, w, h, style, wide_leaf=False):
             for a, b in (((pane[0][0], pane[0][0] + 0.03), pane[1]), ((pane[0][1] - 0.03, pane[0][1]), pane[1]),
                          (pane[0], (pane[1][0], pane[1][0] + 0.03)), (pane[0], (pane[1][1] - 0.03, pane[1][1]))):
                 wall.box(skin, a, b, (-0.12, -0.095), tint=tint)
+        entrance(wall, u, v, w, h)
         wall.box("Built_Metal", (u + w - 0.12, u + w - 0.1), (v + 0.98, v + 1.1), (-0.12, -0.06), tint=(0.35, 0.33, 0.28))
 
 
-def geraniums(mesh, origin, along, out, length):
-    """Balcony geraniums: round leaves, red heads on stalks, hanging over the edge of their box."""
-    random = mesh.random
-    count = int(length * 95)
-    s, turn = random.random(count) * length, random.random(count) * 2 * np.pi
-    r = 0.17 * np.sqrt(random.random(count))
-    p = origin + s[:, None] * along + (np.cos(turn) * r * 0.8 + 0.05)[:, None] * out + (np.sin(turn) * r * 1.1 + 0.06)[:, None] * UP
-    n = unit(random.normal(0, 0.6, (count, 3)) + out * 0.5 + UP * 0.7)
-    a = unit(np.cross(n, random.normal(0, 1, (count, 3))))
-    b = np.cross(n, a)
-    size = random.uniform(0.026, 0.05, count)[:, None]
-    corners = np.stack([p - a * size, p - b * size, p + a * size, p + b * size], 1)
-    tone = random.uniform(0.5, 1.15, (count, 1)) * np.array(swatch("54713A"))
-    mesh.quads("Built_Leaf", corners, np.tile([[0, 0], [1, 0], [1, 1], [0, 1]], (count, 1, 1)), tint=tone)
-    heads = int(length * 17)
-    s, turn = random.random(heads) * length, random.random(heads) * np.pi * 1.3 - 0.6
-    c = origin + s[:, None] * along + (np.cos(turn) * 0.17 + 0.05)[:, None] * out + (np.sin(turn) * 0.2 + 0.09)[:, None] * UP
-    colour = np.array(PETALS[random.integers(3)])
-    size = random.uniform(0.026, 0.045, heads)[:, None]
-    ball = np.array([[1, 0, 0], [0, 0, 1], [-1, 0, 0], [0, 0, -1], [0, 0.8, 0], [0, -0.7, 0]], float)
-    faces = np.array([[1, 0, 4], [2, 1, 4], [3, 2, 4], [0, 3, 4], [0, 1, 5], [1, 2, 5], [2, 3, 5], [3, 0, 5]])
-    points = (c[:, None] + ball[None] * size[:, None]).reshape(-1, 3)
-    tint = np.repeat(colour * random.uniform(0.6, 1.2, (heads, 1)), 6, 0)
-    mesh.add("Built_Leaf", points, np.tile(unit(ball), (heads, 1)), np.zeros((len(points), 2)),
-             (np.arange(heads)[:, None, None] * 6 + faces).reshape(-1, 3), tint=tint)
-
-
-def flower_box(wall, u, v, d, style):
-    wall.box("Built_Beam", u, (v, v + 0.17), (d, d + 0.19), "", tint=style.trim, grime=0.3)
-    if wall.near:
-        geraniums(wall.mesh, wall.at(u[0], v + 0.17, d + 0.09), wall.u, wall.n, u[1] - u[0])
-    else:
-        wall.box("Built_Leaf", u, (v + 0.1, v + 0.36), (d + 0.02, d + 0.26), "", tint=swatch("6B4A35"))
+def entrance(wall, u, v, w, h):
+    """Letter box, enamel shade, bracket and an exposed cable."""
+    shade = swatch("344335")
+    x = u - 0.4 if wall.room_for(u - 0.58, v + 0.9, 0.38, 1.2, 0) else u + w + 0.4
+    if not wall.room_for(x - 0.18, v + 0.9, 0.36, 1.2, 0):
+        return
+    for wide, y, top, d, tint in ((0.18, 0.92, 1.21, 0.15, shade), (0.195, 1.21, 1.24, 0.17, IRON),
+                                  (0.135, 1.135, 1.16, 0.152, IRON), (0.065, 1.03, 1.065, 0.154, CREAM)):
+        wall.box("Built_Metal", (x - wide, x + wide), (v + y, v + top), (0, d), tint=tint, grime=0.48)
+    wall.mesh.tube("Built_Metal", [wall.at(x, v + h + y, z) for y, z in [(-0.18, 0), (-0.18, 0.19), (-0.21, 0.25), (-0.29, 0.25)]],
+                   0.018, 8, tint=IRON)
+    wall.mesh.tube("Built_Metal", [wall.at(x, v + h - 0.28 - y, 0.25) for y in (0, 0.04, 0.1, 0.116)],
+                   [0.04, 0.06, 0.145, 0.15], 12, tint=shade)
+    wall.mesh.tube("Built_Gloss", [wall.at(x, v + h - y, 0.25) for y in (0.38, 0.43, 0.49, 0.51)],
+                   [0.058, 0.066, 0.045, 0.013], 10, tint=CREAM)
+    wall.mesh.tube("Built_Metal", [wall.at(x, v + y, 0.027) for y in (1.24, h - 0.19)], 0.008, 5, tint=IRON)
 
 
 # Half outlines of sawn balcony boards: height share, half width in metres.
 BOARDS = [
     [(0, 0.062), (0.12, 0.062), (0.2, 0.03), (0.3, 0.058), (0.5, 0.036), (0.7, 0.058), (0.8, 0.03), (0.88, 0.062), (1, 0.062)],
     [(0, 0.066), (0.3, 0.066), (0.42, 0.032), (0.5, 0.026), (0.58, 0.032), (0.7, 0.066), (1, 0.066)],
-    [(0, 0.05), (1, 0.05)],
+    [(0, 0.05), (0.18, 0.05), (0.24, 0.033), (0.31, 0.05), (0.69, 0.05), (0.76, 0.033), (0.82, 0.05), (1, 0.05)],
 ]
 
 
@@ -239,7 +236,7 @@ def balcony(wall, u, v, deep, style, flowers=True, ends=True):
     count = max(2, int((b - a) / 1.1) + 1)
     for x in np.linspace(a + 0.12, b - 0.12, count):
         wall.box(wood, (x - 0.06, x + 0.06), (v - 0.27, v - 0.09), (0, deep - 0.05), tint=stain)
-        if style.brackets:
+        if style.brackets and not any(h.intersects(shapely.box(x - 0.08, v - 0.91, x + 0.08, v - 0.31)) for h in wall.holes):
             brace = shapely.Polygon([(0, -0.27), (deep * 0.75, -0.27), (deep * 0.7, -0.36), (deep * 0.25, -0.5), (0.1, -0.85), (0, -0.9)])
             wall.mesh.prism(wood, brace, wall.at(x + 0.045, v), wall.n, UP, 0.09, tint=stain)
     runs = [(wall.at(a, v, deep), wall.u, wall.n, b - a)]
@@ -271,16 +268,20 @@ def balcony(wall, u, v, deep, style, flowers=True, ends=True):
         else:
             half = np.array(BOARDS[style.railing])
             outline = np.concatenate([half * [1, 1], (half * [1, -1])[::-1]])
-            board = shapely.Polygon(np.stack([outline[:, 1], low + outline[:, 0] * (top - low)], 1))
+            profile = np.stack([outline[:, 1], low + outline[:, 0] * (top - low)], 1)
             pitch = half[:, 1].max() * 2 + 0.022
             bays = max(1, int(size / pitch))
             face = np.cross(along, UP)
             for x in (np.arange(bays) + 0.5) * size / bays:
-                wall.mesh.prism(wood, board, start + along * x - face * 0.012, along, UP, 0.024, tint=stain, grime=0.3)
+                offset = wall.mesh.random.random(2) * 0.6
+                board = shapely.Polygon(profile + offset)
+                origin = start + along * (x - offset[0]) - UP * offset[1] - face * 0.012
+                tone = tuple(np.array(stain) * wall.mesh.random.uniform(0.82, 1.1))
+                wall.mesh.prism(wood, board, origin, along, UP, 0.024, tint=tone, grime=0.3)
     if flowers:
         wall_length = b - a - 0.2
         boxes = max(1, round(wall_length / 1.0))
         for k in range(boxes):
             x = a + 0.1 + wall_length * k / boxes
-            if boxes < 3 or wall.mesh.random.random() < 0.86:
+            if boxes < 3 or wall.mesh.random.random() < 0.96:
                 flower_box(wall, (x + 0.03, x + wall_length / boxes - 0.03), v + high - 0.22, deep + 0.05, style)

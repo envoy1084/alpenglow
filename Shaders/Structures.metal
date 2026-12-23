@@ -57,21 +57,47 @@ inline float3 mirroredView(float3 r, constant Frame &f, device const float4 *sh,
     return mix(land, above, smoothstep(ridge - .015, ridge + .015, r.y));
 }
 
-// A room behind glass: net curtains at the sides, a pale ceiling, then the dark.
+// Intersect the sight line with a room measured in window widths. The curtain hangs
+// behind the inner sash and moves across the room as the viewer passes.
 inline float3 roomBehind(float2 pane, float3 ray, float3 n, float seed, float3 light, float lamp) {
     float3 across = normalize(cross(float3(0., 1., 0.), n));
-    float into = max(.15, -dot(ray, n));
-    float2 slope = float2(dot(ray, across), ray.y) / into;
-    float2 cloth = pane + slope * .05;
-    float drawn = .16 + .2 * fract(seed * 7.13), side = abs(cloth.x - .5) * 2.;
-    float fold = .72 + .28 * sin(cloth.x * 95. + sin(cloth.x * 31.) * 2.);
-    float curtain = smoothstep(1. - drawn - .03, 1. - drawn, side) * step(.22, fract(seed * 13.7));
-    float2 deep = pane + slope * 2.6;
-    float ceiling = smoothstep(1., 1.15, deep.y), wall = smoothstep(.55, .5, abs(deep.x - .5));
-    float3 room = light * mix(.010, .035, max(ceiling, 1. - wall));
-    float3 warm = float3(1., .43, .13) * lamp;
-    room += warm * mix(.45, 1., max(ceiling, .5 - .5 * wall));
-    return mix(room, float3(.62, .59, .54) * fold * (light * .20 + warm * .8), curtain * .85);
+    float2 slope = float2(dot(ray, across), ray.y) / max(.08, -dot(ray, n));
+    float2 origin = pane - .5;
+    float2 wall = float2(1.42, 1.1) - sign(slope) * origin;
+    float2 hit = wall / max(.0001, abs(slope));
+    float depth = min(2.5, min(hit.x, hit.y));
+    float2 point = origin + slope * depth;
+    float2 face = float2(hit.x < depth + .001 ? depth - 1.25 : point.x, point.y);
+    float ceiling = smoothstep(1.07, 1.1, point.y);
+    float timber = smoothstep(.016, .029, abs(fract(face.x * 1.8 + seed) - .5));
+    float cabinet = step(face.y, -.17) * smoothstep(.89, .85, abs(face.x + seed - .5));
+    float3 wallColour = mix(float3(.24, .17, .12), float3(.54, .44, .32), seed);
+    wallColour = mix(wallColour, float3(.18, .074, .032) * (.4 + .6 * timber), cabinet);
+    wallColour = mix(wallColour, float3(.64, .59, .48), ceiling);
+    float3 warm = float3(1., .49, .19) * lamp;
+    float3 room = wallColour * (light * (.044 - .012 * depth) + warm * (1.4 + .6 * ceiling));
+    float2 cloth = origin + slope * .095;
+    float openness = fract(seed * 7.13);
+    float edge = .065 + .38 * openness + .055 * cos(cloth.y * 5. + .7) + .04 * (seed - .5) * sign(cloth.x);
+    float fold = sin(cloth.x * 93. + 1.7 * sin(cloth.x * 28. + seed) + .36 * cloth.y);
+    float curtain = smoothstep(edge - .012, edge + .012, abs(cloth.x)) * step(.15, fract(seed * 13.7));
+    float3 linen = mix(float3(.67, .57, .44), float3(.86, .83, .77), fract(seed * 4.1));
+    linen *= (.74 + .24 * fold) * mix(.68, 1., smoothstep(.02, .047, abs(cloth.y + .42)));
+    return mix(room, linen * (light * .22 + warm * .86), curtain * .91);
+}
+
+// The surface map stores occlusion in its last channel. Mortar is lower than the faces of the stones.
+inline float2 stoneUV(float2 uv, float3 p, float3 eye, float3 n, texture2d<float> surface) {
+    float3 dx = dfdx(p), dy = dfdy(p);
+    float2 ux = dfdx(uv), uy = dfdy(uv);
+    float3 a = cross(dy, n), b = cross(n, dx);
+    float2 along = float2(dot(eye, a) * ux + dot(eye, b) * uy);
+    float scale = dot(dx, a);
+    float2 shift = along * (sign(scale) * .044 / max(1e-7, abs(scale) * max(.28, dot(eye, n))));
+    shift *= smoothstep(26., 9., length(p));
+    float height = surface.sample(tiled, uv).w;
+    float second = surface.sample(tiled, uv + shift * (height - .7)).w;
+    return uv + shift * (.5 * (height + second) - .7);
 }
 
 fragment Shaded paintBuilt(BuiltIn in [[stage_in]], bool front [[front_facing]],
@@ -88,6 +114,8 @@ fragment Shaded paintBuilt(BuiltIn in [[stage_in]], bool front [[front_facing]],
     float open = in.tint.a;
     float3 c;
     if (item.finish.x < 0.) {
+        // The exporter negates V for images. The interior expects Y up from the sill.
+        float2 pane = in.uv * float2(1., -1.);
         // Old glass is never quite flat.
         float2 wave =
             float2(valueNoise(in.uv * 2.3 + in.wear.z * 91.), valueNoise(in.uv * 2.7 + in.wear.z * 53.)) - .5;
@@ -99,26 +127,28 @@ fragment Shaded paintBuilt(BuiltIn in [[stage_in]], bool front [[front_facing]],
         float dusk = smoothstep(.05, -.09, f.day.y);
         float lamp = dusk * step(.58, in.wear.z) * (.5 + .5 * fract(in.wear.z * 37.)) * .022;
         float fresnel = .06 + .94 * pow(1. - saturate(dot(g, toEye)), 5.);
-        c = roomBehind(in.uv, -toEye, n, in.wear.z, light, lamp) * (1. - fresnel);
+        c = roomBehind(pane, -toEye, n, in.wear.z, light, lamp) * (1. - fresnel);
         c += mirroredView(r, f, sh, sky) * fresnel * mix(.35, 1., open);
         float3 h = normalize(f.sun.xyz + toEye);
         c += f.sunlight.rgb * lit * fresnel *
              glint(.07, saturate(dot(g, f.sun.xyz)), saturate(dot(g, toEye)), saturate(dot(g, h)));
         // Distant windows carry their sashes and glazing bars in the pane, and the shadow of the reveal.
         if (in.wear.x > .5) {
-            float2 soft = max(fwidth(in.uv), .004), away = abs(in.uv - .5);
+            float2 soft = max(fwidth(in.uv), .004), away = abs(pane - .5);
             float bars = max(smoothstep(.43 - soft.x, .43 + soft.x, away.x),
                              smoothstep(.45 - soft.y, .45 + soft.y, away.y));
             bars = max(bars, smoothstep(.05 + soft.x, .05 - soft.x, away.x));
-            bars = max(bars, .8 * smoothstep(.014 + soft.y, .014 - soft.y, abs(in.uv.y - .64)));
-            c *= mix(1., .45, smoothstep(.78, .95, in.uv.y));
+            bars = max(bars, .8 * smoothstep(.014 + soft.y, .014 - soft.y, abs(pane.y - .64)));
+            c *= mix(1., .45, smoothstep(.78, .95, pane.y));
             c = mix(c, float3(.72, .69, .62) * light / pi, bars);
         }
     } else {
-        float4 map = surface.sample(tiled, in.uv);
+        float2 uv = item.finish.z < 0. && length(in.offset) < 26. ? stoneUV(in.uv, in.offset, toEye, n, surface)
+                                                                  : in.uv;
+        float4 map = surface.sample(tiled, uv);
         Surface s;
-        s.albedo = color.sample(tiled, in.uv).rgb * in.tint.rgb;
-        s.normal = mapNormal(n, in.offset, in.uv, (map.xy * 2. - 1.) * item.finish.w);
+        s.albedo = color.sample(tiled, uv).rgb * in.tint.rgb;
+        s.normal = mapNormal(n, in.offset, uv, (map.xy * 2. - 1.) * item.finish.w);
         s.roughness = clamp(map.z, .05, 1.);
         s.metal = item.tint.w;
         s.open = map.w * open;
@@ -132,14 +162,17 @@ fragment Shaded paintBuilt(BuiltIn in [[stage_in]], bool front [[front_facing]],
         float steep = 1. - abs(n.y);
         s.albedo *= 1. - in.wear.y * saturate(streak * 2.2 - .28) * steep * .75;
         s.albedo *= mix(1., .82, in.wear.y * (1. - open));
-        float3 patch = world * float3(1.7, 2.3, 1.7);
-        float damp = brokenNoise(patch.xz + patch.y * .7) * .75 + brokenNoise(patch.zx * 5.1 + patch.y) * .35;
-        float moss = smoothstep(1.02 - in.wear.x * .62, 1.2 - in.wear.x * .62, damp + (1. - map.w) * .35);
-        float3 green = mix(float3(.052, .062, .018), float3(.13, .125, .07), brokenNoise(patch.xz * 3.));
-        s.albedo = mix(s.albedo, green, moss * .85);
-        s.roughness = mix(s.roughness, .95, moss);
+        if (in.wear.x > .025) {
+            float3 patch = world * float3(1.7, 2.3, 1.7);
+            float damp =
+                brokenNoise(patch.xz + patch.y * .7) * .75 + brokenNoise(patch.zx * 5.1 + patch.y) * .35;
+            float moss = smoothstep(1.02 - in.wear.x * .62, 1.2 - in.wear.x * .62, damp + (1. - map.w) * .35);
+            float3 green = mix(float3(.052, .062, .018), float3(.13, .125, .07), brokenNoise(patch.xz * 3.));
+            s.albedo = mix(s.albedo, green, moss * .85);
+            s.roughness = mix(s.roughness, .95, moss);
+        }
         // Whatever stands in the lake is dark and slick just above it.
-        float wet = smoothstep(.22, .04, world.y + (brokenNoise(side * 4.) - .5) * .15);
+        float wet = world.y < .32 ? smoothstep(.22, .04, world.y + (brokenNoise(side * 4.) - .5) * .15) : 0.;
         s.albedo *= mix(1., .45, wet);
         s.coat = max(wet, saturate(f.air.w) * saturate(n.y) * .7);
         s.open *= far.y;

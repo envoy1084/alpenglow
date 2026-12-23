@@ -153,8 +153,8 @@ class Mesh:
         for part in shapely.get_parts(shape):
             if part.geom_type != "Polygon":
                 continue
-            for ring in [part.exterior, *part.interiors]:
-                ccw = shapely.is_ccw(ring) == (ring is part.exterior)
+            for k, ring in enumerate([part.exterior, *part.interiors]):
+                ccw = shapely.is_ccw(ring) == (k == 0)
                 line = np.array(ring.coords)[:, :2]
                 if not ccw:
                     line = line[::-1]
@@ -207,12 +207,13 @@ class Mesh:
     def count(self):
         return sum(len(b[3]) for blocks in self.blocks.values() for b in blocks)
 
-    def shade(self, ground):
+    def shade(self, ground, fine=False):
         """Bake how much sky each vertex sees. `ground` is the level that hides the sky from below."""
         blocks = [(skin, b) for skin, parts in self.blocks.items() for b in parts]
         solid = [(b[0], b[3]) for skin, b in blocks if skin != "Built_Leaf"]
         points, normals = (np.concatenate([b[k] for _, b in blocks]) for k in (0, 1))
-        seen = occlusion.bake(solid, points, normals, ground)
+        bake = occlusion.joinery if fine else occlusion.bake
+        seen = bake(solid, points, normals, ground)
         for (_, b), part in zip(blocks, np.split(seen, np.cumsum([len(b[0]) for _, b in blocks])[:-1])):
             b[4][:, 6] = part
 
