@@ -48,6 +48,7 @@ extension MTLCommandBuffer {
             pass.depthAttachment.clearDepth = 0
             pass.depthAttachment.storeAction = depth.storageMode == .memoryless ? .dontCare : .store
         }
+        PassTimer.current?.watch(pass, label)
         guard let encoder = makeRenderCommandEncoder(descriptor: pass) else {
             throw MetalFailure.encoding(label)
         }

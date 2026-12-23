@@ -29,7 +29,9 @@ extension MTLLibrary {
 
 extension MTLCommandBuffer {
     public func compute(_ label: String, _ encode: (MTLComputeCommandEncoder) throws -> Void) throws {
-        guard let encoder = makeComputeCommandEncoder() else { throw MetalFailure.encoding(label) }
+        let pass = MTLComputePassDescriptor()
+        PassTimer.current?.watch(pass, label)
+        guard let encoder = makeComputeCommandEncoder(descriptor: pass) else { throw MetalFailure.encoding(label) }
         encoder.label = label
         defer { encoder.endEncoding() }
         try encode(encoder)

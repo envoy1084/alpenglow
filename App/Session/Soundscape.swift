@@ -29,5 +29,6 @@ final class Soundscape {
             master: muted ? 0 : volumes.master, water: volumes.water * hush,
             nature: volumes.nature * (0.3 + 0.7 * hush), music: volumes.music)
         stage.update(scene, eye: scene.eye, dt: dt)
+        scene.camera.beat = stage.score.bar.map { FilmCamera.Beat(bar: $0.length, left: $0.left) }
     }
 }

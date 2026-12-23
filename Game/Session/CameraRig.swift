@@ -9,6 +9,8 @@ struct Eye {
     var up: V3 = [0, 1, 0]
     /// Vertical angle of view in degrees.
     var fov: Float = 48
+    /// How a film camera's lens is set. Nil leaves it to the player.
+    var lens: LensSettings?
     /// Changes when the view cuts, so nothing blends across the cut.
     var shot = 0
 }
@@ -22,9 +24,10 @@ struct CameraRig {
         case film
         case photo
         case title
+        case beside
 
         /// The ones the player steps through on the water.
-        static let riding: [View] = [.chase, .seated, .bow, .film]
+        static let riding: [View] = [.chase, .seated, .bow, .beside, .film]
     }
 
     private(set) var view = View.chase
@@ -35,8 +38,9 @@ struct CameraRig {
     private var chase = ChaseCamera()
     private var seated = SeatedCamera()
     private var bow = BowCamera()
-    private var film = FilmCamera()
-    private var title = TitleCamera()
+    private var beside = BesideCamera()
+    var film = FilmCamera()
+    private(set) var opening = OpeningCamera()
     var photo = PhotoCamera()
 
     /// Distance of the chase view, in metres.
@@ -46,8 +50,8 @@ struct CameraRig {
     /// Widens or narrows every riding view.
     var width: Float = 1
     var reduceMotion = false
-    /// How much of the title picture shows: it dips to black between two shots.
-    var titleLight: Float { title.light }
+    /// The bars of the music, so that the film cuts with them. Nil in silence.
+    var beat: FilmCamera.Beat?
 
     mutating func select(_ view: View) {
         self.view = view
@@ -62,9 +66,13 @@ struct CameraRig {
         chase = ChaseCamera()
         seated = SeatedCamera()
         bow = BowCamera()
+        beside = BesideCamera()
         film.restart()
-        if view == .title { title = TitleCamera() }
+        if view == .title { opening = OpeningCamera() }
     }
+
+    /// Leaves the opening for the seat it ended in. Nothing on screen changes.
+    mutating func sitDown() { view = .seated }
 
     mutating func next() {
         let index = View.riding.firstIndex(of: view) ?? -1
@@ -85,77 +93,35 @@ struct CameraRig {
 
     mutating func recentre() { idle = 100 }
 
-    mutating func update(_ dt: Float, kayak: Kayak, swell: Swell, lake: LakeSurvey) -> Eye {
+    mutating func update(_ dt: Float, _ subject: CameraSubject) -> Eye {
         idle += dt
         // The view drifts back ahead once the player stops looking around and the boat is moving.
         if idle > 99 {
             look *= exp(-dt * 7)
         } else if idle > 3, view != .film {
-            look *= exp(-dt * 0.9 * min(1, abs(kayak.speed)))
+            look *= exp(-dt * 0.9 * min(1, abs(subject.kayak.speed)))
         }
-        let subject = CameraSubject(kayak: kayak, swell: swell, lake: lake)
         let sway: Float = reduceMotion ? 0 : 1
         var eye: Eye
         switch view {
         case .chase: eye = chase.update(dt, subject, look: look, distance: distance, sway: sway)
-        case .seated: eye = seated.update(dt, kayak, look: look)
-        case .bow: eye = bow.update(dt, subject, look: look)
-        case .film: eye = film.update(dt, subject, sway: sway, cut: &shot)
+        case .seated: eye = seated.update(dt, subject, look: look, sway: sway)
+        case .bow: eye = bow.update(dt, subject, look: look, sway: sway)
+        case .beside: eye = beside.update(dt, subject, look: look, distance: distance, sway: sway)
+        case .film: eye = film.update(dt, subject, beat: beat, sway: sway, cut: &shot)
         case .photo: eye = photo.eye(subject)
-        case .title: eye = title.update(dt, subject, still: reduceMotion, cut: &shot)
+        case .title:
+            let seat = seated.update(dt, subject, look: .zero, sway: sway)
+            eye = opening.update(dt, subject, seat: widened(seat), still: reduceMotion)
         }
-        if view != .photo, view != .title { eye.fov = min(95, eye.fov * width) }
+        if view != .photo, view != .title, view != .film { eye = widened(eye) }
         eye.shot = shot
         return eye
     }
-}
 
-/// What the cameras look at, and the ground and water they must stay above.
-struct CameraSubject {
-    let kayak: Kayak
-    let swell: Swell
-    let lake: LakeSurvey
-
-    /// Compass course of the boat in radians.
-    var course: Float { atan2(kayak.forward.x, -kayak.forward.z) }
-
-    static func direction(_ yaw: Float, _ pitch: Float) -> V3 {
-        [sin(yaw) * cos(pitch), sin(pitch), -cos(yaw) * cos(pitch)]
-    }
-
-    /// Lowest height a lens may have here.
-    func floor(_ x: Float, _ z: Float, water: Float = 0.25, ground: Float = 0.6) -> Float {
-        max(swell.surface(x, z).height + water, lake.height(x, z) + ground)
-    }
-
-    /// Lifts a view over banks that would stand between it and what it looks at.
-    func clear(_ spot: V3, seeing aim: V3) -> V3 {
-        var raised = spot
-        raised.y = max(spot.y, floor(spot.x, spot.z))
-        for share in [Float(0.25), 0.5, 0.75] {
-            let ground = lake.height(mix(aim.x, spot.x, t: share), mix(aim.z, spot.z, t: share)) + 0.35
-            raised.y = max(raised.y, aim.y + (ground - aim.y) / share)
-        }
-        return raised
-    }
-}
-
-/// The small movements of a camera held by a person, as turns in radians.
-struct Handheld {
-    private var clock: Float = 0
-
-    mutating func sway(_ dt: Float, amount: Float) -> SIMD3<Float> {
-        clock += dt
-        func drift(_ a: Float, _ b: Float, _ c: Float) -> Float {
-            sin(clock * a) * 0.55 + sin(clock * b + 1.3) * 0.3 + sin(clock * c + 4.1) * 0.15
-        }
-        return SIMD3(drift(0.61, 1.37, 3.9), drift(0.73, 1.71, 4.6), drift(0.39, 0.97, 2.3)) * amount
-    }
-
-    static func apply(_ sway: SIMD3<Float>, to eye: inout Eye) {
-        let right = normalize(cross(eye.forward, eye.up))
-        let up = cross(right, eye.forward)
-        eye.forward = normalize(eye.forward + right * sway.x + up * sway.y)
-        eye.up = normalize(eye.up + right * sway.z)
+    private func widened(_ eye: Eye) -> Eye {
+        var eye = eye
+        eye.fov = min(95, eye.fov * width)
+        return eye
     }
 }
