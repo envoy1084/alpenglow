@@ -5,6 +5,7 @@ from dataclasses import replace
 import numpy as np
 import shapely
 
+import facades
 import joinery
 import ornament
 import roofing
@@ -14,7 +15,7 @@ from mesh import swatch
 from surveyed import UP
 
 WHITE_PLASTER = (1.75, 1.75, 1.7)
-OXBLOOD = swatch("8E2B22")
+OXBLOOD = swatch("75281F")
 STONE = (1.55, 1.5, 1.38)
 
 
@@ -26,7 +27,10 @@ class Villa(House):
 
     def windows(self, wall, show, floors, a, b, foot, top):
         for sill, w, h, arch, pitch, every in self.floors:
-            lefts = spread(b - a, pitch, w, False)
+            # The survey gives a separate wall patch above each recessed gallery.
+            line = shapely.intersection(wall.shape, shapely.LineString([(a, sill + h / 2), (b, sill + h / 2)]))
+            lefts = [run.bounds[0] - a + left for run in shapely.get_parts(line)
+                     if run.length > w for left in spread(run.length, pitch, w, False)]
             for k, left in enumerate(lefts):
                 u = a + left
                 opening = shapely.box(u - 0.25, sill, u + w + 0.25, sill + h)
@@ -36,6 +40,8 @@ class Villa(House):
                 if self.ground(p[0], p[2]) > sill - 0.1:
                     continue
                 joinery.window(wall, u, sill, w, h, self.style, arch)
+                if isinstance(self, Seeburg) and self.near and sill > 10:
+                    facades.stucco(wall, u, sill, w, h, arch, STONE)
                 if self.style.shutter and not arch:
                     joinery.shutters(wall, u, sill, w, h, self.style)
                 if every and self.faces_guests(wall) and (k + len(lefts) // 2) % every == 0 and wall.room_for(u, sill, w, h, 0.6):
@@ -52,10 +58,10 @@ class Seeburg(Villa):
     """Schloss Seeburg, 1907: white stucco, arched main floor, slate mansard with dormers, roof terrace and spire."""
 
     dress = Style(lower=("Built_Plaster", WHITE_PLASTER), upper=("Built_Plaster", WHITE_PLASTER), lower_floors=9,
-                  base=("Built_Ashlar", (1.35, 1.35, 1.4)), base_high=0.2, storey=4.6, frame=swatch("6B6F63"), casing=STONE, casing_wide=0.17,
+                  base=("Built_Ashlar", (1.35, 1.35, 1.4)), base_high=0.2, storey=4.6, frame=swatch("99A399"), casing=STONE, casing_wide=0.17,
                   hood=True, panes=2, reveal=0.2, sill=("Built_Plaster", STONE), reveal_tint=STONE, balcony=(0.05, 0.05, 0.055),
                   railing="iron", chimneys=0, flowers=False, balcony_skin="Built_Metal",
-                  roof=roofing.Look("Built_Slate", (0.55, 0.57, 0.62), moss=0.12, trim=("Built_Plaster", STONE), boards=("Built_Plaster", STONE),
+                  roof=roofing.Look("Built_Slate", (0.22, 0.27, 0.34), moss=0.12, trim=("Built_Plaster", STONE), boards=("Built_Plaster", STONE),
                                     gutter=("Built_Metal", (0.2, 0.22, 0.22))))
     floors = [(6.9, 0.8, 1.0, False, 2.6, 0), (10.9, 1.25, 2.7, True, 2.45, 0), (15.6, 1.15, 2.35, False, 2.45, 2)]
 
@@ -67,7 +73,9 @@ class Seeburg(Villa):
             shape = shapely.Polygon([(0, -0.22), (0.85, -0.22), (0.8, -0.38), (0.45, -0.52), (0.28, -0.85), (0, -1.0)])
             self.mesh.prism("Built_Plaster", shape, wall.at(x + 0.2, sill), wall.n, UP, 0.2, tint=STONE, grime=0.5)
         ring = [wall.at(a + 0.05, sill, 0), wall.at(a + 0.05, sill, 0.95), wall.at(b - 0.05, sill, 0.95), wall.at(b - 0.05, sill, 0)]
-        ornament.railing(self.mesh, ring, 0.95, 0.1, near=self.near)
+        ornament.railing(self.mesh, ring, 0.95, 0.16, near=self.near)
+        if self.near:
+            facades.ironwork(self.mesh, wall, a + 0.05, b - 0.05, sill)
 
     def surfaces(self, wall, lower_top, a, b, foot, top):
         super().surfaces(wall, lower_top, a, b, foot, top)
@@ -125,14 +133,24 @@ class Giessbach(Villa):
     dress = Style(lower=("Built_Plaster", (1.72, 1.6, 1.36)), upper=("Built_Plaster", (1.72, 1.6, 1.36)), lower_floors=9,
                   base=("Built_Ashlar", (1.2, 1.2, 1.2)), base_high=0.5, storey=3.7, frame=swatch("7A2A20"), casing=swatch("B9B7A2"), casing_wide=0.13,
                   hood=True, panes=2, reveal=0.12, sill=("Built_Paint", OXBLOOD), shutter=OXBLOOD, balcony=OXBLOOD, balcony_skin="Built_Paint",
-                  railing="crossed", brackets=True, chimneys=2, belts=OXBLOOD, corners=None, trim=OXBLOOD, flowers=False,
-                  roof=roofing.Look("Built_Slate", (0.8, 0.83, 0.88), moss=0.1, trim=("Built_Paint", OXBLOOD), boards=("Built_Paint", swatch("9A9C86")),
+                  railing="crossed", brackets=True, chimneys=2, belts=None, corners=None, trim=OXBLOOD, flowers=False,
+                  roof=roofing.Look("Built_Slate", (0.58, 0.65, 0.7), moss=0.1, trim=("Built_Paint", OXBLOOD), boards=("Built_Paint", swatch("9A9C86")),
                                     gutter=("Built_Metal", (0.3, 0.12, 0.09))))
 
     def __init__(self, *rest):
         super().__init__(*rest)
-        base = self.level + 0.25
-        self.floors = [(base + 3.7 * k + (1.0 if k == 0 else 0.5), 1.1, 2.1 if k else 1.9, False, 2.75, (0, 2, 2, 3, 0, 0)[k]) for k in range(6)]
+        self.floors = [(y, 1.18, h, False, 2.6, every) for y, h, every in
+                       [(103.0, 2.1, 0), (106.55, 2.45, 1), (111.22, 2.42, 1), (114.95, 2.55, 1), (119.0, 2.0, 0)]]
+
+    def surfaces(self, wall, lower_top, a, b, foot, top):
+        super().surfaces(wall, lower_top, a, b, foot, top)
+        if b - a < 6 and top > 114 and foot < 108:
+            for height in (102.5, 106.0, 110.8, 114.5, 118.2):
+                self.ledge(wall, wall.shape, height, "Built_Paint", OXBLOOD, 0.24, 0.16)
+            for edge in (a, b):
+                wall.box("Built_Paint", (edge - 0.06, edge + 0.06), (max(102.4, foot), top - 0.2),
+                         (0, 0.09), tint=OXBLOOD, grime=0.32)
+        facades.gallery(wall, OXBLOOD)
 
     def faces_guests(self, wall):
         a, _, b, _ = wall.shape.bounds
@@ -157,18 +175,20 @@ class Giessbach(Villa):
 class Strand(Villa):
     """The lakeside hotel at the landing stage: warm plaster, brown shutters, a broad tiled roof with dormers."""
 
-    dress = Style(lower=("Built_Plaster", (1.7, 1.38, 0.9)), upper=("Built_Plaster", (1.7, 1.38, 0.9)), lower_floors=9, storey=2.95,
+    dress = Style(lower=("Built_Plaster", (1.78, 1.7, 1.53)), upper=("Built_Plaster", (1.78, 1.7, 1.53)), lower_floors=9, storey=2.95,
                   shutter=swatch("5A3A26"), casing=swatch("D8C49A"), sill=("Built_Limestone", (1.3, 1.1, 0.8)), panes=3, chimneys=1, window=(0.95, 1.5),
-                  balcony=(0.8, 0.5, 0.32), railing=2, roof=roofing.Look(tint=(0.86, 0.5, 0.38), moss=0.08))
+                  balcony=(0.53, 0.36, 0.25), railing=2, roof=roofing.Look(tint=(0.46, 0.30, 0.24), moss=0.24))
     sign = "STRAND HOTEL"
 
     def __init__(self, *rest):
         super().__init__(*rest)
         base = self.level + 0.2
-        self.floors = [(base + 2.95 * k + 0.95, 0.95, 1.5, False, 2.05, 0 if k != 2 else 4) for k in range(6)]
+        self.floors = [(base + 2.95 * k + 0.95, 0.95, 1.5, False, 2.05, 0 if k not in (1, 2) else 3) for k in range(6)]
 
     def perch(self, wall, u, sill, w):
         """On the gable the balcony hangs a floor lower, below the hotel's name."""
+        if wall.n[0] < -0.9 and sill < self.level + 6:
+            return
         super().perch(wall, u, sill - 2.95 * (wall.n[0] < -0.9), w)
 
     def build(self):
@@ -184,7 +204,7 @@ class Strand(Villa):
         a, _, b, _ = wall.shape.bounds
         ornament.lettering(self.mesh, wall, self.sign, (a + b) / 2, self.level + 6.1, 0.5, swatch("9A6510"))
         slope = max(self.building.roofs, key=lambda p: p.shape.area * (p.n[2] < -0.5))
-        ornament.signboard(self.mesh, slope, self.sign.title().replace(" H", "h"), 0.62)
+        facades.strand_dormer(self, slope)
         return self.mesh
 
 
@@ -361,8 +381,8 @@ LANDMARKS = [
     (5615, "GuesthouseIseltwald", type("Guesthouse", (Strand,), {"sign": None, "dress": replace(
         Strand.dress, lower=("Built_Plaster", (1.65, 1.5, 1.25)), upper=("Built_Plaster", (1.65, 1.5, 1.25)), shutter=swatch("4C5A48"))})),
     (5639, "ChaletHarbour", chalet(**OLD, shutter=swatch("2F5140"), roof=roofing.Look(tint=(0.5, 0.35, 0.29), moss=0.4), railing=0)),
-    (5453, "ChaletBay", chalet(upper=("Built_Log", (1.05, 0.8, 0.62)), shutter=swatch("7A2321"), roof=roofing.Look(tint=(0.76, 0.46, 0.36), moss=0.2),
-                               balcony=(0.7, 0.46, 0.32), railing=1, window=(0.92, 1.22))),
+    (5453, "ChaletBay", chalet(upper=("Built_Log", (1.31, 0.93, 0.65)), shutter=swatch("6A1A15"), roof=roofing.Look(tint=(0.76, 0.46, 0.36), moss=0.2),
+                               balcony=(0.97, 0.58, 0.31), railing=0, window=(0.92, 1.22))),
     (5126, "ChaletMeadow", chalet(**OLD, pairs=True, shutter=None, roof=roofing.Look("Built_Shingle", (0.7, 0.66, 0.63), moss=0.5), railing=0)),
     (5496, "ChaletPoint", chalet(upper=("Built_NewBoard", (0.95, 0.82, 0.7)), shutter=swatch("3D5F4A"), roof=roofing.Look(tint=(0.86, 0.52, 0.4), moss=0.08),
                                  balcony=(0.95, 0.65, 0.44), railing=2, window=(1.1, 1.3))),
