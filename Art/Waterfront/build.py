@@ -20,8 +20,10 @@ from mesh import Mesh  # noqa: E402
 ROOT = Path(__file__).resolve().parents[2]
 BUILDERS = {
     "JettyIseltwald": jetties.iseltwald, "JettyRental": jetties.rental, "JettyPontoon": jetties.pontoon,
+    "JettyGarden": jetties.garden,
     "BoathouseVillage": boathouses.village, "BoathouseSlip": boathouses.slip, "BoathouseBank": boathouses.bank,
     "LandingIseltwald": landings.iseltwald, "LandingGiessbach": landings.giessbach,
+    "LandingGiessbachWall": landings.giessbach_wall,
     "QuayWall": quays.wall, "QuaySteps": quays.steps,
     "Bench": shorelife.bench, "PicnicTable": shorelife.table, "Signpost": shorelife.signpost,
     "Flagpole": shorelife.flagpole, "StormLight": shorelife.storm_light, "CanoeRack": shorelife.canoe_rack,

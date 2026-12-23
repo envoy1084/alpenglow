@@ -77,7 +77,7 @@ test: $(OUT)/Tests
 check: lint test app
 
 # Rebuild everything in Assets from its sources. Needs Blender, about 6 GB of disk for the surveys, and:
-#   PYTHON         a Python with numpy, scipy, pillow, rasterio, shapely and matplotlib
+#   PYTHON         a Python with numpy, scipy, pillow, rasterio, shapely, matplotlib, scikit-image and xatlas
 #   KAYAK_SOURCES  the kayak and paddle project
 #   KAYAK_ASSETS   the material library
 #   BODY_MESHES    human_base_meshes_bundle.blend, from the zip named in Art/Paddler/SOURCES.md
@@ -109,14 +109,17 @@ assets:
 	$(PYTHON) Art/Shore/herbs.py
 	$(PYTHON) Art/Shore/ferns.py
 	$(PYTHON) Art/Shore/masonry.py
-	$(PYTHON) Art/Shore/scatter.py
 	$(PYTHON) Art/Shore/water.py
 	$(PYTHON) Art/Structures/skins.py
 	$(PYTHON) Art/Structures/build.py
+	$(PYTHON) Art/Structures/village.py
+	$(PYTHON) Art/Structures/pylons.py
 	$(PYTHON) Art/Forest/leaves.py
 	$(PYTHON) Art/Forest/grow.py
-	$(PYTHON) Art/Forest/plant.py
-	$(PYTHON) Art/Forest/shade.py
+	$(PYTHON) Art/Wildlife/build_birds.py
+	$(PYTHON) Art/Wildlife/fish.py
+	$(PYTHON) Art/Wildlife/grazers.py
+	$(PYTHON) Art/Wildlife/insects.py
 	$(PYTHON) Art/Sound/clips.py
 	$(PYTHON) Art/Sound/score.py
 	$(PYTHON) Art/Models/skins.py $(KAYAK_SOURCES)/assets/kayak/textures T_Kayak_
@@ -129,7 +132,8 @@ assets:
 		Assets/Models/Kayak.hull
 	$(MAKE) waterfront paddler
 
-# Jetties, boathouses, boats and the steamer. Reads the baked lake.
+# Jetties, boathouses, boats and the steamer, then the forest around all that is built and the shore
+# plants in its shade. Reads the baked lake.
 waterfront:
 	mkdir -p Assets/Models Assets/Skins
 	$(PYTHON) Art/Waterfront/fetch.py
@@ -140,6 +144,9 @@ waterfront:
 	$(BLENDER) $(KAYAK_SOURCES)/assets/gear/blender/DeckStates.blend --python Art/Waterfront/export_craft.py -- gear
 	$(PYTHON) Art/Waterfront/build.py
 	$(PYTHON) Art/Waterfront/place.py
+	$(PYTHON) Art/Forest/plant.py
+	$(PYTHON) Art/Forest/shade.py
+	$(PYTHON) Art/Shore/scatter.py
 
 # The person in the kayak: body, clothes, then the maps.
 paddler:

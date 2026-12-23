@@ -10,7 +10,7 @@ final class WaterRenderer {
     private let raise, seed, rows, columns, store: MTLComputePipelineState
     private let paint: MTLRenderPipelineState
     private let grid: IndexedMesh
-    private let slope, ripples, ripple, square: MTLTexture
+    private let slope, ripples, leans, ripple, square: MTLTexture
     /// Sideways and upward shift of the swell, and the foam on its crests.
     let shape: MTLTexture
     let wake: WakeField
@@ -20,6 +20,7 @@ final class WaterRenderer {
     private(set) var bed: MTLTexture?
     /// Where the picture is lake, for the temporal rebuild.
     private(set) var restless: MTLTexture?
+    private var swirls: [WakeField.Swirl] = []
     private let mark: MTLComputePipelineState
 
     init(_ device: MTLDevice, _ library: MTLLibrary) throws {
@@ -37,6 +38,7 @@ final class WaterRenderer {
         shape = try device.computeTarget(.rgba16Float, 512, 512, label: "Swell", mipmaps: true)
         slope = try device.computeTarget(.rgba16Float, 512, 512, label: "Swell slope", mipmaps: true)
         ripples = try device.computeTarget(.rgba32Float, n, n, label: "Ripple spectrum")
+        leans = try device.computeTarget(.rgba32Float, n, n, label: "Ripple lean")
         ripple = try device.computeTarget(.rgba16Float, n, n, label: "Ripple slope", mipmaps: true)
         square = try device.computeTarget(.rgba16Float, n, n, label: "Ripple slope squared", mipmaps: true)
         wake = try WakeField(device, library)
@@ -46,7 +48,7 @@ final class WaterRenderer {
 
     func update(
         _ command: MTLCommandBuffer, _ frame: Frame, swell: Swell, hull: WakeField.Hull, contact: WaterContact,
-        terrain: TerrainRenderer
+        solids: [Obstacle], terrain: TerrainRenderer
     ) throws {
         try command.compute("Waves") { encoder in
             let waves = swell.packed
@@ -56,16 +58,20 @@ final class WaterRenderer {
             encoder.setTextures([shape, slope])
             encoder.run(raise, over: shape)
             encoder.set(frame, at: 0)
-            encoder.setTexture(ripples, index: 0)
+            encoder.setTextures([ripples, leans])
             encoder.run(seed, over: ripples)
-            encoder.transform(rows, ripples)
-            encoder.transform(columns, ripples)
-            encoder.setTextures([ripples, ripple, square])
+            for grid in [ripples, leans] {
+                encoder.transform(rows, grid)
+                encoder.transform(columns, grid)
+            }
+            encoder.setTextures([ripples, leans, ripple, square])
             encoder.run(store, over: ripple)
         }
         try command.mipmaps(shape, slope, ripple, square)
         try spray.update(command, frame, spouts: contact.spouts, shape: shape, wake: wake)
-        try wake.advance(command, frame, hull: hull, contact: contact, terrain: terrain)
+        try wake.advance(
+            command, frame, hull: hull, contact: contact, solids: solids, swell: shape, terrain: terrain)
+        swirls = contact.swirls
         try caustics.update(command, frame, waves: [slope, ripple, square, wake.shape, wake.trail])
     }
 
@@ -101,11 +107,14 @@ final class WaterRenderer {
         encoder.setRenderPipelineState(paint)
         encoder.set(terrain.survey, at: 2)
         encoder.setVertexTextures([shape, wake.shape, terrain.basin, terrain.shore, terrain.falls])
+        encoder.setFragmentList(swirls, at: 6)
+        encoder.set(Int32(swirls.count), at: 7)
         encoder.setFragmentBuffer(sky.ambient, offset: 0, index: 3)
         encoder.setFragmentTextures([
             slope, wake.shape, ripple, square, mirror, behind, bed, sky.sky, sky.air, terrain.ridges, shadows.map,
             wake.trail, terrain.basin, terrain.shore, shape, mirrorDepth, terrain.falls,
         ])
+        encoder.setFragmentTexture(caustics.map, index: CausticMap.slot)
         grid.draw(encoder)
     }
 }

@@ -55,14 +55,24 @@ final class ModelRenderer {
     }
 
     func load(_ name: String) throws -> Model {
-        let model = try Model(device, folder.appendingPathComponent("Models/\(name).model"))
+        let model = try read(name)
+        try dress(model)
+        return model
+    }
+
+    /// Safe off the main thread. The model can be drawn once it is dressed.
+    func read(_ name: String) throws -> Model {
+        try Model(device, folder.appendingPathComponent("Models/\(name).model"))
+    }
+
+    /// Load the skins it wears that no other model has brought in yet.
+    func dress(_ model: Model) throws {
         for part in model.parts where skins[part.skin] == nil {
             let base = folder.appendingPathComponent("Skins/\(part.skin)")
             skins[part.skin] = Skin(
                 color: try textures.load(URL(fileURLWithPath: base.path + ".color.ktx"), color: true),
                 surface: try textures.load(URL(fileURLWithPath: base.path + ".surface.ktx"), color: false))
         }
-        return model
     }
 
     /// A coat below zero marks a window pane. `Item.finish.y` of a building is the light its leaves let through.
