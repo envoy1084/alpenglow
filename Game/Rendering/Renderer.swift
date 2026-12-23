@@ -128,7 +128,7 @@ final class Renderer {
         let objects = craftObjects + settlement.objects(eye: scene.eye.position)
         lantern.prepare(
             scene.lantern, swell: scene.swell, eye: scene.eye.position, time: scene.time,
-            moved: frame.forward.w > 0)
+            weather: scene.weather, moved: frame.forward.w > 0)
         let command = try frames.submit(presenting: drawable) { command, _ in
             try sky.update(command, frame, weather: scene.weather, whole: whole)
             try terrain.update(command, frame)

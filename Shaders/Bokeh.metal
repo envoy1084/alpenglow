@@ -52,7 +52,7 @@ kernel void blurLight(texture2d<float> from [[texture(0)]], texture2d<float> nea
         to.write(float4(own.rgb, 0.), at);
         return;
     }
-    const int count = 96;
+    int count = clamp(int(r * r * 1.2), 20, 96);
     float start = hash(float2(at)) * 6.283;
     float3 back = own.rgb, front = 0.;
     float backWeight = 1., frontWeight = 0.;

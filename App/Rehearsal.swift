@@ -3,6 +3,7 @@ import EngineMac
 
 /// Plays keys into the real window, to try the game without hands on it:
 /// Alpenglow --windowed --rehearse "wait:6 return:0.1 w:4 w+d:2 escape:0.1"
+/// `click@0.1,0.5` clicks at a share of the width and height from the top left.
 /// Each step holds its keys for that many seconds. The window's number is printed for `screencapture -l`.
 @MainActor
 enum Rehearsal {
@@ -12,19 +13,27 @@ enum Rehearsal {
         "z": .z, "c": .c, "f": .f, "g": .g, "x": .x, "v": .v, "p": .p, "h": .h, "r": .r, "t": .t,
     ]
 
+    /// A rehearsal starts from fresh settings and leaves the player's own alone.
+    static var saves: SaveFolder? {
+        guard CommandLine.arguments.contains("--rehearse") else { return nil }
+        return SaveFolder(
+            folder: FileManager.default.temporaryDirectory.appendingPathComponent("Alpenglow-\(getpid())"))
+    }
+
     static func startIfAsked(_ view: GameView) {
         let all = CommandLine.arguments
         guard let index = all.firstIndex(of: "--rehearse"), index + 1 < all.count else { return }
-        let steps = all[index + 1].split(separator: " ").map { step -> ([Key], Double) in
+        let steps = all[index + 1].split(separator: " ").map { step -> (String, [Key], Double) in
             let parts = step.split(separator: ":")
             let keys = parts[0].split(separator: "+").compactMap { names[String($0)] }
-            return (keys, parts.count > 1 ? Double(parts[1]) ?? 0.1 : 0.1)
+            return (String(parts[0]), keys, parts.count > 1 ? Double(parts[1]) ?? 0.1 : 0.1)
         }
         Task {
             while view.director.world == nil { try? await Task.sleep(for: .milliseconds(100)) }
             print("window \(view.window?.windowNumber ?? 0)")
             fflush(stdout)
-            for (keys, seconds) in steps {
+            for (name, keys, seconds) in steps {
+                if name.hasPrefix("click@") { click(name.dropFirst(6), in: view) }
                 keys.forEach { send($0, down: true, to: view) }
                 try? await Task.sleep(for: .seconds(seconds))
                 keys.forEach { send($0, down: false, to: view) }
@@ -33,6 +42,18 @@ enum Rehearsal {
             let boat = view.director.scene?.kayak
             print("done, speed \(boat?.speed ?? 0) m/s, strokes \(boat?.paddler.strokes ?? 0)")
             fflush(stdout)
+        }
+    }
+
+    private static func click(_ spot: Substring, in view: GameView) {
+        let share = spot.split(separator: ",").compactMap { Double($0) }
+        guard let window = view.window, share.count == 2 else { return }
+        let place = NSPoint(x: view.bounds.width * share[0], y: view.bounds.height * (1 - share[1]))
+        for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+            let event = NSEvent.mouseEvent(
+                with: type, location: place, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)
+            if let event { window.sendEvent(event) }
         }
     }
 

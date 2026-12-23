@@ -106,7 +106,7 @@ struct FilmCamera {
             let rise = ease(min(1, age / 11))
             let back = CameraSubject.direction(course, 0)
             let spot = aim - back * (8 + rise * 20) + V3(0, 1.6 + rise * 17, 0)
-            return level(subject.clear(spot, seeing: aim), aim + back * (rise * 46) + V3(0, rise * 4, 0), 42)
+            return level(subject.clear(spot, seeing: aim), aim + back * (rise * 17) + V3(0, rise * 2, 0), 42)
         case .above:
             let spot = aim + V3(0, 15 + age * 0.4, 0)
             let up = CameraSubject.direction(course + side * (0.5 + age * 0.025), 0)

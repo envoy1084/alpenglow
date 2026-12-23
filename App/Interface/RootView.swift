@@ -5,9 +5,14 @@ struct RootView: View {
     let director: Director
     private var interface: Interface { director.interface }
 
+    /// Size of text and spacing for a window. Laid out for 1386 by 900 points.
+    static func fit(_ window: CGSize) -> Double {
+        min(1.5, max(0.6, min(window.height / 900, window.width / 1386)))
+    }
+
     var body: some View {
         GeometryReader { space in
-            let fit = min(1.5, max(0.72, space.size.height / 900))
+            let fit = Self.fit(space.size)
             ZStack {
                 switch interface.stage {
                 case .loading: LoadingView(interface: interface).transition(.opacity)

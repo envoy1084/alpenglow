@@ -89,8 +89,9 @@ fragment float4 develop(Screen in [[stage_in]], constant Frame &f [[buffer(0)]],
     c = mix(c, haze, .045);
     float2 q = (in.uv - .5) * float2(f.size.x / f.size.y, 1.);
     c *= 1. - .16 * dot(q, q);
-    // Eyes lose colour by moonlight and lean towards blue.
-    c = mix(c, luminance(c) * float3(.66, .90, 1.42), f.night.x * .55);
+    // Eyes lose colour by moonlight and lean towards blue. A lamp is bright enough to keep its own.
+    c = mix(c, luminance(c) * float3(.66, .90, 1.42),
+            f.night.x * .55 * (1. - smoothstep(.25, 1.2, luminance(c))));
     c = tone(saturate(filmColor(c)), grade, in.clip.xy, f.jitter.w);
     c += (hash(in.clip.xy + fmod(f.jitter.w, 97.)) - .5) / 255.;
     return float4(c, 1.);

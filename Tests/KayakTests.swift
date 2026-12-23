@@ -32,6 +32,8 @@ enum Trials {
     }
 
     static func main() throws {
+        try input()
+        try tour()
         let scene = try calm()
         let boat = scene.kayak
         run(scene, 6)

@@ -13,7 +13,7 @@ final class GameView: GameSurface {
     private var mouseSteers = false
 
     init(frame: NSRect, gpu: MTLDevice, resources: URL) {
-        director = Director()
+        director = Director(saves: Rehearsal.saves ?? .standard)
         Typeface.register(resources)
         overlay = OverlayView(rootView: RootView(director: director))
         super.init(frame: frame, gpu: gpu, framesPerSecond: director.settings.framesPerSecond)
@@ -222,7 +222,7 @@ final class OverlayView: NSHostingView<RootView> {
         switch passes {
         case .everything: return nil
         case .picture:
-            let fit = min(1.5, max(0.72, bounds.height / 900))
+            let fit = RootView.fit(bounds.size) * rootView.director.settings.textSize.scale
             return point.x < bounds.width - PhotoView.width * fit ? nil : super.hitTest(point)
         case .nothing: return super.hitTest(point)
         }

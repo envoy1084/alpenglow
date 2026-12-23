@@ -97,7 +97,7 @@ final class Director {
         stopJourney()
         scene.begin(at: Start.all[0])
         scene.days.pace = 0
-        scene.weather = Weather(.fair, hour: 20.45)
+        scene.weather = Weather(.fair, hour: 20.95)
         scene.camera.select(.title)
         interface.stage = .title
         interface.show(nil)

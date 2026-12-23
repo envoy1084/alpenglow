@@ -86,7 +86,7 @@ final class LanternRenderer {
     }
 
     /// Call once a frame before drawing. The lantern rides the same waves as the kayak.
-    func prepare(_ spot: SIMD2<Float>?, swell: Swell, eye: V3, time: Float, moved: Bool) {
+    func prepare(_ spot: SIMD2<Float>?, swell: Swell, eye: V3, time: Float, weather: Weather, moved: Bool) {
         guard let spot else {
             placed = nil
             last = nil
@@ -99,10 +99,14 @@ final class LanternRenderer {
         last = (spot, matrix)
         let away = simd_distance(eye, [spot.x, water.height, spot.y])
         let flicker = 1 + 0.05 * sin(time * 7.3) * sin(time * 3.1) + 0.10 * sin(time * 1.4)
+        // A flame in daylight would vanish at a distance and dazzle up close or at night.
+        let power =
+            mix(2.2, 26, t: simd_smoothstep(4, 110, away))
+            * mix(0.3, 1, t: simd_smoothstep(0.02, 0.4, weather.sun.y)) * mix(1, 0.03, t: weather.night)
         let shift = translation(-eye)
         // From far off the light stays as large as a bright star, so it can be found without an arrow.
         placed = Placed(
-            now: shift * matrix, before: shift * before, glow: V4(26 * flicker, max(0.55, away * 0.011), 0, 0))
+            now: shift * matrix, before: shift * before, glow: V4(power * flicker, max(0.55, away * 0.011), 0, 0))
     }
 
     func draw(_ encoder: MTLRenderCommandEncoder, sky: SkyLight, shadows: ShadowMaps, ridges: MTLTexture) {
