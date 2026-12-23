@@ -63,10 +63,10 @@ final class Falls {
             // Beyond a kilometre or two the valley swallows it.
             let left = 1 / (1 + pow(distance / 1300, 2))
             if distance < 900 + 4500 * step.weight {
-                texture.rush = (0.07 + 0.09 * step.weight) * left
+                texture.rush = (0.025 + 0.135 * step.weight) * left
                 texture.tone = 1500 - 1150 * step.weight
                 texture.width = 1.9
-                texture.grain = (0.05 + 0.04 * step.weight) * left
+                texture.grain = (0.02 + 0.07 * step.weight) * left
                 texture.pace = 0.85 - 0.4 * step.weight
             }
             board.textures[step.emitter] = texture
