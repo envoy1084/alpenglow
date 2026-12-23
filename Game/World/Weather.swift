@@ -23,7 +23,7 @@ struct Weather: Equatable {
     var moonAge: Float = 0.62
 
     /// Stops of compensation. Grey days are meant to look grey.
-    var exposure: Float { 0.35 - 0.75 * simd_smoothstep(0.7, 1.15, clouds) - 1.7 * night }
+    var exposure: Float { 0.35 - 0.6 * simd_smoothstep(0.7, 1.15, clouds) - 1.7 * night }
 
     var windDirection: SIMD2<Float> {
         let a = windFrom * .pi / 180
@@ -83,6 +83,9 @@ struct Weather: Equatable {
             ? Self.sunPower * (1 - simd_smoothstep(0.14, 0.17, -sun.y))
             : Self.sunPower * 0.0035 * simd_smoothstep(0.17, 0.20, -sun.y)
     }
+
+    /// Share of the beam left under a sky that has closed. Gaps in open cloud are drawn one by one as shade.
+    var beam: Float { 1 - 0.985 * simd_smoothstep(0.85, 1.15, clouds) }
 
     /// Illuminance of the sun above the air. Everything else in the picture is relative to it.
     static let sunPower: Float = 12
