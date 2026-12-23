@@ -55,11 +55,11 @@ def vest(self):
     p = self.p
     y, x = p.place[:, 1], np.abs(p.place[:, 0])
     shoulder = p.joints[6, 1]
-    mask = ~self.limb & (y > self.height(0.06)) & (y < shoulder + 0.05)
-    mask &= (x < 0.135 * self.unit) | (y < shoulder - 0.13 * self.unit)
-    mask &= np.hypot(x, p.place[:, 2] - p.joints[3, 2]) > 0.085 * self.unit
+    mask = ~self.limb & (y > self.height(0.06)) & (y < p.joints[3, 1] + 0.02)
+    mask &= (x < 0.160 * self.unit) | (y < shoulder - 0.12 * self.unit)
+    mask &= (np.hypot(x, p.place[:, 2] - p.joints[3, 2]) > 0.074 * self.unit) | (y < shoulder - 0.01)
     kept = self.hidden.copy()
-    out = self.garment(TRIM, mask, 0.040, 0.002, 21, calm=16)
+    out = self.garment(TRIM, mask, 0.044, 0.0012, 21, calm=6)
     self.hidden = kept
     return out
 

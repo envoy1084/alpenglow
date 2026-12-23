@@ -197,7 +197,7 @@ final class Crowd {
                 let goal =
                     member.pose == .rail
                     ? V3(side.sign * 0.26 * s, 1.13, -0.46 * s)
-                    : shoulder + V3(side.sign * 0.09, -0.94, -0.10) * arm + V3(0, 0, sin(clock * 0.4 + side.sign))
+                    : shoulder + V3(side.sign * 0.17, -0.95, -0.05) * arm + V3(0, 0, sin(clock * 0.4 + side.sign))
                         * 0.012
                 stance.reach(side, goal, elbow: [side.sign * 0.4, -0.2, 1])
             }
@@ -269,8 +269,8 @@ final class Crowd {
             trunk: .init(bow: 0.10, twist: boat.twist * .pi / 180), gaze: gaze)
         for side in Side.allCases {
             stance.plant(
-                side, [side.sign * 0.13, 0.02, -0.66], knee: [side.sign * 0.3, 1, 0],
-                flat: simd_quatf(angle: 0.6, axis: [1, 0, 0]))
+                side, [side.sign * 0.075, 0.03, -0.70], knee: [side.sign * 0.9, 0.6, 0],
+                flat: simd_quatf(angle: 1.2, axis: [1, 0, 0]))
             let grip = boat.stroke.grip(side)
             let back = normalize(stance.shoulder(side) - grip) * 0.085
             stance.reach(side, grip + back, elbow: [side.sign * 0.7, -1, 0.3])
@@ -292,7 +292,7 @@ final class Crowd {
             stance.plant(
                 side, [side.sign * 0.17, 0.09 + figure[side, .foot].y, 0.04], knee: [side.sign * 0.2, 0, -1],
                 flat: simd_quatf(ix: 0, iy: 0, iz: 0, r: 1))
-            let share: Float = side == boat.workSide ? 0.72 : 0.0
+            let share: Float = side == boat.workSide ? 0.56 : 0.0
             let hand = simd_make_float3(boat.oar * V4(0, -share, 0, 1))
             let back = normalize(stance.shoulder(side) - hand) * 0.08
             stance.reach(side, hand + back, elbow: [side.sign, -0.6, 0.3])

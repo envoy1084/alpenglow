@@ -44,7 +44,7 @@ struct SmallBoat {
             "paddler", shy: 0.6, cruise: 1.5,
             [[-640, 420], [-760, 380], [-900, 480], [-800, 560], [-690, 500]]),
         SmallBoat(
-            "walker", stands: true, shy: 0.5, cruise: 0.95,
+            "rower", stands: true, shy: 0.5, cruise: 0.95,
             [[-300, 330], [-380, 380], [-440, 420], [-360, 330], [-250, 310]]),
     ]
 
@@ -94,8 +94,8 @@ struct SmallBoat {
             let along = pulling ? mix(Float(-0.85), 0.15, t: t) : mix(Float(0.15), -0.85, t: t)
             let lift: Float = pulling ? 0 : sin(.pi * t) * 0.30
             work = pulling ? sin(.pi * phase / 0.5) : 0
-            let blade = V3(workSide.sign * 0.50, -0.38 + lift, along)
-            let top = V3(workSide.sign * 0.16, 1.45 - 0.10 * work, along * 0.45 - 0.32)
+            let blade = V3(workSide.sign * 0.40, -0.38 + lift, along)
+            let top = V3(workSide.sign * 0.14, 1.42 - 0.10 * work, along * 0.40 - 0.34)
             let up = normalize(top - blade)
             let face = normalize(V3(0, 0, 1) - up * up.z)
             oar = Matrix(V4(cross(up, face), 0), V4(up, 0), V4(face, 0), V4(blade + up * 1.75, 1))

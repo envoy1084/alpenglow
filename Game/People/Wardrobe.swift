@@ -44,8 +44,8 @@ enum Wardrobe {
         default: break
         }
         return [
-            V4(skin, 0.52), V4(hair * 0.7, 0.6), V4(pick([0x4A6B7A, 0x5B3D28, 0x3B2A1E, 0x5F7355]), 0.1),
-            V4(hair, 0.5),
+            V4(skin, 0.60), V4(hair * 0.7, 0.6), V4(pick([0x4A6B7A, 0x5B3D28, 0x3B2A1E, 0x5F7355]), 0.1),
+            V4(hair, 0.72),
             top, bottom, V4(pick(shoes), 0.7), V4(linear(0xD8D5CC), 0.8), hat, trim,
         ]
     }

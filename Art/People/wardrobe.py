@@ -9,7 +9,6 @@ import numpy as np
 from anatomy import FOREARM, HAND, HEAD, NECK, PELVIS, SHIN, THIGH, UPPER, links, normals_of, side_bone, step, unit
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "Paddler"))
-from head import brow_offset  # noqa: E402
 from shapes import noise  # noqa: E402
 
 # The game colours each of these per person. Same order as `Figure.Kind` in Swift.
@@ -62,7 +61,7 @@ class Dresser:
         self.hidden = np.zeros(len(person.place), bool)
         j, s = person.joints, person.grown
         self.unit = person.joints[NECK, 1] / 1.515
-        # Places on the head as the paddler's own head has them, so brows and lips can use the same drawing.
+        # Places on the head as the paddler's own head has them, so its hairline and lips can be drawn the same way.
         self.on_head = (person.place - person.eyes.mean(0)) / s + [0, 0.7856, -0.025]
         self.arm = np.zeros(len(person.place))
         self.limb = np.zeros(len(person.place), bool)
@@ -117,7 +116,7 @@ class Dresser:
         amount = folds * self.unit * (0.55 + 0.45 * m)
         place += self.calm * (ridge * amount)[:, None]
         inner = place + 0
-        out = sheet(kind, inner, quads, p.weights, self.cloth_uv(place), 0.5 + 0.10 * ridge)
+        out = sheet(kind, inner, quads, p.weights, self.cloth_uv(p.place), 0.5 + 0.10 * ridge)
         return out
 
     def cloth_uv(self, place):
@@ -126,19 +125,19 @@ class Dresser:
     def height(self, y):
         return self.p.joints[PELVIS, 1] + y * self.unit
 
-    def top(self, kind=TOP, sleeve=0.42, hem=-0.09, neck=0.075, ease=0.014, seed=1, low=0.0):
+    def top(self, kind=TOP, sleeve=0.42, hem=-0.10, neck=0.075, ease=0.014, seed=1, low=0.0):
         """`sleeve` is a share of the arm's length, 0 for none."""
         p = self.p
         y, x, z = p.place[:, 1], p.place[:, 0], p.place[:, 2]
         collar = p.joints[NECK]
         away = np.hypot(x, (z - collar[2]) * 1.1)
         body = ~self.limb & (y > self.height(hem)) & (y < collar[1] + 0.03 * self.unit)
-        opening = (away < neck * self.unit) & (y > collar[1] - (0.05 + low) * self.unit - 0.35 * (z - collar[2])) | (y > collar[1] + 0.02 * self.unit)
+        opening = (away < neck * self.unit) & (y > collar[1] - (0.05 + low) * self.unit + 0.35 * (z - collar[2])) | (y > collar[1] + 0.02 * self.unit)
         mask = body & ~opening & (p.weights[:, HEAD] < 0.3)
         mask |= self.limb & (self.arm < sleeve)
         return self.garment(kind, mask, ease, 0.0042, seed)
 
-    def legs(self, kind=BOTTOM, end=0.45, ease=0.012, straight=0.075, seed=5, waist=-0.045, folds=0.004):
+    def legs(self, kind=BOTTOM, end=0.45, ease=0.008, straight=0.075, seed=5, waist=0.0, folds=0.004):
         """`end` is the hem's height as a share of the hip's."""
         p = self.p
         hip = p.joints[side_bone(0, THIGH), 1]
@@ -188,7 +187,7 @@ class Dresser:
             mask |= ~self.limb & (y > self.height(-0.01)) & (y < chest + 0.09 * self.unit)
         else:
             mask |= ~self.limb & (y > chest - 0.05 * self.unit) & (y < chest + 0.075 * self.unit)
-        strap = ~self.limb & (abs(x - 0.075 * self.unit) < 0.011 * self.unit) & (y > chest) & (p.weights[:, NECK] < 0.4)
+        strap = ~self.limb & (abs(x - 0.075 * self.unit) < 0.011 * self.unit) & (y > chest) & (p.weights[:, NECK] + p.weights[:, HEAD] < 0.3)
         return self.garment(BOTTOM, mask | strap, 0.003, 0.0, calm=0)
 
     def shoes(self):
@@ -227,7 +226,7 @@ class Dresser:
             mask &= (y < 0.835) | (z > 0.12) & (y < 0.85)
         quads = p.quads[mask[p.quads].all(1)]
         thick = {"bald": 0.004, "short": 0.010, "medium": 0.019, "bun": 0.009, "tail": 0.010, "bob": 0.017, "long": 0.017}[style]
-        lift = thick * step(0, 0.022, y - line) * (1 + 0.35 * noise(q * [1, 0.35, 0.6], 0.012, seed)) + 0.0015
+        lift = thick * step(0, 0.022, y - line) * (1 + 0.22 * noise(q * [1, 0.35, 0.6], 0.012, seed)) + 0.0015
         lift += thick * 0.5 * step(0.86, 0.90, y) * (style in ("medium", "short"))
         place = p.place + self.calm * (lift * p.grown)[:, None]
         uv = np.stack([np.arctan2(q[:, 0], -q[:, 2]) * 0.1, y], 1)
@@ -323,7 +322,7 @@ class Dresser:
         cheek = head * np.exp(-((x - 0.045) / 0.02) ** 2 - ((y - 0.752) / 0.018) ** 2) * (z < 0.01)
         nose = head * np.exp(-((x / 0.016) ** 2) - ((y - 0.747) / 0.014) ** 2) * (z < -0.04)
         tone = np.clip(tone + 0.45 * lips + 0.12 * cheek + 0.16 * nose, 0, 1)
-        brow = head & (z < 0) & (np.abs(brow_offset(q)) < 1.05) & (x > 0.011) & (x < 0.058)
+        brow = head & (z < 0) & (np.abs(y - np.interp(x, [0.012, 0.03, 0.045, 0.058], [0.8085, 0.8120, 0.8110, 0.8045])) < 0.0026) & (x > 0.012) & (x < 0.057)
         quads = p.quads[~self.hidden[p.quads].all(1)]
         inner = p.part[:, 1] & ~self.torso_edge() & head
         quads = quads[~inner[quads].all(1)]
