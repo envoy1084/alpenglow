@@ -58,6 +58,7 @@ struct Paddler {
     private var resistance: Float = 0
     private var rudderPitch: Float = 0
     private var press = Follow(0)
+    private var slicingBack = false
     private var level = Follow(0)
     private var water: SIMD2<Float> = .zero
     private var back = Follow(-0.08)
@@ -106,7 +107,7 @@ struct Paddler {
             phase = 0
             transition.begin(
                 shown: plan, shownBefore: planBefore, plan: first, planNext: second, dt: dt,
-                seconds: linked ? 0.26 : 0.34)
+                seconds: linked ? 0.26 : 0.34, linked: linked)
         } else {
             let first = shape()
             transition.begin(
@@ -160,6 +161,12 @@ struct Paddler {
             begin(.roll, side, dt)
         } else if over, stroke != .capsized {
             begin(.capsized, side, dt)
+        } else if !over, idle > steady || stroke != .lowBrace, controls.assist > 0.3, stroke != .capsized,
+            stroke != .highBrace, stroke != .scullingBrace, abs(senses.heel + 0.2 * senses.heelRate) > 0.6
+        {
+            // Falling: the nearer blade slaps down before the player could ask.
+            begin(.lowBrace, senses.heel + 0.2 * senses.heelRate > 0 ? .right : .left, dt)
+            steady = 0.7
         } else if stroke == .capsized || stroke == .swim, abs(senses.heel) < 0.6 {
             begin(.rest, side, dt)
         }
@@ -199,16 +206,18 @@ struct Paddler {
     private mutating func shapeInputs(_ dt: Float, _ controls: Controls, _ senses: Senses) {
         idle += dt
         let slicing =
-            stroke == .rest || stroke == .capsized || stroke == .swim
+            stroke == .rest || stroke == .capsized || stroke == .swim || transition.far
+            || slicingBack && press.value > 0.1
             || roll.map { $0.stage == .tipping || $0.stage == .setup } == true
         bite += ((slicing ? 0.1 : 1) - bite) * min(1, dt * 12)
         let target: Float = stroke == .sternRudder || stroke == .bowRudder ? controls.turn * side.sign : 0
         rudderPitch += (target - rudderPitch) * min(1, dt * 6)
         width += ((stroke == .forward ? abs(controls.turn) * 0.4 : 0) - width) * min(1, dt * 5)
-        // A brace slaps down when the boat falls towards it, then slices back up.
-        let falling = (senses.heel + 0.4 * senses.heelRate) * side.sign
-        let slap: Float = falling > 0.40 + 0.25 * abs(controls.edge) ? 1 : 0
-        press.pull(to: slap, speed: slap > press.value ? 7 : 2.5, dt)
+        // A brace slaps down when the boat falls towards it, slices back up on edge, and slaps again while needed.
+        let falling = (senses.heel + 0.3 * senses.heelRate) * side.sign
+        if press.value > 0.85 { slicingBack = true } else if press.value < 0.12 { slicingBack = false }
+        let slap: Float = falling > 0.32 + 0.25 * abs(controls.edge) && !slicingBack ? 1 : 0
+        press.pull(to: slap, speed: slap > press.value ? 10 : 7, dt)
         if stroke == .scullingDraw || stroke == .scullingBrace {
             phase += dt / 1.35
             if phase > 1 { phase -= 1 }
@@ -260,8 +269,8 @@ struct Paddler {
             level.pull(to: roll.turned(senses.heel) * roll.side.sign, moving: senses.heelRate, speed: 16, dt)
         } else {
             let held = stroke == .capsized || stroke == .swim
-            level.pull(
-                to: held ? 0 : min(0.8, max(-0.8, senses.heel * (bracing ? 0.4 : 0.9))), speed: held ? 5 : 11, dt)
+            let speed: Float = bracing ? 3 : held ? 5 : 11
+            level.pull(to: held ? 0 : min(0.8, max(-0.8, senses.heel * 0.9)), speed: speed, dt)
         }
         water += (simd_clamp(senses.water, [-0.25, -0.25], [0.25, 0.25]) - water) * min(1, dt * 9)
         let share: Float = stroke == .capsized || stroke == .swim ? 0 : 1

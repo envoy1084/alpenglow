@@ -22,7 +22,7 @@ struct HullDrag {
         let heel = kayak.heel
         let lying = abs(sin(heel))
         // On edge the wetted shape bends like a banana towards the low side, and the boat follows the bend.
-        let bend = down > 0 ? 0.115 * sin(heel) : 0
+        let bend = down > 0 ? 0.25 * sin(heel) : 0
         let each = 2 * Self.halfLength / Float(Self.strips)
         for i in 0..<Self.strips {
             let s = (Float(i) + 0.5) / Float(Self.strips) * 2 - 1
@@ -48,8 +48,11 @@ struct HullDrag {
                 push([0, -rise * beam * 0.5 * each * (430 + 600 * abs(rise)), 0], edge)
             }
         }
-        // The stern and the skeg steer like a feather on an arrow.
-        for (at, area) in [(V3(0, -0.06, 1.75), Float(0.021)), (V3(0, -0.16, 1.55), 0.024 * skeg)] where area > 0 {
+        // On edge the stern lifts free. Level, it and the skeg steer like feathers on an arrow.
+        for (at, area) in [
+            (V3(0, -0.06, 1.75), Float(0.021) * (1 - 0.9 * lying)),
+            (V3(0, -0.16, 1.55), 0.024 * skeg * (1 - 0.5 * lying)),
+        ] where area > 0 {
             let offset = kayak.attitude.act(at)
             guard water.height(offset) > offset.y + kayak.position.y else { continue }
             let across = dot(kayak.pointVelocity(at) - water.flow(offset), right)

@@ -6,16 +6,18 @@ import simd
 enum Hold {
     typealias Shape = (paddle: PaddlePose, trunk: Float)
 
-    /// `pitch` runs from -1 to 1 and opens or closes the blade by up to 30 degrees.
+    /// Shaft along the keel in a vertical plane, blade trailing on edge. `pitch` 1 pries it off the hull and turns
+    /// the bow to the paddle side, -1 pushes the top hand out and turns it away.
     static func sternRudder(_ pitch: Float) -> Shape {
-        let a = pitch * 0.52
+        let slant = -0.42 * pitch
         return (
             PaddlePose(
-                blade: [0.46, -0.17, 0.80], up: [-0.16, 0.45, -0.88], face: [-cos(a), 0, -sin(a)], side: .right),
-            46
+                blade: [0.46 - 0.12 * slant, -0.19, 0.84], up: [slant, 0.45, -0.88], face: [-0.88, 0, -slant],
+                side: .right), 46
         )
     }
 
+    /// Blade upright beside the feet. `pitch` opens or closes it by up to 26 degrees.
     static func bowRudder(_ pitch: Float) -> Shape {
         let a = 0.12 + pitch * 0.45
         return (

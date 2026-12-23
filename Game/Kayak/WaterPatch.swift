@@ -5,6 +5,9 @@ import simd
 struct WaterPatch {
     private static let rows = 7
     private static let spacing: Float = 0.72
+    private static let width: Float = 0.44
+    /// The keel feels the pressure at its own depth, which leaves out ripples much shorter than the boat is deep.
+    private static let draft: Float = 0.11
     private var heights: [Float] = []
     private var flows: [V3] = []
     private var slopes: [SIMD2<Float>] = []
@@ -17,8 +20,9 @@ struct WaterPatch {
         side = V3(-axis.z, 0, axis.x)
         for i in 0..<Self.rows {
             for j in 0..<2 {
-                let p = kayak.position + axis * (Float(i) - 3) * Self.spacing + side * (Float(j) - 0.5) * 0.6
-                let surface = swell.surface(p.x, p.z)
+                let p =
+                    kayak.position + axis * (Float(i) - 3) * Self.spacing + side * (Float(j) - 0.5) * Self.width
+                let surface = swell.surface(p.x, p.z, below: Self.draft)
                 heights.append(surface.height)
                 flows.append(surface.flow)
                 slopes.append(surface.slope)
@@ -28,7 +32,7 @@ struct WaterPatch {
 
     private func spot(_ offset: V3) -> (Int, Float, Float) {
         let u = min(5.999, max(0, dot(offset, axis) / Self.spacing + 3))
-        return (Int(u), u - Float(Int(u)), min(1.5, max(-0.5, dot(offset, side) / 0.6 + 0.5)))
+        return (Int(u), u - Float(Int(u)), min(1.8, max(-0.8, dot(offset, side) / Self.width + 0.5)))
     }
 
     /// `offset` is from the kayak's origin in world axes.

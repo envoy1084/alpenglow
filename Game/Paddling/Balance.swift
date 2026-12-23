@@ -55,7 +55,11 @@ struct Balance {
             let settled = wanted * 0.66 + trim
             // Against a tilt or a fall the trunk goes the other way, as far as the waist bends.
             let catching = Self.reply.x * (felt - wanted) + Self.reply.y * feltRate
-            let lean = min(0.65, max(-0.65, settled - catching))
+            // Past the peak of the righting curve only a full throw of the trunk stops the fall.
+            let far = felt - wanted
+            let falling = far * feltRate > -0.02
+            let throwing = falling ? (far > 0 ? max(0, far - 0.35) : min(0, far + 0.35)) : 0
+            let lean = min(0.75, max(-0.75, settled - catching - 1.6 * throwing))
             torque =
                 Self.stiffness * (senses.lean - lean) + Self.damping * senses.leanRate
                 + Self.weight * sin(wanted + settled)

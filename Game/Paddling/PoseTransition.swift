@@ -21,6 +21,8 @@ struct PoseTransition {
     /// Trunk turn, then grip shift.
     private var body = Offset()
     private var clear: Float = 0
+    /// On its way to a new place across the boat, so the blades only slice.
+    private(set) var far = false
     private var clock: Float = 1
     private var seconds: Float = 1
 
@@ -38,7 +40,7 @@ struct PoseTransition {
     /// `shown` and `shownBefore` are the last two poses on screen, `plan` and `planNext` the first two of the new motion.
     mutating func begin(
         shown: Hold.Shape, shownBefore: Hold.Shape, plan: Hold.Shape, planNext: Hold.Shape, dt: Float,
-        seconds: Float
+        seconds: Float, linked: Bool = false
     ) {
         func spin(_ a: Hold.Shape, _ b: Hold.Shape) -> V3 {
             Self.vector(b.paddle.rotation * a.paddle.rotation.inverse) / dt
@@ -54,11 +56,17 @@ struct PoseTransition {
             rate: V3(shown.trunk - shownBefore.trunk - planNext.trunk + plan.trunk, 0, 0) / dt)
         // Long way round: lift the shaft over the deck instead of through it.
         clear = min(0.16, max(0, length(turn.place) - 0.8) * 0.14)
-        self.seconds = seconds
+        // Arms carry a blade across the boat at about three metres a second, no faster.
+        let way = max(length(centre.place), length(turn.place) * PaddlePose.bladeReach)
+        self.seconds = linked ? seconds : max(seconds, way * 0.55)
+        far = way > 0.75 && !linked
         clock = 0
     }
 
-    mutating func advance(_ dt: Float) { clock = min(1, clock + dt / seconds) }
+    mutating func advance(_ dt: Float) {
+        clock = min(1, clock + dt / seconds)
+        if clock > 0.8 { far = false }
+    }
 
     func apply(_ plan: Hold.Shape) -> Hold.Shape {
         guard clock < 1 else { return plan }

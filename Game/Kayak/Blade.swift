@@ -63,8 +63,10 @@ struct Blade {
         wake = through
         fresh *= exp(-abs(through) * dt / 0.36)
         let massNow = Self.carriedMass * share * share * fresh * bite
+        let jolt = Self.grasp * dt / max(0.1, massNow)
         carried = LinkedMotion.BladeWater(
-            mass: massNow, held: min(mass, massNow), at: local, normal: normal, own: ownNow, ownBefore: own)
+            mass: massNow, held: min(mass, massNow), at: local, normal: normal, own: ownNow,
+            ownBefore: min(ownNow + jolt, max(ownNow - jolt, own)))
         mass = massNow
         own = ownNow
         guard share > 0 else {
