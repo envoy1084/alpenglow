@@ -19,10 +19,10 @@ RECIPES = {
     # Source: X bow, Y port, Z up. The bow points down -Z in the game.
     "kayak": {
         "axes": [[0, -1, 0], [0, 0, 1], [-1, 0, 0]],
-        "keep": lambda o: o.name.startswith(("SM_Kayak", "SK_Kayak")) and not o.hide_render and "Dome" not in o.name,
+        # The bungees come with the gear they hold down: Art/Waterfront/export_craft.py.
+        "keep": lambda o: o.name.startswith("SM_Kayak") and not o.hide_render and "Dome" not in o.name,
         "moving": ["SM_Kayak_Skeg", "SM_Kayak_SkegSlider", "SM_Kayak_CompassCard"],
-        "budget": {"SM_Kayak_Hull": 190000, "SM_Kayak_DeckLines": 70000, "SK_Kayak_Bungee_Front": 34000,
-                   "SK_Kayak_Bungee_Rear": 22000, "SM_Kayak_HatchCover_Front": 16000,
+        "budget": {"SM_Kayak_Hull": 190000, "SM_Kayak_DeckLines": 70000, "SM_Kayak_HatchCover_Front": 16000,
                    "SM_Kayak_HatchCover_Rear": 16000, "SM_Kayak_HatchCover_Day": 14000, "SM_Kayak_Seat": 22000,
                    "SM_Kayak_PartingLine": 9000},
         "small": 7000,
@@ -151,4 +151,5 @@ def main():
     print("MODEL", out, start // 3, "triangles", base, "vertices", len(parts), "parts")
 
 
-main()
+if __name__ == "__main__":
+    main()
