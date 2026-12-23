@@ -101,22 +101,20 @@ inline Sample blend(Sample a, Sample b, float share) {
     return a;
 }
 
-// How far limestone stands out from the smooth survey: beds of uneven thickness, broken into blocks by joints.
-inline float ledges(float3 p) {
-    float bend = (brokenNoise(p.xz * .021) - .5) * 9.;
-    float up = p.y + dot(p.xz, float2(.13, .09)) + bend;
-    float along = dot(p.xz, float2(.83, -.56)), out = 0.;
-    for (int i = 0; i < 2; ++i) {
-        float thick = i == 0 ? 2.3 : .62, wide = i == 0 ? 3.9 : 1.15, deep = i == 0 ? .62 : .2;
-        float bed = up / thick + (valueNoise(float2(along * .11, up * .4)) - .5) * .5;
-        float layer = floor(bed), t = fract(bed);
-        float block = along / wide + hash(float2(layer, 3.7)) * 7. + (valueNoise(p.xz * .6) - .5) * .4;
-        float side = fract(block);
-        float stands = hash(float2(layer, floor(block)));
-        float crack = smoothstep(0., .09, t) * smoothstep(1., .93, t) * smoothstep(0., .05, side) *
-                      smoothstep(1., .95, side);
-        // Each bed wears back towards its top.
-        out += deep * (stands * (1. - .35 * t) * mix(.55, 1., crack) - .25);
-    }
-    return out;
+// How far limestone stands out from the smooth survey, in metres: scanned rock at two sizes, worn beds that
+// come and go along the wall, and gullies where water works on the joints.
+inline float ledges(float3 p, float2 plan, float detail, texture2d_array<float> reliefs) {
+    float2 side = abs(plan.x) > abs(plan.y) ? p.zy : p.xy;
+    float along = dot(p.xz, float2(.83, -.56));
+    float large = reliefs.sample(tiled, side / 19. + .31, uint(face), level(detail - 4.2)).b;
+    float2 turned = float2x2(.8, .6, -.6, .8) * side;
+    float medium = reliefs.sample(tiled, turned / 7.3, uint(rock), level(detail - 2.8)).b;
+    float bend = (brokenNoise(p.xz * .021) - .5) * 9. + (valueNoise(float2(along * .16, p.y * .22)) - .5) * 1.6;
+    float bed = (p.y + dot(p.xz, float2(.13, .09)) + bend) / 1.55;
+    float layer = floor(bed), t = fract(bed);
+    float step_ = mix(hash(float2(layer, 3.7)), hash(float2(layer + 1., 3.7)), smoothstep(.72, .97, t));
+    float kept = smoothstep(.35, .7, brokenNoise(float2(along * .06, p.y * .11) + 5.));
+    float joint = abs(valueNoise(float2(along * .19, p.y * .035)) - .5) * 2.;
+    return (large - .5) * 1.7 + (medium - .5) * .5 + (step_ - .5) * .75 * kept -
+           .55 * smoothstep(.16, .0, joint);
 }

@@ -16,8 +16,9 @@ final class TerrainRenderer {
     let basin, shore, falls: MTLTexture
     /// Shade of the mountains (height it reaches, openness) and of the clouds.
     let ridges: MTLTexture
-    let cover, fallsCover, colors, reliefs: MTLTexture
-    private let photo: MTLTexture
+    let photo, cover, fallsCover, colors, reliefs: MTLTexture
+    /// Heights and cover, in the order the shore's shaders take them.
+    var land: [MTLTexture] { [basin, shore, falls, cover, fallsCover] }
     private let grid, coarse: IndexedMesh
     private let paint: MTLRenderPipelineState
     private let cast: MTLComputePipelineState
@@ -69,7 +70,7 @@ final class TerrainRenderer {
         encoder.setCullMode(.none)
         encoder.set(survey, at: 2)
         encoder.setFragmentBuffer(sky.ambient, offset: 0, index: 3)
-        encoder.setVertexTextures([basin, shore, falls])
+        encoder.setVertexTextures([basin, shore, falls, reliefs])
         encoder.setFragmentTextures([
             basin, shore, photo, cover, colors, reliefs, sky.sky, sky.air, ridges, shadows.map,
             falls, fallsCover,

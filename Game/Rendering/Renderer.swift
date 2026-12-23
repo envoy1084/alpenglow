@@ -18,6 +18,7 @@ final class Renderer {
     private let craft: CraftView
     private let settlement: Settlement
     private let mist: MistRenderer
+    private let scatter: ScatterRenderer
     private let backdrop: MTLRenderPipelineState
     private let solid, still: MTLDepthStencilState
     private let governor: ResolutionGovernor
@@ -41,6 +42,7 @@ final class Renderer {
         models = try ModelRenderer(device, library, assets: lake.folder.deletingLastPathComponent())
         craft = try CraftView(models)
         mist = try MistRenderer(library)
+        scatter = try ScatterRenderer(device, library, assets: lake.folder.deletingLastPathComponent())
         settlement = try Settlement(models, assets: lake.folder.deletingLastPathComponent())
         backdrop = try library.pipeline("fullscreen", "drawSky") {
             $0.colorAttachments[1].pixelFormat = .rg16Float
@@ -122,11 +124,13 @@ final class Renderer {
             try sky.update(command, frame, weather: scene.weather, whole: whole)
             try terrain.update(command, frame)
             try sky.clouds.shade(command, frame, terrain: terrain, whole: whole)
+            try scatter.update(command, frame, terrain: terrain)
             try water.update(
                 command, frame, swell: scene.swell, footprint: craft.footprint(scene.kayak),
                 pushes: craft.pushes(scene.kayak))
             try shadows.draw(command, frame, views: views) { encoder, _ in
                 models.castShadows(encoder, objects)
+                scatter.castShadows(encoder)
             }
 
             var below = frame
@@ -171,6 +175,7 @@ final class Renderer {
         encoder.set(frame, at: 0)
         terrain.draw(encoder, sky: sky, shadows: shadows, mirror: mirror)
         models.draw(encoder, objects, sky: sky, shadows: shadows, ridges: terrain.ridges, far: mirror)
+        scatter.draw(encoder, mirror ? .near : .seen, terrain: terrain, sky: sky, shadows: shadows)
     }
 
     /// Sky fills whatever nothing else covered.

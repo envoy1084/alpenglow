@@ -22,7 +22,8 @@ struct GroundIn {
 vertex GroundPoint raiseGround(uint id [[vertex_id]], constant Frame &f [[buffer(0)]],
                                constant float4 *grid [[buffer(1)]], constant Survey &survey [[buffer(2)]],
                                texture2d<float> basin [[texture(0)]], texture2d<float> shore [[texture(1)]],
-                               texture2d<float> falls [[texture(2)]]) {
+                               texture2d<float> falls [[texture(2)]],
+                               texture2d_array<float> reliefs [[texture(3)]]) {
     Land land{basin, shore, falls};
     float4 g = grid[id];
     float step = g.z, half_ = g.w;
@@ -39,7 +40,8 @@ vertex GroundPoint raiseGround(uint id [[vertex_id]], constant Frame &f [[buffer
     float shown = smoothstep(130., 80., range);
     if (shown > 0. && h > -6.) {
         float3 n = groundNormal(at, step, survey, land);
-        float stands = shown * cliffShare(n.y, .5) * ledges(float3(at.x, h, at.y));
+        float stands =
+            shown * cliffShare(n.y, .5) * ledges(float3(at.x, h, at.y), n.xz, log2(step / .002), reliefs);
         at += n.xz * stands;
         h += n.y * stands * .4;
     }
@@ -52,12 +54,15 @@ vertex GroundPoint raiseGround(uint id [[vertex_id]], constant Frame &f [[buffer
 }
 
 // Bedding and joints as the light sees them, at any distance.
-inline float3 cliffNormal(float3 world, float3 n, float footprint) {
+inline float3 cliffNormal(float3 world, float3 n, float footprint, texture2d_array<float> reliefs) {
     float e = max(.07, footprint * 1.2);
     float3 side = normalize(float3(n.z, 0., -n.x) + float3(1e-4, 0., 0.)), up = cross(n, side);
-    float here = ledges(world);
-    float2 slope = float2(ledges(world + side * e) - here, ledges(world + up * e) - here) / e;
-    slope = clamp(slope, -1.6, 1.6) / (1. + footprint * 1.5);
+    float detail = log2(e / .0015);
+    float here = ledges(world, n.xz, detail, reliefs);
+    float2 slope = float2(ledges(world + side * e, n.xz, detail, reliefs) - here,
+                          ledges(world + up * e, n.xz, detail, reliefs) - here) /
+                   e;
+    slope = clamp(slope, -1.6, 1.6) * .75 / (1. + footprint * 1.5);
     return normalize(n - side * slope.x - up * slope.y);
 }
 
@@ -83,10 +88,13 @@ struct Covering {
 };
 
 // What the bank is made of within a few hundred metres of the eye.
-inline Sample bank(float3 world, float3 n, float3 seen, thread Covering &on, texture2d_array<float> colors,
+inline Sample bank(float3 world, float3 n, float pick, float3 seen, thread Covering &on, texture2d_array<float> colors,
                    texture2d_array<float> reliefs) {
-    float2 at = world.xz;
-    float grain = brokenNoise(at * .31), broad = brokenNoise(at * .047 + 9.);
+    // Each block of four pixels takes one of the three faces a slope could be painted from. The upscaler blends them.
+    float3 share = n * n * n * n;
+    share /= share.x + share.y + share.z;
+    float2 at = pick < share.y ? world.xz : pick < share.y + share.x ? world.zy : world.xy;
+    float grain = brokenNoise(world.xz * .31), broad = brokenNoise(world.xz * .047 + 9.);
     float steep = 1. - n.y;
     Sample ground;
     if (on.wood > .02) {
@@ -95,7 +103,7 @@ inline Sample bank(float3 world, float3 n, float3 seen, thread Covering &on, tex
         ground = blend(ground, matter(soil, at / 2.3, at, colors, reliefs),
                        smoothstep(.10, .22, steep + (grain - .5) * .3) * .8);
         // Moss runs over the shaded floor in cushions.
-        float cushion = smoothstep(.5, .66, brokenNoise(at * .83 + 31.)) * smoothstep(.45, .1, steep);
+        float cushion = smoothstep(.5, .66, brokenNoise(world.xz * .83 + 31.)) * smoothstep(.45, .1, steep);
         ground.color = mix(ground.color, float3(.045, .066, .014) * (.6 + ground.relief.z), cushion * .8);
     }
     if (on.wood < .98) {
@@ -124,7 +132,7 @@ inline Sample bank(float3 world, float3 n, float3 seen, thread Covering &on, tex
         float chalk = smoothstep(.58, .78, brokenNoise(float2(along * .8 + 40., world.y * .05)));
         crag.color *= mix(1., .36, dark * .85);
         crag.color = mix(crag.color, float3(.42, .40, .35), chalk * .35);
-        crag.color *= mix(float3(1.), float3(1.08, .97, .82), brokenNoise(side * .09 + 3.));
+        crag.color *= mix(float3(1.), float3(1.02, .97, .86), brokenNoise(side * .09 + 3.));
         Sample growth = matter(lichen, side / 1.6, side, colors, reliefs);
         crag = blend(crag, growth, smoothstep(.52, .75, brokenNoise(side * .4 + 17.)) * .55);
         float ledge = saturate(n.y * 1.7 - .62 + (grain - .5));
@@ -167,7 +175,7 @@ fragment Shaded paintGround(GroundIn in [[stage_in]], constant Frame &f [[buffer
     s.coat = 0.;
     s.open = 1.;
     if (on.cliff > 0. && range < 6000.)
-        n = normalize(mix(n, cliffNormal(world, n, footprint), on.cliff));
+        n = normalize(mix(n, cliffNormal(world, n, footprint, reliefs), on.cliff));
     float far_ = smoothstep(500., 1400., range);
     if (far_ > 0. && footprint < 6.) {
         float leafy = smoothstep(.13, .07, luminance(seen)) * smoothstep(.0, .012, seen.g - seen.r) * far_;
@@ -178,7 +186,7 @@ fragment Shaded paintGround(GroundIn in [[stage_in]], constant Frame &f [[buffer
     s.normal = n;
     float near = smoothstep(1500., 500., range);
     if (near > 0.) {
-        Sample ground = bank(world, n, seen, on, colors, reliefs);
+        Sample ground = bank(world, broad, dither(floor(in.clip.xy * .5), f.jitter.w), seen, on, colors, reliefs);
         // Stones darken and shine where the lake or a stream keeps them wet. Algae cover the bed below.
         float line = world.y + (grain - .5) * .12;
         float wet = max(smoothstep(.20, .03, line), max(on.wet, f.air.w * mix(1., .6, on.wood)) * .9);
