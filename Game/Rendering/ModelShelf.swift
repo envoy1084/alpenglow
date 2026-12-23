@@ -35,21 +35,20 @@ final class ModelShelf {
         slots[name] = .reading
         reading.async { [self] in
             let slot: Slot
-            do { slot = .ready(try models.read(name)) } catch { slot = .failed(error) }
+            do { slot = .ready(try models.load(name)) } catch { slot = .failed(error) }
             lock.withLock { arrived.append((name, slot)) }
         }
         return nil
     }
 
     /// Take in what has been read since the last frame, and let go of everything not in `wanted`.
-    func turn(keeping wanted: Set<String>) throws {
+    func turn(keeping wanted: Set<String>) {
         let fresh = lock.withLock {
             defer { arrived = [] }
             return arrived
         }
         for (name, slot) in fresh {
             guard case .reading? = slots[name] else { continue }
-            if case .ready(let model) = slot { try models.dress(model) }
             slots[name] = slot
         }
         slots = slots.filter { name, slot in

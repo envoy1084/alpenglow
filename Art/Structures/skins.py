@@ -5,6 +5,7 @@ python Art/Structures/skins.py [NAME ...]
 
 import io
 import json
+import struct
 import sys
 import urllib.request
 from pathlib import Path
@@ -105,6 +106,26 @@ def hedge(rng, side=1024, leaves=9000):
     return colour ** (1 / 2.2), np.clip(surface, 0, 1)
 
 
+def distant(name):
+    """Keep the 512 px and smaller levels of the same ASTC chain for the permanent far model."""
+    for kind in ("color", "surface"):
+        source = (pack.OUT / f"{name}.{kind}.ktx").read_bytes()
+        # KTX 1, one compressed square image per level. Preserve the converter's metadata.
+        width, height, depth, layers, faces, levels, extra = struct.unpack_from("<7I", source, 36)
+        if source[:12] != b"\xabKTX 11\xbb\r\n\x1a\n" or width != height or depth or layers or faces != 1:
+            raise ValueError(f"Expected a single square KTX 1 map for {name}")
+        offset = 64 + extra
+        header = bytearray(source[:offset])
+        while width > 512 and levels > 1:
+            length, = struct.unpack_from("<I", source, offset)
+            offset += 4 + ((length + 3) & ~3)
+            width //= 2
+            levels -= 1
+        struct.pack_into("<II", header, 36, width, width)
+        struct.pack_into("<I", header, 56, levels)
+        (pack.OUT / f"{name}.far.{kind}.ktx").write_bytes(header + source[offset:])
+
+
 def main(names):
     pack.OUT.mkdir(parents=True, exist_ok=True)
     for name, (texture, side) in SCANS.items():
@@ -140,6 +161,8 @@ def main(names):
         pack.compress(Image.fromarray(colour), pack.OUT / "Built_Hedge.color.ktx", True)
         pack.compress(Image.fromarray(surface, "RGBA"), pack.OUT / "Built_Hedge.surface.ktx", False)
         print("Built_Hedge")
+    for name in names or [*SCANS, *PLAIN, "Built_Hedge"]:
+        distant(name)
 
 
 if __name__ == "__main__":

@@ -32,7 +32,11 @@ final class Settlement {
 
         var reach: Float { far.reach }
         /// Its close-up model shows within this distance of its middle.
-        var closeUp: Float { reach * 14 + 12 }
+        var closeUp: Float {
+            // A whole street block can be 70 m across. Its detail is still the size of a door handle.
+            let projected = reach * 14 + 12
+            return far.dressing == nil || reach > 70 ? projected : min(projected, reach + 82)
+        }
     }
 
     /// A hamlet breaks up into its houses when the eye comes this near to its edge.
@@ -54,7 +58,7 @@ final class Settlement {
         var loaded: [String: Model] = [:]
         func model(_ name: String) throws -> Model {
             if let known = loaded[name] { return known }
-            let model = try models.load(name)
+            let model = try models.load(name, distant: true)
             loaded[name] = model
             return model
         }
@@ -101,7 +105,7 @@ final class Settlement {
                         before: now, lamp: lamp, wetLine: shown.wetLine))
             }
         }
-        try shelf.turn(keeping: wanted)
+        shelf.turn(keeping: wanted)
         return result
     }
 }

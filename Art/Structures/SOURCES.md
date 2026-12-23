@@ -28,3 +28,5 @@ Shapes and places come from swisstopo open data (free use, name the source: © s
 | Electrical installations over 36 kV (Swiss Federal Office of Energy) | https://data.geo.admin.ch, layer ch.bfe.elektrische-anlagen_ueber_36 | The 220 kV pylons |
 
 Lettering uses DejaVu Serif (Bitstream Vera licence, free to embed). Photographs on Wikimedia Commons were only looked at.
+
+Run `python Art/Structures/skins.py` before loading the game. Each building map has a second `.far` file with just the mip levels up to 512 px. The models on the shelf keep the larger maps alive while the camera is nearby.

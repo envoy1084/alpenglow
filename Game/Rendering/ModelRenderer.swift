@@ -17,10 +17,6 @@ final class ModelRenderer {
         var damp: simd_float2x4
     }
 
-    private struct Skin {
-        let color, surface: MTLTexture
-    }
-
     /// One object in the world with its place now and a frame ago.
     struct Placed {
         let model: Model
@@ -40,7 +36,8 @@ final class ModelRenderer {
     }
 
     private let paint, paintBuilt, cast: MTLRenderPipelineState
-    private var skins: [String: Skin] = [:]
+    private let skins = NSMapTable<NSString, ModelSkin>.strongToWeakObjects()
+    private let lock = NSLock()
     private let textures: TextureLibrary
     private let folder: URL
     private let device: MTLDevice
@@ -58,24 +55,16 @@ final class ModelRenderer {
         cast = try library.pipeline("castModel", nil)
     }
 
-    func load(_ name: String) throws -> Model {
-        let model = try read(name)
-        try dress(model)
-        return model
-    }
-
-    /// Safe off the main thread. The model can be drawn once it is dressed.
-    func read(_ name: String) throws -> Model {
-        try Model(device, folder.appendingPathComponent("Models/\(name).model"))
-    }
-
-    /// Load the skins it wears that no other model has brought in yet.
-    func dress(_ model: Model) throws {
-        for part in model.parts where skins[part.skin] == nil {
-            let base = folder.appendingPathComponent("Skins/\(part.skin)")
-            skins[part.skin] = Skin(
-                color: try textures.load(URL(fileURLWithPath: base.path + ".color.ktx"), color: true),
-                surface: try textures.load(URL(fileURLWithPath: base.path + ".surface.ktx"), color: false))
+    /// The shelf can read ahead while the main thread loads a new view after a jump.
+    func load(_ name: String, distant: Bool = false) throws -> Model {
+        try Model(device, folder.appendingPathComponent("Models/\(name).model")) { [self] skin in
+            let key = distant && skin.hasPrefix("Built_") ? skin + ".far" : skin
+            return try lock.withLock {
+                if let known = skins.object(forKey: key as NSString) { return known }
+                let maps = try ModelSkin(textures, folder.appendingPathComponent("Skins/\(key)"))
+                skins.setObject(maps, forKey: key as NSString)
+                return maps
+            }
         }
     }
 
@@ -125,7 +114,7 @@ final class ModelRenderer {
             encoder.setRenderPipelineState(model.dressing == nil ? paint : paintBuilt)
             encoder.setVertexBuffer(model.dressing, offset: 0, index: 3)
             for part in model.parts {
-                guard let skin = skins[part.skin] else { continue }
+                guard let skin = part.maps else { continue }
                 encoder.set(item(object, part), at: 2)
                 encoder.setFragmentTexture(skin.color, index: 0)
                 encoder.setFragmentTexture(skin.surface, index: 1)
@@ -156,6 +145,12 @@ final class ModelRenderer {
             guard abs(dot(aside, simd_make_float3(view.right))) < room,
                 abs(dot(aside, simd_make_float3(view.up))) < room
             else { continue }
+            // A baked structure has a single transform. Depth needs no material changes.
+            if object.far.dressing != nil, let first = object.far.parts.first {
+                encoder.set(item(object, first), at: 2)
+                object.far.mesh.draw(encoder)
+                continue
+            }
             for part in object.far.parts {
                 encoder.set(item(object, part), at: 2)
                 object.far.mesh.draw(encoder, triangles: part.triangles)

@@ -4,11 +4,22 @@ import Foundation
 import Metal
 import simd
 
+/// Only models that still use a skin keep its textures alive.
+final class ModelSkin {
+    let color, surface: MTLTexture
+
+    init(_ textures: TextureLibrary, _ base: URL) throws {
+        color = try textures.load(base.appendingPathExtension("color.ktx"), color: true)
+        surface = try textures.load(base.appendingPathExtension("surface.ktx"), color: false)
+    }
+}
+
 /// A baked model: one vertex block and named parts, each with its own texture set. See Art/Models/export_model.py.
 struct Model {
     struct Part {
         let name: String
         let skin: String
+        let maps: ModelSkin?
         let tint: V3
         let origin: V3
         let triangles: Range<Int>
@@ -33,7 +44,7 @@ struct Model {
         let dressed: Bool?
     }
 
-    init(_ device: MTLDevice, _ url: URL) throws {
+    init(_ device: MTLDevice, _ url: URL, skin: ((String) throws -> ModelSkin)? = nil) throws {
         guard let data = try? Data(contentsOf: url, options: .alwaysMapped), data.prefix(4) == Data("AMDL".utf8)
         else {
             throw BuildError.resource("\(url.lastPathComponent) is missing. Run make assets.")
@@ -71,9 +82,10 @@ struct Model {
         }
         self.middle = (low + high) / 2
         reach = simd_length(high - low) / 2
-        parts = head.parts.map {
+        parts = try head.parts.map {
             Part(
-                name: $0.name, skin: $0.skin, tint: V3($0.tint[0], $0.tint[1], $0.tint[2]),
+                name: $0.name, skin: $0.skin, maps: try skin?($0.skin),
+                tint: V3($0.tint[0], $0.tint[1], $0.tint[2]),
                 origin: V3($0.origin[0], $0.origin[1], $0.origin[2]),
                 triangles: ($0.start / 3)..<(($0.start + $0.count) / 3))
         }
