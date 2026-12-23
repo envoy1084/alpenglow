@@ -114,7 +114,8 @@ inline float3 shade(Surface s, float3 toEye, float3 sunShare, constant Frame &f,
     float2 split = splitSum(s.roughness, nv);
     float3 mirror = roughSky(sky, r, s.roughness, s.roughness * 6.);
     float hidden = saturate(pow(nv + s.open, exp2(-16. * s.roughness - 1.)) - 1. + s.open);
-    c += mirror * (f0 * split.x + split.y) * hidden;
+    // Under a film of water the surface below hardly reflects: the film does it instead.
+    c += mirror * (f0 * split.x + split.y) * hidden * (1. - .85 * s.coat * (1. - s.metal));
     if (s.coat > 0.) {
         float edge = .04 + .96 * pow(1. - nv, 5.);
         float3 film = roughSky(sky, r, .15, .6) * edge * hidden + sun * nl * .04 * glint(.09, nl, nv, nh);
