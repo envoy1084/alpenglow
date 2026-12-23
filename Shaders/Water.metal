@@ -1,3 +1,4 @@
+#include "Wash.h"
 #include "Water.h"
 
 struct WaterPoint {
@@ -26,6 +27,7 @@ vertex WaterPoint raiseWater(uint id [[vertex_id]], constant Frame &f [[buffer(0
         Shoal s = shoaling(at, groundHeight(at, step, survey, basin, shore), f);
         move = move * s.gain + float3(0., s.runUp, 0.);
     }
+    move.y += washAt(at, f).height * (1. - smoothstep(200., 420., range));
     WaterPoint out;
     out.rest = at;
     out.offset = float3(at.x, -range * range / 1.272e7, at.y) + move - f.eye.xyz;
@@ -155,14 +157,15 @@ fragment Shaded paintWater(WaterPoint in [[stage_in]], bool under [[front_facing
     // Slopes of the swell, the ripples and the wake. What is too small to see becomes roughness.
     float4 w = wakeAt(at, f, wake), drift = wakeAt(at, f, trail);
     Facets s = waterFacets(at, dfdx(at), dfdy(at), range, drift.y, f, swell, ripple, square);
-    float foam = saturate(drift.x);
-    float2 slope = s.slope + w.yz;
+    Wash wash = washAt(at, f);
+    float foam = saturate(drift.x + wash.foam);
+    float2 slope = s.slope + w.yz + wash.slope;
     float ground = groundHeight(at, range * f.up.w, survey, basin, shore);
     if (range < 160.) {
-        Shoal wash = shoaling(at, ground, f);
+        Shoal swash = shoaling(at, ground, f);
         float lip = smoothstep(.07, .0, abs(world.y - ground - .015));
-        foam = saturate(foam + wash.front * lip * 1.1 * smoothstep(.02, .2, wash.height));
-        slope *= mix(1., wash.gain, .7);
+        foam = saturate(foam + swash.front * lip * 1.1 * smoothstep(.02, .2, swash.height));
+        slope *= mix(1., swash.gain, .7);
     }
     float4 shapeHere = shape.sample(tiled, at / swellSpan);
     // A breaking crest is a ragged line across the wind with streaks trailing upwind.

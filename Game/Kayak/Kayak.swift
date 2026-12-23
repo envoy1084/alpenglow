@@ -84,6 +84,7 @@ final class Kayak {
         blades(dt, scene, push)
         wind(scene.weather, push)
         ground(scene.lake, push)
+        for touch in scene.moorings.touches(self, for: dt) { push(touch.force, at: touch.local) }
         balance(controls, &moment)
 
         // Kirchhoff: momentum of hull and carried water, both in body axes.

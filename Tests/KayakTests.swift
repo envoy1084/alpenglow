@@ -105,6 +105,7 @@ enum Trials {
         swell.advance(1.0 / 240)
         let jump = (0..<200).map { abs(swell.surface(Float($0) * 3.7, 0).height - still[$0]) }.max()!
         check("lake keeps its shape when the wind shifts", jump * 100, 0...0.3, "cm")
+        try shore()
         if failures > 0 { exit(1) }
     }
 }
