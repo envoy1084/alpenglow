@@ -8,6 +8,12 @@ struct Life {
     float4 aloft;  // wind far up on XZ
 };
 
+struct House {
+    float4 foot; // X, Y, Z, turn of the ridge
+    float4 size; // width, length, eaves, ridge
+    float4 roof; // colour, look
+};
+
 struct Lamp {
     float4 place; // metres, w: 1 for one that moves
     float4 glow;  // colour times intensity, w: 1 comes on at dusk, 0 is always on, -1 is not on the ground

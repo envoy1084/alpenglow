@@ -1,11 +1,5 @@
 #include "FarShore.h"
 
-struct House {
-    float4 foot; // X, Y, Z, turn of the ridge
-    float4 size; // width, length, eaves, ridge
-    float4 roof; // colour, look
-};
-
 enum Kind { plaster = 0, chalet = 1, barn = 2, hall = 3, tower = 4, nave = 5 };
 enum Part { side = 0, gable = 1, tiles = 2, soffit = 3, chimney = 4, hipEnd = 5 };
 
@@ -74,6 +68,11 @@ vertex HousePoint raiseHouse(uint v [[vertex_id]], uint id [[instance_id]], cons
     return out;
 }
 
+// Windows smaller than a pixel would sparkle. From there on one steady light stands for the house.
+inline float asPoint(float metresInPixel) {
+    return smoothstep(.6, 1.4, metresInPixel);
+}
+
 struct Pane {
     float glass, lit, shutter;
     float3 light;
@@ -108,7 +107,8 @@ inline Pane panes(float u, float v, float width, float top, House h, HouseLook l
 fragment Shaded paintHouse(HousePoint in [[stage_in]], constant Frame &f [[buffer(0)]],
                            device const float4 *sh [[buffer(3)]], constant Life &life [[buffer(4)]],
                            device const House *houses [[buffer(5)]], texture2d<float> sky [[texture(0)]],
-                           texture3d<float> air [[texture(1)]], texture2d<float> ridges [[texture(2)]]) {
+                           texture3d<float> air [[texture(1)]], texture2d<float> ridges [[texture(2)]],
+                           depth2d_array<float> shadow [[texture(7)]]) {
     House h = houses[in.id];
     HouseLook look = lookOf(h.roof.w);
     int part = int(in.part + .1);
@@ -171,7 +171,7 @@ fragment Shaded paintHouse(HousePoint in [[stage_in]], constant Frame &f [[buffe
             s.albedo = mix(s.albedo, float3(.035, .04, .045), w.glass);
             s.roughness = mix(s.roughness, .25, w.glass);
             if (f.air.z == 0.)
-                glow = w.light * w.lit * windowGlow;
+                glow = w.light * w.lit * windowGlow * (1. - asPoint(seen));
             // A balcony shades the wall of the gable under it.
             float rail = covers(p.y - 3.35, .5, max(fwidth(p.y), .02));
             if (look.kind == chalet && end)
@@ -189,7 +189,8 @@ fragment Shaded paintHouse(HousePoint in [[stage_in]], constant Frame &f [[buffe
     }
     float2 far = farShadow(world, ridges);
     s.open *= far.y;
-    float3 c = shade(s, normalize(-in.offset), far.x * heightLight(world.y, f), f, sh, sky) + glow;
+    float lit = far.x * nearShadow(in.offset, s.normal, in.clip.xy, f, shadow);
+    float3 c = shade(s, normalize(-in.offset), lit * heightLight(world.y, f), f, sh, sky) + glow;
     Shaded out;
     out.color = float4(throughAir(c, in.offset, air), 1.);
     out.motion = screenMotion(f.clip * float4(in.offset, 1.), in.before, f);
@@ -215,6 +216,10 @@ inline Spark spark(uint v, float3 offset, float3 glow, constant Frame &f, textur
     float3 a = air.sample(around, airSpot(offset / range, range * .001), level(0)).aaa;
     // The lake spreads the image again, over more of its surface than the picture can hold.
     out.glow = glow * a * (mirror ? 5.5 : 1.) / (pixel * pixel * 2. * pi * spread.x * spread.y);
+    // To the eye a far lamp is a coloured point, never a white disk. Its image on the water keeps all its
+    // light.
+    if (!mirror)
+        out.glow /= 1. + max3(out.glow.r, out.glow.g, out.glow.b) / .0025;
     // Walls and crowns right beside a lamp must not swallow it.
     out.clip = f.clip * float4(offset * (1. - min(.4, 9. / range)), 1.);
     out.clip.xy += q * spread * f.size.zw * 2. * out.clip.w;
@@ -239,7 +244,7 @@ vertex Spark placeLamp(uint v [[vertex_id]], uint id [[instance_id]], constant F
     return spark(v, offset, lamp.glow.rgb * (lamp.glow.w > 0. ? on : 1.), f, air);
 }
 
-// The lit windows of one house together, for the mirror pass.
+// The lit windows of one house together, for its image on the water and for far houses.
 vertex Spark placeHomeLight(uint v [[vertex_id]], uint id [[instance_id]], constant Frame &f [[buffer(0)]],
                             constant Survey &survey [[buffer(2)]], constant Life &life [[buffer(4)]],
                             device const House *houses [[buffer(5)]], texture2d<float> basin [[texture(0)]],
@@ -251,6 +256,8 @@ vertex Spark placeHomeLight(uint v [[vertex_id]], uint id [[instance_id]], const
     float lit = look.kind <= chalet && hash(float2(look.seed * 777., 3.)) < share * 1.6 ? 1. : 0.;
     float3 offset =
         h.foot.xyz + float3(0., 3.5 + settle(h.foot.xz, f, survey, Land{basin, shore, falls}), 0.) - f.eye.xyz;
+    if (f.air.z == 0.)
+        lit *= asPoint(length(offset) * f.up.w);
     return spark(v, offset, lampWarm * windowGlow * lit * 5., f, air);
 }
 

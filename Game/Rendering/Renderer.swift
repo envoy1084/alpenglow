@@ -221,13 +221,13 @@ final class Renderer {
                         var f = frame; f.air.z = 1; return f
                     }())
                 encoder.set(below, at: 0)
-                farShore.drawAir(encoder, below, sky: sky, terrain: terrain, mirror: true)
+                farShore.drawAir(encoder, below, sky: sky, terrain: terrain, shadows: shadows, mirror: true)
             }
             try command.mipmaps(mirror)
             try command.render("Scene", color: color, depth: depth, secondary: motion) { encoder in
                 try solids(encoder, frame, objects, mirror: false)
                 backdrop(encoder, frame: frame)
-                farShore.drawAir(encoder, frame, sky: sky, terrain: terrain, mirror: false)
+                farShore.drawAir(encoder, frame, sky: sky, terrain: terrain, shadows: shadows, mirror: false)
             }
             try water.copyScene(command, color: color, depth: depth)
             try command.render("Lake", color: color, depth: depth, secondary: motion, keeping: true) { encoder in
@@ -283,7 +283,7 @@ final class Renderer {
         streams.draw(encoder, sky: sky, shadows: shadows, ridges: terrain.ridges)
         wildlife.draw(encoder, sky: sky, shadows: shadows, ridges: terrain.ridges, mirror: mirror)
         lantern.draw(encoder, sky: sky, shadows: shadows, ridges: terrain.ridges)
-        farShore.drawSolids(encoder, frame, sky: sky, terrain: terrain)
+        farShore.drawSolids(encoder, frame, sky: sky, terrain: terrain, shadows: shadows)
         person.draw(encoder, sky: sky, shadows: shadows, ridges: terrain.ridges, mirror: mirror)
         crowd.draw(encoder, sky: sky, shadows: shadows, ridges: terrain.ridges)
     }

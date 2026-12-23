@@ -43,7 +43,7 @@ final class FarShore {
     private let houses, streetLamps: MTLBuffer
     private let streetLampCount: Int
     private let blocks: [Block]
-    private let paintHouse, paintBody, paintLamp, paintHome, paintPuff, paintTrail,
+    private let paintHouse, paintBody, paintLamp, paintHome, paintShade, paintPuff, paintTrail,
         paintFlash: MTLRenderPipelineState
     private let covered, everywhere: MTLDepthStencilState
     private var life = Life(lights: .zero, strike: V4(0, 1, 0, 0), aloft: .zero)
@@ -91,6 +91,17 @@ final class FarShore {
         paintBody = try solid("placeBody", "paintBody")
         paintLamp = try veil("placeLamp", "paintSpark")
         paintHome = try veil("placeHomeLight", "paintSpark")
+        // Shade takes a share of the light already in the picture.
+        paintShade = try library.pipeline("layHouseShade", "paintHouseShade") {
+            let color = $0.colorAttachments[0]!
+            color.isBlendingEnabled = true
+            color.sourceRGBBlendFactor = .zero
+            color.destinationRGBBlendFactor = .sourceColor
+            color.sourceAlphaBlendFactor = .zero
+            color.destinationAlphaBlendFactor = .one
+            $0.colorAttachments[1].pixelFormat = .rg16Float
+            $0.colorAttachments[1].writeMask = []
+        }
         paintPuff = try veil("placePuff", "paintPuff")
         paintTrail = try veil("placeTrail", "paintTrail")
         paintFlash = try veil("fullscreen", "paintFlash")
@@ -180,20 +191,26 @@ final class FarShore {
         return aside < max(0, ahead) * half * 1.2 + block.reach * (1 + half)
     }
 
-    private func bind(_ encoder: MTLRenderCommandEncoder, sky: SkyLight, terrain: TerrainRenderer) {
+    private func bind(
+        _ encoder: MTLRenderCommandEncoder, sky: SkyLight, terrain: TerrainRenderer, shadows: ShadowMaps
+    ) {
         encoder.setCullMode(.none)
         encoder.set(terrain.survey, at: 2)
         encoder.set(life, at: 4)
         encoder.setFragmentBuffer(sky.ambient, offset: 0, index: 3)
         encoder.setVertexTextures([terrain.basin, terrain.shore, sky.air, terrain.ridges, terrain.falls])
         encoder.setFragmentTextures([
-            sky.sky, sky.air, terrain.ridges, nil, sky.clouds.volume, sky.clouds.older, sky.clouds.newer,
+            sky.sky, sky.air, terrain.ridges, terrain.basin, sky.clouds.volume, sky.clouds.older,
+            sky.clouds.newer, shadows.map,
         ])
     }
 
     /// Everything solid. The caller has set the frame and a depth state that writes.
-    func drawSolids(_ encoder: MTLRenderCommandEncoder, _ frame: Frame, sky: SkyLight, terrain: TerrainRenderer) {
-        bind(encoder, sky: sky, terrain: terrain)
+    func drawSolids(
+        _ encoder: MTLRenderCommandEncoder, _ frame: Frame, sky: SkyLight, terrain: TerrainRenderer,
+        shadows: ShadowMaps
+    ) {
+        bind(encoder, sky: sky, terrain: terrain, shadows: shadows)
         encoder.setRenderPipelineState(paintHouse)
         for block in blocks where sees(frame, block) {
             let offset = block.houses.lowerBound * Self.houseFloats * 4
@@ -211,10 +228,12 @@ final class FarShore {
 
     /// Lights, vapours and lightning, laid over the finished sky.
     func drawAir(
-        _ encoder: MTLRenderCommandEncoder, _ frame: Frame, sky: SkyLight, terrain: TerrainRenderer, mirror: Bool
+        _ encoder: MTLRenderCommandEncoder, _ frame: Frame, sky: SkyLight, terrain: TerrainRenderer,
+        shadows: ShadowMaps, mirror: Bool
     ) {
-        bind(encoder, sky: sky, terrain: terrain)
+        bind(encoder, sky: sky, terrain: terrain, shadows: shadows)
         encoder.setDepthStencilState(covered)
+        if !mirror { drawHomes(encoder, frame, paintShade) }
         if !liners.isEmpty {
             encoder.setRenderPipelineState(paintTrail)
             encoder.setVertexBytes(liners, length: liners.count * 32, index: 1)
@@ -240,10 +259,17 @@ final class FarShore {
         }
         if life.lights.x > 0 { quads(paintLamp, (streetLamps, streetLampCount)) }
         quads(paintLamp, lamps)
-        guard mirror, life.lights.y > 0.001 else { return }
-        encoder.setRenderPipelineState(paintHome)
+        if life.lights.y > 0.001 { drawHomes(encoder, frame, paintHome) }
+    }
+
+    /// Four corners for each house in view.
+    private func drawHomes(_ encoder: MTLRenderCommandEncoder, _ frame: Frame, _ pipeline: MTLRenderPipelineState)
+    {
+        encoder.setRenderPipelineState(pipeline)
         for block in blocks where sees(frame, block) {
-            encoder.setVertexBuffer(houses, offset: block.houses.lowerBound * Self.houseFloats * 4, index: 5)
+            let offset = block.houses.lowerBound * Self.houseFloats * 4
+            encoder.setVertexBuffer(houses, offset: offset, index: 5)
+            encoder.setFragmentBuffer(houses, offset: offset, index: 5)
             encoder.drawPrimitives(
                 type: .triangleStrip, vertexStart: 0, vertexCount: 4, instanceCount: block.houses.count)
         }
