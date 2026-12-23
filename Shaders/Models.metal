@@ -51,7 +51,8 @@ fragment Shaded paintModel(ModelIn in [[stage_in]], bool front [[front_facing]],
         c *= exp(float3(.30, .115, .105) * world.y);
     float3 bounce = float3(.020, .092, .100) / pi *
                     (f.sunlight.rgb * saturate(f.sun.y) * .9 + skylight(float3(0., 1., 0.), sh));
-    c += s.albedo * (1. - s.metal) * bounce * saturate(.5 - .5 * n.y) * s.open + s.albedo * item.glow.rgb;
+    c += s.albedo * (1. - s.metal) * bounce * exp(-max(0., world.y)) * saturate(.5 - .5 * n.y) * s.open +
+         s.albedo * item.glow.rgb;
     Shaded out;
     out.color = float4(throughAir(c, in.offset, air), 1.);
     out.motion = screenMotion(f.clip * float4(in.offset, 1.), in.before, f);
