@@ -32,6 +32,10 @@ final class Score {
     private var silence: Float
     private var last: String?
     private var wonder: Float = 0
+    private var grand = false
+    /// Who sits out this time, so a piece that comes back is not the same twice.
+    private var cast = SIMD4<Float>(repeating: 1)
+    private var heard: [String: Int] = [:]
     private var calm: Float = 0
     private var noise = Noise(431)
     private(set) var levels = SIMD4<Float>.zero
@@ -55,9 +59,15 @@ final class Score {
         silence = 14
     }
 
-    /// A landmark or a turn in the tour. The next piece comes sooner, and the horn answers.
-    func arrive() {
+    /// Keys, strings, plucked and horn for each return of a piece.
+    private static let casts: [SIMD4<Float>] = [
+        [1, 1, 1, 1], [1, 0, 0.9, 0], [0.8, 1, 0, 1], [1, 0.8, 0, 0], [0.55, 0.7, 1, 0],
+    ]
+
+    /// A landmark or a turn in the tour. The next piece comes sooner, and the horn answers. The Giessbach has its own.
+    func arrive(grand: Bool) {
         wonder = 1
+        self.grand = grand
         if playing == nil { silence = min(silence, 5) }
     }
 
@@ -68,6 +78,11 @@ final class Score {
         playing = try MusicStream(urls)
         self.name = name
         last = name
+        let turn = heard[name, default: 0]
+        heard[name] = turn + 1
+        cast = wonder > 0.5 ? Self.casts[0] : Self.casts[turn % Self.casts.count]
+        // The harp carries the harmony under the meadow tune.
+        if name == "HighMeadow" { cast.z = 1 }
     }
 
     func stop() {
@@ -79,7 +94,7 @@ final class Score {
 
     private func choose(_ hour: Float) -> String? {
         func fits(_ piece: Piece) -> Bool { piece.hours.contains(hour) || piece.hours.contains(hour + 24) }
-        if wonder > 0.5, last != "WhiteFalls" { return "WhiteFalls" }
+        if wonder > 0.5, grand, last != "WhiteFalls" { return "WhiteFalls" }
         let fitting = Self.pieces.filter { fits($0) && !$0.arrival }
         let fresh = fitting.filter { $0.name != last }
         return (fresh.isEmpty ? fitting : fresh).first.map { _ in
@@ -104,11 +119,12 @@ final class Score {
         }
         let evening = min(1, max(0, (hour - 17) / 2))
         // Keys carry the tune. Strings open with the view, plucked strings with the paddling, the horn is rare.
-        levels = [
-            1,
-            0.45 + 0.55 * min(1, max(open, wonder, journey * 0.8)),
-            0.35 + 0.65 * (1 - calm),
-            min(1, max(wonder, evening, journey > 0.85 ? 1 : 0, open * 0.7)),
-        ]
+        levels =
+            [
+                1,
+                0.45 + 0.55 * min(1, max(open, wonder, journey * 0.8)),
+                0.35 + 0.65 * (1 - calm),
+                min(1, max(wonder, evening, journey > 0.85 ? 1 : 0, open * 0.7)),
+            ] * cast
     }
 }

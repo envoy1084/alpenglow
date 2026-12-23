@@ -22,13 +22,14 @@ private func attitude(yaw: Float, pitch: Float, roll: Float) -> simd_quatf {
 
 /// From the paddler's eyes.
 struct SeatedCamera {
-    static let millimetres: Float = 20
+    static let millimetres: Float = 18
     /// Looks a little down, so that the deck and the hands are in view.
-    private static let ease: Float = -0.21
-    /// How quickly the view follows the bow round, as in `Glide`.
-    private static let calm: Float = 2.6
+    private static let ease: Float = -0.27
+    /// How quickly the view follows the bow, as in `Glide`: while it swings with the strokes, and in a real turn.
+    private static let following: (swing: Float, turn: Float) = (1.5, 2.2)
 
     private var sense = CourseSense()
+    private var course: Float?
     private var place: Glide<V3>?
     /// Lead into a turn, pitch and roll of the head, dip towards a brace.
     private var head: Glide<SIMD4<Float>>?
@@ -37,11 +38,14 @@ struct SeatedCamera {
     mutating func update(_ dt: Float, _ subject: CameraSubject, look: SIMD2<Float>, sway: Float) -> Eye {
         let kayak = subject.kayak
         let tilt = HullTilt(kayak)
-        // Each stroke swings the bow. The eyes stay on the course and leave the swing to the hull.
-        let (heading, turning) = sense.update(dt, subject.course, speed: Self.calm)
+        // Each stroke swings the bow a few degrees. The eyes stay on the course and leave that to the hull.
+        let apart = abs(angleDelta(subject.course - (course ?? subject.course)))
+        let pace = mix(Self.following.swing, Self.following.turn, t: simd_smoothstep(0.15, 0.6, apart))
+        let (heading, turning) = sense.update(dt, subject.course, speed: pace)
+        course = heading
         // Names of all braces end the same way, whatever strokes are added.
         let bracing = kayak.paddler.stroke.rawValue.hasSuffix("Brace") ? kayak.paddler.side.sign : 0
-        let lead = min(0.3, max(-0.3, turning * 0.55))
+        let lead = min(0.3, max(-0.3, turning * 0.4)) * simd_smoothstep(0.1, 0.8, abs(turning))
         let goal = SIMD4(
             lead * sway, tilt.pitch * 0.12 * sway,
             tilt.rollFelt(0.14 * sway) - (lead * 0.10 + bracing * 0.05) * sway, bracing * sway)

@@ -29,7 +29,8 @@ final class WaterContact {
     private var blades = [Blade(), Blade()]
     private var bowWet = false
     /// Parts of a drop owed to later frames.
-    private var owed: [Float] = [0, 0, 0, 0, 0, 0]
+    private var owed: [Float] = [0, 0, 0, 0, 0, 0, 0]
+    private var pumping: Float = 0
 
     private func drops(_ rate: Float, _ dt: Float, _ line: Int) -> Int {
         owed[line] += rate * dt
@@ -45,6 +46,7 @@ final class WaterContact {
         pushes = animals
         for side in Side.allCases { blade(side, dt, kayak) }
         bow(dt, kayak, swell)
+        pump(dt, kayak)
         tumble(dt, kayak, swell)
         whirls = whirls.compactMap { whirl in
             var whirl = whirl
@@ -172,6 +174,29 @@ final class WaterContact {
                 .droplet, from: lowest + low * 0.4, to: mix(lowest, middle, t: 0.3 + 0.6 * flat) + low,
                 count: count,
                 speed: motion * 0.95, scatter: 0.05, radius: 0.0015...0.0034))
+    }
+
+    /// A hand pump throws half a litre over the side on each pull, one pull a second.
+    private func pump(_ dt: Float, _ kayak: Kayak) {
+        guard kayak.bilge.isPumping else { return pumping = 0 }
+        pumping = (pumping + dt).truncatingRemainder(dividingBy: 1)
+        let push = sin(pumping / 0.55 * .pi)
+        guard pumping < 0.55, push > 0.1 else { return }
+        // The outlet sits in the deck beside the knee.
+        let outlet = V3(0.27, 0.285, -0.42)
+        let spout = kayak.point(outlet)
+        let throwing =
+            kayak.attitude.act([2.1 * push, 1.5 * push, -0.2]) + kayak.pointVelocity(outlet)
+        // One frame of flight, so the drops of two frames join into one jet.
+        let end = spout + throwing * dt
+        spouts.append(
+            .init(
+                .droplet, from: spout, to: end, count: drops(6000 * push, dt, 6), speed: throwing, scatter: 0.09,
+                radius: 0.0012...0.0045))
+        spouts.append(
+            .init(
+                .sheet, from: spout, to: end, count: 2, speed: throwing, scatter: 0.04, radius: 0.007...0.013,
+                life: 0.4))
     }
 
     /// A deck and a trunk that turn over drag air down with them. It comes back up as bubbles and froth.

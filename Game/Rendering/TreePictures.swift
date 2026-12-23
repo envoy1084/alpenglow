@@ -29,6 +29,8 @@ struct TreePictures {
             spec.arrayLength = fine ? 1 : meshes.kinds.count
             spec.usage = fine ? [.renderTarget, .shaderRead] : .shaderRead
             spec.storageMode = .private
+            // Halves some 500 MB. The pictures are averaged down from larger ones, so the loss does not show.
+            if !fine, device.supportsFamily(.apple8) { spec.compressionType = .lossy }
             guard let texture = device.makeTexture(descriptor: spec) else { throw MetalFailure.allocation(label) }
             texture.label = label
             return texture

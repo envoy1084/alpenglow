@@ -4,7 +4,8 @@ import Foundation
 
 /// Writes what the game sounds like to a file, faster than real time and without a speaker:
 /// Alpenglow --sound out.wav [--after 30] [--seconds 60] [--solo water|nature|music|interface] [--piece Afterglow]
-/// [--day 130] [--storm 1] [--inside 1] [--rest 20] and every scene argument of --capture.
+/// [--without music] [--day 130] [--inside 1] [--boat x,z,heading] [--act "drive=1:6 rudder=1,turn=1:3"]
+/// and every scene argument of --capture. `--act` plays while it records, `--script` before.
 enum SoundCapture {
     private static func number(_ name: String) -> Float? { Capture.value(name).flatMap(Float.init) }
 
@@ -15,13 +16,18 @@ enum SoundCapture {
         let scene = try Capture.scene(lake, resources: resources)
         if let day = number("day") { scene.weather.dayOfYear = day }
         let stage = try SoundStage(lake, assets: assets)
-        stage.storm = number("storm") ?? 0
         stage.enclosed = number("inside") ?? 0
         if let solo = Capture.value("solo") {
             stage.levels = Levels(
                 water: solo == "water" ? 1 : 0, nature: solo == "nature" ? 1 : 0, music: solo == "music" ? 1 : 0,
                 interface: solo == "interface" ? 1 : 0)
         }
+        if Capture.value("without") == "music" { stage.levels.music = 0 }
+        if let boat = Capture.value("boat")?.split(separator: ",").compactMap({ Float($0) }), boat.count == 3 {
+            scene.kayak.reset(at: [boat[0], boat[1]], heading: boat[2] * .pi / 180)
+            scene.camera.cut()
+        }
+        let act = try Capture.value("act").map { try ControlScript($0) }
         if let piece = Capture.value("piece") { try stage.score.play(piece) }
         let settings: [String: Any] = [
             AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: Double(soundRate), AVNumberOfChannelsKey: 2,
@@ -36,11 +42,9 @@ enum SoundCapture {
         else { throw BuildError.resource("No memory for the sound.") }
         buffer.frameLength = AVAudioFrameCount(step)
         let frames = Int((number("seconds") ?? 60) * 60)
-        // Stop paddling after this many seconds.
-        let rest = number("rest").map { Int($0 * 60) } ?? .max
         var spent: Duration = .zero
         for frame in 0..<frames {
-            if frame == rest { scene.controls = Controls() }
+            if let act { scene.controls = act.controls(at: Float(frame) / 60) }
             scene.update(1.0 / 60)
             stage.update(scene, eye: scene.eye, dt: 1.0 / 60, waiting: true)
             spent += ContinuousClock().measure { stage.mixer.render(out[0], out[1], count: step) }

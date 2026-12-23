@@ -28,7 +28,7 @@ MODELS = ROOT / "Assets/Models"
 SKIPPED = {"Gebaeude unsichtbar", "Unterirdisches Gebaeude", "Mauer gross", "Bruecke gedeckt"}
 PLAIN = {"Lagertank", "Treibhaus", "Hochkamin", "Sakraler Turm", "Turm"}
 # Metres from the water: laid tiles, full joinery, a detailed far model, any model at all.
-TILED, JOINED, DETAILED, SEEN = 30, 90, 60, 700
+TILED, JOINED, DETAILED, SEEN = 30, 200, 60, 700
 CELL = 200
 # Middle of the lake from end to end, as in Art/FarShore/houses.py.
 LAKE_AXIS = (-7600, 2700), (6200, -3500)

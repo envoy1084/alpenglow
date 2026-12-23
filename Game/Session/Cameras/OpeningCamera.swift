@@ -32,8 +32,8 @@ struct OpeningCamera {
         Key(time: 28.5, place: [-1.2, 2.1, -22], view: [56, -4, 26], aboard: true),
         Key(time: 31.2, place: [-0.1, 1.05, -2.6], view: [56, -10, 22], aboard: true),
         // Over the cap, and down in front of it.
-        Key(time: 32.6, place: [0, 0.46, -0.42], view: [56, -12, 20], aboard: true),
-        Key(time: 34, place: [0, 0, 0], view: [56, -9, 20], aboard: true),
+        Key(time: 32.6, place: [0, 0.46, -0.42], view: [56, -14, 19], aboard: true),
+        Key(time: 34, place: [0, 0, 0], view: [56, -15, 18], aboard: true),
     ]
 
     private(set) var age: Float = 0

@@ -60,8 +60,8 @@ inline float nearShadow(float3 offset, float3 normal, float2 pixel, constant Fra
 constant float farSpan = 24576.;
 
 // Shade of mountains and clouds, and how open the sky is.
-inline float2 farShadow(float3 world, texture2d<float> ridges) {
-    float4 r = ridges.sample(smooth_, world.xz / farSpan + .5, level(0));
+inline float2 farShadow(float3 world, texture2d<float> ridges, float span = farSpan) {
+    float4 r = ridges.sample(smooth_, world.xz / span + .5, level(0));
     return float2(smoothstep(-12., 12., world.y - r.r) * r.b, r.g);
 }
 
@@ -90,6 +90,14 @@ inline float glint(float roughness, float nl, float nv, float nh) {
     return a2 / (pi * d * d) * v;
 }
 
+// The sky as a rough surface shows it. The panorama breaks at the horizon, so both sides of it run together.
+inline float3 roughSky(texture2d<float> sky, float3 r, float roughness, float blur) {
+    float3 c = sky.sample(around, skySpot(r), level(blur)).rgb;
+    float apart = r.y / max(.02, roughness * .7), share = .5 * exp(-apart * apart);
+    return share < .01 ? c
+                       : mix(c, sky.sample(around, skySpot(float3(r.x, -r.y, r.z)), level(blur)).rgb, share);
+}
+
 inline float3 shade(Surface s, float3 toEye, float3 sunShare, constant Frame &f, device const float4 *sh,
                     texture2d<float> sky) {
     float3 n = s.normal, l = f.sun.xyz, h = normalize(l + toEye);
@@ -104,13 +112,12 @@ inline float3 shade(Surface s, float3 toEye, float3 sunShare, constant Frame &f,
     c += skylight(n, sh) * s.open * (base + s.leaf * .5) / pi;
     float3 r = reflect(-toEye, n);
     float2 split = splitSum(s.roughness, nv);
-    float3 mirror = sky.sample(around, skySpot(r), level(s.roughness * 6.)).rgb;
+    float3 mirror = roughSky(sky, r, s.roughness, s.roughness * 6.);
     float hidden = saturate(pow(nv + s.open, exp2(-16. * s.roughness - 1.)) - 1. + s.open);
     c += mirror * (f0 * split.x + split.y) * hidden;
     if (s.coat > 0.) {
         float edge = .04 + .96 * pow(1. - nv, 5.);
-        float3 film = sky.sample(around, skySpot(r), level(.6)).rgb * edge * hidden +
-                      sun * nl * .04 * glint(.09, nl, nv, nh);
+        float3 film = roughSky(sky, r, .15, .6) * edge * hidden + sun * nl * .04 * glint(.09, nl, nv, nh);
         c = mix(c, c * (1. - edge) + film, s.coat);
     }
     return c;

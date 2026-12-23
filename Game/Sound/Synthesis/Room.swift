@@ -23,7 +23,7 @@ final class Room {
     func render(_ left: Samples, _ right: Samples, amount: Float, count: Int) {
         guard amount > 0.001 || wet > 0.001 else { return }
         let step = (amount - wet) / Float(count) * min(1, Float(count) / 2400)
-        // 0.8 s to fall 60 dB, faster in the treble that planks and water soak up.
+        // 0.5 s to fall 60 dB, faster in the treble that planks and water soak up.
         let share = Smooth.share(3800)
         for n in 0..<count {
             wet += step
@@ -35,7 +35,7 @@ final class Room {
                 $0.withMemoryRebound(to: Float.self, capacity: 8) { out in
                     for k in 0..<8 {
                         let size = Self.lengths[k]
-                        let fade = 0.93 - Float(size) * 0.00008
+                        let fade = pow(0.001, Float(size) / (0.5 * soundRate))
                         out[k] = damping[k].pass(lines[k][head % size], share) * fade
                         sum += out[k]
                     }
