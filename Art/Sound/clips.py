@@ -1,0 +1,247 @@
+"""Cut and clean the CC0 recordings and model the bells, horn, knocks and interface sounds.
+
+Run from the repository root. Writes 16 bit mono clips to Assets/Sound/Clips, numbered per sound: Chaffinch-1.wav.
+"""
+
+import wave
+
+import numpy as np
+from scipy import signal
+from sources import OUT, RATE, recording
+
+rng = np.random.default_rng(1084)
+
+
+def band(x, low=None, high=None, order=4):
+    if low:
+        x = signal.sosfiltfilt(signal.butter(order, low, "high", fs=RATE, output="sos"), x)
+    if high:
+        x = signal.sosfiltfilt(signal.butter(order, high, "low", fs=RATE, output="sos"), x)
+    return x
+
+
+def gate(x, noise, strength=2.2, floor=0.02):
+    """Take a steady noise out bin by bin. `noise` is a stretch of the same recording without the subject."""
+    size = dict(nperseg=1024, noverlap=768)
+    _, _, z = signal.stft(x, RATE, **size)
+    _, _, n = signal.stft(noise, RATE, **size)
+    level = np.sqrt(np.median(np.abs(n) ** 2, 1, keepdims=True)) * strength
+    share = np.clip(1 - (level / (np.abs(z) + 1e-12)) ** 2, floor, 1)
+    share = signal.convolve2d(share, np.ones((3, 5)) / 15, "same", "symm")
+    return signal.istft(z * share, RATE, **size)[1][: len(x)]
+
+
+def fade(x, rise=0.01, fall=0.06):
+    a, b = int(rise * RATE), int(fall * RATE)
+    x = x.copy()
+    x[:a] *= np.sin(np.linspace(0, np.pi / 2, a)) ** 2
+    x[-b:] *= np.cos(np.linspace(0, np.pi / 2, b)) ** 2
+    return x
+
+
+def save(name, number, x, peak=0.7):
+    x = x / np.abs(x).max() * peak
+    data = np.round(x * 32767 + rng.uniform(-0.5, 0.5, len(x)) + rng.uniform(-0.5, 0.5, len(x)))
+    folder = OUT / "Clips"
+    folder.mkdir(parents=True, exist_ok=True)
+    with wave.open(str(folder / f"{name}-{number}.wav"), "wb") as f:
+        f.setnchannels(1)
+        f.setsampwidth(2)
+        f.setframerate(RATE)
+        f.writeframes(np.clip(data, -32768, 32767).astype("<i2").tobytes())
+
+
+# sound: (low and high cut in Hz, [(recording, from, to)]). Seconds.
+CALLS = {
+    "Chaffinch": (1800, 9500, [
+        ("chaffinch1", 2.6, 4.85), ("chaffinch1", 5.15, 7.7), ("chaffinch2", 2.05, 4.4), ("chaffinch3", 1.1, 4.4)]),
+    "ChaffinchCall": (2400, 6500, [("chaffinchcall", 0.1, 0.75), ("chaffinchcall", 1.9, 2.6)]),
+    "Blackbird": (1300, 9000, [
+        ("blackbird1", 0.5, 4.85), ("blackbird1", 7.2, 10.3), ("blackbird2", 2.7, 5.5), ("blackbird2", 8.0, 10.9),
+        ("blackbird3", 6.1, 9.3)]),
+    "Redstart": (2300, 9000, [("redstart1", 1.1, 5.5), ("redstart2", 5.4, 9.3)]),
+    "RedstartCall": (3500, 7000, [("redstartcall", 0.05, 1.8), ("redstartcall", 2.7, 4.6)]),
+    "Kite": (1100, 7000, [
+        ("kite1", 1.1, 2.2), ("kite1", 2.45, 3.65), ("kite1", 4.0, 5.05), ("kite1", 5.35, 6.5), ("kite2", 5.2, 7.4)]),
+    "Coot": (900, 9000, [
+        ("coot1", 1.4, 2.0), ("coot1", 3.4, 4.05), ("coot2", 2.0, 2.75), ("coot2", 4.1, 4.95), ("coot3", 2.95, 3.4)]),
+    "Grebe": (900, 4500, [("grebe", 0.3, 1.6), ("grebe", 10.2, 11.6)]),
+    "Mallard": (350, 6500, [("mallard1", 0.6, 5.0), ("mallard2", 0.1, 3.8)]),
+    "Wagtail": (2800, 11000, [
+        ("wagtail1", 0.45, 1.0), ("wagtail1", 2.0, 2.6), ("wagtail1", 4.3, 5.0), ("wagtail2", 0.9, 1.5),
+        ("wagtail2", 4.6, 5.3)]),
+    "Raven": (300, 8000, [("raven", 1.4, 3.4)]),
+    "Owl": (620, 1150, [("owl", 0.7, 2.4), ("owl", 4.4, 6.1), ("owl", 8.4, 11.2)]),
+}  # fmt: skip
+
+# Long stretches the game reads in small random grains.
+BEDS = {
+    "Trickle": ("trickle", 0.5, 32.0, 250, None),
+    "Stream": ("stream", 1.0, 40.0, 90, None),
+    "LakeWash": ("lake", 96.0, 136.0, 90, None),
+    "Rain": ("rain", 60.0, 74.0, 700, None),
+    "Herd": ("cows", 0.3, 28.4, 420, 6500),
+    "Cricket": ("cricket1", 3.3, 7.4, 3400, None),
+    "MeadowCricket": ("cricket2", 1.0, 11.5, 3400, None),
+    "BushCricket": ("bushcricket", 6.45, 8.6, 6500, None),
+}
+
+THUNDER = [("storm2", 94, 112), ("storm2", 224, 243), ("storm3", 46, 66), ("storm3", 183, 206), ("storm1", 154, 178)]
+
+
+def recordings():
+    for name, (low, high, cuts) in CALLS.items():
+        for number, (source, start, end) in enumerate(cuts, 1):
+            whole = band(recording(source), low, min(high, 0.49 * RATE))
+            x = whole[int(start * RATE) : int(end * RATE)]
+            # The quietest second of the take shows the noise.
+            step = RATE // 4
+            power = np.array([np.std(whole[i : i + step]) for i in range(RATE // 2, len(whole) - step, step)])
+            # Digital silence is not the noise under the bird.
+            power[power < 1e-5] = np.inf
+            quiet = np.argsort(power)[: max(2, len(power) // 6)]
+            noise = np.concatenate([whole[RATE // 2 + i * step :][:step] for i in quiet])
+            save(name, number, fade(gate(x, noise), 0.02, 0.12))
+    for name, (source, start, end, low, high) in BEDS.items():
+        x = band(recording(source), low, high)[int(start * RATE) : int(end * RATE)]
+        x /= np.std(x)
+        save(name, 1, fade(np.tanh(x / 6) * 6, 0.02, 0.02), 0.9)
+    for number, (source, start, end) in enumerate(THUNDER, 1):
+        x = recording(source)
+        rain = x[20 * RATE : 28 * RATE]
+        cut = gate(x[start * RATE : end * RATE], rain, 3.0, 0.004)
+        # The game adds the flight time of the sound, so the clip starts at the first crack.
+        rise = signal.sosfilt(signal.butter(1, 6, fs=RATE, output="sos"), np.abs(cut))
+        cut = cut[max(0, int(np.argmax(rise > 0.22 * rise.max())) - RATE // 4) :]
+        save("Thunder", number, fade(band(cut, 22), 0.02, 3.0), 0.9)
+
+
+def ring(partials, seconds, strike=0.0008):
+    """Sum of decaying modes: (Hz, level, seconds to fall 60 dB)."""
+    t = np.arange(int(seconds * RATE)) / RATE
+    x = np.zeros_like(t)
+    for hertz, level, fall in partials:
+        x += level * np.exp(-6.91 * t / fall) * np.sin(2 * np.pi * hertz * t + rng.uniform(0, 2 * np.pi))
+    return x * np.clip(t / strike, 0, 1)
+
+
+def cow_bells():
+    """Forged sheet bells (Treicheln, dull and clanking) and small cast bells (bright), several blows of each."""
+    number = 0
+    for root, cast in [(410, False), (505, False), (620, False), (365, False), (880, True), (1090, True)]:
+        ratios = [1, 2.0, 2.41, 3.0, 4.1, 5.4, 6.7] if cast else [1, 1.47, 2.09, 2.56, 3.39, 4.22, 5.7, 7.3]
+        for _ in range(3):
+            force = rng.uniform(0.5, 1)
+            modes = []
+            for k, ratio in enumerate(ratios):
+                hertz = root * ratio * rng.normal(1, 0.0015)
+                fall = (1.9 if cast else 0.62) / (1 + 0.55 * k)
+                level = rng.uniform(0.5, 1) * force ** (0.4 * k) / (1 + 0.35 * k)
+                modes += [(hertz, level, fall), (hertz * rng.uniform(1.002, 1.006), level * 0.6, fall * 0.9)]
+            x = ring(modes, 2.4 if cast else 1.0, 0.0004)
+            clack = band(rng.normal(size=len(x)), 1500, 9000) * np.exp(-np.arange(len(x)) / RATE / 0.004)
+            number += 1
+            save("CowBell", number, fade(x / np.abs(x).max() + clack * 0.25, 0.0005, 0.2))
+
+
+def church_bell():
+    """A village bell near A flat 4: hum, prime, tierce, quint, nominal and the upper partials of a minor third bell."""
+    prime = 415.3
+    partials = [(0.5, 0.55, 17), (1.0, 0.75, 9), (1.189, 0.9, 7.5), (1.5, 0.25, 4), (2.0, 1.0, 5), (2.52, 0.35, 2.4),
+                (3.01, 0.5, 2.6), (4.17, 0.4, 1.5), (5.43, 0.28, 0.9), (6.8, 0.16, 0.6)]  # fmt: skip
+    for number in (1, 2, 3):
+        modes = []
+        for ratio, level, fall in partials:
+            level *= rng.uniform(0.85, 1.15)
+            # Castings are never quite round, so every partial beats slowly.
+            modes += [(prime * ratio, level, fall), (prime * ratio + rng.uniform(0.25, 0.8), level * 0.45, fall)]
+        x = ring(modes, 12, 0.002)
+        clapper = band(rng.normal(size=len(x)), 900, 5000) * np.exp(-np.arange(len(x)) / RATE / 0.012)
+        save("ChurchBell", number, fade(x / np.abs(x).max() + clapper * 0.12, 0.001, 2.5))
+
+
+def steamer():
+    """Three-note steam whistle of a lake paddle steamer: closed pipes, so odd harmonics, with breath and a sag."""
+    for number, length in ((1, 3.4), (2, 1.3)):
+        t = np.arange(int((length + 1.2) * RATE)) / RATE
+        press = np.clip(t / 0.16, 0, 1) ** 1.5 * np.clip((length - t) / 0.35 + 1, 0, 1) ** 1.3
+        x = np.zeros_like(t)
+        for hertz, level in ((311.1, 1.0), (369.0, 0.8), (466.6, 0.75)):
+            sag = 1 - 0.035 * (1 - press) + 0.0016 * np.sin(2 * np.pi * 5.3 * t + hertz)
+            turn = 2 * np.pi * np.cumsum(hertz * sag) / RATE
+            for k, h in enumerate((1, 2, 3, 5, 7)):
+                x += level * [1, 0.12, 0.42, 0.16, 0.07][k] * np.sin(h * turn + rng.uniform(0, 6)) * press ** (1 + k / 2)
+        hiss = band(rng.normal(size=len(t)), 700, 7000) * (press * 0.22 + 0.1 * (t < length + 0.5) * (t > 0.02))
+        save("Steamer", number, fade(x / 3 + hiss, 0.03, 0.3))
+
+
+def knocks():
+    """Hull against rock and timber, felt through a 4.3 m composite shell."""
+    shell = [(74, 1, 0.24), (118, 0.9, 0.2), (171, 0.7, 0.15), (243, 0.55, 0.11), (356, 0.35, 0.08), (560, 0.2, 0.05)]
+    other = {
+        "BumpWood": [(210, 0.8, 0.16), (395, 0.6, 0.1), (690, 0.3, 0.06), (1180, 0.12, 0.04)],
+        "BumpRock": [(980, 0.25, 0.03), (1730, 0.25, 0.025), (2900, 0.2, 0.018), (4600, 0.12, 0.012)],
+    }
+    for name, extra in other.items():
+        for number in range(1, 5):
+            modes = [(f * rng.normal(1, 0.05), a * rng.uniform(0.5, 1.2), d) for f, a, d in shell + extra]
+            x = ring(modes, 0.6, 0.0015 if name == "BumpWood" else 0.0006)
+            if name == "BumpRock":
+                late = int(rng.uniform(0.03, 0.09) * RATE)
+                x[late:] += 0.4 * x[:-late]
+            grit = band(rng.normal(size=len(x)), 300, 3500) * np.exp(-np.arange(len(x)) / RATE / 0.02)
+            save(name, number, fade(x / np.abs(x).max() + 0.2 * grit, 0.0005, 0.1))
+
+
+def scrape():
+    """Keel over gravel: thousands of small stone knocks through the hull."""
+    n = 7 * RATE
+    x = np.zeros(n + RATE)
+    for _ in range(5200):
+        at = int(rng.uniform(0, n))
+        hertz = np.exp(rng.uniform(np.log(500), np.log(6500)))
+        size = int(0.03 * RATE)
+        t = np.arange(size) / RATE
+        x[at : at + size] += rng.pareto(2.2) * np.exp(-t / rng.uniform(0.0008, 0.005)) * np.sin(2 * np.pi * hertz * t)
+    x = np.tanh(x / (3 * x.std()))
+    hull = sum(signal.lfilter(*signal.iirpeak(f, 5, RATE), x) for f in (128, 236, 410))
+    save("Scrape", 1, fade((x * 0.45 + hull * 2.2)[:n], 0.02, 0.02))
+
+
+def body():
+    """Breath through nose and lips, and the rub of a nylon jacket."""
+    for number in range(1, 9):
+        out = number > 4
+        length = rng.uniform(0.7, 0.95) if out else rng.uniform(0.5, 0.7)
+        t = np.arange(int(length * RATE)) / RATE / length
+        air = rng.normal(size=len(t))
+        x = np.zeros_like(t)
+        throat = [(620, 1), (1500, 0.8), (2700, 0.5)] if out else [(1150, 0.6), (2300, 1), (4300, 0.7)]
+        for hertz, level in throat:
+            x += level * signal.lfilter(*signal.iirpeak(hertz * rng.normal(1, 0.06), 1.4, RATE), air)
+        shape = np.sin(np.pi * t ** (0.55 if out else 0.8)) ** 1.6
+        save("BreathOut" if out else "BreathIn", number - 4 if out else number, band(x * shape, 300, 9000), 0.5)
+    n = 6 * RATE
+    creases = rng.random(n) < 90 / RATE
+    snaps = signal.fftconvolve(creases * rng.pareto(2.5, n), np.exp(-np.arange(400) / 90))[:n]
+    x = band(rng.normal(size=n), 900, 9500) * (0.35 + signal.fftconvolve(snaps, np.hanning(900), "same") * 0.05)
+    save("Cloth", 1, fade(np.tanh(x / x.std() / 3), 0.02, 0.02))
+
+
+def interface():
+    """Soft touches in wood and glass, tuned to D and A so they sit with the score."""
+    wood = lambda f, d: ring([(f, 1, d), (f * 2.76, 0.3, d / 3), (f * 5.4, 0.12, d / 7)], d * 1.3, 0.002)
+    save("Move", 1, fade(wood(587.3, 0.10), 0.001, 0.03), 0.4)
+    save("Choose", 1, fade(wood(880, 0.35), 0.001, 0.1), 0.5)
+    save("Back", 1, fade(wood(440, 0.28), 0.001, 0.1), 0.45)
+    notes = np.zeros(int(3.6 * RATE))
+    for start, f in ((0, 587.3), (0.13, 880), (0.29, 1318.5)):
+        glass = ring([(f, 1, 2.6), (f * 2.01, 0.2, 1.4), (f * 3.9, 0.07, 0.6)], 3.2, 0.006)
+        notes[int(start * RATE) :][: len(glass)] += glass
+    save("Discover", 1, fade(notes, 0.001, 0.8), 0.5)
+
+
+if __name__ == "__main__":
+    for make in (recordings, cow_bells, church_bell, steamer, knocks, scrape, body, interface):
+        make()
+        print(make.__name__, flush=True)

@@ -10,7 +10,7 @@ import UniformTypeIdentifiers
 /// Alpenglow --capture out.png [--eye x,y,z --look x,y,z --fov 48 | --view 0] [--drive 1] [--after 4] [--hour 17.4]
 /// [--size 3024x1964] [--frames 60]
 enum Capture {
-    private static func value(_ name: String) -> String? {
+    static func value(_ name: String) -> String? {
         let all = CommandLine.arguments
         guard let index = all.firstIndex(of: "--" + name), index + 1 < all.count else { return nil }
         return all[index + 1]
@@ -23,11 +23,8 @@ enum Capture {
         return V3(parts[0], parts[1], parts[2])
     }
 
-    static func runIfAsked(resources: URL) throws -> Bool {
-        guard let path = value("capture") else { return false }
-        guard let device = MTLCreateSystemDefaultDevice() else { throw BuildError.resource("No Metal GPU.") }
-        let size = (value("size") ?? "3024x1964").split(separator: "x").compactMap { Int($0) }
-        let lake = try LakeSurvey(assets: resources.appendingPathComponent("Assets"))
+    /// The lake as the arguments describe it.
+    static func scene(_ lake: LakeSurvey, resources: URL) throws -> Scene {
         let scene = try Scene(lake, assets: resources.appendingPathComponent("Assets"))
         if let hour = value("hour").flatMap(Float.init) { scene.weather.hour = hour }
         if let wind = value("wind").flatMap(Float.init) { scene.weather.windSpeed = wind }
@@ -44,6 +41,15 @@ enum Capture {
         if let turn = vector("orbit") { scene.camera.turn(SIMD2(turn.x, turn.y)) }
         // Let the boat find its stroke before the first frame.
         for _ in 0..<Int((value("after").flatMap(Float.init) ?? 0) * 60) { scene.update(1.0 / 60) }
+        return scene
+    }
+
+    static func runIfAsked(resources: URL) throws -> Bool {
+        guard let path = value("capture") else { return false }
+        guard let device = MTLCreateSystemDefaultDevice() else { throw BuildError.resource("No Metal GPU.") }
+        let size = (value("size") ?? "3024x1964").split(separator: "x").compactMap { Int($0) }
+        let lake = try LakeSurvey(assets: resources.appendingPathComponent("Assets"))
+        let scene = try scene(lake, resources: resources)
         let renderer = try Renderer(
             device, resources: resources, lake: lake, output: .bgra8Unorm,
             scale: value("scale").flatMap(Float.init) ?? 0.5)
