@@ -121,7 +121,8 @@ inline bool cutLeaf(float alpha, float lod, uint layer, float noise, constant fl
     int low = int(at);
     float raise = mix(cover[layer * 11 + low], cover[layer * 11 + min(low + 1, 10)], at - float(low));
     float a = alpha * raise;
-    return (a - .5) / max(fwidth(a), .02) + .5 < noise;
+    // Needles and leaves finer than a texel become a veil that jittered frames average.
+    return (a - .5) / max(fwidth(a), mix(.02, .55, saturate(lod / 4.))) + .5 < noise;
 }
 
 fragment Shaded paintLeaf(LeafIn in [[stage_in]], constant Frame &f [[buffer(0)]],

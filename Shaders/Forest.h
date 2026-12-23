@@ -103,10 +103,10 @@ inline float3 lightFoliage(Foliage a, Plant p, float rise, float3 offset, float2
     Surface s;
     s.albedo = a.albedo;
     s.normal = a.normal;
-    s.roughness = mix(.9, .58, a.leafy);
+    s.roughness = mix(.9, .66, a.leafy);
     s.metal = 0.;
-    s.open = a.open * (1. - .80 * shut);
-    s.leaf = a.albedo * float3(1.35, 1.15, .45) * a.leafy;
+    s.open = a.open * .78 * (1. - .80 * shut);
+    s.leaf = a.albedo * float3(1.05, .95, .35) * a.leafy;
     s.coat = 0.;
     float3 world = offset + f.eye.xyz;
     float2 far = farShadow(world, ridges);

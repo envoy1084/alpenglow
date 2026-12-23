@@ -14,6 +14,9 @@ import numpy as np
 OUT = Path(__file__).resolve().parents[2] / "Assets/Forest"
 SPRUCE, BEECH, MAPLE, HAZEL, ASH, SPRUCE_BARK, BEECH_BARK, MAPLE_BARK = range(8)
 UP = np.array([0.0, 1.0, 0.0])
+# At each level: share of the sprays kept, how much larger they are, and segments along each.
+BROAD_DETAIL = [(1.0, 1.0, 2), (0.55, 1.32, 1), (0.23, 2.0, 1)]
+SPRUCE_DETAIL = [(1.0, 1.0, 2), (0.78, 1.10, 1), (0.40, 1.5, 1)]
 
 
 def unit(v):
@@ -112,7 +115,7 @@ class Mesh:
         print(name, len(faces), "triangles", flush=True)
 
 
-def spruce(seed, level, height=30.0, skirt=0.10, spread=3.5):
+def spruce(seed, level, height=30.0, skirt=0.10, spread=5.0):
     rng = np.random.default_rng(seed)
     mesh = Mesh()
     levels = np.linspace(0, height, 14)
@@ -123,16 +126,17 @@ def spruce(seed, level, height=30.0, skirt=0.10, spread=3.5):
     mesh.tube(trunk, radius, [14, 8, 5][level], SPRUCE_BARK, turns=2)
     y = height * skirt
     low = y
-    keep = [1.0, 0.36, 0.12][level]
-    grow = [1.0, 1.75, 2.9][level]
+    keep, grow, rows = SPRUCE_DETAIL[level]
     while y < height - 0.35:
         t = y / height
-        reach = 0.5 + spread * (1 - t) ** 0.82 * min(1, 0.55 + (t - skirt) * 4)
+        reach = 0.12 + spread * (1 - t) ** 0.88 * min(1, 0.6 + (t - skirt) * 4)
+        # Shoots shorten towards the leader.
+        young = min(1, 0.42 + (1 - t) * 3.2)
         count = int(rng.integers(5, 8))
         spin = rng.uniform(0, 2 * np.pi)
         for k in range(count):
             a = spin + (k + rng.uniform(-0.25, 0.25)) / count * 2 * np.pi
-            length = reach * rng.uniform(0.72, 1.1)
+            length = reach * rng.choice([rng.uniform(0.5, 0.8), rng.uniform(0.85, 1.12)], p=[0.35, 0.65])
             tilt = np.interp(t, [0, 0.3, 0.7, 1], [-0.42, -0.24, 0.10, 0.75]) + rng.normal(0, 0.06)
             out = np.array([np.cos(a), 0, np.sin(a)])
             root = np.array([lean[0] * y, y + rng.uniform(-0.12, 0.12), lean[1] * y])
@@ -149,20 +153,20 @@ def spruce(seed, level, height=30.0, skirt=0.10, spread=3.5):
                 spot = np.array([np.interp(f, s, spots[:, c]) for c in range(3)])
                 way = unit(spots[min(steps, int(f * steps) + 1)] - spots[min(steps - 1, int(f * steps))])
                 side = np.cross(way, UP) * (1 if i % 2 else -1)
-                size = (0.42 + 0.55 * (1 - f) * min(1, length / 2.2)) * rng.uniform(0.8, 1.2) * grow
+                size = (0.42 + 0.55 * (1 - f) * min(1, length / 2.2)) * rng.uniform(0.8, 1.2) * grow * young
                 hang = rng.random() < 0.42 and t < 0.8
                 if hang:
                     # Norway spruce lets its side shoots hang like curtains.
                     mesh.spray(spot, -UP * 0.9 + side * 0.25 + way * 0.35, way + side * 0.4, size * 1.05, size * 0.72,
-                               SPRUCE, 0.05, hue)
+                               SPRUCE, 0.05, hue, rows)
                 else:
                     mesh.spray(spot, way * 0.85 + side * rng.uniform(0.5, 1.0) - UP * 0.12, UP + side * 0.25, size,
-                               size * 0.86, SPRUCE, 0.22, hue)
-            mesh.spray(spots[-2], unit(spots[-1] - spots[-2]), UP, 0.62 * grow, 0.52 * grow, SPRUCE, 0.05, hue)
-        y += (0.34 + 0.26 * (1 - t)) * rng.uniform(0.8, 1.2) * [1, 1.25, 1.9][level]
+                               size * 0.86, SPRUCE, 0.22, hue, rows)
+            mesh.spray(spots[-2], unit(spots[-1] - spots[-2]), UP, 0.62 * grow * young, 0.52 * grow * young, SPRUCE, 0.05, hue, rows)
+        y += (0.36 + 0.34 * (1 - t)) * rng.uniform(0.8, 1.2) * [1, 1.1, 1.35][level]
     for k in range(4):
         mesh.spray(np.array([lean[0] * height, height - 0.7, lean[1] * height]), UP + 0.12 * np.array([np.cos(k * 1.6), 0, np.sin(k * 1.6)]),
-                   np.array([np.cos(k * 1.6), 0.2, np.sin(k * 1.6)]), 0.95, 0.5, SPRUCE, 0, 0.5)
+                   np.array([np.cos(k * 1.6), 0.2, np.sin(k * 1.6)]), 0.95, 0.42, SPRUCE, 0, 0.5)
     return mesh, height, (low, height, spread + 0.5)
 
 
@@ -172,9 +176,8 @@ def broadleaf(seed, level, height, layer, bark, bole, spread, stems=1, spray=0.6
     rng = np.random.default_rng(seed)
     mesh = Mesh()
     low = height * bole
-    keep = [1.0, 0.34, 0.10][level]
-    grow = [1.0, 1.72, 3.1][level]
-    count = int((950 if stems == 1 else 420) * dense)
+    keep, grow, rows = BROAD_DETAIL[level]
+    count = int((1350 if stems == 1 else 520) * dense)
     # Points of attraction, more towards the skin of the crown.
     points = []
     while len(points) < count:
@@ -231,7 +234,9 @@ def broadleaf(seed, level, height, layer, bark, bole, spread, stems=1, spray=0.6
         if parent[i] >= 0:
             flow[parent[i]] += flow[i]
             children[parent[i]] += 1
-    radius = flow ** (1 / 2.3)
+    # Forest trees are about a fiftieth as thick as they are tall.
+    girth = np.log(height * (0.0105 if stems == 1 else 0.0065) / 0.0075) / np.log(flow[0] / flow.min())
+    radius = 0.0075 * (flow / flow.min()) ** girth
     # Each chain runs from a fork along its thickest child.
     heavy = {}
     for i, p in enumerate(parent):
@@ -259,14 +264,14 @@ def broadleaf(seed, level, height, layer, bark, bole, spread, stems=1, spray=0.6
     thin = np.nonzero((radius < 0.026) & (nodes[:, 1] > low * 0.6))[0]
     middle = np.array([0, low + (height - low) * 0.42, 0])
     for i in thin:
-        per = 2.0 * keep * (1.4 if children[i] == 0 else 0.75)
+        per = 3.4 * keep * (1.4 if children[i] == 0 else 0.75)
         for _ in range(int(per) + (rng.random() < per % 1)):
             way = unit(nodes[i] - nodes[parent[i]])
             out = unit(nodes[i] - middle)
             aim = unit(way * 0.6 + out * 0.5 + rng.normal(0, 0.55, 3) + UP * 0.05)
             face = unit(UP * 0.9 + out * 0.55 + rng.normal(0, 0.28, 3))
             size = spray * rng.uniform(0.75, 1.25) * grow
-            mesh.spray(nodes[i] + rng.normal(0, 0.10, 3), aim, face, size, size, layer, 0.20, rng.random())
+            mesh.spray(nodes[i] + rng.normal(0, 0.10, 3), aim, face, size, size, layer, 0.20, rng.random(), rows)
     return mesh, height, (low, height, spread)
 
 
@@ -274,8 +279,8 @@ def broadleaf(seed, level, height, layer, bark, bole, spread, stems=1, spray=0.6
 KINDS = {
     "SpruceA": lambda l: spruce(11, l, 31, 0.14),
     "SpruceB": lambda l: spruce(12, l, 26, 0.05),
-    "SpruceC": lambda l: spruce(13, l, 34, 0.32),
-    "SpruceYoung": lambda l: spruce(14, l, 8, 0.03, 1.35),
+    "SpruceC": lambda l: spruce(13, l, 34, 0.32, 4.4),
+    "SpruceYoung": lambda l: spruce(14, l, 8, 0.03, 1.9),
     "BeechA": lambda l: broadleaf(21, l, 24, BEECH, BEECH_BARK, 0.16, 5.4),
     "BeechB": lambda l: broadleaf(22, l, 27, BEECH, BEECH_BARK, 0.30, 4.6),
     "BeechC": lambda l: broadleaf(23, l, 19, BEECH, BEECH_BARK, 0.08, 4.9),
