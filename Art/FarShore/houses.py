@@ -121,5 +121,5 @@ def read(sheet):
 
 
 if __name__ == "__main__":
-    sheets = sorted((survey.CACHE / "buildings").glob("*.zip"))
+    sheets = sorted((survey.CACHE / "buildings").glob("*.citygml.zip"))
     FITS.write_bytes(pickle.dumps([house for sheet in sheets for house in read(sheet)]))
