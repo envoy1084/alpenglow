@@ -11,6 +11,7 @@ from pathlib import Path
 
 import numpy as np
 from PIL import Image
+from scipy.ndimage import gaussian_filter
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "Art/Models"))
@@ -61,6 +62,16 @@ def scan(texture):
     return maps
 
 
+def even(image):
+    """Takes the broad stains out of a scan and stains its grey lichen, so that patches of it can lie side by side."""
+    c = (np.asarray(image) / 255.0) ** 2.2
+    light = c.mean(2, keepdims=True)
+    broad = gaussian_filter(light, (c.shape[0] / 12, c.shape[1] / 12, 0), mode="wrap")
+    own = c.reshape(-1, 3).mean(0) / c.mean() * (1.12, 0.98, 0.78)
+    c = (0.45 * c + 0.55 * light * own) * (light.mean() / broad) ** 0.85
+    return Image.fromarray((np.clip(c, 0, 1) ** (1 / 2.2) * 255).round().astype(np.uint8))
+
+
 def grain(rng, side, octaves=6):
     """Tiling noise around zero."""
     total = np.zeros((side, side))
@@ -83,6 +94,8 @@ def main(names):
             k: v.crop((0, int(top * v.height), v.width, int(foot * v.height))).resize((side, side), Image.LANCZOS)
             for k, v in scan(texture).items()
         }
+        if name == "Built_Clay":
+            maps["Diffuse"] = even(maps["Diffuse"])
         normal, arm = np.asarray(maps["nor_gl"]), np.asarray(maps["arm"])
         pack.compress(maps["Diffuse"], pack.OUT / f"{name}.color.ktx", True)
         surface = np.dstack([normal[..., :2], arm[..., 1], arm[..., 0]])
