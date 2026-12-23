@@ -7,6 +7,7 @@ final class WaterContact {
     private(set) var pushes: [WakeField.Push] = []
     private(set) var swirls: [WakeField.Swirl] = []
     private(set) var spouts: [SprayRenderer.Spout] = []
+    private(set) var deck = DeckWater()
 
     private struct Whirl {
         var place: SIMD2<Float>
@@ -29,7 +30,7 @@ final class WaterContact {
     private var blades = [Blade(), Blade()]
     private var bowWet = false
     /// Parts of a drop owed to later frames.
-    private var owed: [Float] = [0, 0, 0, 0, 0, 0, 0, 0]
+    private var owed: [Float] = [Float](repeating: 0, count: 8 + DeckWater.stations)
 
     private func drops(_ rate: Float, _ dt: Float, _ line: Int) -> Int {
         owed[line] += rate * dt
@@ -45,7 +46,9 @@ final class WaterContact {
         pushes = others
         for side in Side.allCases { blade(side, dt, kayak) }
         bow(dt, kayak, swell)
-        pump(dt, kayak)
+        deck.update(dt, kayak, swell)
+        for station in 0..<DeckWater.stations { pour(station, dt, kayak) }
+        pump(dt, kayak, swell)
         tumble(dt, kayak, swell)
         whirls = whirls.compactMap { whirl in
             var whirl = whirl
@@ -175,26 +178,33 @@ final class WaterContact {
                 speed: motion * 0.95, scatter: 0.05, radius: 0.0015...0.0034))
     }
 
-    /// A hand pump throws half a litre over the side on each pull, one pull a second.
-    private func pump(_ dt: Float, _ kayak: Kayak) {
+    /// A pump throws half a litre over the side on each pull, one pull a second.
+    private func pump(_ dt: Float, _ kayak: Kayak, _ swell: Swell) {
         guard kayak.bilge.isPumping else { return }
-        let push = sin(kayak.bilge.stroke / 0.55 * .pi)
-        guard kayak.bilge.stroke < 0.55, push > 0.1 else { return }
+        let stroke = kayak.bilge.stroke
         // The outlet sits in the deck beside the knee.
         let outlet = V3(0.27, 0.285, -0.42)
         let spout = kayak.point(outlet)
-        let throwing =
-            kayak.attitude.act([2.1 * push, 1.5 * push, -0.2]) + kayak.pointVelocity(outlet)
-        // One frame of flight, so the drops of two frames join into one jet.
-        let end = spout + throwing * dt
+        let speed = kayak.attitude.act([1.9, 1.5, -0.2]) + kayak.pointVelocity(outlet)
+        let pull: Float = 0.55
+        if stroke < pull {
+            spouts.append(
+                .init(
+                    .stream, from: spout, to: spout + speed * dt, count: 16, speed: speed, scatter: 0,
+                    radius: 0.0055...0.0055, life: 2))
+        }
+        // What lands now left a flight ago.
+        let drop = max(0, spout.y - swell.surface(spout.x, spout.z).height)
+        let flight = (speed.y + sqrt(speed.y * speed.y + 2 * 9.81 * drop)) / 9.81
+        guard stroke > flight, stroke < flight + pull else { return }
+        var place = spout + speed * flight
+        place.y = swell.surface(place.x, place.z).height + 0.006
+        pushes.append(WakeField.Push(place: V4(place.x, place.z, 0.055, 0), force: V4(-1.2, 0, 0, 2.2)))
+        let edge = V3(0.018, 0, 0)
         spouts.append(
             .init(
-                .droplet, from: spout, to: end, count: drops(6000 * push, dt, 6), speed: throwing, scatter: 0.09,
-                radius: 0.0012...0.0045))
-        spouts.append(
-            .init(
-                .sheet, from: spout, to: end, count: 2, speed: throwing, scatter: 0.04, radius: 0.007...0.013,
-                life: 0.4))
+                .droplet, from: place - edge, to: place + edge, count: drops(700, dt, 6),
+                speed: V3(speed.x * 0.12, 0.8, speed.z * 0.12), scatter: 0.5, radius: 0.0006...0.0026))
     }
 
     /// A deck and a trunk that turn over drag air down with them. It comes back up as bubbles and froth.
@@ -218,6 +228,32 @@ final class WaterContact {
                     .plume, from: kayak.point([-0.3, 0.1, z]), to: kayak.point([0.3, 0.75, z + 0.6]),
                     count: clouds, speed: kayak.pointVelocity([0, 0.4, z]) * 0.4, scatter: 0.25,
                     radius: 0.05...0.16, life: 2.8))
+        }
+    }
+
+    /// The sheet on the deck falls off both gunwales as torn water and drops.
+    private func pour(_ station: Int, _ dt: Float, _ kayak: Kayak) {
+        let film = deck.film[station]
+        guard film > 0.0015 else { return }
+        let count = drops(film * 9000, dt, 8 + station)
+        guard count > 0 else { return }
+        let z = DeckWater.place(station).z
+        let half = 0.29 * pow(max(0, 1 - z * z / 4.2), 0.6)
+        for side in [Float(-1), 1] {
+            let from = kayak.point([side * half, Deck.top(half * 0.6, z) - 0.02, z - DeckWater.spacing / 2])
+            let to = kayak.point([side * half, Deck.top(half * 0.6, z) - 0.02, z + DeckWater.spacing / 2])
+            let speed =
+                kayak.attitude.act([side * 0.35, 0, 0]) + kayak.pointVelocity([side * half, 0.2, z]) * 0.6
+            spouts.append(
+                .init(
+                    .droplet, from: from, to: to, count: count, speed: speed, scatter: 0.10,
+                    radius: 0.0008...0.0042))
+            if film > 0.005 {
+                spouts.append(
+                    .init(
+                        .sheet, from: from, to: to, count: 1 + count / 8, speed: speed, scatter: 0.08,
+                        radius: 0.010...0.024, life: 0.24))
+            }
         }
     }
 

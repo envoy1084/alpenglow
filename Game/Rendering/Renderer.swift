@@ -185,7 +185,8 @@ final class Renderer {
         sky.clouds.prepare(&frame, cirrus: scene.weather.cirrus, whole: whole)
         let views = shadows.prepare(
             &frame, eye: scene.eye.position, forward: scene.eye.forward, focus: scene.kayak.position)
-        let craftObjects = craft.objects(scene.kayak, eye: scene.eye.position, moved: frame.forward.w > 0)
+        let craftObjects = craft.objects(
+            scene.kayak, deck: contact.deck, eye: scene.eye.position, moved: frame.forward.w > 0)
         frame.boat = craftObjects[0].now.inverse
         let objects =
             try craftObjects + settlement.objects(eye: scene.eye.position, lamp: scene.warning.lamp(scene.time))

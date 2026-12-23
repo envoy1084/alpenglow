@@ -15,6 +15,8 @@ struct Item {
     float4 tint;     // w: metal
     float4 finish;   // coat, wet line height, roughness scale, normal strength
     float4 glow;     // light it gives off, times its colour
+    float2x4 film;   // metres of water on the kayak's fore deck, bow first
+    float2x4 damp;   // how wet the deck there still is
 };
 
 struct ModelPoint {

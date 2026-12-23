@@ -16,6 +16,33 @@ vertex ModelPoint placeModel(uint id [[vertex_id]], constant Frame &f [[buffer(0
     return out;
 }
 
+// Water that ran over the fore deck. Stations as in DeckWater.swift, bow first.
+struct DeckWater {
+    float film;  // metres
+    float damp;  // 0 to 1
+    float3 lean; // of its surface, in the boat's axes
+};
+
+DeckWater deckWater(float3 at, float up, constant Item &item, float time) {
+    float s = clamp((at.z + 2.) / .21 - .5, 0., 6.999);
+    int i = int(s), j = i + 1;
+    DeckWater w;
+    w.film = mix(item.film[i / 4][i % 4], item.film[j / 4][j % 4], fract(s));
+    w.damp = mix(item.damp[i / 4][i % 4], item.damp[j / 4][j % 4], fract(s));
+    w.lean = 0.;
+    if (w.damp < .001 || at.z > -.3)
+        return {0., 0., float3(0.)};
+    float level = smoothstep(-.1, .35, up), ragged = brokenNoise(at.xz * float2(23., 11.));
+    w.damp = level * smoothstep(ragged * .8, ragged * .8 + .15, w.damp);
+    // The sheet slides aft and thins to ropes over the camber.
+    float2 flow = float2(at.x * 34., at.z * 15. - time * 9.);
+    float here = valueNoise(flow), side = valueNoise(flow + float2(.35, 0.)),
+          aft = valueNoise(flow + float2(0., .35));
+    w.film *= level * (.25 + 1.5 * here);
+    w.lean = float3(here - side, 0., here - aft) * 1.3;
+    return w;
+}
+
 fragment Shaded paintModel(ModelIn in [[stage_in]], bool front [[front_facing]],
                            constant Frame &f [[buffer(0)]], constant Item &item [[buffer(2)]],
                            device const float4 *sh [[buffer(3)]], texture2d<float> color [[texture(0)]],
@@ -45,6 +72,18 @@ fragment Shaded paintModel(ModelIn in [[stage_in]], bool front [[front_facing]],
     s.albedo *= mix(1., .7, wet);
     s.roughness = mix(s.roughness, min(s.roughness, .12), wet);
     s.coat = max(s.coat, wet);
+    float3 aboard = (f.boat * float4(in.offset, 1.)).xyz;
+    DeckWater deck = deckWater(aboard, (f.boat * float4(n, 0.)).y, item, f.eye.w);
+    if (deck.damp > 0.) {
+        float sheet = smoothstep(.0006, .003, deck.film),
+              froth = smoothstep(.55, .8, valueNoise(aboard.xz * 160.));
+        s.albedo = mix(s.albedo * mix(1., .72, deck.damp), float3(.75),
+                       .55 * froth * smoothstep(.006, .016, deck.film));
+        s.roughness = mix(mix(s.roughness, .16, deck.damp * .85), .04, sheet);
+        s.coat = max(s.coat, max(deck.damp * .8, sheet));
+        // `f.boat` only turns and moves, so its transpose turns back.
+        s.normal = normalize(mix(s.normal, n, sheet) + (float4(deck.lean, 0.) * f.boat).xyz * sheet);
+    }
     float lit = farShadow(world, ridges).x * nearShadow(in.offset, n, in.clip.xy, f, shadow);
     // The lake throws light back up at anything close above it.
     float range = length(in.offset);

@@ -20,7 +20,7 @@ final class CraftView {
     }
 
     /// Matrices are relative to the eye, so far shores do not cost precision near the camera.
-    func objects(_ kayak: Kayak, eye: V3, moved: Bool) -> [ModelRenderer.Placed] {
+    func objects(_ kayak: Kayak, deck: DeckWater, eye: V3, moved: Bool) -> [ModelRenderer.Placed] {
         let boat = translation(kayak.position) * Matrix(kayak.attitude)
         let pose = kayak.paddler.pose
         let shaft = boat * translation(pose.centre) * Matrix(pose.rotation)
@@ -32,10 +32,11 @@ final class CraftView {
         let objects = [
             ModelRenderer.Placed(
                 model: hull, far: hullFar, now: shift * boat, before: shift * before.hull,
-                moves: ["SM_Kayak_Skeg": drop], wetLine: 0.05 + 0.03 * min(2, abs(kayak.speed))),
+                moves: ["SM_Kayak_Skeg": drop], wetLine: 0.05 + 0.03 * min(2, abs(kayak.speed)), deck: deck),
             ModelRenderer.Placed(
                 model: paddle, far: paddleFar, now: shift * shaft, before: shift * before.paddle, wetLine: 0.4),
-            ModelRenderer.Placed(model: gear, far: gearFar, now: shift * boat, before: shift * before.hull),
+            ModelRenderer.Placed(
+                model: gear, far: gearFar, now: shift * boat, before: shift * before.hull, deck: deck),
             ModelRenderer.Placed(model: tow, far: towFar, now: shift * boat, before: shift * before.hull),
         ]
         return kayak.unmanned ? [objects[0]] : objects

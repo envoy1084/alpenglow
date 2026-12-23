@@ -51,29 +51,26 @@ struct HullShape {
         var result = Pressure()
         let world = points.map { rotation * $0 }
         let depths = world.map(depth)
+        // Four times a frame over 796 triangles, so nothing in here may allocate.
         for face in faces {
-            let index = [Int(face.x), Int(face.y), Int(face.z)]
-            let p = index.map { world[$0] }
-            let d = index.map { depths[$0] }
-            let under = d.filter { $0 > 0 }.count
+            var (a, b, c) = (Int(face.x), Int(face.y), Int(face.z))
+            let under = (depths[a] > 0 ? 1 : 0) + (depths[b] > 0 ? 1 : 0) + (depths[c] > 0 ? 1 : 0)
             if under == 0 { continue }
             if under == 3 {
-                Self.add(p[0], p[1], p[2], d[0], d[1], d[2], &result)
+                Self.add(world[a], world[b], world[c], depths[a], depths[b], depths[c], &result)
                 continue
             }
-            // Cut at the waterline. The lone corner is the one on its own side of it.
-            let lone = (0..<3).first { (d[$0] > 0) == (under == 1) } ?? 0
-            let b = (lone + 1) % 3
-            let c = (lone + 2) % 3
-            let u = d[lone] / (d[lone] - d[b])
-            let v = d[lone] / (d[lone] - d[c])
-            let pb = p[lone] + (p[b] - p[lone]) * u
-            let pc = p[lone] + (p[c] - p[lone]) * v
+            // Cut at the waterline. Turn the triangle until `a` is the lone corner on its own side of it.
+            while (depths[b] > 0) == (depths[a] > 0) || (depths[c] > 0) == (depths[a] > 0) {
+                (a, b, c) = (b, c, a)
+            }
+            let pb = mix(world[a], world[b], t: depths[a] / (depths[a] - depths[b]))
+            let pc = mix(world[a], world[c], t: depths[a] / (depths[a] - depths[c]))
             if under == 1 {
-                Self.add(p[lone], pb, pc, d[lone], 0, 0, &result)
+                Self.add(world[a], pb, pc, depths[a], 0, 0, &result)
             } else {
-                Self.add(pb, p[b], p[c], 0, d[b], d[c], &result)
-                Self.add(pb, p[c], pc, 0, d[c], 0, &result)
+                Self.add(pb, world[b], world[c], 0, depths[b], depths[c], &result)
+                Self.add(pb, world[c], pc, 0, depths[c], 0, &result)
             }
         }
         return result
