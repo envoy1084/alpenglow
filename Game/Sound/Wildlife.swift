@@ -30,6 +30,7 @@ final class Wildlife {
     private var meadows: [V3] = []
     private var bank: V3?
     private var nextSinger: Float = 1.5
+    private var seen: [AnimalKind: [Animal]] = [:]
 
     init(_ board: SoundBoard, _ lake: LakeSurvey, _ forest: ForestMap) throws {
         self.board = board
@@ -70,8 +71,10 @@ final class Wildlife {
         }
     }
 
-    func update(_ weather: Weather, eye: V3, rain: Float, _ dt: Float) {
+    /// `animals` are those in sight, so that a voice comes from the bird or the cow you can see.
+    func update(_ weather: Weather, eye: V3, rain: Float, animals: [Animal], _ dt: Float) {
         guard dt > 0 else { return }
+        seen = Dictionary(grouping: animals, by: \.kind)
         let sun = weather.sun.y
         let morning = weather.hour < 13
         birds(weather, sun: sun, morning: morning, eye: eye, rain: rain, dt)
@@ -134,7 +137,7 @@ final class Wildlife {
     }
 
     private func invite(_ species: Species, _ eye: V3) {
-        guard let place = spot(species.place, eye) else { return }
+        guard let place = visible(species, eye) ?? spot(species.place, eye) else { return }
         let count = board.noise.between(species.bout.lowerBound, species.bout.upperBound)
         var singer = Singer(
             species: species, place: place, left: Int(count.rounded()), wait: board.noise.between(0, 2),
@@ -144,6 +147,14 @@ final class Wildlife {
             singer.drift = V3(cos(turn), 0, sin(turn)) * 7
         }
         singers.append(singer)
+    }
+
+    /// One of the birds of this kind that are near enough to hear.
+    private func visible(_ species: Species, _ eye: V3) -> V3? {
+        guard let kind = AnimalKind(rawValue: species.clip == "Chaffinch" ? "finch" : species.clip.lowercased())
+        else { return nil }
+        let near = seen[kind, default: []].map(\.position).filter { simd_distance($0, eye) < 320 }
+        return near.isEmpty ? nil : near.any(&board.noise)
     }
 
     private func spot(_ place: Species.Place, _ eye: V3) -> V3? {
@@ -188,7 +199,9 @@ final class Wildlife {
         // A second herd further up blurs into one soft shimmer.
         let far = meadows.max { $0.y < $1.y } ?? near
         board.textures[herd] = Texture(place: far, grain: 0.10, pace: 0.97)
+        let grazing = seen[.cow, default: []].map(\.position)
         for i in cows.indices {
+            if !grazing.isEmpty { cows[i].place = grazing[i % grazing.count] }
             cows[i].wait -= dt
             guard cows[i].wait <= 0 else { continue }
             var dice = board.noise

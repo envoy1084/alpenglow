@@ -111,7 +111,7 @@ struct RollMotion {
             stage == .finish ? 0.70 - 0.62 * ease(min(1, max(0, clock - 0.2) / 1.2)) : 0.05 + 0.65 * ease(pressed)
         let level = V3(sin(around), 0, -cos(around))
         let onward = V3(cos(around), 0, sin(around))
-        let hands = V3(0.26 + 0.10 * min(1, sweep), 0.0, -0.18 + 0.20 * min(1, sweep))
+        let hands = V3(0.40, 0.0, -0.18 + 0.20 * min(1, sweep))
         let out = normalize(level + V3(0, (-sink - hands.y) / 1.14, 0))
         // Too flat skids, too steep stalls. Without help the angle is only roughly right.
         let climb: Float = 0.30 - 0.22 * (1 - assist) * sin(clock * 5)

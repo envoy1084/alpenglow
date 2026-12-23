@@ -83,7 +83,8 @@ final class SoundStage {
         shore.update(scene.lake, scene.swell, eye: eye.position, dt)
         falls.update(eye: eye.position)
         air.update(scene.weather, eye: eye, rain: scene.weather.rain, dt)
-        wildlife.update(scene.weather, eye: eye.position, rain: scene.weather.rain, dt)
+        wildlife.update(
+            scene.weather, eye: eye.position, rain: scene.weather.rain, animals: scene.wildlife.animals, dt)
         valley.update(scene.weather, listener: eye.position, dt)
         trains.update(scene.farShore.traffic, dt)
         steamer.update(scene.steamer)

@@ -2,7 +2,7 @@ import EngineMetal
 import Metal
 import simd
 
-/// Pictures of each kind of tree from all around, drawn from its finest mesh when the game starts.
+/// Pictures of each kind of tree from all around, drawn from its mesh of whole sprays when the game starts.
 struct TreePictures {
     /// Mirror `turns` and `tilts` in Shaders/Forest.h.
     private static let turns = 16
@@ -76,7 +76,7 @@ struct TreePictures {
             encoder.set(kind, at: 2)
             encoder.setFragmentTexture(leaves, index: 0)
             cover.withUnsafeBytes { encoder.setFragmentBytes($0.baseAddress!, length: $0.count, index: 1) }
-            let part = meshes.part(index, 0)
+            let part = meshes.part(index, 1)
             let side = SIMD2<Double>(Self.tile &* Self.finer)
             for turn in 0..<Self.turns {
                 for tilt in 0..<Self.tilts {
