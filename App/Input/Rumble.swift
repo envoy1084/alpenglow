@@ -36,7 +36,7 @@ final class Rumble {
             }
             deep[side] = now
         }
-        let sink = kayak.pointVelocity(Kayak.centreOfMass).y
+        let sink = kayak.pointVelocity(.zero).y
         if fall < -0.35, sink > fall * 0.35 { play(min(1, -fall * 0.9), sharpness: 0.12, seconds: 0.16) }
         fall = min(sink, fall * exp(-dt * 8))
         if kayak.aground, rest <= 0, length(kayak.velocity) > 0.08 {
