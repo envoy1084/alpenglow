@@ -5,6 +5,8 @@ import simd
 /// A camera the player carries around the stopped scene.
 struct PhotoCamera {
     static let angles: ClosedRange<Float> = 8...90
+    /// The nearest plane its lens can focus on, in metres.
+    static let nearest: Float = 0.4
     /// How far it may leave the boat, in metres.
     private static let leash: Float = 70
 

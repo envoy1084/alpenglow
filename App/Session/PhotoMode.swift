@@ -1,0 +1,34 @@
+import simd
+
+/// Stops the moment and hands the player a camera.
+extension Director {
+    func openPhoto() {
+        guard let scene, interface.stage == .playing || interface.stage == .paused, !fade.busy else { return }
+        ridingView = scene.camera.view
+        scene.frozen = true
+        scene.camera.photo.take(over: scene.eye)
+        scene.camera.select(.photo)
+        // A lens is in focus on a plane across its axis, not on a sphere around it.
+        let paddler = scene.kayak.point(scene.subject.eyes) - scene.eye.position
+        scene.lens.focus = max(PhotoCamera.nearest, simd_dot(paddler, scene.eye.forward))
+        interface.stage = .photo
+        interface.panelShown = true
+        interface.hints = []
+        interface.show(.photo)
+    }
+
+    func closePhoto() {
+        guard let scene, interface.stage == .photo else { return }
+        scene.camera.select(ridingView)
+        scene.lens = LensSettings()
+        scene.grade = Grade()
+        scene.kayak.unmanned = false
+        scene.frozen = false
+        interface.stage = .playing
+        interface.show(nil)
+        showReadouts()
+    }
+
+    /// The panel shows values that live in the scene, which views cannot watch.
+    func refreshPanel() { interface.panelVersion += 1 }
+}
