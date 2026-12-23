@@ -1,0 +1,208 @@
+import EngineCore
+import EngineMetal
+import Foundation
+import Metal
+import simd
+
+/// The woods: meshes nearby, pictures of trees far away. The GPU picks what each view needs.
+final class ForestRenderer {
+    /// Mirrors `Sight` in Shaders/Forest.metal.
+    private struct Sight {
+        var planes = (V4.zero, V4.zero, V4.zero, V4.zero)
+        var near: V4
+        var far: V4
+    }
+
+    /// What one view found: draw arguments for each kind and level, then for the pictures, and the plants they list.
+    private struct Finding {
+        let draws, seen: MTLBuffer
+    }
+
+    /// Metres at which the next level takes over, for a tree of 24 m through a lens of 48 degrees.
+    private static let swaps = V3(34, 105, 260)
+    private static let pictureLevel: Float = 3
+    private static let scene = 0
+    private static let mirror = 1
+    private static let shadow = 2
+
+    private let meshes: TreeMeshes
+    private let pictures: TreePictures
+    private let leaves, reliefs: MTLTexture
+    private let cover: [Float]
+    private let plants, blank: MTLBuffer
+    private let count: Int
+    private let findings: [Finding]
+    private let search: MTLComputePipelineState
+    private let paint, card, cast, castCard: MTLRenderPipelineState
+    private static let arguments = MemoryLayout<MTLDrawIndexedPrimitivesIndirectArguments>.stride
+    private var picturesAt: Int { meshes.parts.count * Self.arguments }
+
+    init(_ device: MTLDevice, _ library: MTLLibrary, forest: Forest, queue: MTLCommandQueue) throws {
+        let textures = TextureLibrary(device)
+        leaves = try textures.layers(
+            forest.folder.appendingPathComponent("Leaves.png"), color: true, queue: queue)
+        reliefs = try textures.layers(
+            forest.folder.appendingPathComponent("LeavesRelief.png"), color: false, queue: queue)
+        cover = try JSONDecoder().decode(
+            [[Float]].self, from: Data(contentsOf: forest.folder.appendingPathComponent("Leaves.json"))
+        ).flatMap { $0 }
+        let meshes = try TreeMeshes(device, forest)
+        self.meshes = meshes
+        pictures = try TreePictures(device, library, meshes: meshes, leaves: leaves, queue: queue)
+        count = forest.count
+        guard
+            let plants = forest.plants.withUnsafeBytes({
+                device.makeBuffer(bytes: $0.baseAddress!, length: $0.count)
+            })
+        else { throw MetalFailure.allocation("plants") }
+        self.plants = plants
+
+        // Any view may hold every plant at any level, so each list has room for all of them.
+        var room = 0
+        var draws = Data()
+        for kind in Forest.kinds.indices {
+            for level in 0..<Forest.levels {
+                let part = meshes.part(kind, level)
+                var item = MTLDrawIndexedPrimitivesIndirectArguments(
+                    indexCount: UInt32(part.indices), instanceCount: 0, indexStart: UInt32(part.first),
+                    baseVertex: Int32(part.base), baseInstance: UInt32(room))
+                withUnsafeBytes(of: &item) { draws.append(contentsOf: $0) }
+                room += forest.tally[kind]
+            }
+        }
+        var item = MTLDrawPrimitivesIndirectArguments(
+            vertexCount: 4, instanceCount: 0, vertexStart: 0, baseInstance: UInt32(room))
+        withUnsafeBytes(of: &item) { draws.append(contentsOf: $0) }
+        room += count
+        guard let blank = draws.withUnsafeBytes({ device.makeBuffer(bytes: $0.baseAddress!, length: $0.count) })
+        else { throw MetalFailure.allocation("tree draws") }
+        self.blank = blank
+        findings = try (0..<(Self.shadow + ShadowMaps.widths.count)).map { _ in
+            guard let draws = device.makeBuffer(length: blank.length, options: .storageModePrivate),
+                let seen = device.makeBuffer(length: room * 8, options: .storageModePrivate)
+            else { throw MetalFailure.allocation("tree lists") }
+            return Finding(draws: draws, seen: seen)
+        }
+        search = try library.kernel("findPlants")
+        func moving(_ spec: MTLRenderPipelineDescriptor) { spec.colorAttachments[1].pixelFormat = .rg16Float }
+        paint = try library.pipeline("placeLeaf", "paintLeaf", configure: moving)
+        card = try library.pipeline("placeCard", "paintCard", configure: moving)
+        cast = try library.pipeline("castLeaf", "cutCast", color: .invalid)
+        castCard = try library.pipeline("castCard", "cutCard", color: .invalid)
+    }
+
+    /// The sides of a view, facing in.
+    private static func sides(_ clip: Matrix) -> (V4, V4, V4, V4) {
+        let rows = clip.transpose
+        func side(_ v: V4) -> V4 { v / length(simd_make_float3(v)) }
+        return (
+            side(rows.columns.3 + rows.columns.0), side(rows.columns.3 - rows.columns.0),
+            side(rows.columns.3 + rows.columns.1), side(rows.columns.3 - rows.columns.1)
+        )
+    }
+
+    /// The four sides of a square of shadow.
+    private static func sides(_ view: ShadowMaps.View) -> (V4, V4, V4, V4) {
+        let centre = simd_make_float3(view.centre)
+        func side(_ axis: V3) -> V4 { V4(axis, view.centre.w - dot(axis, centre)) }
+        let right = simd_make_float3(view.right)
+        let up = simd_make_float3(view.up)
+        return (side(right), side(-right), side(up), side(-up))
+    }
+
+    /// List what each view of this frame shows. The shadow views come in the order of `ShadowMaps.widths`.
+    func find(_ command: MTLCommandBuffer, _ frame: Frame, mirror: Frame, shadows: [ShadowMaps.View]) throws {
+        // Half the height of the view at one metre, against that of the lens the distances are meant for.
+        let lens = frame.up.w * frame.size.y / 2 / tan(24 * .pi / 180)
+        var sights = [
+            Sight(
+                planes: Self.sides(frame.clip), near: V4(Self.swaps, lens),
+                far: V4(0.0009, 0, Self.pictureLevel, 0.14)),
+            // The lake breaks up what it reflects, so it can do with less.
+            Sight(
+                planes: Self.sides(mirror.clip), near: V4(Self.swaps * 0.6, lens),
+                far: V4(0.002, 1, Self.pictureLevel, 0.14)),
+        ]
+        for (index, view) in shadows.enumerated() {
+            let level = Float(min(index + 1, Int(Self.pictureLevel)))
+            sights.append(Sight(planes: Self.sides(view), near: V4(0, 0, 0, 1), far: V4(0, level, level, 0)))
+        }
+        guard let blit = command.makeBlitCommandEncoder() else { throw MetalFailure.encoding("tree draws") }
+        for finding in findings {
+            blit.copy(from: blank, sourceOffset: 0, to: finding.draws, destinationOffset: 0, size: blank.length)
+        }
+        blit.endEncoding()
+        try command.compute("Find plants") { encoder in
+            encoder.setComputePipelineState(search)
+            encoder.set(frame, at: 0)
+            encoder.setBuffer(plants, offset: 0, index: 1)
+            meshes.kinds.withUnsafeBytes { encoder.setBytes($0.baseAddress!, length: $0.count, index: 2) }
+            for (sight, finding) in zip(sights, findings) {
+                encoder.set(sight, at: 3)
+                encoder.setBuffer(finding.draws, offset: 0, index: 4)
+                encoder.setBuffer(finding.draws, offset: picturesAt, index: 5)
+                encoder.setBuffer(finding.seen, offset: 0, index: 6)
+                encoder.dispatchThreads(
+                    MTLSize(width: count, height: 1, depth: 1),
+                    threadsPerThreadgroup: MTLSize(width: search.threadExecutionWidth, height: 1, depth: 1))
+            }
+        }
+    }
+
+    private func drawMeshes(_ encoder: MTLRenderCommandEncoder, _ finding: Finding) {
+        encoder.setVertexBuffer(meshes.vertices, offset: 0, index: 1)
+        for index in meshes.parts.indices {
+            encoder.drawIndexedPrimitives(
+                type: .triangle, indexType: .uint32, indexBuffer: meshes.indices, indexBufferOffset: 0,
+                indirectBuffer: finding.draws, indirectBufferOffset: index * Self.arguments)
+        }
+    }
+
+    private func drawPictures(_ encoder: MTLRenderCommandEncoder, _ finding: Finding) {
+        encoder.drawPrimitives(
+            type: .triangleStrip, indirectBuffer: finding.draws, indirectBufferOffset: picturesAt)
+    }
+
+    func draw(
+        _ encoder: MTLRenderCommandEncoder, sky: SkyLight, shadows: ShadowMaps, ridges: MTLTexture, mirror: Bool
+    ) {
+        let finding = findings[mirror ? Self.mirror : Self.scene]
+        encoder.setCullMode(.none)
+        encoder.setVertexBuffer(plants, offset: 0, index: 2)
+        encoder.setVertexBuffer(finding.seen, offset: 0, index: 4)
+        encoder.setFragmentBuffer(plants, offset: 0, index: 2)
+        encoder.setFragmentBuffer(sky.ambient, offset: 0, index: 3)
+        meshes.kinds.withUnsafeBytes {
+            encoder.setVertexBytes($0.baseAddress!, length: $0.count, index: 3)
+            encoder.setFragmentBytes($0.baseAddress!, length: $0.count, index: 4)
+        }
+        cover.withUnsafeBytes { encoder.setFragmentBytes($0.baseAddress!, length: $0.count, index: 1) }
+        encoder.setRenderPipelineState(paint)
+        encoder.setFragmentTextures([leaves, reliefs, sky.sky, sky.air, ridges, shadows.map])
+        drawMeshes(encoder, finding)
+        encoder.setRenderPipelineState(card)
+        encoder.setFragmentTextures([pictures.colors, pictures.reliefs])
+        drawPictures(encoder, finding)
+    }
+
+    func castShadows(_ encoder: MTLRenderCommandEncoder, _ index: Int) {
+        let finding = findings[Self.shadow + index]
+        encoder.setCullMode(.none)
+        encoder.setVertexBuffer(plants, offset: 0, index: 2)
+        encoder.setVertexBuffer(finding.seen, offset: 0, index: 5)
+        meshes.kinds.withUnsafeBytes {
+            encoder.setVertexBytes($0.baseAddress!, length: $0.count, index: 3)
+            encoder.setFragmentBytes($0.baseAddress!, length: $0.count, index: 3)
+        }
+        if index < ShadowMaps.widths.count - 1 {
+            encoder.setRenderPipelineState(cast)
+            cover.withUnsafeBytes { encoder.setFragmentBytes($0.baseAddress!, length: $0.count, index: 1) }
+            encoder.setFragmentTexture(leaves, index: 0)
+            drawMeshes(encoder, finding)
+        } else {
+            encoder.setRenderPipelineState(castCard)
+            encoder.setFragmentTextures([pictures.colors, pictures.reliefs])
+            drawPictures(encoder, finding)
+        }
+    }
+}

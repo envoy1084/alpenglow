@@ -1,4 +1,5 @@
 #include "Light.h"
+#include "Normals.h"
 
 struct ModelVertex {
     packed_float3 place;
@@ -12,10 +13,6 @@ struct Item {
     float4x4 before; // last frame, relative to this frame's eye
     float4 tint;     // w: metal
     float4 finish;   // coat, wet line height, roughness scale, normal strength
-};
-
-struct ShadowView {
-    float4 right, up, sun, centre;
 };
 
 struct ModelPoint {
@@ -35,14 +32,6 @@ struct ModelIn {
     float2 uv;
 };
 
-inline float3 unfold(short2 packed) {
-    float2 e = max(float2(packed) / 32767., -1.);
-    float3 n = float3(e, 1. - abs(e.x) - abs(e.y));
-    float t = max(-n.z, 0.);
-    n.xy += select(float2(t), float2(-t), n.xy >= 0.);
-    return normalize(n);
-}
-
 vertex ModelPoint placeModel(uint id [[vertex_id]], constant Frame &f [[buffer(0)]],
                              const device ModelVertex *points [[buffer(1)]],
                              constant Item &item [[buffer(2)]]) {
@@ -56,16 +45,6 @@ vertex ModelPoint placeModel(uint id [[vertex_id]], constant Frame &f [[buffer(0
     out.uv = v.uv;
     out.above[0] = f.air.z > 0. ? out.offset.y + f.eye.y + .01 : 1.;
     return out;
-}
-
-inline float3 mapNormal(float3 n, float3 p, float2 uv, float2 slope) {
-    float3 dx = dfdx(p), dy = dfdy(p);
-    float2 ux = dfdx(uv), uy = dfdy(uv);
-    float3 a = cross(dy, n), b = cross(n, dx);
-    float3 t = a * ux.x + b * uy.x, s = a * ux.y + b * uy.y;
-    float scale = rsqrt(max(max(dot(t, t), dot(s, s)), 1e-20));
-    // The game's V runs down the map, so the second axis turns over.
-    return normalize(t * scale * slope.x - s * scale * slope.y + n * sqrt(max(.04, 1. - dot(slope, slope))));
 }
 
 fragment Shaded paintModel(ModelIn in [[stage_in]], bool front [[front_facing]],
@@ -107,6 +86,5 @@ fragment Shaded paintModel(ModelIn in [[stage_in]], bool front [[front_facing]],
 vertex float4 castModel(uint id [[vertex_id]], const device ModelVertex *points [[buffer(1)]],
                         constant Item &item [[buffer(2)]], constant ShadowView &view [[buffer(4)]]) {
     float3 q = (item.now * float4(float3(points[id].place), 1.)).xyz - view.centre.xyz;
-    float3 p = float3(dot(q, view.right.xyz), dot(q, view.up.xyz), dot(q, view.sun.xyz)) / view.centre.w;
-    return float4(p.xy, p.z * view.right.w + .5, 1.);
+    return onShadow(q, view);
 }
