@@ -15,6 +15,12 @@ struct OpeningCamera {
     }
 
     static let seconds: Float = 34
+    /// First light: the peaks have the sun, and the lake hardly stirs.
+    static let weather: Weather = {
+        var weather = Weather(.fair, hour: 5.9)
+        weather.windSpeed = 1.2
+        return weather
+    }()
     /// The last part turns to where the paddler looks.
     private static let landing: Float = 5
 
@@ -63,7 +69,8 @@ struct OpeningCamera {
     func helm(_ kayak: Kayak, still: Bool) -> Controls {
         guard let start, !still, !isOver else { return Controls() }
         let off = angleDelta(start.course - atan2(kayak.forward.x, -kayak.forward.z))
-        return Controls(drive: 0.5, turn: min(0.5, max(-0.5, off * 2)))
+        // The skeg keeps a wind from behind from turning the boat out of the light.
+        return Controls(drive: 0.5, turn: min(1, max(-1, off * 7)), skeg: 1)
     }
 
     private static func path(to seat: V3, course: Float) -> (Spline, Spline) {

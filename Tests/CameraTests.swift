@@ -55,6 +55,7 @@ extension Trials {
             "no shot like the one before", zip(film.kinds, film.kinds.dropFirst()).contains(where: ==) ? 1 : 0,
             0...0, "")
 
+        scene.weather = OpeningCamera.weather
         scene.begin(at: Start.all[0])
         scene.camera.select(.title)
         var opening = Flight()
@@ -62,6 +63,8 @@ extension Trials {
         check("opening flies in free air", opening.room, 0.5...9, "m")
         check("opening flies without a jump", opening.jolt, 0...1, "m/s in a frame")
         check("opening ends", scene.camera.opening.isOver ? 1 : 0, 1...1, "")
+        check(
+            "lands where the light is", angleDelta(scene.subject.course - Start.all[0].heading), -0.2...0.2, "rad")
         let before = scene.eye
         scene.camera.sitDown()
         scene.update(1.0 / 60)

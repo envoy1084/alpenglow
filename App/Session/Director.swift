@@ -8,9 +8,6 @@ import simd
 @MainActor
 final class Director {
     let interface = Interface()
-    /// The hour of the title, when the peaks have the sun and the lake does not.
-    private static let firstLight: Float = 5.9
-
     let saves: SaveFolder
     let gamepad = Gamepad()
     private let rumble = Rumble()
@@ -102,7 +99,7 @@ final class Director {
         stopJourney()
         scene.begin(at: Start.all[0])
         scene.days.pace = 0
-        scene.weather = Weather(.fair, hour: Self.firstLight)
+        scene.weather = OpeningCamera.weather
         scene.camera.select(.title)
         interface.stage = .title
         interface.show(nil)

@@ -25,6 +25,8 @@ struct SeatedCamera {
     static let millimetres: Float = 20
     /// Looks a little down, so that the deck and the hands are in view.
     private static let ease: Float = -0.21
+    /// How quickly the view follows the bow round, as in `Glide`.
+    private static let calm: Float = 2.6
 
     private var sense = CourseSense()
     private var place: Glide<V3>?
@@ -35,7 +37,8 @@ struct SeatedCamera {
     mutating func update(_ dt: Float, _ subject: CameraSubject, look: SIMD2<Float>, sway: Float) -> Eye {
         let kayak = subject.kayak
         let tilt = HullTilt(kayak)
-        let (heading, turning) = sense.update(dt, subject.course, speed: 9)
+        // Each stroke swings the bow. The eyes stay on the course and leave the swing to the hull.
+        let (heading, turning) = sense.update(dt, subject.course, speed: Self.calm)
         // Names of all braces end the same way, whatever strokes are added.
         let bracing = kayak.paddler.stroke.rawValue.hasSuffix("Brace") ? kayak.paddler.side.sign : 0
         let lead = min(0.3, max(-0.3, turning * 0.55))
@@ -85,7 +88,7 @@ struct BowCamera {
     mutating func update(_ dt: Float, _ subject: CameraSubject, look: SIMD2<Float>, sway: Float) -> Eye {
         let kayak = subject.kayak
         let tilt = HullTilt(kayak)
-        let (heading, _) = sense.update(dt, subject.course, speed: 11)
+        let (heading, _) = sense.update(dt, subject.course, speed: 4)
         // A damped mount takes most of the roll and lets the bow rise and fall.
         let goal = SIMD2(tilt.pitch * mix(0.15, 0.45, t: sway), tilt.rollFelt(mix(0.05, 0.3, t: sway)))
         var mount = self.mount ?? Glide(goal)
