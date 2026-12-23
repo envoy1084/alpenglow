@@ -33,10 +33,10 @@ struct Settler {
         ]
     }
 
-    /// The closest places to land where a tall bird can stand in the open, nearest first.
+    /// Places to stand in the open for a tall bird: a roomy one close by, then others well apart to fly to.
     private func openBank(around place: SIMD2<Float>) -> [V3] {
-        let ways = (0..<72).compactMap { turn -> V3? in
-            let way = ahead(Float(turn) / 72 * 2 * .pi)
+        let ways = (0..<360).compactMap { turn -> V3? in
+            let way = ahead(Float(turn) / 360 * 2 * .pi)
             var last = V3(place.x, -1, place.y)
             for step in 1...90 {
                 let p = place + way * Float(step) * 4
@@ -47,11 +47,10 @@ struct Settler {
             return nil
         }
         let start = V3(place.x, 0, place.y)
-        // Settle for less room where the woods leave no open bank.
-        for clear in [Float(5.5), 4.5, 3.5, 2.5] {
-            let open = ways.filter { canStand($0, clear: clear) }
-            if !open.isEmpty {
-                return Array(open.sorted { distance($0, start) < distance($1, start) }.prefix(6))
+        let open = ways.filter { canStand($0, clear: 0) }.sorted { distance($0, start) < distance($1, start) }
+        for clear in [Float(2), 1, 0] {
+            if let first = open.first(where: { canStand($0, clear: clear) }) {
+                return [first] + open.filter { distance($0, first) > 40 }.prefix(5)
             }
         }
         return []
@@ -176,7 +175,7 @@ struct Settler {
                     .minnow, count: seed.pick(50...90), at: SIMD2(shallows.x, shallows.z), bed: shallows.y,
                     seed: seed))
         }
-        let near = shore(-0.12, clear: 3)
+        let near = shore(-0.12, clear: 1)
         if seed.chance(0.40), !near.isEmpty {
             // Off to the next stretch of bank when disturbed.
             let far = near.map { p -> V3 in
@@ -187,7 +186,7 @@ struct Settler {
             }.filter { $0.y > -0.4 && $0.y < 3 }
             bands.append(heron(on: near + far, seed))
         }
-        let stones = shore(0.15, clear: 1.6)
+        let stones = shore(0.15, clear: 0.3)
         if seed.chance(0.6), !stones.isEmpty {
             bands.append(
                 BankBird(
