@@ -157,12 +157,19 @@ struct CaptionView: View {
         Text(text).font(Typeface.spoken(27 * scale * captionScale)).lineSpacing(4 * scale)
             .multilineTextAlignment(.center).frame(maxWidth: 780 * scale * captionScale)
             .fixedSize(horizontal: false, vertical: true)
+            .legible()
             .padding(.horizontal, 60 * scale).padding(.vertical, 22 * scale)
             .background {
                 // A soft pool of shade, so white words hold over bright water.
-                Ellipse().fill(Palette.ink.opacity(0.34)).padding(.horizontal, 30 * scale).blur(radius: 46 * scale)
+                EllipticalGradient(
+                    stops: [
+                        .init(color: Palette.ink.opacity(0.34), location: 0),
+                        .init(color: Palette.ink.opacity(0.24), location: 0.4),
+                        .init(color: Palette.ink.opacity(0.07), location: 0.75), .init(color: .clear, location: 1),
+                    ], center: .center
+                )
+                .padding(.vertical, -34 * scale)
             }
-            .legible()
     }
 }
 

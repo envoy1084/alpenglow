@@ -10,7 +10,7 @@ enum Rehearsal {
     private static let names: [String: Key] = [
         "return": .enter, "escape": .escape, "space": .space, "tab": .tab, "shift": .shift, "up": .up,
         "down": .down, "left": .left, "right": .right, "w": .w, "a": .a, "s": .s, "d": .d, "q": .q, "e": .e,
-        "z": .z, "c": .c, "f": .f, "g": .g, "x": .x, "v": .v, "p": .p, "h": .h, "r": .r, "t": .t,
+        "z": .z, "c": .c, "f": .f, "g": .g, "x": .x, "v": .v, "p": .p, "h": .h, "r": .r, "t": .t, "k": .k,
     ]
 
     /// A rehearsal starts from fresh settings and leaves the player's own alone.
