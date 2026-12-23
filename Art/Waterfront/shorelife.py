@@ -26,8 +26,8 @@ def table(m):
 
 
 def signpost(m):
-    """A Swiss hiking signpost: steel tube, white place plate, four yellow arms and a rhombus."""
-    m.tube(ZINC, [[0, -0.4, 0], [0, 2.95, 0]], 0.03, 16)
+    """A Swiss hiking signpost: red steel tube, white place plate, four yellow arms and a rhombus."""
+    m.tube("Paint", [[0, -0.4, 0], [0, 2.95, 0]], 0.03, 16, (0.55, 0.03, 0.025))
     m.lathe_at("Concrete", (0, 0, 0), [(0.16, -0.05), (0.16, 0.03), (0.12, 0.05), (0, 0.05)], 16)
     m.lathe_at("Paint", (0, 2.95, 0), [(0.033, -0.02), (0.033, 0.01), (0.02, 0.03), (0, 0.034)], 16, (0.05, 0.05, 0.05))
     for turn in (0, 180):

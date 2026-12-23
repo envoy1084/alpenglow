@@ -14,14 +14,11 @@ from PIL import Image
 from scipy.ndimage import gaussian_filter, zoom
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "Models"))
+from atlas import BOARDS, PILE, WALL  # noqa: E402
 from fetch import CACHE  # noqa: E402
 from lettering import signs  # noqa: E402
 from skins import OUT, compress  # noqa: E402
 
-# Metres above the lake at the bottom and the top of the maps that keep a fixed height.
-PILE = (-2.6, 1.8)
-WALL = (-2.0, 1.6)
-BOARDS = 8
 
 
 def photo(name):

@@ -260,3 +260,19 @@ def mark(m):
             for y in (1.72, 2.38):
                 m.box("Paint", 0, y, 0.163, 1.0, 0.34, 0.006, (0.62, 0.02, 0.02), 0)
             m.box("Timber", 0, 2.05, 0.125, 0.12, 1.0, 0.04)
+
+
+def tow_line(m):
+    """A short tow line on the kayak's back deck: coiled, whipped, with a clip at the end. In the kayak's own axes."""
+    floating = (0.95, 0.62, 0.03)
+    a = np.linspace(0, 2 * np.pi * 5, 21 if m.far else 200)
+    turn = np.floor(a / (2 * np.pi))
+    r = 0.060 + 0.0035 * np.sin(a * 2.7 + turn)
+    x, z = 0.055 * np.sign(np.cos(a)) * np.abs(np.cos(a)) ** 0.8 + 0.2 * (r - 0.06), 1.35 * r * np.sin(a)
+    m.rope(np.stack([-0.04 + x * 1.1, 0.222 + turn * 0.0062 + 0.002 * np.sin(a * 5), 0.47 + z], 1), 0.0034, floating)
+    for side in (-1, 1):
+        with m.at(shift(-0.04 + side * 0.058, 0.234, 0.47), spin(90, "x")):
+            m.lathe("Paint", [(0.017, -0.012), (0.0185, 0), (0.017, 0.012)], 14, BLACK)
+    m.rope(sag((0.02, 0.232, 0.52), (0.105, 0.212, 0.42), 0.012), 0.0034, floating)
+    clip = np.linspace(0, 2 * np.pi, 25)
+    m.tube(ZINC, np.stack([0.125 + 0.016 * np.cos(clip), np.full(25, 0.210), 0.40 + 0.034 * np.sin(clip)], 1), 0.0038, 8, closed=True)

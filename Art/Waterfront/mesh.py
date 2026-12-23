@@ -9,7 +9,7 @@ from contextlib import contextmanager
 
 import numpy as np
 
-from bake_skins import BOARDS, PILE, WALL
+from atlas import BOARDS, PILE, WALL
 
 # Metres covered by one repeat of each skin.
 SCALE = dict(Deck=2.0, Siding=2.0, Timber=0.8, Concrete=2.7, Paint=1.2, SteelZinc=0.4, Rust=0.8, Canvas=0.5,
@@ -43,6 +43,29 @@ def octahedral(n):
     side = np.where(n[:, :2] >= 0, 1, -1)
     flat = np.where(n[:, 2:3] >= 0, n[:, :2], (1 - np.abs(n[:, 1::-1])) * side)
     return np.round(flat * 32767).astype("<i2")
+
+
+def write_model(path, groups):
+    """`groups` maps (part, origin, skin, tint) to pieces of (vertices, triangles). Returns triangles and draws."""
+    parts, blocks, indices, base, start = [], [], [], 0, 0
+    for (name, origin, skin, tint), pieces in sorted(groups.items()):
+        offset, tables, faces = 0, [], []
+        for table, triangles in pieces:
+            tables.append(table)
+            faces.append(triangles + offset)
+            offset += len(table)
+        blocks.append(np.concatenate(tables))
+        indices.append((np.concatenate(faces).reshape(-1) + base).astype("<u4"))
+        parts.append(dict(name=name, skin=skin, tint=tint, origin=origin, start=start, count=len(indices[-1])))
+        base += offset
+        start += len(indices[-1])
+    head = json.dumps(dict(vertices=base, indices=start, parts=parts)).encode()
+    head += b" " * (-(8 + len(head)) % 16)
+    with open(path, "wb") as sink:
+        sink.write(b"AMDL" + struct.pack("<I", len(head)) + head)
+        for block in blocks + indices:
+            sink.write(block.tobytes())
+    return start // 3, len(parts)
 
 
 class Mesh:
@@ -329,25 +352,5 @@ class Mesh:
             self.lathe(skin, [(r * 1.9, 0), (r * 1.9, 0.002), (r * 1.9, 0.002), (r, 0.002), (r, 0.002), (r, r * 0.6),
                               (r * 0.7, r), (0, r * 1.05)], 10)
 
-    # Saving
-
     def save(self, path):
-        parts, blocks, indices, base, start = [], [], [], 0, 0
-        for (name, origin, skin, tint), pieces in sorted(self.groups.items()):
-            offset, tables, faces = 0, [], []
-            for table, triangles in pieces:
-                tables.append(table)
-                faces.append(triangles + offset)
-                offset += len(table)
-            blocks.append(np.concatenate(tables))
-            indices.append((np.concatenate(faces).reshape(-1) + base).astype("<u4"))
-            parts.append(dict(name=name, skin=skin, tint=tint, origin=origin, start=start, count=len(indices[-1])))
-            base += offset
-            start += len(indices[-1])
-        head = json.dumps(dict(vertices=base, indices=start, parts=parts)).encode()
-        head += b" " * (-(8 + len(head)) % 16)
-        with open(path, "wb") as sink:
-            sink.write(b"AMDL" + struct.pack("<I", len(head)) + head)
-            for block in blocks + indices:
-                sink.write(block.tobytes())
-        return start // 3, len(parts)
+        return write_model(path, self.groups)

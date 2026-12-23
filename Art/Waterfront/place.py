@@ -50,7 +50,7 @@ STANDING = [
     ("JettyRental", -731.2, 498.2, 92, 0, None),
     ("JettyPontoon", -528.4, 590.6, 314, 0, None),
     ("LandingIseltwald", -941.3, 563.7, 303.4, 0, None),
-    ("LandingGiessbach", 3389.6, -2028.8, 322.6, 0, None),
+    ("LandingGiessbach", 3385.4, -2034.4, 322.6, 0, None),
     ("BoathouseVillage", -878.0, 531.0, 300.7, 0, None),
     ("BoathouseSlip", -730.6, 513.2, 95, 0, None),
     ("BoathouseBank", -199.0, 417.0, 270, 0, None),

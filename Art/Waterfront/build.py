@@ -14,6 +14,7 @@ import jetties  # noqa: E402
 import landings  # noqa: E402
 import quays  # noqa: E402
 import shorelife  # noqa: E402
+import steamer  # noqa: E402
 from mesh import Mesh  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -29,6 +30,7 @@ BUILDERS = {
     "BathingRaft": afloat.raft, "BuoyYellow": afloat.buoy_yellow, "BuoyMooring": afloat.buoy_mooring,
     "MooringLineTaut": afloat.mooring_line(0.03), "MooringLineEasy": afloat.mooring_line(0.10),
     "MooringLineSlack": afloat.mooring_line(0.28), "NoPassage": afloat.mark,
+    "Lotschberg": steamer.lotschberg, "TowLine": afloat.tow_line,
 }
 
 
