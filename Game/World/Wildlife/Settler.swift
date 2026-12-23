@@ -1,0 +1,217 @@
+import EngineCore
+import Foundation
+import simd
+
+/// Decides who lives in each square of the shore from the depth, the slope and the trees there.
+struct Settler {
+    let lake: LakeSurvey
+    let woods: Woods
+
+    /// A hen with ducklings, a pair of grebes and a shoal of whitefish in front of a boat that sets out.
+    func launchLife(_ place: SIMD2<Float>, _ course: Float) -> [Band] {
+        let way = ahead(course)
+        func spot(_ along: Float, _ right: Float) -> SIMD2<Float> {
+            place + way * along + SIMD2(-way.y, way.x) * right
+        }
+        let shoal = spot(7, 2)
+        return [
+            Raft(
+                [Raft.Member(kind: .mallard, model: "MallardHen", habit: .mother)]
+                    + Array(repeating: Raft.Member(kind: .duckling, model: "Duckling", habit: .duckling), count: 7),
+                at: spot(19, 6), seed: Seed(value: 11)),
+            Raft(
+                Array(repeating: Raft.Member(kind: .grebe, model: "Grebe", habit: .grebe), count: 2),
+                at: spot(17, -8),
+                seed: Seed(value: 5)),
+            Shoal(.whitefish, count: 34, at: shoal, bed: lake.height(shoal.x, shoal.y), seed: Seed(value: 3)),
+        ]
+    }
+
+    /// Life along the lake, for a square of `size` metres.
+    func shoreLife(_ middle: SIMD2<Float>, _ size: Float, _ start: Seed) -> [Band] {
+        var seed = start
+        var bands: [Band] = []
+        let spots = (0..<40).map { _ -> V3 in
+            let p = middle + SIMD2(seed.next() - 0.5, seed.next() - 0.5) * size
+            return V3(p.x, lake.height(p.x, p.y), p.y)
+        }
+        let wet = spots.filter { $0.y < 0 }
+        let dry = spots.filter { $0.y >= 0 }
+        func spot(_ low: Float, _ high: Float) -> V3? { wet.first { -$0.y > low && -$0.y < high } }
+        bands += fish(&seed, spot)
+        let coast = !wet.isEmpty && !dry.isEmpty
+        bands += rafts(&seed, spot)
+        if coast || !wet.isEmpty && seed.chance(0.25) {
+            if seed.chance(0.30), let p = spot(0.3, 60) {
+                bands.append(
+                    Skyfarers(
+                        .swallow, model: "Swallow", .swallow, .skim, count: seed.pick(3...7), at: V3(p.x, 0, p.z),
+                        ceiling: 9, range: 160, seed: seed))
+            }
+            if seed.chance(0.14), let p = spot(0.5, 200) {
+                bands.append(
+                    Skyfarers(
+                        .gull, model: "Gull", .gull, .patrol, count: seed.pick(2...5), at: V3(p.x, 0, p.z),
+                        ceiling: 12,
+                        range: 320, seed: seed))
+            }
+        }
+        if coast { bands += bank(&seed, wet, dry) }
+        bands += land(&seed, dry, coast)
+        return bands
+    }
+
+    private func fish(_ seed: inout Seed, _ spot: (Float, Float) -> V3?) -> [Band] {
+        var shoals: [Band] = []
+        func add(_ habit: Shoal.Habit, _ share: Float, _ count: ClosedRange<Int>, _ low: Float, _ high: Float) {
+            guard seed.chance(share), let p = spot(low, high) else { return }
+            shoals.append(Shoal(habit, count: seed.pick(count), at: SIMD2(p.x, p.z), bed: p.y, seed: seed))
+        }
+        add(.whitefish, 0.55, 22...46, 8, 400)
+        add(.perch, 0.85, 14...34, 1.2, 6)
+        add(.minnow, 0.8, 50...90, 0.3, 1.4)
+        add(.trout, 0.4, 1...3, 2, 14)
+        add(.pike, 0.35, 1...1, 1.2, 5)
+        add(.burbot, 0.35, 1...2, 4, 25)
+        return shoals
+    }
+
+    private func rafts(_ seed: inout Seed, _ spot: (Float, Float) -> V3?) -> [Band] {
+        var rafts: [Band] = []
+        func add(_ share: Float, _ low: Float, _ high: Float, _ members: (inout Seed) -> [Raft.Member]) {
+            guard seed.chance(share), let p = spot(low, high) else { return }
+            rafts.append(Raft(members(&seed), at: SIMD2(p.x, p.z), seed: seed))
+        }
+        let hen = Raft.Member(kind: .mallard, model: "MallardHen", habit: .mallard)
+        let drake = Raft.Member(kind: .mallard, model: "MallardDrake", habit: .mallard)
+        add(0.30, 0.6, 12) { seed in
+            [Raft.Member(kind: .mallard, model: "MallardHen", habit: .mother)]
+                + Array(
+                    repeating: Raft.Member(kind: .duckling, model: "Duckling", habit: .duckling),
+                    count: seed.pick(4...8))
+        }
+        add(0.28, 0.6, 14) { seed in (0..<seed.pick(2...4)).map { $0 % 2 == 0 ? drake : hen } }
+        add(0.26, 0.6, 9) { seed in
+            Array(repeating: Raft.Member(kind: .coot, model: "Coot", habit: .coot), count: seed.pick(1...3))
+        }
+        add(0.22, 4, 60) { seed in
+            Array(repeating: Raft.Member(kind: .grebe, model: "Grebe", habit: .grebe), count: seed.pick(1...2))
+        }
+        add(0.08, 0.8, 8) { _ in Array(repeating: Raft.Member(kind: .swan, model: "Swan", habit: .swan), count: 2)
+        }
+        return rafts
+    }
+
+    /// Halve the way between water and land until the edge is found.
+    private func edge(_ wet: V3, _ dry: V3, at height: Float) -> V3 {
+        var (low, high) = (wet, dry)
+        for _ in 0..<14 {
+            var p = (low + high) / 2
+            p.y = lake.height(p.x, p.z)
+            if p.y < height { low = p } else { high = p }
+        }
+        return high
+    }
+
+    private func bank(_ seed: inout Seed, _ wet: [V3], _ dry: [V3]) -> [Band] {
+        var bands: [Band] = []
+        // Only where the bank is flat enough to stand on.
+        func shore(_ height: Float) -> [V3] {
+            Array(
+                zip(wet, dry).map { edge($0, $1, at: height) }.filter { lake.normal($0.x, $0.z).y > 0.93 }.prefix(
+                    4))
+        }
+        let near = shore(-0.12)
+        if seed.chance(0.40), !near.isEmpty {
+            // Off to the next stretch of bank when disturbed.
+            let far = near.map { p -> V3 in
+                let along = lake.normal(p.x, p.z)
+                let way = SIMD2(-along.z, along.x) / max(0.05, length(SIMD2(along.x, along.z)))
+                let q = SIMD2(p.x, p.z) + way * 60
+                return V3(q.x, lake.height(q.x, q.y), q.y)
+            }.filter { $0.y > -0.4 && $0.y < 3 }
+            bands.append(
+                BankBird(
+                    .heron, model: "Heron", .stalk, .heron, stand: 0.476, wary: 17, perches: near + far,
+                    range: 320, seed: seed))
+        }
+        let stones = shore(0.15)
+        if seed.chance(0.6), !stones.isEmpty {
+            bands.append(
+                BankBird(
+                    .wagtail, model: "Wagtail", .run, .wagtail, stand: 0.0545, wary: 6, perches: stones, range: 45,
+                    seed: seed))
+        }
+        if seed.chance(0.45), let p = near.first {
+            bands.append(
+                Flutterers(
+                    .dragonfly, models: ["Dragonfly"], count: seed.pick(1...4), at: V3(p.x, 0, p.z), seed: seed))
+        }
+        return bands
+    }
+
+    private func land(_ seed: inout Seed, _ dry: [V3], _ coast: Bool) -> [Band] {
+        var bands: [Band] = []
+        if coast, seed.chance(0.7) {
+            let trees = dry.prefix(3).flatMap { woods.trees(near: SIMD2($0.x, $0.z), 14) }
+            let tops = trees.filter { $0.w > 4 && $0.w < 22 }.prefix(6).map { V3($0.x, $0.y + $0.w * 0.99, $0.z) }
+            if tops.count > 1 {
+                bands.append(
+                    BankBird(
+                        .finch, model: "Finch", .sing, .finch, stand: 0.055, wary: 4, perches: Array(tops),
+                        range: 60, seed: seed))
+            }
+        }
+        // Open, gentle ground is pasture.
+        let meadow = dry.first { p in
+            p.y > 3 && lake.normal(p.x, p.z).y > 0.90 && woods.trees(near: SIMD2(p.x, p.z), 16).isEmpty
+        }
+        if let meadow {
+            if seed.chance(0.55) {
+                let goats = seed.chance(0.3)
+                let cows = [["CowRed"], ["CowBrown"], ["CowRed", "CowBrown"]][seed.pick(0...2)]
+                bands.append(
+                    Herd(
+                        goats ? .goat : .cow, models: goats ? ["Goat"] : cows,
+                        count: seed.pick(4...9), at: meadow, radius: 15, range: 420, seed: seed))
+            }
+            bands.append(
+                Flutterers(
+                    .butterfly, models: ["Tortoiseshell", "White"], count: seed.pick(3...7), at: meadow, seed: seed
+                ))
+        }
+        return bands
+    }
+
+    /// Soaring birds over the slopes and chamois on the cliffs, for a square of 600 m.
+    func highLife(_ middle: SIMD2<Float>, _ size: Float, _ start: Seed) -> [Band] {
+        var seed = start
+        var bands: [Band] = []
+        let spots = (0..<60).map { _ -> V3 in
+            let p = middle + SIMD2(seed.next() - 0.5, seed.next() - 0.5) * size
+            return V3(p.x, lake.height(p.x, p.y), p.y)
+        }
+        if let slope = spots.first(where: { $0.y > 10 && $0.y < 160 }), seed.chance(0.75) {
+            bands.append(
+                Skyfarers(
+                    .kite, model: "Kite", .kite, .soar, count: seed.pick(1...3), at: slope + V3(0, 30, 0),
+                    ceiling: 110,
+                    range: 900, seed: seed))
+        }
+        if let crag = spots.first(where: { $0.y > 250 && lake.normal($0.x, $0.z).y < 0.75 }) {
+            bands.append(
+                Skyfarers(
+                    .chough, model: "Chough", .chough, .soar, count: seed.pick(6...14), at: crag + V3(0, 40, 0),
+                    ceiling: 90,
+                    range: 1100, seed: seed))
+            let ledge = spots.first { $0.y > 150 && $0.y < 700 && lake.normal($0.x, $0.z).y < 0.85 }
+            if let ledge {
+                bands.append(
+                    Herd(
+                        .chamois, models: ["Chamois"], count: seed.pick(1...4), at: ledge, radius: 12, range: 700,
+                        seed: seed))
+            }
+        }
+        return bands
+    }
+}

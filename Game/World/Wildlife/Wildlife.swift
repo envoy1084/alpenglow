@@ -1,0 +1,98 @@
+import EngineCore
+import Foundation
+import simd
+
+/// All animals of the lake. The shore is divided into squares, each settled from its own seed when the player
+/// comes near, so the same bay always holds the same life.
+final class Wildlife {
+    private static let square: Float = 80
+    private static let reach: Int32 = 4
+    /// The lake draws this many disturbances at once.
+    private static let mostPushes = 60
+
+    private let settler: Settler
+    private var squares: [SIMD2<Int32>: [Band]] = [:]
+    private var highlands: [SIMD2<Int32>: [Band]] = [:]
+    /// Company at the launch place, whatever the seeds say.
+    private let greeters: [Band]
+    private var bladeWasIn = [false, false]
+    private(set) var creatures: [Creature] = []
+    private(set) var pushes: [WaterRenderer.Push] = []
+
+    init(_ lake: LakeSurvey) {
+        settler = Settler(lake: lake, woods: Woods(lake))
+        greeters = settler.launchLife(Scene.launch.place, Scene.launch.heading)
+    }
+
+    /// For the sound of the world.
+    var animals: [Animal] {
+        creatures.map { Animal(kind: $0.kind, position: $0.position, calling: $0.calling) }
+    }
+
+    func nearest(_ kind: AnimalKind, to place: V3) -> Creature? {
+        creatures.filter { $0.kind == kind }.min { distance($0.position, place) < distance($1.position, place) }
+    }
+
+    func update(_ dt: Float, scene: Scene) {
+        let kayak = scene.kayak
+        let here = SIMD2(kayak.position.x, kayak.position.z)
+        settle(&squares, here, Self.square, Self.reach, settler.shoreLife)
+        settle(&highlands, here, 600, 2, settler.highLife)
+        let ahead = kayak.forward
+        let motion = kayak.attitude.act(kayak.velocity)
+        let around = Surroundings(
+            lake: scene.lake, swell: scene.swell, time: scene.time, sunHeight: scene.weather.sun.y,
+            wind: scene.weather.windDirection * scene.weather.windSpeed, kayak: kayak.position,
+            kayakAhead: normalize(SIMD2(ahead.x, ahead.z) + SIMD2(0, 1e-5)),
+            kayakVelocity: SIMD2(motion.x, motion.z),
+            splashes: splashes(kayak))
+        creatures.removeAll(keepingCapacity: true)
+        var near: [(Float, WaterRenderer.Push)] = []
+        let eye = scene.eye.position
+        for band in greeters + squares.values.joined() + highlands.values.joined() {
+            // A camera away from the boat wakes what it looks at, too.
+            let gap = min(distance(band.middle, kayak.position), distance(band.middle, eye))
+            guard gap < band.range else { continue }
+            band.update(dt, around)
+            creatures += band.creatures
+            for push in band.pushes {
+                let gap = distance(SIMD2(push.place.x, push.place.y), here)
+                if gap < WaterRenderer.wakeWidth / 2 { near.append((gap, push)) }
+            }
+        }
+        pushes = near.sorted { $0.0 < $1.0 }.prefix(Self.mostPushes).map(\.1)
+    }
+
+    /// Settle the squares around a place and forget those far behind.
+    private func settle(
+        _ squares: inout [SIMD2<Int32>: [Band]], _ here: SIMD2<Float>, _ size: Float, _ reach: Int32,
+        _ make: (SIMD2<Float>, Float, Seed) -> [Band]
+    ) {
+        let middle = SIMD2(Int32((here.x / size).rounded(.down)), Int32((here.y / size).rounded(.down)))
+        for i in -reach...reach {
+            for j in -reach...reach {
+                let key = middle &+ SIMD2(i, j)
+                guard squares[key] == nil else { continue }
+                let mixed = UInt32(bitPattern: key.x &* 73_856_093 ^ key.y &* 19_349_663) &+ UInt32(size)
+                var seed = Seed(value: mixed)
+                _ = seed.next()
+                squares[key] = make((SIMD2(Float(key.x), Float(key.y)) + 0.5) * size, size, seed)
+            }
+        }
+        if squares.count > Int((2 * reach + 1) * (2 * reach + 1)) * 2 {
+            squares = squares.filter { max(abs($0.key.x - middle.x), abs($0.key.y - middle.y)) <= reach + 1 }
+        }
+    }
+
+    /// A blade scares fish as it breaks the surface, more so when it slaps.
+    private func splashes(_ kayak: Kayak) -> [V4] {
+        Side.allCases.compactMap { side in
+            let i = side.rawValue
+            let wet = kayak.bladeDepth[i] > 0
+            defer { bladeWasIn[i] = wet }
+            guard wet, !bladeWasIn[i] else { return nil }
+            let place = kayak.point(kayak.paddler.pose.blade(side))
+            return V4(place.x, 0, place.z, min(1, 0.25 + length(kayak.bladeSpeed[i]) * 0.18))
+        }
+    }
+}

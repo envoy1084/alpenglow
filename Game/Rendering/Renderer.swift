@@ -17,6 +17,7 @@ final class Renderer {
     private let models: ModelRenderer
     private let craft: CraftView
     private let settlement: Settlement
+    private let wildlife: WildlifeRenderer
     private let backdrop: MTLRenderPipelineState
     private let solid, still: MTLDepthStencilState
     private let governor: ResolutionGovernor
@@ -40,6 +41,8 @@ final class Renderer {
         models = try ModelRenderer(device, library, assets: lake.folder.deletingLastPathComponent())
         craft = try CraftView(models)
         settlement = try Settlement(models, assets: lake.folder.deletingLastPathComponent())
+        wildlife = try WildlifeRenderer(
+            device, library, assets: lake.folder.deletingLastPathComponent(), copies: frames.capacity)
         backdrop = try library.pipeline("fullscreen", "drawSky") {
             $0.colorAttachments[1].pixelFormat = .rg16Float
         }
@@ -114,15 +117,17 @@ final class Renderer {
         let craftObjects = craft.objects(scene.kayak, eye: scene.eye.position, moved: frame.forward.w > 0)
         frame.boat = craftObjects[0].now.inverse
         let objects = craftObjects + settlement.objects(eye: scene.eye.position)
-        let command = try frames.submit(presenting: drawable) { command, _ in
+        let command = try frames.submit(presenting: drawable) { command, slot in
+            try wildlife.prepare(scene.wildlife.creatures, frame: frame, index: slot)
             try sky.update(command, frame, weather: scene.weather, whole: whole)
             try terrain.update(command, frame)
             try sky.clouds.shade(command, frame, terrain: terrain, whole: whole)
             try water.update(
                 command, frame, swell: scene.swell, footprint: craft.footprint(scene.kayak),
-                pushes: craft.pushes(scene.kayak))
+                pushes: craft.pushes(scene.kayak) + scene.wildlife.pushes)
             try shadows.draw(command, frame, views: views) { encoder, _ in
                 models.castShadows(encoder, objects)
+                wildlife.castShadows(encoder)
             }
 
             var below = frame
@@ -163,6 +168,7 @@ final class Renderer {
         encoder.set(frame, at: 0)
         terrain.draw(encoder, sky: sky, shadows: shadows, mirror: mirror)
         models.draw(encoder, objects, sky: sky, shadows: shadows, ridges: terrain.ridges, far: mirror)
+        wildlife.draw(encoder, sky: sky, shadows: shadows, ridges: terrain.ridges, mirror: mirror)
     }
 
     /// Sky fills whatever nothing else covered.
