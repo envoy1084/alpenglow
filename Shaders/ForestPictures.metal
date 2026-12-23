@@ -43,8 +43,9 @@ vertex SitterPoint sit(uint id [[vertex_id]], const device TreeVertex *points [[
     out.open = float(v.tag.x) / 255.;
     out.view = float4(v.view) / 255.;
     // Limb by limb variation is painted in, tree by tree variation comes later.
-    out.color = v.tag.y < firstBark ? mix(float3(.86, .95, 1.10), float3(1.14, 1.05, .90), float(v.tag.w) / 255.)
-                                    : barkTint(float(v.tag.z) / 255.);
+    out.color = v.tag.y < firstBark
+                    ? mix(float3(.86, .95, 1.10), float3(1.14, 1.05, .90), float(v.tag.w) / 255.)
+                    : barkTint(float(v.tag.z) / 255.);
     return out;
 }
 
@@ -188,7 +189,8 @@ fragment Shaded paintCard(CardIn in [[stage_in]], constant Frame &f [[buffer(0)]
     float noise = dither(in.clip.xy, f.jitter.w);
     Plant p = plants[in.plant];
     Kind k = kinds[p.kind];
-    // One picture at a time: two mixed are always softer than either. They swap over a short stretch between turns.
+    // One picture at a time: two mixed are always softer than either. They swap over a short stretch between
+    // turns.
     float swap = .5 + (noise - .5) * .16;
     int turn = int(in.turn + 1. - swap), tilt = min(tilts - 1, int(in.tilt + 1. - swap));
     Look a = lookAt(turn, tilt, in.local, in.toEye, p.kind, k, colors, reliefs);

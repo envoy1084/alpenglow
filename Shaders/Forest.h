@@ -101,7 +101,9 @@ inline float3 leafTint(Plant p, Kind k, float limb) {
 }
 
 // Twigs are clothed in shade and needles. Only stout wood shows its bark's own colour.
-inline float3 barkTint(float limb) { return mix(float3(1.), float3(.26, .30, .30), saturate(limb * 2.)); }
+inline float3 barkTint(float limb) {
+    return mix(float3(1.), float3(.26, .30, .30), saturate(limb * 2.));
+}
 
 struct Foliage {
     float3 albedo;
@@ -129,8 +131,8 @@ inline float3 lightFoliage(Foliage a, Plant p, float rise, float3 offset, float2
     float2 far = farShadow(world, ridges);
     float open = a.open * (1. - .88 * shut) * far.y;
     float3 sun = far.x * nearShadow(offset, n, pixel, f, shadow) * heightLight(world.y, f) * f.sunlight.rgb;
-    // Close by the shadow maps draw each leaf's shadow. Farther off a texel holds whole clumps, so what the tree
-    // knows of itself takes over.
+    // Close by the shadow maps draw each leaf's shadow. Farther off a texel holds whole clumps, so what the
+    // tree knows of itself takes over.
     sun *= mix(1., smoothstep(.10, .62, a.sunny), smoothstep(15., 90., length(offset)) * .85 + .15);
     float nl = dot(n, l), nv = max(.05, dot(n, toEye));
     float3 h = normalize(l + toEye);

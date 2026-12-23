@@ -19,7 +19,7 @@ final class ForestRenderer {
     }
 
     /// Metres at which the next level takes over, for a tree of 24 m through a lens of 48 degrees.
-    private static let swaps = V3(34, 85, 240)
+    private static let swaps = V3(34, 110, 240)
     private static let pictureLevel: Float = 3
     /// Squares of shadow fine enough to show single leaves. In the wider ones a texel is larger than a picture's.
     private static let meshShadows = 2

@@ -151,8 +151,10 @@ fragment Shaded paintGround(GroundIn in [[stage_in]], constant Frame &f [[buffer
         s.roughness = mix(s.roughness, ground.roughness, near);
         float3 fine = bend(n, tangent, ground.relief.xy * float2(1., -1.) * .8, 1.);
         s.normal = normalize(mix(n, fine, near * saturate(1.2 - footprint * 4.)));
-        s.open =
-            mix(1., (.55 + .45 * ground.relief.z) * mix(1., .30, wood * smoothstep(.2, 2., world.y)) * mix(1., .22, shaded * beach), near);
+        s.open = mix(1.,
+                     (.55 + .45 * ground.relief.z) * mix(1., .30, wood * smoothstep(.2, 2., world.y)) *
+                         mix(1., .22, shaded * beach),
+                     near);
     }
     // Gaps between crowns and gullies in rock see less of the sky than what stands above them.
     float hollow = groundHeight(at, max(footprint, 5.), survey, basin, shore) -
