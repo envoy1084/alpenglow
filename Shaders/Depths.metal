@@ -37,7 +37,8 @@ fragment float4 drown(Screen in [[stage_in]], float4 scene [[color(0)]], constan
     }
     // Light has crossed water on its way to a thing as well as on its way back, and flour scatters some aside.
     float sunk = max(0., -(f.eye.y + ray.y * range));
-    float3 color = scene.rgb * exp(-fall * 2. * sunk - (loss * 1.7 + .15) * range) + glow * waterGlow * 1.7 / pi * loss.g * 1.6;
+    float3 left = exp(-fall * 2. * sunk - (loss * 1.7 + .15) * range);
+    float3 color = scene.rgb * left + glow * waterGlow * 1.7 / pi * loss.g * 1.6;
     if (abs(cover) < lip) {
         float across = cover / lip;
         float3 edge = mix(color * .45, scene.rgb * .8 + open * .05, smoothstep(.2, -.9, across));

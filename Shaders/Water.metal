@@ -26,7 +26,13 @@ vertex WaterPoint raiseWater(uint id [[vertex_id]], constant Frame &f [[buffer(0
     step *= 1. + fold;
     float detail = saturate(1.4 - step / 1.2);
     float3 move = swell.sample(tiled, at / swellSpan, level(max(0., log2(step / .25)))).xyz * detail;
-    move.y += wakeAt(at, f, wake).x * saturate(1.5 - step * 2.);
+    float raised = wakeAt(at, f, wake).x * saturate(1.5 - step * 2.);
+    move.y += raised;
+    // A high wave beside the hull leans away from it until it folds.
+    float2 abeam = float2(f.boat[0].x, f.boat[2].x);
+    float beside = (f.boat * float4(float3(at.x, 0., at.y) - f.eye.xyz, 1.)).x;
+    move.xz += abeam * clamp(beside * 12., -1., 1.) * clamp(raised - .02, 0., .06) *
+               smoothstep(1.4, .7, abs(beside));
     if (range < 160.) {
         Shoal s = shoaling(at, groundHeight(at, step, survey, Land{basin, shore, falls}), f);
         move = move * s.gain + float3(0., s.runUp, 0.);
@@ -169,8 +175,13 @@ fragment Shaded paintWater(WaterPoint in [[stage_in]], bool under [[front_facing
     Wash wash = washAt(at, f);
     float foam = saturate(drift.x + wash.foam);
     float2 slope = s.slope + w.yz + wash.slope;
-    if (range < 25.)
-        slope += whirlSlope(at, swirls, whirls, f.eye.w);
+    // The wake breaks where it stands high and steep.
+    foam = saturate(foam + .5 * smoothstep(.055, .12, w.x) * smoothstep(.25, .7, length(w.yz)));
+    if (range < 25.) {
+        float3 whirl = whirlShape(at, swirls, whirls, f.eye.w);
+        slope += whirl.xy;
+        foam = saturate(foam + whirl.z);
+    }
     float ground = groundHeight(at, range * f.up.w, survey, Land{basin, shore, falls});
     if (range < 160.) {
         Shoal swash = shoaling(at, ground, f);
@@ -182,8 +193,12 @@ fragment Shaded paintWater(WaterPoint in [[stage_in]], bool under [[front_facing
     float4 shapeHere = shape.sample(tiled, at / swellSpan);
     // A crest breaks in torn clumps. What it leaves is drawn out along the wind and thins for some seconds.
     float broken = shapeHere.w;
+    float2 raft = at, sunward = f.sun.xz;
     if (broken > .02) {
-        float2 lane = float2(dot(at, f.wind.xy), dot(at, float2(-f.wind.y, f.wind.x)));
+        float2x2 down = transpose(float2x2(f.wind.xy, float2(-f.wind.y, f.wind.x)));
+        float2 lane = down * at;
+        raft = lane * float2(.5, 1.2);
+        sunward = down * sunward;
         float fresh = smoothstep(.45, .95, broken);
         float clumps = brokenNoise(lane * float2(3.1, 1.7) + 3.) * .6 + brokenNoise(lane * 8.3) * .4;
         float streaks = brokenNoise(lane * float2(.7, 4.6)) * .65 + brokenNoise(lane * float2(2.3, 13.)) * .35;
@@ -266,7 +281,7 @@ fragment Shaded paintWater(WaterPoint in [[stage_in]], bool under [[front_facing
     float3 c = mix(below, image, fresnel) + min(glitter, 4000.);
     // Foam is matt, so the side of a wave that faces the sun is the brighter one.
     float turned = clamp(dot(n, f.sun.xyz) / max(f.sun.y, .25), .45, 1.35);
-    c = foamed(c, foam, at, range * f.up.w, day * mix(1., turned, .7 * lit), f.sun.xz);
+    c = foamed(c, foam, raft, range * f.up.w, day * mix(1., turned, .7 * lit), sunward);
     // The film of water thins to nothing where it meets stones and the hull.
     float straight = .05 / max(bed.sample(smooth_, uv), 1e-7) - dot(in.offset, normalize(f.forward.xyz));
     c = mix(behind.sample(smooth_, uv, level(0)).rgb, c, saturate(straight * 40.));

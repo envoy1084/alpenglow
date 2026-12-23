@@ -177,7 +177,7 @@ fragment float4 paintDrop(DropPoint in [[stage_in]], constant Frame &f [[buffer(
     if (int(in.kind) == bubble)
         c = (sun * saturate(f.sun.y) + soft) * (.16 + .7 * smoothstep(.4, .9, r2) + glint);
     if (cloud)
-        c = (sun * saturate(f.sun.y) + soft) * float3(.17, .27, .26);
+        c = (sun * saturate(f.sun.y) + soft) * float3(.14, .27, .23);
     float cover = saturate(shape * in.share * (film ? .75 * (1. - in.age) : 1.));
     return float4(c * cover, cover);
 }

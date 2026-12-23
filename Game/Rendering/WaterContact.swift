@@ -189,7 +189,7 @@ final class WaterContact {
                 .init(
                     .bubble, from: kayak.point([-0.3, 0.1, z]), to: kayak.point([0.3, 0.75, z + 0.6]),
                     count: count / 2, speed: kayak.pointVelocity([0, 0.4, z]) * 0.4, scatter: 0.4,
-                    radius: 0.0006...0.005, life: 3.2))
+                    radius: 0.0012...0.009, life: 3.2))
             spouts.append(
                 .init(
                     .plume, from: kayak.point([-0.3, 0.1, z]), to: kayak.point([0.3, 0.75, z + 0.6]),
@@ -209,8 +209,11 @@ final class WaterContact {
         let line = V3(place.x, surface.height, place.z)
         // Water climbs the stem by its stagnation height and rolls off to both sides.
         if depth > -0.12, speed > 0.5 {
-            // The shoulders behind it keep pushing the water aside.
-            for (back, out, share) in [(Float(-0.02), Float(0.05), Float(1)), (0.42, 0.17, 0.42)] {
+            // The shoulders behind it keep pushing the water aside, at a sprint until it folds over.
+            let lift = min(0.35, max(0, speed - 1.5) * 0.45)
+            for (back, out, share) in [
+                (Float(-0.02), Float(0.05), Float(1)), (0.22, 0.11, lift), (0.42, 0.17, 0.42),
+            ] {
                 for side in [Float(-1), 1] {
                     let at = line - ahead * back + right * side * out
                     pushes.append(
@@ -241,7 +244,7 @@ final class WaterContact {
             }
         }
         bowWet = wet
-        let count = drops(max(0, speed - 1.5) * 60, dt, 4)
+        let count = drops(max(0, speed - 1.5) * 150, dt, 4)
         if count > 0 {
             for side in [Float(-1), 1] {
                 let from = line - ahead * 0.02 + right * side * 0.03
