@@ -186,8 +186,12 @@ def broadleaf(seed, level, height, layer, bark, bole, spread, stems=1, spray=0.6
         if r > 1 or r < rng.uniform(0, 0.8):
             continue
         t = p[1] * 0.5 + 0.5
-        wide = spread * np.sin(np.pi * (0.10 + 0.90 * t) ** 0.72) ** 0.55
-        lump = 1 + 0.16 * np.sin(np.arctan2(p[2], p[0]) * 3 + seed) + 0.10 * np.sin(p[1] * 7 + seed * 2)
+        wide = spread * np.sin(np.pi * (0.10 + 0.86 * t) ** 0.72) ** 0.50
+        # Great limbs carry domes of their own, with gaps between them.
+        turn = np.arctan2(p[2], p[0])
+        lump = 1 + 0.20 * np.sin(turn * 3 + seed + p[1] * 2) + 0.15 * np.sin(p[1] * 6 + turn * 2 + seed * 2)
+        if stems == 1 and np.sin(turn * 2 + p[1] * 5 + seed) + np.sin(p[1] * 8 - turn * 3 + seed) > 1.25:
+            continue
         points.append([p[0] * wide * lump + lean * t, low + t * (height - low), p[2] * wide * lump])
     points = np.array(points)
     nodes, parent = [], []

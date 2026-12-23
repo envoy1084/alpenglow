@@ -81,9 +81,9 @@ inline float3 sway(float3 p, float limb, Plant plant, Stance t, float time, cons
 // No two trees are the same green, nor two limbs of one tree.
 inline float3 leafTint(Plant p, Kind k, float limb) {
     float h = float(p.hue) / 255. + (limb - .5) * .16, l = float(p.light) / 255.;
-    float3 broad = mix(float3(.70, .90, .95), float3(1.42, 1.12, .72), h);
-    float3 dark = mix(float3(.82, .92, 1.08), float3(1.22, 1.06, .82), h);
-    return mix(broad, dark, k.conifer) * mix(.62, 1.38, l);
+    float3 broad = mix(float3(.46, .60, .62), float3(.86, .76, .46), h);
+    float3 dark = mix(float3(.60, .70, .82), float3(.92, .82, .60), h);
+    return mix(broad, dark, k.conifer) * mix(.68, 1.32, l);
 }
 
 struct Foliage {
@@ -111,7 +111,7 @@ inline float3 lightFoliage(Foliage a, Plant p, float rise, float3 offset, float2
     float3 world = offset + f.eye.xyz;
     float2 far = farShadow(world, ridges);
     s.open *= far.y;
-    float lit = far.x * nearShadow(offset, a.normal, pixel, f, shadow);
+    float3 lit = far.x * nearShadow(offset, a.normal, pixel, f, shadow) * heightLight(world.y, f);
     // Leaves too fine for the shadow maps still shade each other.
     lit *= mix(1., smoothstep(.05, .75, a.open), .55) * (1. - .55 * shut);
     return throughAir(shade(s, toEye, lit, f, sh, sky), offset, air);

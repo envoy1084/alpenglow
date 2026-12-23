@@ -55,10 +55,21 @@ inline float3 skyDirection(float2 uv) {
     return float3(sin(a) * cos(e), sin(e), -cos(a) * cos(e));
 }
 
-// Clouds only need the upper half of that panorama.
-inline float4 cloudAt(float3 d, texture2d<float> clouds, sampler s) {
-    float2 uv = skySpot(d);
-    return d.y > .012 ? clouds.sample(s, float2(uv.x, uv.y * 2.), level(0)) : float4(0., 0., 0., 1.);
+// Clouds only need the upper half of that panorama. Two finished paintings follow the wind while a third is
+// made.
+inline float4 cloudAt(float3 d, texture2d<float> older, texture2d<float> newer, constant Frame &f) {
+    if (d.y < .002)
+        return float4(0., 0., 0., 1.);
+    float reach = 2.3 / max(d.y, .02);
+    float4 seen[2];
+    for (int i = 0; i < 2; ++i) {
+        float3 p = d * reach;
+        p.xz -= f.wind.xy * f.cloud[i] * .001;
+        float2 uv = skySpot(normalize(p));
+        uv.y *= 2.;
+        seen[i] = i == 0 ? older.sample(around, uv, level(0)) : newer.sample(around, uv, level(0));
+    }
+    return mix(seen[0], seen[1], f.cloud.z);
 }
 
 // Air between the eye and a point: light scattered in, and the share that gets through.

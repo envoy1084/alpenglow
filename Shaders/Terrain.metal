@@ -80,7 +80,8 @@ fragment Shaded paintGround(GroundIn in [[stage_in]], constant Frame &f [[buffer
                             texture2d_array<float> colors [[texture(4)]],
                             texture2d_array<float> reliefs [[texture(5)]], texture2d<float> sky [[texture(6)]],
                             texture3d<float> air [[texture(7)]], texture2d<float> ridges [[texture(8)]],
-                            depth2d_array<float> shadow [[texture(9)]]) {
+                            depth2d_array<float> shadow [[texture(9)]],
+                            texture2d<float> canopy [[texture(10)]]) {
     float3 world = in.offset + f.eye.xyz;
     world.y = in.lift;
     float2 at = world.xz;
@@ -91,8 +92,12 @@ fragment Shaded paintGround(GroundIn in [[stage_in]], constant Frame &f [[buffer
     float trees = cover.sample(smooth_, at / 4096. + .5).r;
     if (max(abs(at.x), abs(at.y)) > 2040.)
         trees = 0.;
+    // Woods too far for single trees: the lidar's canopy, dark where the photograph shows conifers.
+    trees = max(trees, smoothstep(3., 9., 40. * canopy.sample(smooth_, at / farSpan + .5).r));
     Surface s;
-    s.albedo = seen * .9;
+    float3 leaves =
+        mix(float3(.012, .026, .009), float3(.034, .060, .012), smoothstep(.03, .13, luminance(seen)));
+    s.albedo = mix(seen * .9, leaves, trees);
     s.normal = n;
     s.roughness = .92;
     s.metal = 0.;
@@ -114,10 +119,12 @@ fragment Shaded paintGround(GroundIn in [[stage_in]], constant Frame &f [[buffer
         if (wood <= .5)
             ground.color *= mix(float3(1.), clamp(seen / max(mean, .02), .35, 2.4), .75);
         else
-            ground.color *= .8;
+            ground.color = mix(ground.color * float3(.42, .46, .5), float3(.020, .032, .009),
+                               smoothstep(.35, .65, brokenNoise(at * .21 + 5.)) * .8);
         Sample stones = matter(shingle, at / 1.3, at, colors, reliefs);
         Sample crag = matter(rock, side / 5.5, side, colors, reliefs);
         float3 moss = float3(.035, .055, .014);
+        crag.color = mix(float3(luminance(crag.color)), crag.color, .35) * float3(.50, .52, .53);
         crag.color = mix(crag.color, moss, saturate(n.y * 1.5 - .55 + (grain - .5)) * .7);
         beach = saturate(beach * 1.6 + (stones.relief.z - ground.relief.z) * beach * (1. - beach) * 3.);
         ground.color = mix(ground.color, stones.color, beach);
@@ -146,7 +153,7 @@ fragment Shaded paintGround(GroundIn in [[stage_in]], constant Frame &f [[buffer
     float lit = far.x * nearShadow(in.offset, n, in.clip.xy, f, shadow);
     s.open *= far.y;
     Shaded out;
-    float3 c = shade(s, normalize(-in.offset), lit, f, sh, sky);
+    float3 c = shade(s, normalize(-in.offset), lit * heightLight(world.y, f), f, sh, sky);
     // Light reaching the bed has crossed the water above it. Water.metal takes off the way back.
     if (world.y < 0.)
         c *= exp(float3(.30, .115, .105) * world.y);
@@ -174,6 +181,9 @@ kernel void castRidges(constant Frame &f [[buffer(0)]], constant Survey &survey 
         ceiling = max(ceiling, height(p, clamp(log2(t / 400.), 1., 4.)) - climb * t);
         t *= 1.036;
     }
+    // Once the sun is below the horizon, the Earth's own shadow climbs the slopes.
+    float dip = min(0., f.sun.y + .004);
+    ceiling = max(ceiling, dip * dip * .5 * 6.36e6 - (dip < 0. ? 0. : 1000.));
     float open = 0.;
     for (int k = 0; k < 12; ++k) {
         float a = (float(k) + .5) * pi / 6., most = 0., r = 40.;
@@ -182,5 +192,5 @@ kernel void castRidges(constant Frame &f [[buffer(0)]], constant Survey &survey 
             most = max(most, (height(uv + step * r, clamp(log2(r / 200.), 1., 5.)) - here) / r);
         open += 1. / (1. + most * most);
     }
-    out.write(float4(ceiling, open / 12., 0., 1.), at);
+    out.write(float4(ceiling, open / 12., 1., 1.), at);
 }
