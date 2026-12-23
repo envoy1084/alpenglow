@@ -50,7 +50,8 @@ final class PersonRenderer {
         mesh = try file.data.withUnsafeBytes { raw in
             let middle = file.body + head.vertices * 40
             return try IndexedMesh(
-                device: device, name: "Paddler", vertices: UnsafeRawBufferPointer(rebasing: raw[file.body..<middle]),
+                device: device, name: "Paddler",
+                vertices: UnsafeRawBufferPointer(rebasing: raw[file.body..<middle]),
                 stride: 40,
                 triangles: UnsafeRawBufferPointer(rebasing: raw[middle..<(middle + head.indices * 4)]).bindMemory(
                     to: UInt32.self))
@@ -58,7 +59,8 @@ final class PersonRenderer {
         let textures = TextureLibrary(device)
         func map(_ name: String, color: Bool) throws -> MTLTexture {
             try textures.load(
-                assets.appendingPathComponent("Skins/Paddler_\(name).\(color ? "color" : "surface").ktx"), color: color)
+                assets.appendingPathComponent("Skins/Paddler_\(name).\(color ? "color" : "surface").ktx"),
+                color: color)
         }
         let skin = try map("Skin", color: true)
         var maps: [String: MTLTexture] = [:]
@@ -80,7 +82,8 @@ final class PersonRenderer {
             return V3(pow(c.x, 2.2), pow(c.y, 2.2), pow(c.z, 2.2))
         }
         func cloth(
-            _ color: UInt32, _ trim: UInt32, _ map: String, repeats: Float, roughness: Float = 0.7, fuzz: Float = 0.1,
+            _ color: UInt32, _ trim: UInt32, _ map: String, repeats: Float, roughness: Float = 0.7,
+            fuzz: Float = 0.1,
             weave: Float = 0.8, wet: Float = 0.24
         ) -> (Look, map: String) {
             (
@@ -103,12 +106,13 @@ final class PersonRenderer {
         case "VestSide": return cloth(0x33373C, 0x33373C, "Cordura", repeats: 16, roughness: 0.8)
         case "Piping", "Webbing", "Zip": return cloth(0x1F2124, 0x1F2124, "Webbing", repeats: 40, roughness: 0.66)
         case "Loop": return cloth(0xC23A22, 0xC23A22, "Webbing", repeats: 40, roughness: 0.66)
-        case "Neoprene": return cloth(0x282B30, 0x282B30, "Jersey", repeats: 20, roughness: 0.82, fuzz: 0.22, wet: 0.21)
+        case "Neoprene":
+            return cloth(0x282B30, 0x282B30, "Jersey", repeats: 20, roughness: 0.82, fuzz: 0.22, wet: 0.21)
         case "Cuff": return cloth(0x24272C, 0x24272C, "Jersey", repeats: 20, roughness: 0.8, fuzz: 0.2)
         case "Cap": return cloth(0xB9AE97, 0xB9AE97, "Twill", repeats: 26, roughness: 0.88, fuzz: 0.16)
         case "Peak": return cloth(0x3B4B5A, 0x3B4B5A, "Twill", repeats: 26, roughness: 0.88, fuzz: 0.16)
-        case "Hair": return plain(.hair, 0x4A3423, 0.42, "Hair")
-        case "Brows": return plain(.hair, 0x33241A, 0.5, "Hair")
+        case "Hair": return plain(.hair, 0x3A2C22, 0.42, "Hair")
+        case "Brows": return plain(.hair, 0x3A2B20, 0.5, "Hair")
         case "Eye": return plain(.eye, 0xFFFFFF, 0.08, "Skin")
         case "Steel": return plain(.hard, 0xB8BABD, 0.32, "Jersey")
         default: return plain(.hard, 0x1C1E21, name == "Rubber" ? 0.5 : 0.42, "Jersey")

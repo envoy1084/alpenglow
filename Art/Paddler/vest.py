@@ -172,25 +172,26 @@ def build(body, jacket):
             hard.append(buckle(trunk, spot[0], over(spot)[0] + 0.001, (0.026, 0.026)))
         flat = np.array([[s * 0.084, 0.390]])
         hard.append(buckle(trunk, flat[0], flap.top(flat)[0], (0.022, 0.018)))
-        # Shoulder straps: a padded band from the front panel over the shoulder to the back panel.
-        a = trunk.wrap(np.array([[s * 0.090, 0.520], [s * 0.090, 0.545]]), np.array([0.024, 0.016]))
-        b = trunk.wrap(np.array([[np.pi * GIRTH - 0.090, 0.560], [np.pi * GIRTH - 0.090, 0.535]]) * [s, 1],
-                       np.array([0.012, 0.020]))
+        # Shoulder straps: a padded band from the front panel over the shoulder, sewn in under both.
+        a = trunk.wrap(np.array([[s * 0.090, 0.520], [s * 0.090, 0.556]]), np.array([0.004, 0.014]))
+        b = trunk.wrap(np.array([[np.pi * GIRTH - 0.090, 0.568], [np.pi * GIRTH - 0.090, 0.525]]) * [s, 1],
+                       np.array([0.010, 0.003]))
         t = np.linspace(0, 1, 24)[1:-1, None]
         flat = a[1] * (1 - t) + b[0] * t
-        near = np.linalg.norm(jacket[None, :, [0, 2]] - flat[:, None, [0, 2]], axis=2) < 0.030
+        near = np.linalg.norm(jacket[None, :, [0, 2]] - flat[:, None, [0, 2]], axis=2) < 0.018
         near &= jacket[None, :, 1] > 0.5
         flat, near = flat[near.any(1)], near[near.any(1)]
-        crown = np.array([jacket[n][:, 1].max() for n in near]) + 0.010
+        crown = np.array([jacket[n][:, 1].max() for n in near]) + 0.007
         path = np.vstack([a, np.c_[flat[:, 0], crown, flat[:, 2]], b])
         path = resample(soften(resample(path, 0.006), 14), 0.006)
         ahead = unit(np.gradient(path, axis=0))
         out = unit(np.cross(np.cross(ahead, [0.0, 1.0, 0.0]), ahead) + 0.0)
         out = np.where(np.abs(ahead[:, 1:2]) > 0.8, unit(path - [0, 0.40, path[:, 2].mean()]), out)
-        out = unit(soften(out, 20))
+        # Shoulders slope, and the band lies flat on them.
+        out = unit(soften(out + (1 - np.abs(ahead[:, 1:2])) * [s * 0.4, 0, 0], 20))
         band = ribbon("VestSide", path, out, 0.052, 0.013, 0.45, sides=10)
         band.tags["shoulder"] = True
-        web = ribbon("Webbing", path[2:-2] + out[2:-2] * 0.0086, out[2:-2], 0.022, 0.0022, sides=6)
+        web = ribbon("Webbing", path[2:-2] + out[2:-2] * 0.0100, out[2:-2], 0.022, 0.0022, sides=6)
         web.tags["shoulder"] = True
         trim.append(band)
         straps.append(web)

@@ -30,7 +30,8 @@ for i, (p, n) in enumerate(zip(place, normal)):
         hit = tree.ray_cast(start, Vector(d), REACH)[3]
         seen += 1 if hit is None else min(1, hit / REACH) ** 1.5
     open_[i] = seen / RAYS
-    if data["flesh"][i]:
+    # Of the head only the ears let light through. Behind lids and lips lie hollows in the mesh, not air.
+    if data["flesh"][i] and (p[1] < 0.6 or abs(p[0]) > 0.070):
         deep = tree.ray_cast(Vector(p - n * 0.0004), Vector(-n), 0.03)[3]
         thin[i] = 0 if deep is None else max(0, 1 - deep / 0.013)
 np.save(folder / "open.npy", open_)

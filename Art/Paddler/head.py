@@ -4,7 +4,7 @@ import numpy as np
 from hands import unit
 from scipy.ndimage import gaussian_filter
 from scipy.spatial import cKDTree
-from shapes import Piece, along, block, grid, join, noise, resample, ribbon, soften, tube
+from shapes import Piece, block, grid, join, noise, soften
 
 CROWN = np.array([0, 0.815, 0.055])
 EYE = 0.0127
@@ -135,7 +135,7 @@ def scalp(p):
         t = np.clip((v - a) / (b - a), 0, 1)
         return t * t * (3 - 2 * t)
 
-    ear = np.exp(-(((z - 0.072) / 0.030) ** 4) - ((y - 0.770) / 0.034) ** 4) * step(0.068, 0.074, x)
+    ear = np.exp(-(((z - 0.070) / 0.025) ** 4) - ((y - 0.770) / 0.034) ** 4) * step(0.068, 0.074, x)
     front = np.where(y > 0.845, -0.02, np.interp(y, [0.755, 0.79, 0.815, 0.845], [0.030, 0.026, 0.016, -0.02]))
     side = step(front - 0.004, front + 0.006, z) * step(0.752, 0.766, y)
     nape = step(0.722, 0.752, y) * step(0.088, 0.102, z)
@@ -145,7 +145,7 @@ def scalp(p):
 def hair(place, normals, triangles, rng):
     middle = place[triangles].mean(1)
     grows = (scalp(middle) > 0.15) & (middle[:, 1] < cap_line(middle[:, 2]) + 0.006)
-    root, normal = scatter(place, normals, triangles[grows], 9000, rng)
+    root, normal = scatter(place, normals, triangles[grows], 26000, rng)
     thick = scalp(root)
     keep = rng.random(len(root)) < thick
     root, normal, thick = root[keep], normal[keep], thick[keep]
@@ -153,14 +153,14 @@ def hair(place, normals, triangles, rng):
     back = np.clip((root[:, 2] - 0.05) / 0.08, 0, 1)[:, None]
     flow = np.array([0, -0.75, 0.65]) * (1 - back) + np.array([0, -1.0, 0.05]) * back
     flow = flow + rng.normal(0, 0.16, root.shape)
-    length = (0.006 + 0.013 * high) * rng.uniform(0.75, 1.2, len(root)) * (0.5 + 0.5 * thick)
-    return strands(root, normal, flow, length, rng.uniform(0.0030, 0.0050, len(root)), rng, lift=0.24)
+    length = (0.006 + 0.015 * high) * rng.uniform(0.75, 1.2, len(root)) * (0.5 + 0.5 * thick)
+    return strands(root, normal, flow, length, rng.uniform(0.0025, 0.0045, len(root)), rng, lift=0.22)
 
 
 def brows(place, normals, triangles, rng):
     middle = place[triangles].mean(1)
     near = (middle[:, 2] < 0.0) & (abs(middle[:, 1] - 0.808) < 0.016) & (abs(middle[:, 0]) < 0.07)
-    root, normal = scatter(place, normals, triangles[near & (normals[triangles[:, 0]][:, 2] < 0.2)], 5200, rng)
+    root, normal = scatter(place, normals, triangles[near & (normals[triangles[:, 0]][:, 2] < 0.2)], 2600, rng)
     x = np.abs(root[:, 0])
     line = np.interp(x, [0.012, 0.022, 0.038, 0.048, 0.058], [0.8015, 0.8055, 0.8105, 0.8105, 0.8045])
     wide = np.interp(x, [0.011, 0.016, 0.036, 0.050, 0.059], [0.0018, 0.0044, 0.0040, 0.0026, 0.0004])
@@ -170,8 +170,8 @@ def brows(place, normals, triangles, rng):
     side = np.sign(root[:, 0])
     up = np.interp(x, [0.012, 0.020, 0.040, 0.058], [1.5, 0.75, 0.25, -0.35]) - off * 0.35
     flow = np.stack([side, up, 0 * up], 1) + rng.normal(0, 0.12, root.shape)
-    length = rng.uniform(0.0040, 0.0070, len(root))
-    return strands(root, normal, flow, length, np.full(len(root), 0.0010), rng, lift=0.18)
+    length = rng.uniform(0.0050, 0.0085, len(root))
+    return strands(root, normal, flow, length, np.full(len(root), 0.0013), rng, lift=0.18)
 
 
 def lashes(place, eyes, rng):
@@ -182,23 +182,22 @@ def lashes(place, eyes, rng):
         r = np.linalg.norm(q, axis=1)
         lid = (r > EYE * 0.99) & (r < EYE * 1.16) & (q[:, 2] < 0)
         q = q[lid]
-        turn = np.arctan2(q[:, 1], q[:, 0])
-        off = np.hypot(q[:, 0], q[:, 1])
-        for upper, count, size in ((True, 100, 0.0030), (False, 50, 0.0016)):
-            a = np.linspace(0.12, 0.90, count) * np.pi * (1 if upper else -1) + rng.normal(0, 0.012, count)
+        for upper, count, size in ((True, 210, 0.0062), (False, 90, 0.0030)):
             rim = []
-            for t in a:
-                near = np.abs((turn - t + np.pi) % (2 * np.pi) - np.pi) < 0.09
-                rim.append(q[near][off[near].argmin()] if near.any() else [np.nan] * 3)
-            rim = np.array(rim)
-            good = np.isfinite(rim[:, 0])
-            rim = soften(rim[good], 8) * 1.02
-            out = unit(rim * [1, 1, 0])
+            for x in np.linspace(-0.0125, 0.0125, count):
+                # The opening is the widest gap in the skin above one another.
+                near = q[np.abs(q[:, 0] - x) < 0.0009]
+                near = near[np.argsort(near[:, 1])]
+                gaps = np.diff(near[:, 1])
+                if len(gaps) and gaps.max() > 0.0018:
+                    rim.append(near[gaps.argmax() + upper])
+            rim = soften(np.array(rim), 8) * 1.02
+            out = unit(np.stack([rim[:, 0], np.full(len(rim), 0.008 if upper else -0.012), 0 * rim[:, 0]], 1))
             normal = unit(np.stack([out[:, 0] * 0.4, out[:, 1] * (0.1 if upper else 0.3), -np.ones(len(rim))], 1))
             flow = np.stack([out[:, 0] * 0.8, np.full(len(rim), 0.42 if upper else -0.5), np.zeros(len(rim))], 1)
             flow += rng.normal(0, 0.10, flow.shape)
             length = size * rng.uniform(0.75, 1.1, len(rim)) * (0.7 + 0.3 * np.sin(np.linspace(0.2, 2.9, len(rim))))
-            card = strands(eye + rim, normal, flow, length, np.full(len(rim), 0.00035), rng, curl=0.45, lift=2.6 if upper else 1.8, steps=4)
+            card = strands(eye + rim, normal, flow, length, np.full(len(rim), 0.0009), rng, curl=0.45, lift=2.6 if upper else 1.8, steps=4)
             pieces.append(card)
     return pieces
 

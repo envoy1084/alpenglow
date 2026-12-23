@@ -5,7 +5,7 @@ Kayak axes, metres. `Game/Paddling/Skeleton.swift` lists the same bones in the s
 """
 
 import numpy as np
-from hands import SHAFT, turn, unit
+from hands import turn, unit
 
 HULL, PELVIS, SPINE, RIBS, CHEST, NECK, HEAD = range(7)
 CLAVICLE, SHOULDER, UPPER, ELBOW, FOREARM, HAND = range(6)

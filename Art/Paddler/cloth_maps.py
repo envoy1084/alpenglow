@@ -53,12 +53,13 @@ def hair():
     t = rows / SIDE
     wide = SIDE // 8
     for tuft in range(8):
-        for _ in range(9):
+        for _ in range(15):
             start = rng.uniform(0.08, 0.92)
-            drift, wave = rng.normal(0, 0.14), rng.normal(0, 0.05)
+            wave = rng.normal(0, 0.05)
             ends = rng.uniform(0.45, 1.0)
-            middle = (tuft + np.clip(start + drift * t + wave * np.sin(t * 5 + start * 9), 0.03, 0.97)) * wide
-            half = wide * 0.018 * np.clip(1 - t / ends, 0, 1) ** 0.7 * rng.uniform(0.8, 1.3)
+            # Strands of a tuft lean together towards its tip.
+            middle = (tuft + np.clip(0.5 + (start - 0.5) * (1 - 0.8 * t) + wave * np.sin(t * 5 + start * 9), 0.03, 0.97)) * wide
+            half = wide * 0.034 * np.clip(1 - t / ends, 0, 1) ** 0.7 * np.clip(0.2 + (t + 0.12 * start) * 6, 0, 1) * rng.uniform(0.8, 1.3)
             tone = rng.uniform(0.25, 0.85)
             for k in rows[t < ends]:
                 a, b = int(middle[k] - half[k] - 1), int(middle[k] + half[k] + 2)

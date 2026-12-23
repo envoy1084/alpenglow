@@ -6,7 +6,7 @@ struct PersonVertex {
     packed_float2 uv;
     packed_uchar4 bones;
     packed_uchar4 weights;
-    float seam; // metres to the nearest sewn edge, negative on the other panel
+    float seam;         // metres to the nearest sewn edge, negative on the other panel
     packed_uchar4 open; // sky seen, light let through
 };
 
@@ -113,7 +113,8 @@ inline float3 eyeColor(float2 spot, float2 slant, thread float &rough) {
     iris *= mix(1., .16, smoothstep(.38, .465, d));
     iris *= smoothstep(.155, .185, d);
     float veins = smoothstep(.62, .80, brokenNoise(spot * 9. + 3.)) * smoothstep(.6, 1.2, r);
-    float3 white = mix(float3(.60, .545, .50), float3(.52, .27, .22), saturate(veins * .6 + smoothstep(.75, 1.5, r) * .45));
+    float3 white = mix(float3(.60, .545, .50), float3(.52, .27, .22),
+                       saturate(veins * .6 + smoothstep(.75, 1.5, r) * .45));
     rough = .06;
     return mix(iris, white, smoothstep(.445, .50, r));
 }
@@ -145,7 +146,7 @@ fragment Shaded paintPerson(PersonIn in [[stage_in]], constant Frame &f [[buffer
         s.albedo = color.sample(smooth_, in.uv).rgb;
         s.normal = relief(smoothNormal, t, (m.xy * 2. - 1.) * float2(1., -1.));
         s.roughness = m.z;
-        s.open *= m.w;
+        s.open *= mix(.6, 1., m.w);
     } else if (kind == eyeKind) {
         float2 slant = float2(dot(toEye, t.u), dot(toEye, t.v));
         s.albedo = eyeColor(in.uv, slant, s.roughness);
@@ -155,7 +156,7 @@ fragment Shaded paintPerson(PersonIn in [[stage_in]], constant Frame &f [[buffer
         float4 m = map.sample(smooth_, in.uv);
         if (m.w < dither(in.clip.xy, f.jitter.w) * .9 + .05)
             discard_fragment();
-        s.albedo = look.color.rgb * mix(.45, 1.35, m.x) * mix(.6, 1.4, seam);
+        s.albedo = look.color.rgb * mix(.55, 1.3, m.x) * mix(.8, 1.2, seam);
         s.open *= mix(.45, 1., in.uv.y);
     } else {
         float4 m = map.sample(tiled, in.uv * look.finish.y);
@@ -177,8 +178,8 @@ fragment Shaded paintPerson(PersonIn in [[stage_in]], constant Frame &f [[buffer
             s.albedo = mix(s.albedo, s.albedo * 1.35 + .02, stitch * near * .6);
             // Sun, salt and handling leave cloth uneven.
             float worn = brokenNoise(in.uv * 7.);
-            s.albedo *= mix(.88, 1.10, worn) * mix(.72, 1., m.w);
-            s.open *= m.w;
+            s.albedo *= mix(.88, 1.10, worn) * mix(.8, 1., m.w);
+            s.open *= mix(.5, 1., m.w);
         } else {
             s.metal = look.color.r > .3 ? 1. : 0.;
         }
@@ -198,7 +199,8 @@ fragment Shaded paintPerson(PersonIn in [[stage_in]], constant Frame &f [[buffer
     fuzz *= 1. - wet;
 
     // Light spreads under skin past the edge of its own shade, so that shade is looked up a little outside it.
-    float3 outside = in.offset + (kind == skinKind ? smoothNormal * .004 + f.sun.xyz * .006 : smoothNormal * .0015);
+    float3 outside =
+        in.offset + (kind == skinKind ? smoothNormal * .004 + f.sun.xyz * .006 : smoothNormal * .0015);
     float cast = farShadow(world, ridges).x * nearShadow(outside, smoothNormal, in.clip.xy, f, shadow);
     float3 l = f.sun.xyz, h = normalize(l + toEye), sun = f.sunlight.rgb;
     float nl = saturate(dot(s.normal, l)), nv = max(.03, dot(s.normal, toEye));
@@ -209,23 +211,25 @@ fragment Shaded paintPerson(PersonIn in [[stage_in]], constant Frame &f [[buffer
         float tl = dot(strand, l), th = dot(strand, h), th2 = dot(normalize(strand - smoothNormal * .16), h);
         float through = sqrt(max(0., 1. - tl * tl)) * saturate(.35 + .65 * dot(smoothNormal, l));
         float first = pow(max(0., 1. - th * th), 60.), second = pow(max(0., 1. - th2 * th2), 18.);
-        c = sun * cast * through * (s.albedo * .75 / pi * 2. + .028 * first + s.albedo * .30 * second);
+        c = sun * cast * through * (s.albedo * 1.1 / pi + .022 * first + s.albedo * .16 * second);
         c += skylight(smoothNormal, sh) * s.open * s.albedo / pi;
     } else {
         c = shade(s, toEye, cast, f, sh, sky);
     }
     if (kind == skinKind) {
-        // Light that enters skin comes out a little farther on, red the farthest: shade ends turn warm and soft.
+        // Light that enters skin comes out a little farther on, red the farthest: shade ends turn warm and
+        // soft.
         float soft = dot(smoothNormal, l), sharp = dot(s.normal, l);
         float3 bent = float3(mix(sharp, soft, .85), mix(sharp, soft, .45), mix(sharp, soft, .2));
-        const float3 wrap = float3(.30, .115, .05);
+        const float3 wrap = float3(.10, .045, .026);
         float3 spread = saturate((bent + wrap) / (1. + wrap)) / (1. + wrap * .5);
-        float3 veil = float3(mix(cast, sqrt(cast), .35), cast, cast * mix(1., cast, .15));
-        c += sun * s.albedo * .96 / pi * (spread * veil - nl * cast);
+        c += sun * s.albedo * .96 / pi * (spread - nl) * cast;
         // Ears and fingertips glow with the sun behind them.
         float behind = saturate(dot(-smoothNormal, l) * .7 + .3) * saturate(dot(-toEye, l) * .6 + .4);
         c += sun * float3(.42, .075, .028) * in.more.z * behind * farShadow(world, ridges).x * .35;
         c += skylight(-smoothNormal, sh) * float3(.05, .009, .004) * in.more.z;
+        // Hollows of a face are lit by the skin around them.
+        c += skylight(smoothNormal, sh) * (1. - s.open) * s.albedo * s.albedo / pi;
         // A second, sharper film of oil.
         c += sun * cast * nl * .006 * glint(s.roughness * .6, nl, nv, saturate(dot(s.normal, h)));
     }
@@ -235,7 +239,7 @@ fragment Shaded paintPerson(PersonIn in [[stage_in]], constant Frame &f [[buffer
              (sun * cast * saturate(dot(smoothNormal, l) * .8 + .2) + skylight(smoothNormal, sh) * s.open) * .6;
     }
     // The lake throws light back up at anything close above it.
-    float3 bounce = float3(.020, .092, .100) / pi *
+    float3 bounce = float3(.058, .076, .078) / pi *
                     (f.sunlight.rgb * saturate(f.sun.y) * .9 + skylight(float3(0., 1., 0.), sh));
     c += s.albedo * bounce * saturate(.5 - .5 * smoothNormal.y) * s.open * dark;
     Shaded out;

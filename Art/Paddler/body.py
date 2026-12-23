@@ -130,7 +130,7 @@ def seat(folder):
     whole = sk.skin(coarse["place"], bind(coarse["place"], coarse), rest, turns, seats)
     head = np.stack([(eyes[k] - rest[sk.HEAD]) @ turns[sk.HEAD].T + seats[sk.HEAD] for k in sorted(eyes)])
     np.savez(folder / "seated.npz", place=out, quads=quads, uv=fine["uv"], weights=weights, joints=seats,
-             standing=fine["place"], coarse=whole, coarse_quads=coarse["quads"], coarse_uv=coarse["uv"],
+             standing=fine["place"], coarse=whole, coarse_quads=coarse["quads"],
              coarse_weights=bind(coarse["place"], coarse), eyes=head, rest=rest, turns=turns, nails=nails)
     # Steps between standing and seated, for the cloth to follow.
     steps = np.linspace(0, 1, 11)

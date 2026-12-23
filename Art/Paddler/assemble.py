@@ -17,10 +17,9 @@ import skeleton as sk
 import spraydeck
 import vest
 from body import tiles
-from hands import turn, unit
-from scipy.sparse import coo_matrix
+from hands import unit
 from scipy.spatial import cKDTree
-from shapes import Piece, join, noise, ribbon, soften
+from shapes import Piece, grid, join, soften
 
 OUT = Path(__file__).resolve().parents[2] / "Assets/Models"
 VERTEX = np.dtype([("place", "<f4", 3), ("normal", "<i2", 2), ("uv", "<f4", 2), ("bones", "u1", 4),
@@ -201,7 +200,6 @@ def cuffs(jacket, seated, joints):
             out += 0.0010 * np.exp(-((s - 0.93) / 0.05) ** 2) - (0.003 if s == 1 else 0)
             rows.append(root + ahead * s * length + np.outer(np.cos(turns) * out, right) + np.outer(np.sin(turns) * out, up))
         place = np.array(rows)
-        from shapes import grid
 
         uv = np.stack(np.broadcast_arrays(turns * 0.04, share[:, None] * length), -1)
         seam = np.broadcast_to(np.abs(share - 0.86)[:, None] * length, place.shape[:2])

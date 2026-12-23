@@ -1,9 +1,8 @@
 """A neoprene spray deck stretched from the cockpit rim to the waist, with its tunnel up under the vest."""
 
 import numpy as np
-from hands import unit
 from scipy.ndimage import gaussian_filter1d
-from shapes import Piece, along, grid, noise, resample, ribbon, soften, tube
+from shapes import Piece, grid, noise, resample, ribbon, soften, tube
 
 AROUND = 256
 
@@ -30,7 +29,7 @@ def build(coaming, trunk):
     foot = 0.262
     middle = np.polyval(trunk.line, foot)
     # Rings from under the lip, over it, across the deck and up the trunk.
-    rings, uv, share = [], [], []
+    rings, share = [], []
     edge = [(0.0035, -0.022), (0.0055, -0.014), (0.0058, -0.006), (0.0040, 0.0018), (-0.002, 0.0042), (-0.010, 0.0045)]
     for away, up in edge:
         rings.append(out * (reach + away)[:, None] + np.c_[top * 0, top + up, top * 0])

@@ -134,14 +134,13 @@ def paint(folder):
         sag = 0.7835 - drop + 0.35 * np.abs(x - 0.034) ** 1.5 * 6
         lines += head * 0.6 * np.exp(-(((y + 0.4 * waver - sag) / 0.0006) ** 2)) * step(0.018, 0.008, np.abs(x - 0.034)) * step(0.01, -0.01, z)
     side = np.interp(y, [0.695, 0.715, 0.735, 0.748], [0.0350, 0.0315, 0.0245, 0.0180])
-    lines += head * 1.0 * np.exp(-(((x + waver - side) / 0.0011) ** 2)) * step(0.692, 0.712, y) * step(0.750, 0.738, y) * step(-0.01, -0.03, z)
+    lines += head * 0.6 * np.exp(-(((x + waver - side) / 0.0011) ** 2)) * step(0.692, 0.712, y) * step(0.750, 0.738, y) * step(-0.01, -0.03, z)
     lines = np.clip(lines, 0, 1.2)
     blood += lines * 0.05
     pigment += lines * 0.03
 
     # Hands: redder at knuckles and tips, pale veins.
     hands = ~head
-    back = np.zeros((low, low))
     nail = np.zeros((low, low))
     rim = np.zeros((low, low))
     folds = np.zeros((low, low))
@@ -168,7 +167,7 @@ def paint(folder):
     color = BASE * np.exp(-(np.clip(blood, 0, 3)[..., None] * BLOOD + np.clip(pigment, 0, 3)[..., None] * PIGMENT))
     color *= 1 - veins[..., None] * np.array([0.11, 0.055, 0.02])
     color *= 1 - beard[..., None] * np.array([0.27, 0.21, 0.15])
-    color = color * (1 - 0.72 * hair[..., None]) + 0.72 * hair[..., None] * np.array([0.052, 0.033, 0.021])
+    color = color * (1 - 0.88 * hair[..., None]) + 0.88 * hair[..., None] * np.array([0.052, 0.033, 0.021])
 
     def large(a):
         return zoom(a, 2, order=1)
@@ -202,7 +201,7 @@ def paint(folder):
     slope = np.stack([-gx, gy], -1) * gain
     slope /= np.sqrt(1 + (slope**2).sum(-1, keepdims=True))
 
-    rough = 0.56 - 0.10 * nose - 0.07 * brow - 0.10 * lips + 0.05 * beard - 0.24 * nail + 0.035 * grain(rng, 24)
+    rough = 0.60 - 0.10 * nose - 0.07 * brow - 0.05 * lips + 0.05 * beard - 0.24 * nail + 0.035 * grain(rng, 24)
     open_ = np.clip(1 + 0.10 * np.minimum(height, 0), 0.6, 1)
     surface = np.stack([slope[..., 0] * 0.5 + 0.5, slope[..., 1] * 0.5 + 0.5, np.clip(rough, 0.2, 0.9), open_], -1)
     return color, surface

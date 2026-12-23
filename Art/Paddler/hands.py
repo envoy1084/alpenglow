@@ -7,7 +7,6 @@ import numpy as np
 from scipy.optimize import least_squares
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import dijkstra
-from scipy.spatial import cKDTree
 
 SHAFT = 0.0150
 # Bone lengths from the tip back to the knuckle, thumb first, for a hand 0.19 m long.
@@ -93,6 +92,9 @@ class Hand:
         middle = self.fingers[2].joints[0]
         self.axis = unit(turn(self.palm, 0.13 * np.sign(np.cross(self.palm, self.across) @ self.ahead)) @ self.across)
         self.centre = middle + self.palm * (0.0125 + SHAFT) - self.ahead * 0.008
+        # Knuckles stand in an arch: the lowest one decides how deep the shaft can sit.
+        while self.off(knuckles).min() < SHAFT + 0.0085:
+            self.centre = self.centre + self.palm * 0.0005
 
     def chain(self, finger, angles):
         """Rotations and joint places of one finger bent by `angles`."""
@@ -135,7 +137,7 @@ class Hand:
                 if not thumb:
                     # Closed fingers lie side by side, square to the shaft.
                     drift = (p[1:] - self.centre) @ self.axis - self.lanes[finger.name]
-                    return np.r_[gap[[1, 2, 4, 5]], gap[[0, 3]] * 0.3, drift / 0.004, (angles - rest) * 0.6]
+                    return np.r_[gap[[1, 2, 4, 5]], np.minimum(gap[[0, 3]], 0) * 1.5, drift / 0.004, (angles - rest) * 0.6]
                 # The thumb lies across the far side of the shaft, over the first joint of the index finger.
                 index = self.index_places
                 goal = (index[2] + index[3]) / 2
