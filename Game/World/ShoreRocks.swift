@@ -20,6 +20,13 @@ struct ShoreRocks {
         }
     }
 
+    /// The same rocks as boxes a kayak can bump into.
+    func obstacles(near point: V3, within reach: Float) -> [Obstacle] {
+        near(point, within: reach).map {
+            Obstacle(position: $0.centre, halfExtents: V3(0.7, 0.8, 0.7) * $0.radius, heading: 0)
+        }
+    }
+
     /// Rocks whose surface may lie within `reach` metres of a point. `reach` is at most 10.
     func near(_ point: V3, within reach: Float) -> [Rock] {
         let middle = Self.cell(point.x, point.z)

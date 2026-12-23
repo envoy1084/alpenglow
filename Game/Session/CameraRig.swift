@@ -2,13 +2,29 @@ import EngineCore
 import Foundation
 import simd
 
-/// Seated, chase and filming views of the kayak.
+/// Where the picture is taken from.
+struct Eye {
+    var position: V3
+    var forward: V3
+    var up: V3 = [0, 1, 0]
+    /// Vertical angle of view in degrees.
+    var fov: Float = 48
+    /// Changes when the view cuts, so nothing blends across the cut.
+    var shot = 0
+}
+
+/// Chooses between the cameras and turns them where the player looks.
 struct CameraRig {
-    enum View: Int, CaseIterable {
+    enum View: Int, CaseIterable, Codable {
         case chase = 0
         case seated
         case bow
         case film
+        case photo
+        case title
+
+        /// The ones the player steps through on the water.
+        static let riding: [View] = [.chase, .seated, .bow, .film]
     }
 
     private(set) var view = View.chase
@@ -16,102 +32,130 @@ struct CameraRig {
     private(set) var look = SIMD2<Float>.zero
     private var idle: Float = 0
     private var shot = 0
-    private var heading: Float?
-    private var place = V3.zero
-    private var bob = V3.zero
-    private var clock: Float = 0
+    private var chase = ChaseCamera()
+    private var seated = SeatedCamera()
+    private var bow = BowCamera()
+    private var film = FilmCamera()
+    private var title = TitleCamera()
+    var photo = PhotoCamera()
+
     /// Distance of the chase view, in metres.
-    var distance: Float = 5.6
+    var distance: Float = 5.6 {
+        didSet { distance = min(14, max(3.2, distance)) }
+    }
+    /// Widens or narrows every riding view.
+    var width: Float = 1
+    var reduceMotion = false
+    /// How much of the title picture shows: it dips to black between two shots.
+    var titleLight: Float { title.light }
 
     mutating func select(_ view: View) {
         self.view = view
-        look = .zero
-        heading = nil
-        shot += 1
+        // The photo camera starts from the picture on screen.
+        if view != .photo { cut() }
     }
 
-    mutating func next() { select(View(rawValue: (view.rawValue + 1) % View.allCases.count) ?? .chase) }
+    /// Starts the current view afresh, after the boat was put somewhere else.
+    mutating func cut() {
+        look = .zero
+        shot += 1
+        chase = ChaseCamera()
+        seated = SeatedCamera()
+        bow = BowCamera()
+        film.restart()
+        if view == .title { title = TitleCamera() }
+    }
+
+    mutating func next() {
+        let index = View.riding.firstIndex(of: view) ?? -1
+        select(View.riding[(index + 1) % View.riding.count])
+    }
 
     mutating func turn(_ change: SIMD2<Float>) {
         guard change != .zero else { return }
+        if view == .photo {
+            photo.turn(change)
+            return
+        }
         look += change
         look.y = min(1.2, max(-1.1, look.y))
         if view == .seated { look.x = min(2.5, max(-2.5, look.x)) }
         idle = 0
     }
 
-    mutating func update(_ dt: Float, kayak: Kayak, swell: Swell) -> Eye {
-        clock += dt
+    mutating func recentre() { idle = 100 }
+
+    mutating func update(_ dt: Float, kayak: Kayak, swell: Swell, lake: LakeSurvey) -> Eye {
         idle += dt
         // The view drifts back ahead once the player stops looking around and the boat is moving.
-        if idle > 3, view != .film { look *= exp(-dt * 0.9 * min(1, abs(kayak.speed))) }
-        let ahead = kayak.forward
-        let course = atan2(ahead.x, -ahead.z)
-        switch view {
-        case .chase: return chase(dt, kayak, course, swell)
-        case .seated: return seated(dt, kayak)
-        case .bow: return low(kayak, course, swell)
-        case .film: return film(dt, kayak, swell)
+        if idle > 99 {
+            look *= exp(-dt * 7)
+        } else if idle > 3, view != .film {
+            look *= exp(-dt * 0.9 * min(1, abs(kayak.speed)))
         }
+        let subject = CameraSubject(kayak: kayak, swell: swell, lake: lake)
+        let sway: Float = reduceMotion ? 0 : 1
+        var eye: Eye
+        switch view {
+        case .chase: eye = chase.update(dt, subject, look: look, distance: distance, sway: sway)
+        case .seated: eye = seated.update(dt, kayak, look: look)
+        case .bow: eye = bow.update(dt, subject, look: look)
+        case .film: eye = film.update(dt, subject, sway: sway, cut: &shot)
+        case .photo: eye = photo.eye(subject)
+        case .title: eye = title.update(dt, subject, still: reduceMotion, cut: &shot)
+        }
+        if view != .photo, view != .title { eye.fov = min(95, eye.fov * width) }
+        eye.shot = shot
+        return eye
     }
+}
 
-    private static func direction(_ yaw: Float, _ pitch: Float) -> V3 {
+/// What the cameras look at, and the ground and water they must stay above.
+struct CameraSubject {
+    let kayak: Kayak
+    let swell: Swell
+    let lake: LakeSurvey
+
+    /// Compass course of the boat in radians.
+    var course: Float { atan2(kayak.forward.x, -kayak.forward.z) }
+
+    static func direction(_ yaw: Float, _ pitch: Float) -> V3 {
         [sin(yaw) * cos(pitch), sin(pitch), -cos(yaw) * cos(pitch)]
     }
 
-    private mutating func chase(_ dt: Float, _ kayak: Kayak, _ course: Float, _ swell: Swell) -> Eye {
-        let old = heading ?? course
-        let now = old + angleDelta(course - old) * min(1, dt * 1.7)
-        heading = now
-        let yaw = now + look.x
-        let pitch = -0.17 + look.y
-        let aim = kayak.position * V3(1, 0.4, 1) + V3(0, 0.62, 0) + Self.direction(now, 0) * 0.9
-        var spot = aim - Self.direction(yaw, pitch) * distance
-        spot.y = max(spot.y, swell.surface(spot.x, spot.z).height + 0.28)
-        return Eye(position: spot, forward: normalize(aim - spot), fov: 46, shot: shot)
+    /// Lowest height a lens may have here.
+    func floor(_ x: Float, _ z: Float, water: Float = 0.25, ground: Float = 0.6) -> Float {
+        max(swell.surface(x, z).height + water, lake.height(x, z) + ground)
     }
 
-    private mutating func seated(_ dt: Float, _ kayak: Kayak) -> Eye {
-        // The head stays level and calm while the hull moves under it.
-        let trunk = kayak.paddler.trunk * .pi / 180
-        let sway = V3(sin(kayak.paddler.lean * .pi / 180) * 0.62, 0, 0)
-        let seat = V3(-sin(trunk) * 0.03, 0.80, 0.10 - 0.04 * cos(trunk)) + sway
-        bob += (seat - bob) * min(1, dt * 9)
-        let level = simd_slerp(
-            kayak.attitude, simd_quatf(angle: -atan2(kayak.forward.x, -kayak.forward.z), axis: [0, 1, 0]), 0.62)
-        let yaw = look.x - trunk * 0.05
-        let pitch = -0.13 + look.y
-        let up = level.act([0, 1, 0])
-        return Eye(
-            position: kayak.point(bob), forward: level.act(Self.direction(yaw, pitch)), up: up, fov: 62, shot: shot
-        )
-    }
-
-    private func low(_ kayak: Kayak, _ course: Float, _ swell: Swell) -> Eye {
-        let yaw = course + look.x + 2.7
-        let aim = kayak.position + V3(0, 0.45, 0)
-        var spot = aim + Self.direction(yaw + .pi, 0.03 + look.y) * -4.2
-        spot.y = max(spot.y, swell.surface(spot.x, spot.z).height + 0.16)
-        return Eye(position: spot, forward: normalize(aim - spot), fov: 40, shot: shot)
-    }
-
-    /// A long lens that waits ahead, pans with the kayak, then moves on.
-    private mutating func film(_ dt: Float, _ kayak: Kayak, _ swell: Swell) -> Eye {
-        let ahead = kayak.forward
-        let course = atan2(ahead.x, -ahead.z)
-        if heading == nil || simd_distance(place, kayak.position) > 34 {
-            heading = course
-            shot += 1
-            let sides: [Float] = [1, -1, 1, -1]
-            let side = sides[shot % 4]
-            let across = V3(-ahead.z, 0, ahead.x) * side
-            place = kayak.position + ahead * (12 + Float(shot % 3) * 5) + across * (6 + Float(shot * 7 % 5) * 2.2)
-            place.y = [0.35, 1.5, 0.8, 3.4][shot % 4]
+    /// Lifts a view over banks that would stand between it and what it looks at.
+    func clear(_ spot: V3, seeing aim: V3) -> V3 {
+        var raised = spot
+        raised.y = max(spot.y, floor(spot.x, spot.z))
+        for share in [Float(0.25), 0.5, 0.75] {
+            let ground = lake.height(mix(aim.x, spot.x, t: share), mix(aim.z, spot.z, t: share)) + 0.35
+            raised.y = max(raised.y, aim.y + (ground - aim.y) / share)
         }
-        var spot = place + V3(sin(clock * 0.31), sin(clock * 0.47) * 0.4, cos(clock * 0.27)) * 0.03
-        spot.y = max(spot.y, swell.surface(spot.x, spot.z).height + 0.2)
-        let aim = kayak.position + V3(0, 0.5, 0)
-        let away = simd_distance(aim, spot)
-        return Eye(position: spot, forward: normalize(aim - spot), fov: min(50, max(14, 360 / away)), shot: shot)
+        return raised
+    }
+}
+
+/// The small movements of a camera held by a person, as turns in radians.
+struct Handheld {
+    private var clock: Float = 0
+
+    mutating func sway(_ dt: Float, amount: Float) -> SIMD3<Float> {
+        clock += dt
+        func drift(_ a: Float, _ b: Float, _ c: Float) -> Float {
+            sin(clock * a) * 0.55 + sin(clock * b + 1.3) * 0.3 + sin(clock * c + 4.1) * 0.15
+        }
+        return SIMD3(drift(0.61, 1.37, 3.9), drift(0.73, 1.71, 4.6), drift(0.39, 0.97, 2.3)) * amount
+    }
+
+    static func apply(_ sway: SIMD3<Float>, to eye: inout Eye) {
+        let right = normalize(cross(eye.forward, eye.up))
+        let up = cross(right, eye.forward)
+        eye.forward = normalize(eye.forward + right * sway.x + up * sway.y)
+        eye.up = normalize(eye.up + right * sway.z)
     }
 }

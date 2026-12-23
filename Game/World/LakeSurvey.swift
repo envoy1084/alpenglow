@@ -55,7 +55,7 @@ struct HeightGrid {
 }
 
 /// Lake bed, banks and mountains from the swisstopo surveys. See Art/Lake.
-final class LakeSurvey {
+final class LakeSurvey: Sendable {
     let folder: URL
     let basin: HeightGrid
     let shore: HeightGrid

@@ -1,0 +1,23 @@
+[
+  {"name": "Iseltwald", "kind": "Village", "x": -939, "z": 565, "within": 330},
+  {"name": "Schnäggeninseli", "kind": "Island", "x": -179, "z": 43, "within": 110},
+  {"name": "Schoren", "kind": "Shore", "x": -446, "z": 580, "within": 420},
+  {"name": "Chüebalm", "kind": "Wooded bank", "x": 256, "z": 163, "within": 260},
+  {"name": "Gool", "kind": "Wooded bank", "x": 678, "z": -192, "within": 260},
+  {"name": "Giessbach See", "kind": "Landing stage", "x": 3394, "z": -2023, "within": 260},
+  {"name": "Erschwanden", "kind": "Shore", "x": -3595, "z": 2627, "within": 320},
+  {"name": "Bönigen", "kind": "Village", "x": -5834, "z": 3239, "within": 480},
+  {"name": "Oberried", "kind": "Village", "x": -940, "z": -2188, "within": 420},
+  {"name": "Niederried", "kind": "Village", "x": -3255, "z": -79, "within": 420},
+  {"name": "Ringgenberg", "kind": "Village", "x": -5837, "z": 1757, "within": 420},
+  {"name": "Brienzer Rothorn", "kind": "Peak", "x": 4800, "z": -7878, "within": 0},
+  {"name": "Tannhorn", "kind": "Peak", "x": 700, "z": -6469, "within": 0},
+  {"name": "Augstmatthorn", "kind": "Peak", "x": -3555, "z": -2802, "within": 0},
+  {"name": "Harder Kulm", "kind": "Peak", "x": -9413, "z": 2246, "within": 0},
+  {"name": "Loucherhorn", "kind": "Peak", "x": -3007, "z": 5650, "within": 0},
+  {"name": "Bättenalpburg", "kind": "Peak", "x": 970, "z": 2104, "within": 0},
+  {"name": "Litschgiburg", "kind": "Peak", "x": 1383, "z": 1902, "within": 0},
+  {"name": "Faulhorn", "kind": "Peak", "x": 1883, "z": 4657, "within": 0},
+  {"name": "Schwarzhoren", "kind": "Peak", "x": 7726, "z": 3361, "within": 0},
+  {"name": "Oltschiburg", "kind": "Peak", "x": 7977, "z": 6, "within": 0}
+]

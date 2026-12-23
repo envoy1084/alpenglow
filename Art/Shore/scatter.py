@@ -84,8 +84,9 @@ class Scatter:
         self.bank = Bank()
         self.records, self.rocks = [], []
         self.extent = {n: self.measure(n) for n, k in zip(self.names, self.kinds) if "grown" not in k}
-        self.built = [p["position"] for f in sorted((ROOT / "Art/Structures").glob("*.json"))
-                      for p in json.loads(f.read_text())] if (ROOT / "Art/Structures").exists() else []
+        self.built = [p["position"] for f in sorted((ROOT / "Assets/Structures").glob("*.json"))
+                      for p in json.loads(f.read_text())]
+        self.built += [(p["at"][0], 0, p["at"][-1]) for p in json.loads((ROOT / "Assets/Moorings/afloat.json").read_text())]
 
     def measure(self, name):
         raw = (OUT / f"{name}.model").read_bytes()
@@ -113,7 +114,7 @@ class Scatter:
         h = self.bank.at(x, z)
         keep = (h > low) & (h < high)
         for spot in self.built:
-            keep &= np.hypot(x - spot[0], z - spot[2]) > 11
+            keep &= np.hypot(x - spot[0], z - spot[2]) > 14
         return x[keep], z[keep], h[keep]
 
     def place(self, kinds, x, z, size, bury, tilt=0.25, follow=0.5, heading=None, lift=0.0):
