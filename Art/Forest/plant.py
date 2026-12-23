@@ -1,11 +1,10 @@
 """Decide what grows where: the lidar's trees, those it could not tell apart, the understorey and the bank.
 
-Run Art/Lake/bake.py and falls.py first. Writes Assets/Forest/Plants.bin, 24 bytes a plant: x, y, z, height as floats, then kind,
+Run Art/Lake/bake.py, falls.py and place everything that is built first. Writes Assets/Forest/Plants.bin, 24 bytes a plant: x, y, z, height as floats, then kind,
 heading, hue, brightness, how far up neighbours close it in, width and two spare bytes. Also Assets/Forest/Canopy.png:
 canopy height over the whole basin, 6 m a texel, 40 m at white.
 """
 
-import json
 import sys
 from pathlib import Path
 
@@ -18,6 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "Lake"))
 import bake  # noqa: E402
 import survey  # noqa: E402
 
+import clearings  # noqa: E402
 import grow  # noqa: E402
 
 OUT = grow.OUT
@@ -26,6 +26,8 @@ KIND = {name: i for i, name in enumerate(grow.KINDS)}
 WIDE = {"Spruce": 0.16, "Beech": 0.24, "Maple": 0.27, "Ash": 0.23}
 # Past the grove the canopy is part of the ground. Separate trees stand in it out to here.
 REACH = 4600.0
+# The Giessbach is visited up close, so the wood around it is as thick as at home, and the ground as finely drawn.
+FALLS, FALLS_WOOD, FALLS_FINE = (3650.0, -2050.0), 900.0, 480.0
 SPACING = 0.5
 SIZE = int(2 * bake.GROVE / SPACING) + 200
 RECORD = np.dtype([("place", "<f4", 3), ("height", "<f4"), ("kind", "u1"), ("heading", "u1"), ("hue", "u1"),
@@ -125,8 +127,6 @@ def crowns(rng, g, stand):
             stamp(cx[k], cz[k], tall[k] * 0.12)
     near = np.array(added)
     # A new tree takes after the nearest one that was seen.
-    from scipy.spatial import cKDTree
-
     kin = cKDTree(np.stack([x, z], 1)).query(np.stack([cx[near], cz[near]], 1))[1]
     ax, az = np.concatenate([x, cx[near]]), np.concatenate([z, cz[near]])
     high = np.concatenate([height, tall[near] * rng.uniform(0.82, 1.0, len(near))])
@@ -204,11 +204,13 @@ def beyond(rng, stand):
     canopy *= ndimage.uniform_filter(green, 3) > 0.0
     Image.fromarray(np.round(np.clip(canopy / 40, 0, 1) * 255).astype(np.uint8)).save(OUT / "Canopy.png")
     x, z = bake.axes(size, spacing)
-    reach = np.hypot(x, z)
+    there = np.hypot(x - FALLS[0], z - FALLS[1])
+    reach = np.minimum(np.hypot(x, z), bake.GROVE + np.maximum(0, there - FALLS_WOOD))
+    reach[np.hypot(x, z) < bake.GROVE] = 0
     odds = np.interp(reach, [bake.GROVE - 60, bake.GROVE, 2400, REACH], [0, 0.95, 0.62, 0.22]) * (reach < REACH)
     # The distant ground is drawn coarsely and cuts off sharp crests, where trees would be left in the air.
     crest = ground - ndimage.uniform_filter(ground, 15)
-    odds[crest > 7] = 0
+    odds[(crest > 7) & (there > FALLS_FINE)] = 0
     parts = []
     for _ in range(2):
         j, i = np.nonzero((canopy > 6) & (rng.random(canopy.shape) < odds * 0.5))
@@ -224,21 +226,12 @@ def beyond(rng, stand):
     return parts
 
 
-def clear(plants):
-    """Nothing roots in the bed of a stream."""
-    keep = np.ones(len(plants), bool)
-    for stream in json.loads((bake.OUT / "Streams.json").read_text()):
-        line = np.array(stream["line"])[:, [0, 2]]
-        keep &= cKDTree(line).query(plants["place"][:, [0, 2]], distance_upper_bound=20)[0] > stream["width"] / 2 + 2
-    return plants[keep]
-
-
 def main():
     rng = np.random.default_rng(1084)
     grove = Grove()
     stand = noise((SIZE, SIZE), 70, rng)
     plants = np.concatenate([crowns(rng, grove, stand), understorey(rng, grove), bank(rng, grove), beyond(rng, stand)])
-    plants = clear(plants)
+    plants = clearings.clear(plants, WIDE, REACH + 100)
     plants.tofile(OUT / "Plants.bin")
     print("Plants.bin", len(plants), "plants", {n: int((plants["kind"] == k).sum()) for n, k in KIND.items()})
 

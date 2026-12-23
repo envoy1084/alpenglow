@@ -2,10 +2,10 @@
 
 import numpy as np
 
-from foliage import UP, Mesh, unit
+from foliage import TWIG, UP, Mesh, unit
 
-# At each level: share of the sprays kept and how much larger they are.
-DETAIL = [(1.0, 1.0), (0.50, 1.38), (0.19, 2.10)]
+# At each level: share of the sprays kept and how much larger they are. The first is grown twig by twig.
+DETAIL = [(0.42, 1.25), (1.0, 1.0), (0.50, 1.38), (0.19, 2.10)]
 
 
 def clumps(rng, low, height, spread, size, lean, skirt):
@@ -82,12 +82,35 @@ def wood(mesh, nodes, parent, level, height, stems, bark):
         while chain[-1] in heavy:
             chain.append(heavy[chain[-1]])
         thick = radius[chain[min(1, len(chain) - 1)]]
-        if len(chain) < 2 or thick < [0.010, 0.036, 0.09][level]:
+        if len(chain) < 2 or thick < [0.0078, 0.010, 0.036, 0.09][level]:
             continue
         r = radius[chain].copy()
         r[0] = min(r[0], r[1] * 1.25) * (1.45 if p < 0 else 1)
-        sides = max(3, int(np.clip(thick * 60, 4, 16) * [1, 0.7, 0.5][level]))
+        sides = max(3, int(np.clip(thick * 60, 4, 16) * [1.5, 1, 0.7, 0.5][level]))
         mesh.tube(nodes[chain], r, sides, bark, 0.15 if thick > 0.1 else 0.5, turns=max(1, round(thick * 5)))
+
+
+def shoot(mesh, rng, nodes, place, aim, face, length, layer, bark, hue):
+    """A thin branchlet that leaves the nearest limb and carries single twigs left and right."""
+    root = place - aim * length * 0.5
+    limb = nodes[np.linalg.norm(nodes - root, axis=1).argmin()]
+    s = np.linspace(0, 1, 4)[:, None]
+    stem = root + aim * length * s - UP * 0.16 * length * s * s + rng.normal(0, 0.012, (4, 3)) * (s > 0)
+    if np.linalg.norm(root - limb) < 1.2:
+        stem = np.concatenate([[limb], stem])
+    mesh.tube(stem, np.linspace(0.0050, 0.0022, len(stem)), 3, bark, 0.8)
+    stem = stem[-4:]
+    across = unit(np.cross(aim, face))
+    gap = TWIG[layer][0] * 0.36
+    count = max(2, round(length / gap))
+    for i in range(count):
+        t = (i + rng.uniform(0.2, 0.8)) / count
+        spot = np.array([np.interp(t, s[:, 0], stem[:, c]) for c in range(3)])
+        side = 1 if i % 2 else -1
+        way = aim * rng.uniform(0.35, 0.9) + across * side + face * rng.normal(0.05, 0.30) - UP * 0.12
+        mesh.twig(spot, way, face + rng.normal(0, 0.32, 3), rng.uniform(0.85, 1.25), layer, rng.uniform(0.10, 0.45),
+                  rng.uniform(0.1, 0.5), np.clip(hue + rng.normal(0, 0.16), 0, 1))
+    mesh.twig(stem[-2], stem[-1] - stem[-2], face + rng.normal(0, 0.2, 3), 1.0, layer, 0.3, 0.3, hue)
 
 
 def broadleaf(seed, level, height, layer, bark, bole, spread, stems=1, spray=0.50, size=1.25, step=0.45, lean=0.0,
@@ -112,5 +135,8 @@ def broadleaf(seed, level, height, layer, bark, bole, spread, stems=1, spray=0.5
             aim = unit(skin * [1, 0.4, 1] + dress.normal(0, 0.45, 3) - UP * 0.10)
             face = unit(UP * 0.50 + skin * 0.75 + dress.normal(0, 0.42, 3))
             long = spray * dress.uniform(0.75, 1.25) * grow
+            if level == 0:
+                shoot(mesh, dress, nodes, place, aim, face, long, layer, bark, hue)
+                continue
             mesh.spray(place - aim * long * 0.5, aim, face, long, long, layer, 0.18, np.clip(hue + dress.normal(0, 0.10), 0, 1))
     return mesh, height, size

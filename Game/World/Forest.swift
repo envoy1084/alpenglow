@@ -2,13 +2,13 @@ import Foundation
 
 /// What grows on the shore and the slopes. See Art/Forest/plant.py.
 struct Forest {
-    /// Names in Assets/Forest, in the order of `KINDS` in Art/Forest/grow.py. Each has levels 0, 1 and 2.
+    /// Names in Assets/Forest, in the order of `KINDS` in Art/Forest/grow.py. Each has levels 0 to 3.
     static let kinds = [
         "SpruceA", "SpruceB", "SpruceC", "SpruceYoung", "BeechA", "BeechB", "BeechC", "BeechYoung", "MapleA",
         "MapleB",
         "AshA", "AshB", "HazelA", "HazelB", "Overhang", "Thicket",
     ]
-    static let levels = 3
+    static let levels = 4
     /// Bytes per plant. Mirrors `Plant` in Shaders/Forest.h.
     static let stride = 24
 
