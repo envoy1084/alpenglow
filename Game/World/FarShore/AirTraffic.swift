@@ -16,7 +16,7 @@ struct AirTraffic {
     private static let interval: Float = 420
     private static let crossing: Float = 560
     /// Middle of each climb, metres above the lake. The slope faces the sun, so the lift stays along it.
-    private static let thermals: [V3] = [[-1450, 1180, -3700], [900, 760, -3550], [2300, 1500, -5150]]
+    private static let thermals: [V3] = [[-1250, 1120, -3500], [700, 520, -2700], [2300, 1450, -4950]]
     private var time: Float = 0
 
     mutating func update(_ dt: Float) { time += dt }

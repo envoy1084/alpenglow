@@ -10,11 +10,11 @@ struct Crown {
 
 // The nearest of the trees that fill a jittered grid.
 inline Crown crownAt(float2 at, float size) {
-    float2 p = at / size, corner = floor(p - .5);
+    float2 p = at / size + (brokenNoise(at / 3.) - .45) * .5, corner = floor(p - .5);
     Crown best = {0., 0.};
     float least = 9.;
     for (int k = 0; k < 4; ++k) {
-        float2 cell = corner + float2(k & 1, k >> 1), o = p - cell - .5 - (hash2(cell) - .5) * .7;
+        float2 cell = corner + float2(k & 1, k >> 1), o = p - cell - .5 - (hash2(cell) - .5) * .92;
         float d = dot(o, o);
         if (d < least) {
             least = d;
@@ -34,7 +34,8 @@ inline void detailFarGround(thread Surface &s, float3 world, float3 seen, float 
     float3 n = s.normal;
     // The photograph and the coarse far ground disagree about the waterline by metres.
     float lake = smoothstep(1.15, 1.45, min(seen.g, seen.b) / max(seen.r, .01)) * smoothstep(14., 6., world.y);
-    s.albedo = mix(s.albedo, mix(float3(.045, .07, .028), float3(.16, .155, .14), brokenNoise(at / 9.)), lake * far);
+    s.albedo =
+        mix(s.albedo, mix(float3(.045, .07, .028), float3(.16, .155, .14), brokenNoise(at / 9.)), lake * far);
     float most = max3(seen.r, seen.g, seen.b), least = min3(seen.r, seen.g, seen.b);
     float grey = smoothstep(.42, .20, (most - least) / max(most, .01)) * (1. - trees);
     float steep = 1. - n.y;
@@ -42,10 +43,11 @@ inline void detailFarGround(thread Surface &s, float3 world, float3 seen, float 
     float fine = far * trees * smoothstep(5., 1.6, footprint);
     if (fine > 0.) {
         Crown c = crownAt(at, 7.5);
-        float d = saturate(length(c.lean) * 1.5), dome = 1. - d * d;
-        s.normal = normalize(n + float3(c.lean.x, 0., c.lean.y) * 1.5 * fine);
+        float d = saturate(length(c.lean) * mix(1.7, 1.25, c.seed)), dome = 1. - d * d;
+        s.normal = normalize(n + float3(c.lean.x, 0., c.lean.y) * 1.1 * fine);
         s.open *= mix(1., .32 + .95 * dome, fine);
-        float3 tint = mix(float3(.80, .92, .82), float3(1.32, 1.16, .92), c.seed) * mix(.5, 1.22, dome);
+        float3 tint = mix(float3(.80, .92, .82), float3(1.32, 1.16, .92), c.seed) * mix(.5, 1.22, dome) *
+                      (.78 + .44 * valueNoise(at / 1.1));
         s.albedo *= mix(float3(1.), tint, fine);
     }
 

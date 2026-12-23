@@ -11,14 +11,18 @@ struct Ball {
     float3 offset;
     float2 q;
     float4 look [[flat]];
-    float2 lit [[flat]]; // sun past the ridges, open sky
+    float2 lit [[flat]];  // sun past the ridges, open sky
+    float cloud [[flat]]; // 1 for a part of a wider cloud
 };
 
 vertex Ball placePuff(uint v [[vertex_id]], uint id [[instance_id]], constant Frame &f [[buffer(0)]],
-                      device const Puff *puffs [[buffer(1)]], texture2d<float> ridges [[texture(3)]]) {
+                      device const Puff *puffs [[buffer(1)]], constant Survey &survey [[buffer(2)]],
+                      texture2d<float> basin [[texture(0)]], texture2d<float> shore [[texture(1)]],
+                      texture2d<float> ridges [[texture(3)]]) {
     Puff p = puffs[id];
     float2 q = float2(v & 1, v >> 1) * 2. - 1.;
     float3 middle = p.place.xyz - f.eye.xyz;
+    middle.y += settle(p.place.xz, f, survey, basin, shore);
     middle.y -= sunk(length(middle.xz));
     float3 right = normalize(float3(-middle.z, 0., middle.x));
     Ball out;
@@ -26,6 +30,7 @@ vertex Ball placePuff(uint v [[vertex_id]], uint id [[instance_id]], constant Fr
     out.clip = f.clip * float4(out.offset, 1.);
     out.q = q;
     out.look = p.look;
+    out.cloud = step(40., p.place.w);
     out.lit = farShadow(p.place.xyz, ridges);
     return out;
 }
@@ -37,8 +42,13 @@ fragment float4 paintPuff(Ball in [[stage_in]], constant Frame &f [[buffer(0)]],
     if (r >= 1.)
         discard_fragment();
     float3 at = float3(in.q * .32 + in.look.y * float2(.37, .61), in.look.y * .173 + f.eye.w * .0025);
+    // Parts of one cloud share its shapes and so grow together.
+    if (in.cloud > 0.)
+        at = (in.offset + f.eye.xyz) * float3(1., 1.6, 1.) / 900. + float3(f.eye.w * .0003, 0., 0.);
     float4 n = noise.sample(tiled, at, level(0)), m = noise.sample(tiled, at * 2.7 + .31, level(0));
     float body = (1. - r) * (1. - r) * 1.15 + (n.r - .5) * .9 + (m.b - .5) * .55 - .12;
+    if (in.cloud > 0.)
+        body = (1. - r) * .75 + (n.r - .5) * 1.1 + (m.b - .5) * .5 - .16;
     float hides = saturate(body * 1.7) * smoothstep(1., .55, r) * in.look.x;
     float3 d = normalize(in.offset);
     float3 out = normalize(float3(-d.z, 0., d.x) * in.q.x + float3(0., in.q.y, 0.) - d * sqrt(1. - r) +
@@ -118,7 +128,7 @@ fragment float4 paintFlash(Screen in [[stage_in]], constant Frame &f [[buffer(0)
     float lumps = noise.sample(tiled, float3(q * .11, .5), level(0)).r * .7 +
                   noise.sample(tiled, float3(q * .37, .2), level(0)).g * .5;
     float near = exp(-(1. - dot(d, way)) * 22.), wide = exp(-(1. - dot(d, way)) * 3.5);
-    float power = life.lights.w * 2.4e3 / (1200. + length(life.strike.xyz));
+    float power = life.lights.w * mix(1100., 240., f.night.x) / (1200. + length(life.strike.xyz));
     float glow = (near * 1.7 * lumps * lumps + wide * .35 * lumps + .06) * power;
     return float4(float3(.66, .74, 1.) * glow * share, 0.);
 }

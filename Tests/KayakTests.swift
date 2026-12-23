@@ -31,6 +31,25 @@ enum Trials {
         }
     }
 
+    /// Fastest any railcar moves over two hours, which hold a whole round of the line.
+    static func topSpeed(of traffic: ValleyTraffic) -> Float {
+        var traffic = traffic
+        func places() -> [V3] {
+            traffic.vehicles(Weather()).filter { $0.vehicle == .carriage }.map {
+                simd_make_float3($0.pose.columns.3)
+            }
+        }
+        var last = places()
+        var most: Float = 0
+        for _ in 0..<7200 {
+            traffic.update(1, Weather())
+            let now = places()
+            most = max(most, zip(now, last).map { simd_distance($0, $1) }.max() ?? 0)
+            last = now
+        }
+        return most
+    }
+
     static func main() throws {
         let scene = try calm()
         let boat = scene.kayak
@@ -103,6 +122,9 @@ enum Trials {
         swell.advance(1.0 / 240)
         let jump = (0..<200).map { abs(swell.surface(Float($0) * 3.7, 0).height - still[$0]) }.max()!
         check("lake keeps its shape when the wind shifts", jump * 100, 0...0.3, "cm")
+
+        let traffic = scene.farShore.traffic
+        check("trains neither jump nor speed", topSpeed(of: traffic), 15...21, "m/s")
         if failures > 0 { exit(1) }
     }
 }

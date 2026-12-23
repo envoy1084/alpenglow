@@ -93,7 +93,7 @@ fragment float4 develop(Screen in [[stage_in]], constant Frame &f [[buffer(0)]],
     c *= 1. - .16 * dot(q, q);
     // Eyes lose colour by moonlight and lean towards blue.
     // Lamps are bright enough to keep theirs.
-    c = mix(c, luminance(c) * float3(.66, .90, 1.42), f.night.x * .55 * smoothstep(1., .25, luminance(c)));
+    c = mix(c, luminance(c) * float3(.66, .90, 1.42), f.night.x * .55 * smoothstep(.45, .12, luminance(c)));
     c = saturate(filmColor(c));
     c += (hash(in.clip.xy + fmod(f.jitter.w, 97.)) - .5) / 255.;
     return float4(c, 1.);

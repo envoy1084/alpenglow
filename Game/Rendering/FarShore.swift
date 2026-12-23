@@ -206,20 +206,11 @@ final class FarShore {
         }
     }
 
-    /// Lights, vapours and lightning, over the finished sky.
+    /// Lights, vapours and lightning, laid over the finished sky.
     func drawAir(
         _ encoder: MTLRenderCommandEncoder, _ frame: Frame, sky: SkyLight, terrain: TerrainRenderer, mirror: Bool
     ) {
         bind(encoder, sky: sky, terrain: terrain)
-        if life.lights.w > 0.001 {
-            encoder.setRenderPipelineState(paintFlash)
-            // Bright in the sky, and a faint veil of it over the land in front.
-            for (state, share) in [(covered, Float(1)), (everywhere, 0.06)] {
-                encoder.setDepthStencilState(state)
-                encoder.set(share, at: 5)
-                encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
-            }
-        }
         encoder.setDepthStencilState(covered)
         if !liners.isEmpty {
             encoder.setRenderPipelineState(paintTrail)
@@ -234,6 +225,16 @@ final class FarShore {
             encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4, instanceCount: list.count)
         }
         quads(paintPuff, puffs)
+        if life.lights.w > 0.001 {
+            encoder.setRenderPipelineState(paintFlash)
+            // Bright in the sky, and a faint veil of it over the land in front.
+            for (state, share) in [(covered, Float(1)), (everywhere, 0.06)] {
+                encoder.setDepthStencilState(state)
+                encoder.set(share, at: 5)
+                encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
+            }
+            encoder.setDepthStencilState(covered)
+        }
         if life.lights.x > 0 { quads(paintLamp, (streetLamps, streetLampCount)) }
         quads(paintLamp, lamps)
         guard mirror, life.lights.y > 0.001 else { return }

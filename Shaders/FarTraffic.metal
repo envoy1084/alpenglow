@@ -25,7 +25,7 @@ vertex BodyPoint placeBody(uint v [[vertex_id]], uint id [[instance_id]], consta
     Body b = bodies[id];
     float4 p = float4(shape[v].xyz * b.size.xyz, 1.);
     float3 now = (b.now * p).xyz, last = (b.before * p).xyz;
-    float lift = b.size.w > 0. ? settle(b.now[3].xz, f, survey, basin, shore) + .3 : 0.;
+    float lift = b.size.w > 0. ? settle(now.xz, f, survey, basin, shore) + .3 : 0.;
     BodyPoint out;
     out.offset = now - f.eye.xyz;
     lift -= sunk(length(out.offset.xz));
@@ -63,14 +63,14 @@ fragment Shaded paintBody(BodyPoint in [[stage_in]], constant Frame &f [[buffer(
         s.albedo = mix(paints[int(number) % 6], float3(.03), smoothstep(.55, .62, y) * step(y, .93));
     } else if (kind == carriage || kind == cab) {
         // Deep red with a cream line under a band of dark glass.
-        float band = covers(y - .60, .125, wide), line = covers(y - .36, .025, wide);
+        float band = covers(y - .60, .15, wide), line = covers(y - .33, .045, wide);
         s.albedo = mix(float3(.36, .018, .014), float3(.60, .54, .42), line);
         s.albedo = mix(s.albedo, float3(.17), smoothstep(.86, .9, y));
         s.albedo = mix(s.albedo, float3(.05), step(y, .16));
         s.albedo = mix(s.albedo, float3(.022, .025, .03), band);
         s.roughness = mix(.4, .15, band);
         float post = .75 + .25 * step(.18, abs(fract(in.spot.z * 7.) - .5));
-        glow = float3(1., .80, .55) * band * post * life.lights.x * .11 * step(in.part, .5);
+        glow = float3(1., .80, .55) * band * post * life.lights.x * .045 * step(in.part, .5);
     } else if (kind == steamer) {
         s.albedo = y > .55 ? float3(.022, .024, .022) : float3(.03, .055, .035);
         s.roughness = .35;

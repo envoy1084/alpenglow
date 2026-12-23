@@ -213,7 +213,7 @@ inline Spark spark(uint v, float3 offset, float3 glow, constant Frame &f, textur
     float pixel = range * f.up.w;
     float3 a = air.sample(around, airSpot(offset / range, range * .001), level(0)).aaa;
     // The lake spreads the image again, over more of its surface than the picture can hold.
-    out.glow = glow * a * (mirror ? 9. : 1.) / (pixel * pixel * 2. * pi * spread.x * spread.y);
+    out.glow = glow * a * (mirror ? 5.5 : 1.) / (pixel * pixel * 2. * pi * spread.x * spread.y);
     // Walls and crowns right beside a lamp must not swallow it.
     out.clip = f.clip * float4(offset * (1. - min(.4, 9. / range)), 1.);
     out.clip.xy += q * spread * f.size.zw * 2. * out.clip.w;

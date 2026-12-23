@@ -14,7 +14,7 @@ struct Lamp {
 };
 
 // Light of a lit window on the scale where the sun gives 12.
-constant float3 lampWarm = float3(1., .60, .26);
+constant float3 lampWarm = float3(1., .50, .16);
 constant float windowGlow = .085;
 
 inline float sunk(float range) {

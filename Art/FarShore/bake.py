@@ -176,7 +176,8 @@ def even(points, step):
 
 def graded(land, line, step, steepest):
     """Tracks neither climb over the hill they tunnel through nor drop into the ditch they bridge."""
-    level = land.height(line)
+    # A single low sample is a gap in the survey or a ravine under a bridge.
+    level = ndimage.median_filter(land.height(line), 9, mode="nearest")
     rise = steepest * step * np.abs(np.subtract.outer(np.arange(len(line)), np.arange(len(line))))
     level = ((level + rise).min(1) + (level - rise).max(1)) / 2
     level = ndimage.gaussian_filter1d(level, 25 / step, mode="nearest")
@@ -197,7 +198,7 @@ def railways(land):
     through = lambda f: 1.0 if f["properties"]["verkehrsbedeutung"] in (200, 300) else 4.0
     sources = {
         "valley": (path([f for f in rails if sort(f) == (2, 1)], VALLEY_LINE), VALLEY_LINE, 10.0, 0.03),
-        "rack": (path([f for f in rails if sort(f) == (2, 2)], RACK_LINE), RACK_LINE, 10.0, 0.25),
+        "rack": (path([f for f in rails if sort(f) == (2, 2)], RACK_LINE), RACK_LINE, 10.0, 0.36),
         "road": (path(streets, ROAD, through), ROAD[:1], 10.0, 0.09),
     }
     result = {}

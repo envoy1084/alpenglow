@@ -18,8 +18,8 @@ struct Vapours {
     private(set) var dampness: Float = 0
     private var hour: Float?
     private var time: Float = 0
-    private static let smokeAge: Float = 96
-    private static let smokeEvery: Float = 8
+    private static let smokeAge: Float = 75
+    private static let smokeEvery: Float = 2.5
 
     init(chimneys: [V3], lake: LakeSurvey) {
         self.chimneys = chimneys
@@ -30,7 +30,7 @@ struct Vapours {
             // Up the slope from the middle of the lake until the ground stands this high.
             var z = 700 - 0.42 * x
             while z > -9000, lake.height(x, z) < level { z -= 25 }
-            return z > -9000 ? V4(x, level + 25, z + 60, 90 + 210 * seed.next()) : nil
+            return z > -9000 ? V4(x, level + 45, z + 150, 110 + 190 * seed.next()) : nil
         }
     }
 
@@ -60,14 +60,17 @@ struct Vapours {
         return shreds.enumerated().flatMap { index, shred in
             let own = Float(index) * 0.618 - (Float(index) * 0.618).rounded(.down)
             guard own < 0.35 + 0.65 * amount else { return [Puff]() }
-            return (0..<6).map { part in
-                let t = Float(part) / 5 - 0.5
+            return (0..<9).map { part in
+                let t = Float(part) / 8 - 0.5
                 let sway = sin(time / 90 + own * 40 + Float(part) * 1.7)
-                let radius = shred.w * (0.5 - 0.62 * t * t) * (0.8 + 0.25 * sin(own * 90 + Float(part) * 2.3))
+                let radius = shred.w * (0.85 - 1.5 * t * t) * (0.75 + 0.35 * sin(own * 90 + Float(part) * 2.3))
                 let centre =
-                    simd_make_float3(shred) + V3(t * 2.1 * shred.w, sway * 9 + own * 20, -t * 0.9 * shred.w)
+                    simd_make_float3(shred)
+                    + V3(
+                        t * 2.6 * shred.w, sway * 9 + shred.w * 0.3 * sin(own * 50 + Float(part) * 1.9),
+                        -t * 1.1 * shred.w)
                     + wind * 12 * sin(time / 240 + own * 6)
-                return Puff(place: V4(centre, radius), look: V4(0.8 * amount, own * 9 + Float(part), 0.42, 1))
+                return Puff(place: V4(centre, radius), look: V4(0.6 * amount, own * 9 + Float(part), 0.58, 1))
             }
         }
     }
@@ -87,22 +90,26 @@ struct Vapours {
                 let place = chimney + drift + V3(0, lift + 2 * sin(number * 2.4), 0)
                 return Puff(
                     place: V4(place, 1.1 + age * 0.17),
-                    look: V4(0.55 * amount * gone * gone * min(1, age / 2), number + Float(index) * 7, 0.7, 0.62))
+                    look: V4(0.42 * amount * gone * gone * min(1, age), number + Float(index) * 7, 0.7, 0.62))
             }
         }
     }
 
     private func steam(_ traffic: ValleyTraffic, _ wind: V3) -> [Puff] {
-        (0..<44).flatMap { step in
+        (0..<60).flatMap { step in
             let beat = time / 0.7
             let age = (Float(step) + beat - beat.rounded(.down)) * 0.7
             let number = beat.rounded(.down) - Float(step)
             return traffic.plumes(age).map { chimney in
-                let lift = 17 * (1 - exp(-age / 5)) + age * 0.4
-                let gone = 1 - age / 31
+                let lift = 22 * (1 - exp(-age / 6)) + age * 1.3
+                let gone = 1 - age / 42.7
                 return Puff(
-                    place: V4(chimney + wind * age * 0.8 + V3(sin(number * 3.1), lift, 0), 1.4 + age * 0.42),
-                    look: V4(0.95 * gone, number, 0.9, 1))
+                    place: V4(
+                        chimney + wind * age * 0.8
+                            + V3(
+                                sin(number * 3.1), lift + sin(number * 1.7) * age * 0.12,
+                                cos(number * 2.3) * age * 0.1), 1.6 + age * 0.5),
+                    look: V4(0.55 * gone * gone, number, 0.9, 1))
             }
         }
     }
