@@ -79,7 +79,9 @@ inline float3 mirrored(float3 offset, float3 ray, float reach, constant Frame &f
 inline bool insideHull(float3 p) {
     float end = saturate(1. - p.z * p.z / 3.8);
     float sink = saturate(-p.y / (.112 * powr(end, .6) + 1e-4));
-    return abs(p.y) < .4 && abs(p.x) < .27 * powr(end, .9) * sqrt(1. - sink * sink) - .015;
+    // Up to the deck, and the coaming round the seat: on its side the boat has water against the deck.
+    float top = abs(p.z - .1) < .48 ? .27 : .16;
+    return p.y > -.4 && p.y < top && abs(p.x) < .27 * powr(end, .9) * sqrt(1. - sink * sink) - .015;
 }
 
 inline float2 roughenSlope(float2 pixel, float frame, int i, float rough) {
