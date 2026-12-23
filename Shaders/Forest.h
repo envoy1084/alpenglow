@@ -1,5 +1,6 @@
 #pragma once
 #include "Light.h"
+#include "Near.h"
 #include "Normals.h"
 
 // Mirrors `RECORD` in Art/Forest/plant.py.
@@ -129,9 +130,9 @@ inline float seeOut(float4 view, float3 way) {
 }
 
 // Light on a crown. `rise` is height over the height of the whole tree.
-inline float3 lightFoliage(Foliage a, Plant p, float rise, float3 offset, float2 pixel, constant Frame &f,
-                           device const float4 *sh, texture3d<float> air, texture2d<float> ridges,
-                           depth2d_array<float> shadow) {
+inline float3 lightFoliage(Foliage a, Plant p, Near nigh, float rise, float3 offset, float2 pixel,
+                           constant Frame &f, device const float4 *sh, texture3d<float> air,
+                           texture2d<float> ridges, depth2d_array<float> shadow) {
     // Neighbours close the lower crown in.
     float shut = float(p.closed) / 255. * (1. - smoothstep(.35, 1., rise));
     float3 n = a.normal, l = f.sun.xyz, toEye = normalize(-offset);
@@ -139,8 +140,9 @@ inline float3 lightFoliage(Foliage a, Plant p, float rise, float3 offset, float2
     float3 through = a.albedo * float3(.95, .85, .25) * a.leafy;
     float3 world = offset + f.eye.xyz;
     float2 far = farShadow(world, ridges);
-    float open = (.27 + .73 * a.open) * (1. - .66 * shut) * far.y;
-    float3 sun = far.x * nearShadow(offset, n, pixel, f, shadow) * heightLight(world.y, f) * f.sunlight.rgb;
+    float open = (.27 + .73 * a.open) * (1. - .66 * shut) * far.y * nigh.open;
+    float3 sun =
+        far.x * nigh.sun * nearShadow(offset, n, pixel, f, shadow) * heightLight(world.y, f) * f.sunlight.rgb;
     // Close by the shadow maps draw each leaf's shadow. Farther off a texel holds whole clumps, so what the
     // tree knows of itself takes over.
     sun *= mix(1., smoothstep(.10, .62, a.sunny), smoothstep(15., 90., length(offset)) * .85 + .15);
@@ -159,5 +161,5 @@ inline float3 lightFoliage(Foliage a, Plant p, float rise, float3 offset, float2
     // Sunlit leaves all around throw some of their light into the shade.
     c +=
         a.albedo * float3(.120, .138, .066) * f.sunlight.rgb * saturate(f.sun.y) * far.x * (.35 + .65 * a.open);
-    return throughAir(c / pi, offset, air);
+    return throughAir(c / pi + (a.albedo + through * .5) * nigh.bounce, offset, air);
 }

@@ -1,3 +1,4 @@
+#include "Near.h"
 #include "Light.h"
 #include "Normals.h"
 
@@ -155,7 +156,9 @@ fragment Shaded paintPerson(PersonIn in [[stage_in]], constant Frame &f [[buffer
                             constant float2 &water [[buffer(7)]], texture2d<float> color [[texture(0)]],
                             texture2d<float> map [[texture(1)]], texture2d<float> sky [[texture(2)]],
                             texture3d<float> air [[texture(3)]], texture2d<float> ridges [[texture(4)]],
-                            depth2d_array<float> shadow [[texture(5)]]) {
+                            depth2d_array<float> shadow [[texture(5)]],
+                            texture2d<float> nearLight [[texture(21)]],
+                            texture2d<float> nearPlace [[texture(22)]]) {
     int kind = int(look.color.w + .5);
     float3 toEye = normalize(-in.offset), smoothNormal = normalize(in.normal);
     if (dot(smoothNormal, toEye) < 0.)
@@ -254,6 +257,9 @@ fragment Shaded paintPerson(PersonIn in [[stage_in]], constant Frame &f [[buffer
     float3 outside =
         in.offset + (kind == skinKind ? smoothNormal * .004 + f.sun.xyz * .006 : smoothNormal * .0015);
     float cast = farShadow(world, ridges).x * nearShadow(outside, smoothNormal, in.clip.xy, f, shadow);
+    Near nigh = nearTo(in.before, f, nearLight, nearPlace);
+    s.open *= nigh.open;
+    cast *= nigh.sun;
     // Where the sun only grazes skin, the shadow map breaks up into patches. Fade the sun out before that.
     if (kind == skinKind)
         cast *= smoothstep(-.06, .20, dot(smoothNormal, f.sun.xyz));
@@ -293,6 +299,7 @@ fragment Shaded paintPerson(PersonIn in [[stage_in]], constant Frame &f [[buffer
         c += fuzz * edge * (s.albedo * .6 + .03) *
              (sun * cast * saturate(dot(smoothNormal, l) * .8 + .2) + skylight(smoothNormal, sh) * s.open) * .6;
     }
+    c += s.albedo * nigh.bounce;
     // The lake throws light back up at anything close above it.
     float3 bounce = float3(.058, .076, .078) / pi *
                     (f.sunlight.rgb * saturate(f.sun.y) * .9 + skylight(float3(0., 1., 0.), sh));
