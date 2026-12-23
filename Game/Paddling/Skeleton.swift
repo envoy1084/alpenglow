@@ -15,7 +15,15 @@ struct Skeleton {
         case shoulder, upper, elbow, forearm, hand
     }
 
-    static let count = Trunk.allCases.count + 2 * Arm.allCases.count
+    /// Eyes, lids and jaw ride on the head, the spray deck on the hull.
+    enum Extra: Int, CaseIterable {
+        case leftEye = 0
+        case rightEye, leftLid, rightLid, jaw, deck
+
+        var index: Int { Trunk.allCases.count + 2 * Arm.allCases.count + rawValue }
+    }
+
+    static let count = Trunk.allCases.count + 2 * Arm.allCases.count + Extra.allCases.count
     /// Middle of the shaft in the built pose.
     static let shaft = V3(0, 0.49, -0.40)
 
@@ -45,6 +53,7 @@ struct Skeleton {
     }
 
     subscript(_ bone: Trunk) -> V3 { joints[bone.rawValue] }
+    subscript(_ bone: Extra) -> V3 { joints[bone.index] }
     subscript(_ side: Side, _ bone: Arm) -> V3 { joints[Self.index(side, bone)] }
 }
 

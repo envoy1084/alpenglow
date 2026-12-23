@@ -12,7 +12,12 @@ struct Body {
     private(set) var eyes: V3
     private(set) var turns = [simd_quatf](repeating: .still, count: Skeleton.count)
     private(set) var places: [V3]
+    private(set) var face = Face()
+    /// 0 dry, 1 just out of the lake.
+    private(set) var soaked: Float = 0
+    private var sheet = Sheet()
     private var look: Float = 0
+    private var ahead: Float = 0
     private var tilt = simd_quatf.still
     private var breath: Float = 0
     /// How far the trunk moves with the arms, and how fast that changes. It has weight, so it never jerks.
@@ -35,7 +40,7 @@ struct Body {
         places = skeleton.joints
     }
 
-    mutating func update(_ dt: Float, _ kayak: Kayak) {
+    mutating func update(_ dt: Float, _ kayak: Kayak, rain: Float) {
         let paddler = kayak.paddler
         breath += dt * 2 * .pi * mix(0.24, 0.62, t: min(1, paddler.effort))
         balance(dt, kayak)
@@ -62,6 +67,15 @@ struct Body {
             strain += more
         }
         head()
+        let shell = max(0, kayak.under * 3 - 0.5)
+        soaked = max(soaked * exp(-dt / 80), min(1, shell), min(0.7, soaked + rain * dt * 0.05))
+        face.update(
+            dt, lead: ahead - look, pitch: -0.03, effort: min(1, paddler.effort), breath: sin(breath),
+            splashed: kayak.under > 0.3)
+        features(level)
+        sheet.update(dt, kayak)
+        turns[Skeleton.Extra.deck.index] = simd_quatf(angle: sheet.tilt, axis: [0, 0, 1])
+        places[Skeleton.Extra.deck.index] = skeleton[.deck] + V3(0, sheet.rise, 0)
         for side in Side.allCases { arm(side, paddler.pose) }
         for bone in 0..<Skeleton.count {
             bones[bone] = translation(places[bone]) * Matrix(turns[bone]) * translation(-skeleton.joints[bone])
@@ -72,7 +86,7 @@ struct Body {
 
     /// The head leads a turn a little and rides level over chop.
     private mutating func balance(_ dt: Float, _ kayak: Kayak) {
-        let ahead = min(0.42, max(-0.42, kayak.spin.y * 0.75))
+        ahead = min(0.42, max(-0.42, kayak.spin.y * 0.75))
         look += (ahead - look) * min(1, dt * 2.5)
         let bow = kayak.forward
         let course = simd_quatf(angle: -atan2(bow.x, -bow.z), axis: [0, 1, 0])
@@ -103,6 +117,21 @@ struct Body {
         follow(neck, neck - 1)
         turns[neck + 1] = skull
         follow(neck + 1, neck)
+    }
+
+    private mutating func features(_ level: V3) {
+        let skull = Skeleton.Trunk.head.rawValue
+        func set(_ bone: Skeleton.Extra, _ turn: simd_quatf) {
+            turns[bone.index] = turns[skull] * turn
+            places[bone.index] = places[skull] + turns[skull].act(skeleton[bone] - skeleton[.head])
+        }
+        let gaze =
+            simd_quatf(angle: face.gaze.x, axis: [0, 1, 0]) * simd_quatf(angle: face.gaze.y, axis: [1, 0, 0])
+        for eye in [Skeleton.Extra.leftEye, .rightEye] { set(eye, gaze) }
+        for lid in [Skeleton.Extra.leftLid, .rightLid] {
+            set(lid, simd_quatf(angle: -0.62 * face.shut, axis: [1, 0, 0]))
+        }
+        set(.jaw, simd_quatf(angle: -face.jaw, axis: [1, 0, 0]))
     }
 
     private func armLength(_ side: Side) -> (upper: Float, lower: Float) {

@@ -167,7 +167,7 @@ final class Renderer {
         lantern.prepare(
             scene.lantern, swell: scene.swell, eye: scene.eye.position, time: scene.time,
             weather: scene.weather, moved: frame.forward.w > 0)
-        person.pose(scene.body, boat: craftObjects[0], moved: frame.forward.w > 0)
+        person.pose(scene.body, boat: craftObjects[0], time: scene.time, moved: frame.forward.w > 0)
         try farShore.prepare(scene.farShore, scene.weather, eye: scene.eye.position)
         let command = try frames.submit(presenting: drawable) { command, _ in
             try sky.update(command, frame, weather: scene.weather, whole: whole)
