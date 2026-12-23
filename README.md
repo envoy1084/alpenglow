@@ -1,0 +1,61 @@
+# Alpenglow
+
+A kayaking game for the Mac, set on the south shore of Lake Brienz between Bönigen, Iseltwald and the Giessbach falls. It runs on its own engine, written in Swift and Metal.
+
+The mountains, the lake bed, the woods and the houses stand where swisstopo's surveys put them. One unit is one metre.
+
+## Build and run
+
+You need macOS 15 or later on Apple silicon, and Xcode with the Metal toolchain.
+
+```sh
+make run      # build and open the game
+make check    # lint, tests and a signed build
+```
+
+`Assets/` is not in the repository. `make assets` rebuilds it from the surveys and the sources named in the Makefile. It needs Blender and several GB of downloads. `make waterfront` and `make paddler` rebuild those parts alone.
+
+## Play
+
+| Keys | Action |
+| --- | --- |
+| W, S | Paddle forward, paddle back |
+| A, D | Turn |
+| Q, E | Lean |
+| Z, C | Draw the boat sideways |
+| F, G | Stern rudder, bow rudder |
+| Space, 1, 3 | Brace, brace left, brace right |
+| Shift | Paddle hard |
+| T | Hold to roll up after a capsize |
+| B | Leave the boat |
+| X | Skeg |
+| Arrows or mouse, Tab | Look around, look ahead |
+| V, P, H | Camera, photo mode, readouts |
+| R | Hold to start again |
+
+Every key can be changed in the settings. With a controller, the right trigger paddles, the left trigger backs up and the left stick steers. The control sheet in the game lists the rest.
+
+## Pictures and films without a window
+
+```sh
+Alpenglow.app/Contents/MacOS/Alpenglow --capture shot.png --view 0 --drive 1 --after 6 --hour 17 --weather fair
+Alpenglow.app/Contents/MacOS/Alpenglow --capture film.mp4 --view 0 --drive 1 --hour 6
+Alpenglow.app/Contents/MacOS/Alpenglow --sound clip.wav --seconds 20
+```
+
+`--eye x,y,z --look x,y,z --fov degrees` puts the camera anywhere. The weather is `clear`, `fair`, `breezy`, `mist`, `overcast` or `rain`. Each picture also prints its GPU time.
+
+## Layout
+
+| Folder | Holds |
+| --- | --- |
+| `Engine/` | Window, keys, GPU passes, rigid bodies and maths |
+| `Game/` | Kayak physics, paddler, world, renderer and sound |
+| `App/` | The app: screens, settings, input and capture |
+| `Shaders/` | Metal shaders |
+| `Art/` | Scripts that build everything in `Assets/` |
+| `Tests/` | Physics and world tests |
+
+## Sources
+
+The folders in `Art/` name their sources and licences in `SOURCES.md`, `CREDITS.md` or the header of the script that fetches them. The game shows them under Credits. Survey data © swisstopo.
