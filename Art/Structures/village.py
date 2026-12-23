@@ -17,8 +17,10 @@ import terrace
 import vehicles
 import village_places as places
 from build import MODELS, ROOT, place, publish, save
+from house import House, style_of
 from mesh import Mesh, unit
 from spot import Spot
+from surveyed import UP
 
 CELL = 50
 HOME = shapely.box(-1000, 430, -180, 830)
@@ -190,6 +192,17 @@ class Village:
             draw = lambda s, n=size, w=wall: ornament.firewood(s.mesh, s.at, w.u, w.n, n, 1.2, s.near)  # noqa: E731
             self.put(spot[0], spot[2], 0, draw, True, y)
 
+    def stoves(self):
+        """Tops of the chimneys that smoke on a cool morning, for the game's vapours."""
+        tops = []
+        for number, building in self.buildings.items():
+            style = style_of(building, (120, 100, 90))
+            flue = House(building, self.ground, style, False).flue(0) if style.chimneys and number % 12 == 0 else None
+            if flue is not None:
+                tops += (flue[1] + UP * (flue[2] + 0.4) + building.centre).round(2).tolist()
+        (ROOT / "Assets/FarShore/Chimneys.json").write_text(json.dumps(tops))
+        print("smoking chimneys", len(tops) // 3)
+
     def write(self):
         cells = defaultdict(list)
         for thing in self.things:
@@ -222,6 +235,7 @@ def main():
     village.streetscape()
     village.fixed()
     village.gardens()
+    village.stoves()
     rows = village.write()
     for near in (True, False):
         save(terrace.build(near), "HotelTerrace" + ("" if near else "Far"))
