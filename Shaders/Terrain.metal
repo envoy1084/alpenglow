@@ -182,6 +182,16 @@ inline Sample bank(float3 world, float footprint, float3 n, float3 fine, float2 
             cut.color *= mix(.55, 1., smoothstep(.2, 2.5, world.y));
             Sample rubble = matter(scree, side / 1.1, side, colors, reliefs);
             cut = blend(cut, rubble, smoothstep(.5, .66, brokenNoise(side * .9 + 23.)));
+            // Turf creeps down over it wherever the waves do not reach.
+            float turf =
+                smoothstep(.30, .46,
+                           brokenNoise(world.xz * .7 + world.y * .5 + 61.) + .08 * (cut.relief.z - .5)) *
+                smoothstep(.35, 1.3, world.y + grain - .5) * .92;
+            if (turf > 0.) {
+                Sample blades = matter(grass, side / 1.3, side, colors, reliefs);
+                blades.color = luminance(blades.color) * (.35 + .75 * grain) * float3(.52, .66, .24);
+                cut = blend(cut, blades, turf);
+            }
             crag = blend(crag, cut, on.earth);
         }
         ground = blend(ground, crag, on.cliff);

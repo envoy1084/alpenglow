@@ -6,17 +6,42 @@ from mesh import swatch
 
 HEDGE, FENCE_WOOD, ZINC = swatch("3E5A26"), (1.0, 0.92, 0.82), (0.6, 0.62, 0.62)
 CLOTH = [(0.95, 0.95, 0.93), (0.35, 0.5, 0.75), (0.75, 0.25, 0.22), (0.9, 0.82, 0.55), (0.18, 0.2, 0.26)]
+HEDGE_SKIN = (0.40, 0.36, 0.36)
 FLOWERS = [swatch("B3241F"), swatch("D9A21B"), swatch("C05A8C"), swatch("E9E4DA"), swatch("6E4C9A")]
 
 
-def hedge(spot, length, high=1.25, wide=0.6):
-    """Clipped beech or thuja from the spot to its right, with loose leaves along its top."""
-    spot.box("Built_Hedge", (0, 0, -wide / 2 + 0.03), (length, high - 0.03, wide / 2 - 0.03), tint=(0.42, 0.46, 0.42))
+def bulge(points):
+    """How far a clipped hedge swells or sinks at a place, in metres. Neighbouring lengths agree at their ends."""
+    x, y, z = np.moveaxis(points, -1, 0)
+    waves = [(0.055, 1.9, 0.7, 1.4, 0.0), (0.035, 4.3, 2.9, -3.7, 1.7), (0.022, 8.9, 7.1, 8.3, 4.1)]
+    return sum(a * np.sin(p * x + q * y + r * z + s) * np.cos(r * x - p * y + q * z) for a, p, q, r, s in waves)
+
+
+def hedge(spot, length, rise=0.0, high=1.2, wide=0.62):
+    """Clipped beech or thuja from the spot to its right, climbing by `rise`. Its shoulders are round, it swells
+    here and there, and loose leaves stand out of it all over."""
+    ring = np.array([(0.42, -0.3), (0.46, 0.15), (0.5, 0.5), (0.47, 0.8), (0.36, 0.95), (0.15, 1.0)])
+    ring = np.concatenate([ring, ring[::-1] * [-1, 1]]) * [wide, high]
+    steps = max(1, round(length / (0.25 if spot.near else 1.0)))
+    along = np.linspace(0, length, steps + 1)
+    rings = np.stack([np.stack([np.full(len(ring), x), ring[:, 1] + rise * x / length, -ring[:, 0]], 1) for x in along])
+    out = np.stack([np.zeros(len(ring)), ring[:, 1] / high * 0.6, -ring[:, 0] / wide * 2], 1)
+    rings += bulge(spot.world(rings))[..., None] * out * (ring[:, 1:] > 0)
+    around = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(ring, axis=0), axis=1))])
+    uv = np.stack(np.broadcast_arrays(along[:, None], around), -1)
+    spot.loft("Built_Hedge", rings, uv=uv, tint=HEDGE_SKIN)
+    for x, end in ((0, rings[0]), (length, rings[-1])):
+        middle = end.mean(0)
+        fan = np.stack([np.broadcast_to(middle, end[:-1].shape), end[:-1], end[1:], end[1:]], 1)
+        spot.quads("Built_Hedge", fan if x else fan[:, [0, 2, 1, 1]], fan[..., [2, 1]], tint=HEDGE_SKIN)
     if not spot.near:
         return
-    random, count = spot.random, int(length * wide * 160)
-    points = np.stack([random.uniform(-0.03, length + 0.03, count), np.full(count, high - 0.02), random.uniform(-wide / 2, wide / 2, count)], 1)
-    spot.leaves(points + random.normal(0, 0.02, (count, 3)), 0.034, HEDGE)
+    random, count = spot.random, int(length * 520)
+    i, t = random.uniform(0, steps, count), random.uniform(0.6, len(ring) - 1.6, count)
+    a, b = i.astype(int), t.astype(int)
+    u, v = (i - a)[:, None], (t - b)[:, None]
+    points = (rings[a, b] * (1 - u) + rings[a + 1, b] * u) * (1 - v) + (rings[a, b + 1] * (1 - u) + rings[a + 1, b + 1] * u) * v
+    spot.leaves(points + random.normal(0, 0.022, (count, 3)), 0.03, HEDGE)
 
 
 def picket_fence(spot, length, tint=FENCE_WOOD):

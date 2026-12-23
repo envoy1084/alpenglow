@@ -160,12 +160,16 @@ inline Choice undergrowth(Site s) {
         return s.second < .72 ? Choice{turf, .75 + .5 * s.size, .25, .03, true}
                               : Choice{rootlets, .7 + .7 * s.size, .4, .05, true};
     if (steep > .30) {
-        if (s.luck < (.8 - .45 * s.mist) * smoothstep(.44, .56, brokenNoise(s.at * .23 + 11.)))
+        float ivied = s.height < 9. ? .36 : .44;
+        if (s.luck < (.8 - .45 * s.mist) * smoothstep(ivied, ivied + .12, brokenNoise(s.at * .23 + 11.)))
             return {ivy, .7 + 1.1 * s.size * s.size, 1., 0., true};
-        if (s.luck > (s.mist > .3 ? .40 : .88) && steep < .62)
-            return {s.second < .35 && s.mist < .3 ? alpenrose
-                    : s.second < .85              ? malefern
-                                                  : fernB,
+        // A bank of earth by the lake grows over with ferns and brambles.
+        float low = smoothstep(9., 5., s.height);
+        if (s.luck > (s.mist > .3 ? .40 : mix(.88, .52, low)) && steep < .62)
+            return {s.second < .30 * low            ? shrub
+                    : s.second < .35 && s.mist < .3 ? alpenrose
+                    : s.second < .85                ? malefern
+                                                    : fernB,
                     .5 + .7 * s.size, .4, .02};
         return nothing;
     }

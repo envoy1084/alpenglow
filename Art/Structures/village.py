@@ -68,7 +68,7 @@ class Village:
         return self.height(x, z) > 0.8
 
     def run(self, line, draw, step=2.0, small=True):
-        """Fence or hedge along a line, stepping down with the ground."""
+        """Fence or hedge along a line. A fence steps down with the ground, a hedge slopes with it."""
         line = shapely.LineString(line)
         count = max(1, round(line.length / step))
         marks = np.array([line.interpolate(k / count, normalized=True).coords[0] for k in range(count + 1)])
@@ -76,7 +76,11 @@ class Village:
             if not (self.dry(*a) and self.dry(*b)):
                 continue
             length = np.linalg.norm(b - a)
-            self.put(*a, turned(b - a), lambda spot, n=length: draw(spot, n), small, min(self.height(*a), self.height(*b)))
+            low, high = self.height(*a), self.height(*b)
+            if draw is garden.hedge:
+                self.put(*a, turned(b - a), lambda spot, n=length, r=high - low: draw(spot, n, r), small, low)
+            else:
+                self.put(*a, turned(b - a), lambda spot, n=length: draw(spot, n), small, min(low, high))
 
     def streetscape(self):
         for kind, line in self.roads:
