@@ -203,7 +203,7 @@ fragment Shaded paintGround(GroundIn in [[stage_in]], constant Frame &f [[buffer
         s.open *= mix(1., .45 + .75 * crown.z, leafy * smoothstep(6., 2., footprint));
     }
     s.normal = n;
-    float near = smoothstep(1500., 500., range);
+    float near = smoothstep(1500., 500., range), roof = overhung(at, survey, cover, fallsCover);
     if (near > 0.) {
         Sample ground =
             bank(world, broad, dither(floor(in.clip.xy * .5), f.jitter.w), seen, on, colors, reliefs);
@@ -227,8 +227,7 @@ fragment Shaded paintGround(GroundIn in [[stage_in]], constant Frame &f [[buffer
         s.roughness = mix(s.roughness, ground.roughness, near);
         float3 fine = bend(n, float3(1., 0., 0.), ground.relief.xy * float2(1., -1.) * .9, 1.);
         s.normal = normalize(mix(n, fine, near * saturate(1.2 - footprint * 4.)));
-        s.open *=
-            mix(1., (.5 + .5 * ground.relief.z) * mix(1., .30, on.wood * smoothstep(-.2, .6, world.y)), near);
+        s.open *= mix(1., (.5 + .5 * ground.relief.z) * mix(1., .25, roof), near);
     }
     // Gaps between crowns and gullies in rock see less of the sky than what stands above them.
     float hollow = groundHeight(at, max(footprint, 5.), survey, land) -
@@ -241,6 +240,7 @@ fragment Shaded paintGround(GroundIn in [[stage_in]], constant Frame &f [[buffer
     float3 c = shade(s, normalize(-in.offset),
                      lit * heightLight(world.y, f) * causticSun(world, range, f, caustics), f, sh, sky);
     c += s.albedo * lit * rippleLight(world, s.normal, range, f, caustics);
+    c += s.albedo * leafLight(roof, f, sh) * far.x;
     // Light reaching the bed has crossed the water above it. Water.metal takes off the way back.
     if (world.y < 0.)
         c *= exp(float3(.30, .115, .105) * world.y);

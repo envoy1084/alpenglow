@@ -1,11 +1,14 @@
 #include "Film.h"
 #include "Grade.h"
 #include "LensDrops.h"
+#include "Light.h"
 
-// Log average of the picture, weighted to the middle, with the brightest and darkest parts held back.
+// Log average of the picture, weighted to the middle, with the brightest and darkest parts held back. The light
+// that falls on the lake keeps it honest, so a dark wood stays dark and does not bleach the water before it.
 kernel void meterLight(constant Frame &f [[buffer(0)]], device float4 &reading [[buffer(1)]],
-                       texture2d<float> scene [[texture(0)]], uint2 at [[thread_position_in_grid]],
-                       uint i [[thread_index_in_threadgroup]], threadgroup float *logs [[threadgroup(0)]],
+                       device const float4 *sh [[buffer(2)]], texture2d<float> scene [[texture(0)]],
+                       uint2 at [[thread_position_in_grid]], uint i [[thread_index_in_threadgroup]],
+                       threadgroup float *logs [[threadgroup(0)]],
                        threadgroup float *weights [[threadgroup(1)]]) {
     float2 uv = (float2(at) + .5) / 32.;
     float2 d = uv - float2(.5, .55);
@@ -27,7 +30,10 @@ kernel void meterLight(constant Frame &f [[buffer(0)]], device float4 &reading [
         held += logs[k] * w;
         share += w;
     }
-    float target = log2(.165) - held / max(share, 1e-3) + f.right.w;
+    float3 fallen = f.sunlight.rgb * saturate(f.sun.y) + skylight(float3(0., 1., 0.), sh);
+    float grey = log2(max(.18 / pi * luminance(fallen), 1e-6)), apart = held / max(share, 1e-3) - grey;
+    apart = apart < 0. ? 5.5 * (exp(apart / 5.5) - 1.) : 1.2 * (1. - exp(-apart / 1.2));
+    float target = log2(.165) - grey - apart + f.right.w;
     bool fresh = f.forward.w == 0. || !isfinite(reading.x);
     reading.x = fresh ? target : mix(reading.x, target, 1. - exp(-f.day.w * 1.6));
 }

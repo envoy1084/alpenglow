@@ -148,8 +148,9 @@ fragment Shaded paintStone(PlantIn in [[stage_in]], constant Frame &f [[buffer(0
     s.normal = n;
     // Light under leaves has lost its blue.
     s.albedo *= mix(float3(1.), float3(1.12, 1.08, .74), saturate(here.x * 1.5));
-    s.open *= mix(.35, 1., smoothstep(-.05, .45, lift)) *
-              mix(1., .40, saturate(here.x * 1.5) * smoothstep(-.2, .6, world.y));
+    float roof = overhung(world.xz, survey, cover, fallsCover),
+          corner = mix(.35, 1., smoothstep(-.05, .45, lift));
+    s.open *= corner * mix(1., .25, roof);
     float2 far = farShadow(world, ridges);
     s.open *= far.y;
     float lit = far.x * nearShadow(in.offset, broad, in.clip.xy, f, shadow);
@@ -157,6 +158,7 @@ fragment Shaded paintStone(PlantIn in [[stage_in]], constant Frame &f [[buffer(0
     float3 c =
         shade(s, toEye, lit * heightLight(world.y, f) * causticSun(world, range, f, caustics), f, sh, sky);
     c += s.albedo * lit * rippleLight(world, s.normal, range, f, caustics);
+    c += s.albedo * leafLight(roof, f, sh) * corner * map.w * far.x;
     // The lake throws light back up at what hangs over it.
     float3 bounce = float3(.012, .036, .038) / pi *
                     (f.sunlight.rgb * saturate(f.sun.y) * .9 + skylight(float3(0., 1., 0.), sh));
@@ -191,7 +193,6 @@ fragment Shaded paintHerb(PlantIn in [[stage_in]], bool front [[front_facing]], 
     n = mapNormal(n, in.offset, in.uv, (map.xy * 2. - 1.) * .8);
     // Thin blades scatter light among themselves, so a clump shades more like the ground it stands on.
     n = normalize(n + float3(0., .9, 0.));
-    float2 here = standing(world.xz, survey, cover, fallsCover);
     Surface s;
     s.albedo = paint.rgb * mix(float3(.80, .86, .8), float3(1.16, 1.06, .9), in.seed);
     s.normal = n;
@@ -200,7 +201,8 @@ fragment Shaded paintHerb(PlantIn in [[stage_in]], bool front [[front_facing]], 
     s.coat = 0.;
     // Deep in a clump little sky is left.
     float depth = saturate(in.up / max(.12, kind.shape.y * .7));
-    s.open = map.w * mix(.35, 1., depth) * mix(1., .5, here.x);
+    float roof = overhung(world.xz, survey, cover, fallsCover), clear = map.w * mix(.35, 1., depth);
+    s.open = clear * mix(1., .3, roof);
     s.leaf = s.albedo * float3(.75, .85, .4);
     float under = smoothstep(0., -.3, world.y);
     s.albedo = mix(s.albedo, s.albedo * float3(.7, .75, .6), under) * mix(1., .75, f.air.w);
@@ -210,6 +212,7 @@ fragment Shaded paintHerb(PlantIn in [[stage_in]], bool front [[front_facing]], 
     float3 c =
         shade(s, toEye, lit * heightLight(world.y, f) * causticSun(world, length(in.offset), f, caustics), f,
               sh, sky);
+    c += s.albedo * leafLight(roof, f, sh) * clear * far.x;
     Shaded out;
     out.color = delivered(c, world, in.offset, air);
     out.motion = screenMotion(f.clip * float4(in.offset, 1.), in.before, f);

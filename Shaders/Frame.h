@@ -27,7 +27,7 @@ struct Frame {
     float4 day;     // direction of the real sun, which lights the moon, seconds since the last frame
     float4x4 boat;  // metres relative to the eye to kayak axes
     float4 steamer; // stem XZ, way ahead XZ
-    float4 wash;    // her speed, radians turned per metre
+    float4 wash;    // her speed, radians turned per metre, height and shift of the mirror's picture
 };
 
 struct Screen {

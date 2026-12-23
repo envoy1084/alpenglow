@@ -41,6 +41,12 @@ inline float2 screenPlace(float4 clip, constant Frame &f) {
     return (clip.xy / max(clip.w, .001) - f.jitter.xy) * float2(.5, -.5) + .5;
 }
 
+// The mirror's picture reaches further down than the screen, because waves show what stands high above it.
+inline float4 inMirror(float4 clip, constant Frame &f) {
+    clip.y = (clip.y - f.jitter.y * clip.w) * f.wash.z + (f.wash.w + f.jitter.y) * clip.w;
+    return clip;
+}
+
 // Follow a ray through a depth picture until it goes behind something there. Metres, or -1 for nothing.
 // A thin thing, like a paddle, only counts while the ray is close behind it.
 inline float meet(float4 from, float4 way, float first, float growth, int steps, constant Frame &f,
@@ -70,8 +76,8 @@ inline float3 mirrored(float3 offset, float3 ray, float reach, float blur, const
                        texture2d<float> mirror, texture2d<float> sky) {
     float3 hit = offset + ray * reach;
     hit.y = -(hit.y + f.eye.y) - f.eye.y;
-    float2 uv = screenPlace(f.clip * float4(hit, 1.), f);
-    // The picture ends at the edge of the screen. The sky goes on all round.
+    float2 uv = screenPlace(inMirror(f.clip * float4(hit, 1.), f), f);
+    // The picture ends somewhere. The sky goes on all round.
     float2 rim = max(-uv, uv - 1.);
     float3 c = mirror.sample(smooth_, clamp(uv, .001, .999), level(blur)).rgb;
     float outside = smoothstep(0., .12, rim.y);
@@ -201,8 +207,9 @@ fragment Shaded paintWater(WaterPoint in [[stage_in]], bool under [[front_facing
     float3 middle = reflect(-toEye, n);
     middle.y = abs(middle.y) + .003;
     middle = normalize(middle);
-    float reach = meet(f.clip * float4(in.offset.x, -(in.offset.y + f.eye.y) - f.eye.y, in.offset.z, 1.),
-                       f.clip * float4(middle.x, -middle.y, middle.z, 0.), .06, 1.75, 16, f, mirrorDepth);
+    float reach =
+        meet(inMirror(f.clip * float4(in.offset.x, -(in.offset.y + f.eye.y) - f.eye.y, in.offset.z, 1.), f),
+             inMirror(f.clip * float4(middle.x, -middle.y, middle.z, 0.), f), .06, 1.75, 16, f, mirrorDepth);
     reach = reach > 0. ? reach : 600.;
     // Unseen ripples smear a reflection towards the eye far more than sideways, so the samples stand in a line
     // and a blurred copy of the picture fills the gaps between them.

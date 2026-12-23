@@ -117,8 +117,21 @@ final class Renderer {
         frame.wake = V4(scene.kayak.position.x, scene.kayak.position.z, WakeField.width, dt)
         let wash = scene.steamer.wash
         frame.steamer = V4(wash.stem.x, wash.stem.y, wash.ahead.x, wash.ahead.y)
-        frame.wash = V4(wash.speed, wash.bend, 0, 0)
+        let reach = Self.mirrorReach(frame, half: half)
+        frame.wash = V4(wash.speed, wash.bend, reach.height, reach.shift)
         return frame
+    }
+
+    /// How to squeeze the mirror's picture so that it runs from just above the horizon down to the image of what
+    /// stands fifty degrees up. Waves near the boat reflect far above the top of the screen.
+    private static func mirrorReach(_ frame: Frame, half: Float) -> (height: Float, shift: Float) {
+        guard frame.up.y > 0.1 * half else { return (1, 0) }
+        let horizon = (abs(frame.right.y) - frame.forward.y) / frame.up.y
+        let top = min(1, max(horizon + 0.25, -0.8))
+        let steep = min(asin(frame.forward.y) + 50 * .pi / 180, 75 * .pi / 180)
+        let bottom = min(-1, max(-2.6, -tan(max(0, steep)) / half))
+        let height = 2 / (top - bottom)
+        return (height, -(top + bottom) / 2 * height)
     }
 
     /// `dt` moves the water and `elapsed` the light meter, which keeps running while the world stands still.
@@ -159,7 +172,12 @@ final class Renderer {
 
             var below = frame
             let turn = Matrix([1, 0, 0, 0], [0, -1, 0, 0], [0, 0, 1, 0], [0, -2 * scene.eye.position.y, 0, 1])
-            below.clip = frame.clip * turn
+            let fit =
+                translation([frame.jitter.x, frame.jitter.y, 0])
+                * Matrix(
+                    [1, 0, 0, 0], [0, frame.wash.z, 0, 0], [0, 0, 1, 0], [0, frame.wash.w, 0, 1])
+                * translation([-frame.jitter.x, -frame.jitter.y, 0])
+            below.clip = fit * frame.clip * turn
             below.air.z = 1
             try forest.find(command, frame, mirror: below, shadows: views)
             try shadows.draw(command, frame, views: views) { encoder, index in
@@ -209,7 +227,7 @@ final class Renderer {
             try mist.drawRain(command, frame, over: resolved, depth: depth, sky: sky)
             let focused = try bokeh.apply(
                 command, scene: resolved, depth: depth, lens: scene.lens, fov: scene.eye.fov)
-            try lens.measure(command, frame, scene: focused)
+            try lens.measure(command, frame, scene: focused, skylight: sky.ambient)
             try lens.develop(
                 command, frame, scene: focused, grade: scene.grade, motion: motion, output: output)
             governor.watch(command)

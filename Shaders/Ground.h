@@ -52,6 +52,16 @@ inline float2 standing(float2 at, constant Survey &s, texture2d<float> cover, te
     return max(abs(at.x), abs(at.y)) < 2040. ? cover.sample(smooth_, at / 4096. + .5).rg : 0.;
 }
 
+// How far crowns close the sky over a place, their edges included. Boughs reach out over the water.
+inline float overhung(float2 at, constant Survey &s, texture2d<float> cover, texture2d<float> fallsCover) {
+    float2 there = at - s.falls.xy;
+    if (max(abs(there.x), abs(there.y)) < s.falls.z * .47)
+        return saturate(fallsCover.sample(smooth_, there / s.falls.z + .5, level(2.3)).r * 1.4);
+    return max(abs(at.x), abs(at.y)) < 2040.
+               ? saturate(cover.sample(smooth_, at / 4096. + .5, level(2.3)).r * 1.4)
+               : 0.;
+}
+
 // Layers of the ground arrays, in the order of Art/Materials/ground.py.
 enum Matter {
     litter = 0,
