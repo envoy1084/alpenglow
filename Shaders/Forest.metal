@@ -14,16 +14,6 @@ struct Sight {
 constant bool mirrored [[function_constant(0)]];
 
 constant int meshLevels = 4;
-// The finest levels are drawn part by part, less those out of view.
-constant int kindCount = 16, partLevels = 2, partCount = 25;
-// How many plants of a kind a list of parts has room for. Few stand that near.
-constant uint partRoom = 1024;
-
-// A part of a tree, in tree axes: middle and reach.
-struct TreePart {
-    float4 bounds;
-};
-
 struct DrawArguments {
     uint count;
     atomic_uint instances;
@@ -42,8 +32,7 @@ struct FlatArguments {
 kernel void findPlants(uint id [[thread_position_in_grid]], constant Frame &f [[buffer(0)]],
                        const device Plant *plants [[buffer(1)]], constant Kind *kinds [[buffer(2)]],
                        constant Sight &sight [[buffer(3)]], device DrawArguments *draws [[buffer(4)]],
-                       device FlatArguments &pictures [[buffer(5)]], device Seen *seen [[buffer(6)]],
-                       constant TreePart *parts [[buffer(7)]]) {
+                       device FlatArguments &pictures [[buffer(5)]], device Seen *seen [[buffer(6)]]) {
     Plant p = plants[id];
     Kind k = kinds[p.kind];
     Stance t = stand(p, k, f);
@@ -59,7 +48,7 @@ kernel void findPlants(uint id [[thread_position_in_grid]], constant Frame &f [[
     if (p.height / away < sight.far.x)
         return;
     // Leaves are the same size on every tree, so only the coarser levels go by how large the tree is.
-    float4 near = sight.near * mix(1., clamp(p.height / 24., .75, 1.3), float4(0., .5, 1., 1.));
+    float4 near = sight.near * mix(1., clamp(p.height / 24., .26, 1.35), float4(0., .5, 1., 1.));
     int level = int(sight.far.y), last = int(sight.far.z);
     while (level < last && away > near[level])
         ++level;
@@ -67,35 +56,8 @@ kernel void findPlants(uint id [[thread_position_in_grid]], constant Frame &f [[
         if (l == meshLevels) {
             uint at = atomic_fetch_add_explicit(&pictures.instances, 1, memory_order_relaxed);
             seen[pictures.offset + at] = {id, share};
-        } else if (l < partLevels) {
-            float2 toEye = -normalize(t.offset.xz + 1e-3);
-            for (int i = 0; i < partCount; ++i) {
-                int base = p.kind * partLevels * partCount + i;
-                float4 b = parts[base + l * partCount].bounds;
-                if (b.w <= 0.)
-                    continue;
-                float3 spot = t.offset + t.out(b.xyz * t.scale.xyx);
-                float wide = b.w * max(t.scale.x, t.scale.y) + .3;
-                bool out = false;
-                for (int side = 0; side < 4; ++side)
-                    out |= dot(sight.planes[side].xyz, spot) + sight.planes[side].w < -wide;
-                if (out)
-                    continue;
-                // What grows on the far side shows only through gaps.
-                float2 from = spot.xz - t.offset.xz;
-                int fit = l == 0 && i > 0 && dot(from, toEye) < -.3 * k.radius * t.scale.x &&
-                                  parts[base + partCount].bounds.w > 0.
-                              ? 1
-                              : l;
-                device DrawArguments &d = draws[base + fit * partCount];
-                if (atomic_load_explicit(&d.instances, memory_order_relaxed) >= partRoom - 64)
-                    continue;
-                uint at = atomic_fetch_add_explicit(&d.instances, 1, memory_order_relaxed);
-                seen[d.offset + at] = {id, share};
-            }
         } else {
-            device DrawArguments &d =
-                draws[kindCount * partLevels * partCount + p.kind * (meshLevels - partLevels) + l - partLevels];
+            device DrawArguments &d = draws[p.kind * meshLevels + l];
             uint at = atomic_fetch_add_explicit(&d.instances, 1, memory_order_relaxed);
             seen[d.offset + at] = {id, share};
         }
@@ -183,7 +145,7 @@ fragment Shaded paintLeaf(LeafIn in [[stage_in]], constant Frame &f [[buffer(0)]
     float4 color = colors.sample(tiled, in.uv, in.layer, bias(finer));
     float lod = colors.calculate_unclamped_lod(tiled, in.uv) + finer;
     // Asked of every pixel: the cut compares neighbours, and they must all have an answer.
-    bool cut = cutLeaf(color.a, lod, in.layer, fract(noise * 7.13), cover);
+    bool cut = cutLeaf(color.a, lod, min(uint(in.layer), firstBark - 1), fract(noise * 7.13), cover);
     // A flat spray seen along its edge would show as a bright streak.
     float3 plane = normalize(cross(dfdx(in.offset), dfdy(in.offset)));
     float away = length(in.offset), across = abs(dot(plane, in.offset)) / away;
@@ -191,6 +153,15 @@ fragment Shaded paintLeaf(LeafIn in [[stage_in]], constant Frame &f [[buffer(0)]
     // What touches the lens would fill the picture.
     shown *= smoothstep(.45, .85, away);
     float4 relief = reliefs.sample(tiled, in.uv, in.layer, bias(finer));
+    if (!leaf) {
+        float2 dx = dfdx(in.uv), dy = dfdy(in.uv);
+        float3 n = normalize(float3(in.normal)), eye = normalize(-in.offset);
+        float3 tangent = normalize(cross(dfdy(in.offset), n) * dx.x + cross(n, dfdx(in.offset)) * dy.x);
+        float2 slide = float2(dot(eye, tangent), dot(eye, cross(n, tangent)));
+        float2 at = in.uv + slide * ((relief.b - .5) * .009 / max(.35, dot(n, eye)));
+        color = colors.sample(tiled, at, in.layer, gradient2d(dx, dy));
+        relief = reliefs.sample(tiled, at, in.layer, gradient2d(dx, dy));
+    }
     float3 normal = mapNormal(normalize(float3(in.normal)), in.offset, in.uv, (relief.xy * 2. - 1.) * 1.15);
     // Most of a spray is empty. Leaving here spares those pixels all that follows.
     if (notMine(in.share, noise) || (leaf && cut) || fract(noise * 3.37 + .5) >= shown) {

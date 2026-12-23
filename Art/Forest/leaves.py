@@ -1,28 +1,27 @@
 """Paint the leaf sprays and gather the bark for the trees.
 
 Each spray grows as twigs, then every leaf or needle is laid on it with its own tilt, veins and colour.
-Writes two strips with one square per layer, in the order of LAYERS: colour with cut-out,
+Writes two strips with one square per layer, in the order of SEEDS: colour with cut-out,
 and normal XY, light let through, roughness.
 """
 
 import json
-import os
 import sys
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageDraw
+from PIL import Image
+
+from bark import SIZE, bark, smooth_bark
 from scipy import ndimage
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "Models"))
-from skins import compress_layers  # noqa: E402
+from skins import compress  # noqa: E402
 
-LIBRARY = Path(os.environ.get("KAYAK_ASSETS", Path.home() / "Projects/kayak-assets")) / "Poly Haven"
 OUT = Path(__file__).resolve().parents[2] / "Assets/Forest"
-SIZE = 1024
 DRAW = 2048
-BROAD = ["beech", "maple", "hazel", "ash"]
-LAYERS = ["spruce", *BROAD, "spruce shoot", *(f"{name} twig" for name in BROAD), "spruce bark", "beech bark", "maple bark"]
+# Mirrors the order in foliage.py. Each layer has a single twig after the sprays.
+SEEDS = {"spruce": 3, "beech": 5, "maple": 8, "hazel": 13, "ash": 17, "willow": 19, "alder": 23, "fir": 29, "larch": 31}
 
 
 class Sheet:
@@ -46,7 +45,8 @@ class Sheet:
         self.color[here] *= shade[..., None]
         self.color[here] += (color[cut] - self.color[here]) * c[..., None]
         self.normal[here] += (normal[cut] - self.normal[here]) * c[..., None]
-        self.glow[here] += (glow - self.glow[here]) * c
+        transmission = glow[cut] if isinstance(glow, np.ndarray) else glow
+        self.glow[here] += (transmission - self.glow[here]) * c
         self.alpha[here] = np.maximum(self.alpha[here], c)
 
     def stick(self, a, b, wa, wb, color):
@@ -100,6 +100,14 @@ def outline(kind, u, v):
     if kind == "hazel":
         half = 0.46 * np.sin(np.pi * np.clip(u, 0, 1) ** 0.86) ** 0.62 * (1 + 0.05 * np.sin(u * 95))
         tilt, count = 0.62, 9
+    elif kind == "willow":
+        half = 0.105 * np.sin(np.pi * np.clip(u, 0, 1) ** 0.93) ** 0.86
+        tilt, count = 1.28, 18
+    elif kind == "alder":
+        # Broadest past the middle, with a notch at the tip.
+        half = 0.39 * np.sin(np.pi * np.clip(u, 0, 1) ** 1.38) ** 0.54 * (1 + 0.034 * np.sin(u * 116))
+        half -= np.clip(u - 0.94, 0, 1) * np.exp(-(a / 0.1)**2) * 6
+        tilt, count = 0.53, 7
     elif kind == "ash":
         half = 0.19 * np.sin(np.pi * np.clip(u, 0, 1) ** 0.82) ** 0.85 * (1 + 0.03 * np.sin(u * 80))
         tilt, count = 0.9, 11
@@ -126,9 +134,13 @@ def leaf(sheet, rng, kind, at, angle, length, light, curl=0.0):
     inside, vein, ripple = outline(kind, u, v)
     cover = np.clip(inside * length + 0.5, 0, 1).astype(np.float32) * ((u > 0) & (u < 1) | (kind == "maple"))
     base = {"beech": (0.055, 0.112, 0.024), "maple": (0.054, 0.102, 0.026), "hazel": (0.053, 0.102, 0.026),
-            "ash": (0.056, 0.107, 0.028)}[kind]
+            "willow": (0.077, 0.125, 0.055), "alder": (0.041, 0.087, 0.020), "ash": (0.068, 0.116, 0.024)}[kind]
     base = np.array(base) * light * rng.uniform(0.74, 1.26) * np.array([rng.uniform(0.84, 1.2), 1, rng.uniform(0.75, 1.25)])
-    mottle = 1 + 0.10 * np.sin(px * 0.11 + rng.uniform(0, 6)) * np.sin(py * 0.13 + rng.uniform(0, 6))
+    # Small cross veins fork to either side of each rib. Chlorophyll thins at the rim.
+    fork = np.abs(np.sin(76 * u + 135 * np.abs(v) + 0.8 * np.sin(61 * v + 24 * u)))
+    vein = np.maximum(vein, 0.24 * np.exp(-80 * fork**2))
+    grain = rng.normal(0, 1, (2 * pad, 2 * pad)).astype(np.float32)
+    mottle = 1 + 0.08 * grain + 0.33 * ndimage.uniform_filter(grain, 8) + 0.15 * np.exp(-inside.clip(0) * 34)
     tone = base[None, None] * (mottle * (1 + 0.55 * vein))[..., None]
     brown = np.clip(1 - inside * 60, 0, 1) * 0.25
     tone = tone * (1 - brown[..., None]) + np.array([0.09, 0.075, 0.02]) * brown[..., None]
@@ -137,11 +149,15 @@ def leaf(sheet, rng, kind, at, angle, length, light, curl=0.0):
     along = curl * (np.clip(u, 0, 1) - 0.35)
     normal = np.dstack([lean[0] - np.sin(angle) * across + np.cos(angle) * along,
                         lean[1] - np.cos(angle) * across - np.sin(angle) * along])
-    sheet.stamp(x0, y0, cover, tone.astype(np.float32), normal.astype(np.float32), rng.uniform(0.75, 1.0))
+    thickness = 0.50 * vein + 0.18 * np.exp(-np.abs(v) * 12)
+    transmission = np.clip(rng.uniform(0.72, 0.96) * mottle - thickness, 0.1, 1)
+    sheet.stamp(x0, y0, cover, tone.astype(np.float32), normal.astype(np.float32), transmission)
 
 
 # Leaf length in pixels, gap between leaves along a twig, spread of a side twig, how full the outline is.
 HABIT = {
+    "willow": (292, 78, 0.62, 0.27),
+    "alder": (198, 100, 0.87, 0.49),
     "beech": (196, 84, 0.86, 0.40),
     "maple": (310, 128, 0.90, 0.46),
     "hazel": (262, 112, 0.90, 0.42),
@@ -149,6 +165,8 @@ HABIT = {
 }
 # The same for single twigs seen from close by, about a third of a metre long.
 TWIG = {
+    "willow": (555, 142, 0.61, 0.23),
+    "alder": (472, 212, 0.85, 0.52),
     "beech": (500, 215, 0.86, 0.34),
     "maple": (640, 330, 0.90, 0.40),
     "hazel": (570, 260, 0.90, 0.36),
@@ -239,10 +257,11 @@ def broad(kind, seed, close=False):
     return sheet.finish()
 
 
-def spruce(seed, close=False):
+def needles_on(kind, seed, close):
     """A spray of Norway spruce, about 0.6 m long, with every needle drawn. `close` paints one shoot of it, half as long."""
     rng = np.random.default_rng(seed)
     sheet = Sheet()
+    fir, larch = kind == "fir", kind == "larch"
     shoots = []
     big = 2.0 if close else 1.0
 
@@ -274,84 +293,64 @@ def spruce(seed, close=False):
             for i in range(len(spots) - 1):
                 a, b = spots[i], spots[i + 1]
                 way = np.arctan2(*(b - a)[::-1])
-                for _ in range(int(np.hypot(*(b - a)) / 3.1 / big ** 0.6)):
+                for j in range(int(np.hypot(*(b - a)) / 3.1 / big ** 0.6)):
                     side = rng.choice([-1, 1])
                     root = a + (b - a) * rng.random()
                     turn = way + side * rng.uniform(0.35, 1.15) * (0.7 if layer else 1)
                     length = rng.uniform(34, 50) * (1 if fresh else 0.9) * big
+                    if fir:
+                        turn = way + side * rng.uniform(0.95, 1.35)
+                        length *= 1.32
+                    if larch:
+                        # Needles radiate in tufts on short spurs.
+                        root = a + (b - a) * (0.27 if j % 2 else 0.85)
+                        turn = way + side * rng.uniform(0.1, 1.85)
+                        length *= 1.26
                     tip = root + np.array([np.cos(turn), np.sin(turn)]) * length
                     tone = np.array([0.026, 0.060, 0.017]) * (0.55 if layer == 0 else rng.uniform(0.75, 1.35))
                     if fresh and i > len(spots) * 0.6:
                         tone = tone * np.array([1.6, 1.45, 1.1])
-                    sheet.stick(root, tip, 2.7 * big, 1.5 * big, tone)
+                    if fir:
+                        tone *= [0.9, 1.04, 1.6]
+                    if larch:
+                        tone *= [2.2, 1.95, 1.4]
+                    sheet.stick(root, tip, 2.7 * big, (2.2 if fir else 1.5) * big, tone)
                     needles += 1
-    sheet.glow[:] = np.where(sheet.alpha > 0, 0.25, 0)
-    print("spruce", needles, "needles", round(float((sheet.alpha > 0.5).mean()), 2), "covered", flush=True)
+    sheet.glow[:] = np.clip(sheet.color[..., 1] * 5, 0, 0.62)
+    print(kind, needles, "needles", round(float((sheet.alpha > 0.5).mean()), 2), "covered", flush=True)
     return sheet.finish()
 
 
-def bark(folder, tone):
-    base = LIBRARY / "Bark and soil" / folder
-    find = lambda name: next(p for p in base.iterdir() if p.stem.lower() == name)
-    fit = lambda name, mode: Image.open(find(name)).convert(mode).resize((SIZE, SIZE), Image.LANCZOS)
-    color = np.asarray(fit("diffuse", "RGB")).astype(float) / 255
-    linear = color**2.2
-    grey = linear.mean(2, keepdims=True)
-    linear = (grey + (linear - grey) * 0.25) / linear.mean() * np.array(tone)
-    color = np.dstack([np.clip(linear, 0, 1) ** (1 / 2.2), np.ones((SIZE, SIZE))])
-    normal = np.asarray(fit("nor_gl", "RGB")).astype(float) / 255
-    relief = np.dstack([normal[..., :2], np.zeros((SIZE, SIZE)), np.full((SIZE, SIZE), 0.9)])
-    return [Image.fromarray(np.round(v * 255).astype(np.uint8), "RGBA") for v in (color, relief)]
+def coverage(color):
+    """Scale the alpha test to keep the area of a spray as its mip level changes."""
+    alpha = np.asarray(color)[..., 3].astype(float) / 255
+    whole, row = (alpha > 0.5).mean(), []
+    while True:
+        row.append(round(float(0.5 / np.clip(np.quantile(alpha, 1 - whole), 0.12, 0.5)), 3))
+        if len(alpha) == 1:
+            return row
+        alpha = alpha.reshape(len(alpha) // 2, 2, -1, 2).mean((1, 3))
 
 
-def smooth_bark(seed):
-    """Beech: silver grey skin with faint rings, darker eyes and patches of lichen."""
-    rng = np.random.default_rng(seed)
-
-    def cloud(tall, wide):
-        field = ndimage.gaussian_filter(rng.normal(size=(SIZE, SIZE)), (tall, wide), mode="wrap")
-        return field / field.std()
-
-    broad_, rings, grain = cloud(60, 40), cloud(2.2, 46), cloud(1.2, 2.5)
-    lichen = np.clip((cloud(16, 14) + 0.5 * cloud(4, 4)) * 0.9 - 0.75, 0, 1)
-    pale = np.clip((cloud(24, 18) + 0.4 * cloud(3, 3)) * 0.9 - 0.8, 0, 1)
-    tone = 1 + 0.10 * broad_ + 0.055 * rings + 0.05 * grain
-    color = np.array([0.205, 0.205, 0.185])[None, None] * tone[..., None]
-    color += (np.array([0.135, 0.165, 0.095]) - color) * (lichen * 0.75)[..., None]
-    color += (np.array([0.40, 0.41, 0.37]) - color) * (pale * 0.6)[..., None]
-    height = rings * 0.5 + grain * 0.35 + lichen * 1.6 + broad_
-    slope = lambda axis: np.gradient(np.pad(height, 1, mode="wrap"), axis=axis)[1:-1, 1:-1]
-    relief = np.dstack([0.5 - slope(1) * 0.22, 0.5 + slope(0) * 0.22, np.zeros((SIZE, SIZE)), 0.78 + lichen * 0.15])
-    color = np.dstack([np.clip(color, 0, 1) ** (1 / 2.2), np.ones((SIZE, SIZE))])
-    return [Image.fromarray(np.round(np.clip(v, 0, 1) * 255).astype(np.uint8), "RGBA") for v in (color, relief)]
-
-
-def coverage(sprays):
-    """How much to raise the cut-out at each mip level so that a spray never thins out with distance."""
-    table = []
-    for color, _ in sprays:
-        alpha = np.asarray(color)[..., 3].astype(float) / 255
-        whole, row = (alpha > 0.5).mean(), []
-        while True:
-            row.append(round(float(0.5 / np.clip(np.quantile(alpha, 1 - whole), 0.12, 0.5)), 3))
-            if len(alpha) == 1:
-                break
-            alpha = alpha.reshape(len(alpha) // 2, 2, -1, 2).mean((1, 3))
-        table.append(row)
-    return table
+def layers():
+    for close in (False, True):
+        for kind, seed in SEEDS.items():
+            paint = needles_on if kind in ("spruce", "fir", "larch") else broad
+            yield paint(kind, seed + int(close), close)
+    yield bark("pine_bark", (0.098, 0.086, 0.076))
+    yield smooth_bark(6)
+    yield bark("bark_brown_02", (0.13, 0.12, 0.10))
 
 
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
-    seeds = dict(zip(BROAD, [5, 8, 13, 17]))
-    sprays = [spruce(3), *(broad(n, s) for n, s in seeds.items()), spruce(4, True), *(broad(n, s + 1, True) for n, s in seeds.items())]
-    layers = sprays + [bark("pine_bark", (0.098, 0.086, 0.076)), smooth_bark(6), bark("bark_brown_02", (0.13, 0.12, 0.10))]
-    for index, name in enumerate(["Leaves", "LeavesRelief"]):
-        strip = Image.new("RGBA", (SIZE, SIZE * len(layers)))
-        for i, pair in enumerate(layers):
-            strip.paste(pair[index], (0, i * SIZE))
-        compress_layers(strip, OUT / name, index == 0)
-    (OUT / "Leaves.json").write_text(json.dumps(coverage(sprays)))
+    table = []
+    for i, (color, relief) in enumerate(layers()):
+        if i < 2 * len(SEEDS):
+            table.append(coverage(color))
+        compress(color, OUT / f"Leaves.{i}.ktx", True, True)
+        compress(relief, OUT / f"LeavesRelief.{i}.ktx", False, True)
+    (OUT / "Leaves.json").write_text(json.dumps(table))
 
 
 if __name__ == "__main__":

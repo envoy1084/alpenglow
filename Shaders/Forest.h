@@ -31,14 +31,14 @@ inline bool notMine(float share, float noise) {
 }
 
 // Layers of the leaf map from here on are bark.
-constant uint firstBark = 10;
+constant uint firstBark = 18;
 
 // Cut-out that keeps the same share of a spray at every size: one row of `cover` per layer, one value per mip
 // level.
 inline float wholeLeaf(float alpha, float lod, uint layer, constant float *cover) {
-    float at = clamp(lod, 0., 10.);
+    float at = clamp(lod, 0., 11.);
     int low = int(at);
-    return alpha * mix(cover[layer * 11 + low], cover[layer * 11 + min(low + 1, 10)], at - float(low));
+    return alpha * mix(cover[layer * 12 + low], cover[layer * 12 + min(low + 1, 11)], at - float(low));
 }
 
 struct Kind {
@@ -104,8 +104,8 @@ inline float3 sway(float3 p, float limb, Plant plant, Stance t, constant Frame &
 inline float3 leafTint(Plant p, Kind k, float limb) {
     float own = (float(p.hue) / 255. - .5) * 1.5 + .5, l = float(p.light) / 255.;
     float h = saturate(own + (limb - .5) * .30), fresh = hash(float2(p.heading, p.hue) + p.kind * 17.);
-    float3 broad = mix(float3(.52, .60, .90), float3(1.18, .98, .58), h) * mix(.78, 1.22, fresh);
-    float3 dark = mix(float3(.52, .56, .84), float3(.80, .66, .62), h);
+    float3 broad = mix(float3(.56, .65, .82), float3(1.48, 1.11, .48), h) * mix(.78, 1.22, fresh);
+    float3 dark = mix(float3(.57, .58, .67), float3(.99, .78, .56), h);
     return mix(broad, dark, k.conifer) * mix(.46, 1.04, l);
 }
 
@@ -139,7 +139,7 @@ inline float3 lightFoliage(Foliage a, Plant p, float rise, float3 offset, float2
     float3 through = a.albedo * float3(.95, .85, .25) * a.leafy;
     float3 world = offset + f.eye.xyz;
     float2 far = farShadow(world, ridges);
-    float open = (.27 + .73 * a.open) * (1. - .66 * shut) * far.y;
+    float open = (.15 + .85 * a.open) * (1. - .66 * shut) * far.y;
     float3 sun = far.x * nearShadow(offset, n, pixel, f, shadow) * heightLight(world.y, f) * f.sunlight.rgb;
     // Close by the shadow maps draw each leaf's shadow. Farther off a texel holds whole clumps, so what the
     // tree knows of itself takes over.
@@ -158,6 +158,6 @@ inline float3 lightFoliage(Foliage a, Plant p, float rise, float3 offset, float2
     c += skylight(reflect(-toEye, n), sh) * a.leafy * open * (.036 + .09 * pow(1. - nv, 4.));
     // Sunlit leaves all around throw some of their light into the shade.
     c +=
-        a.albedo * float3(.120, .138, .066) * f.sunlight.rgb * saturate(f.sun.y) * far.x * (.35 + .65 * a.open);
+        a.albedo * float3(.120, .138, .066) * f.sunlight.rgb * saturate(f.sun.y) * far.x * (.16 + .84 * a.open);
     return throughAir(c / pi, offset, air);
 }

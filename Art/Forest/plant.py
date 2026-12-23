@@ -23,7 +23,8 @@ import grow  # noqa: E402
 OUT = grow.OUT
 KIND = {name: i for i, name in enumerate(grow.KINDS)}
 # Crown radius over height, as grown.
-WIDE = {"Spruce": 0.16, "Beech": 0.24, "Maple": 0.27, "Ash": 0.23}
+WIDE = {"Spruce": 0.16, "Beech": 0.24, "Maple": 0.27, "Ash": 0.23, "Fir": 0.16, "Larch": 0.17,
+        "Willow": 0.43, "Alder": 0.31, "Snag": 0.12}
 # Past the grove the canopy is part of the ground. Separate trees stand in it out to here.
 REACH = 4600.0
 # The Giessbach is visited up close, so the wood around it is as thick as at home, and the ground as finely drawn.
@@ -49,12 +50,13 @@ def pick(rng, count, choices):
     return np.array([KIND[n] for n in names])[rng.choice(len(names), count, p=odds)]
 
 
-def species(rng, conifer, height, wet, stand, edge=0.0):
+def species(rng, conifer, height, wet, stand, altitude, edge=0.0):
     """`wet` is 1 at the lake. `stand` drifts slowly, so kinds gather in groups. At the `edge` of a wood trees keep their
     lower limbs."""
     n = len(height)
     beech = pick(rng, n, {"BeechA": 3, "BeechB": 3, "BeechC": 2})
-    mixed = pick(rng, n, {"MapleA": 3, "MapleB": 2, "AshA": 3, "AshB": 2})
+    mixed = pick(rng, n, {"MapleA": 3, "MapleB": 2, "MapleC": 1, "MapleD": 1,
+                           "AshA": 3, "AshB": 2, "AshC": 1, "AshD": 1})
     broad = np.where(rng.random(n) < np.clip(0.34 + 0.25 * stand + 0.35 * wet, 0.08, 0.9), mixed, beech)
     skirted = pick(rng, n, {"BeechC": 4, "MapleB": 3, "AshB": 3})
     broad = np.where(rng.random(n) < edge, skirted, broad)
@@ -62,7 +64,17 @@ def species(rng, conifer, height, wet, stand, edge=0.0):
     spruce = pick(rng, n, {"SpruceA": 3, "SpruceB": 3, "SpruceC": 2})
     spruce = np.where(rng.random(n) < edge, KIND["SpruceB"], spruce)
     spruce = np.where(height < 11, KIND["SpruceYoung"], spruce)
-    return np.where(conifer, spruce, broad)
+    fir = pick(rng, n, {"FirA": 3, "FirB": 3, "FirC": 2, "FirD": 2})
+    larch = pick(rng, n, {"LarchA": 3, "LarchB": 3, "LarchC": 2, "LarchD": 2})
+    high = np.clip((altitude - 380) / 450, 0, 1)
+    spruce = np.where((height > 12) & (rng.random(n) < 0.31), fir, spruce)
+    spruce = np.where(rng.random(n) < 0.46 * high, larch, spruce)
+    kind = np.where(conifer | (rng.random(n) < high * 0.75), spruce, broad)
+    water = pick(rng, n, {"AlderA": 3, "AlderB": 2, "AlderC": 3, "AlderD": 2,
+                           "WillowA": 2, "WillowB": 2, "WillowC": 2, "WillowD": 1})
+    kind = np.where((height < 17) & (rng.random(n) < wet**2 * 0.72), water, kind)
+    dead = (height > 13) & (rng.random(n) < 0.016)
+    return np.where(dead, pick(rng, n, {"SnagA": 1, "SnagB": 1}), kind)
 
 
 def record(rng, x, y, z, height, kind, closed, heading=None, light=None):
@@ -137,7 +149,7 @@ def crowns(rng, g, stand):
     wet = np.clip(1 - g.at(g.shore, ax, az) / 40, 0, 1)
     # Light reaches the foot of trees by the lake and wherever the canopy around them is broken.
     edge = np.clip(1.25 - g.at(g.shore, ax, az) / 45, 0, 1) + np.clip(1.1 - g.at(g.mean, ax, az) / (0.55 * high), 0, 0.8)
-    kind = species(rng, cone, high, wet, g.at(stand, ax, az), np.clip(edge, 0.12, 0.95))
+    kind = species(rng, cone, high, wet, g.at(stand, ax, az), g.at(g.ground, ax, az), np.clip(edge, 0.12, 0.95))
     print("seen", len(x), "added", len(near), flush=True)
     return record(rng, ax, g.at(g.ground, ax, az), az, high, kind, g.at(g.mean, ax, az) / high)
 
@@ -151,7 +163,7 @@ def understorey(rng, g):
     parts = []
     for mask, area, low, high, mix in [
         (wood & near & (steep < 1.9), 26, 1.4, 6.5,
-         {"BeechYoung": 4, "HazelA": 3, "HazelB": 3, "Thicket": 4, "SpruceYoung": 1.6}),
+         {"BeechYoung": 4, "HazelA": 2, "HazelB": 2, "HazelC": 2, "Thicket": 4, "SpruceYoung": 1.6}),
         ((g.canopy > 1.0) & (g.canopy < 5) & g.green, 14, None, None, {"HazelA": 3, "HazelB": 3, "Thicket": 2, "BeechYoung": 1}),
         # Slopes near the lake show their floor between the trunks.
         (wood & (g.shore < 26), 9, 0.9, 4.5, {"HazelA": 3, "HazelB": 4, "Thicket": 6, "BeechYoung": 2}),
@@ -173,9 +185,9 @@ def bank(rng, g):
     drift = noise((SIZE, SIZE), 9, rng) + 0.7 * noise((SIZE, SIZE), 26, rng)
     parts = []
     for near, far, area, low, high, mix in [
-        (0.1, 1.5, 1.7, 2.2, 7.5, {"Overhang": 9, "HazelA": 2, "HazelB": 1}),
-        (0.1, 1.2, 0.8, 0.5, 1.9, {"Thicket": 6, "HazelB": 2}),
-        (1.2, 4.5, 6.0, 5.0, 12.0, {"BeechYoung": 3, "AshB": 3, "HazelA": 2, "BeechC": 2}),
+        (0.1, 1.5, 4.8, 2.2, 7.5, {"Overhang": 3, "WillowD": 3, "WillowB": 2, "HazelA": 1, "AlderD": 2}),
+        (0.1, 1.2, 1.9, 0.5, 1.9, {"Thicket": 6, "HazelB": 2}),
+        (1.2, 4.5, 9.0, 5.0, 12.0, {"AlderB": 3, "AlderA": 2, "WillowA": 2, "WillowC": 1, "BeechYoung": 2}),
     ]:
         x, z = g.scatter(rng, wood & (g.shore > near) & (g.shore < far), area)
         full = g.at(drift, x, z) + rng.normal(0, 0.45, len(x))
@@ -211,10 +223,15 @@ def beyond(rng, stand):
     reach = np.minimum(np.hypot(x, z), bake.GROVE + np.maximum(0, there - FALLS_WOOD))
     reach[np.hypot(x, z) < bake.GROVE] = 0
     odds = np.interp(reach, [bake.GROVE - 60, bake.GROVE, 2400, REACH], [0, 0.95, 0.62, 0.22]) * (reach < REACH)
-    # The distant ground is drawn coarsely and cuts off sharp crests, where trees would be left in the air.
-    crest = ground - ndimage.uniform_filter(ground, 15)
-    odds[(crest > 7) & (there > FALLS_FINE)] = 0
-    parts = []
+    # Keep measured trees by the falls. The six metre grid only fills the gaps there.
+    seen = np.fromfile(OUT.parent / "Lake/Falls.trees", "<f4").reshape(-1, 8)
+    fx, fy, fz, fh, fc = seen[:, :5].T
+    wet = np.clip(1 - fy / 12, 0, 1)
+    kind = species(rng, fc > 0.5, fh, wet, rng.normal(size=len(fh)), fy)
+    parts = [record(rng, fx, fy, fz, fh, kind, np.full(len(fx), 0.62))]
+    gap = np.ones_like(odds, bool)
+    gap[cell(fz, spacing, size), cell(fx, spacing, size)] = False
+    odds[~gap & (there < FALLS_FINE)] = 0
     for _ in range(3):
         j, i = np.nonzero((canopy > 6) & (rng.random(canopy.shape) < odds * 0.5))
         px = (i + rng.random(len(i)) - size / 2) * spacing
@@ -225,7 +242,7 @@ def beyond(rng, stand):
         lone = ~dark & (rng.random(len(i)) < 0.15)
         dark, high = dark | lone, np.where(lone, high * rng.uniform(1.05, 1.3, len(i)), high)
         drift = stand[(j // 2) % len(stand), (i // 2) % len(stand)]
-        kind = species(rng, dark, np.maximum(high, 12), np.zeros(len(i)), drift)
+        kind = species(rng, dark, np.maximum(high, 12), np.zeros(len(i)), drift, ground[j, i])
         parts.append(record(rng, px, ground[j, i] - 3, pz, high, kind, np.full(len(i), 0.7)))
     parts = np.concatenate(parts)
     print("beyond", len(parts), flush=True)
@@ -238,6 +255,9 @@ def main():
     stand = noise((SIZE, SIZE), 70, rng)
     plants = np.concatenate([crowns(rng, grove, stand), understorey(rng, grove), bank(rng, grove), beyond(rng, stand)])
     plants = clearings.clear(plants, WIDE, REACH + 100)
+    # Neighbouring threads in findPlants should see the same hillside and take the same path.
+    tile = np.floor(plants["place"][:, [0, 2]] / 32).astype(int)
+    plants = plants[np.argsort(tile[:, 0] * 1024 + tile[:, 1], kind="stable")]
     plants.tofile(OUT / "Plants.bin")
     print("Plants.bin", len(plants), "plants", {n: int((plants["kind"] == k).sum()) for n, k in KIND.items()})
 

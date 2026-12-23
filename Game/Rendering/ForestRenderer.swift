@@ -24,7 +24,7 @@ final class ForestRenderer {
     }
 
     /// Metres at which the next level takes over, for a tree of 24 m through a lens of 48 degrees.
-    private static let swaps = V4(25, 42, 85, 180)
+    private static let swaps = V4(14, 28, 57, 107)
     private static let pictureLevel = Float(Forest.levels)
     /// Squares of shadow fine enough to show single leaves. In the wider ones a texel is larger than a picture's.
     private static let meshShadows = 2
@@ -41,15 +41,8 @@ final class ForestRenderer {
     private let findings: [Finding]
     private let search: MTLComputePipelineState
     private let paint, paintMirror, card, cast, castCard: MTLRenderPipelineState
-    /// Middle and reach of each wedge.
-    private let bounds: MTLBuffer
-    /// Mirrors `partRoom` in Shaders/Forest.metal.
-    private static let wedgeRoom = 1024
     private static let arguments = MemoryLayout<MTLDrawIndexedPrimitivesIndirectArguments>.stride
-    private var wholeAt: Int { meshes.wedges.count * Self.arguments }
-    private var picturesAt: Int { wholeAt + wholes.count * Self.arguments }
-    /// The coarser levels, drawn whole.
-    private let wholes: [TreeMeshes.Part]
+    private var picturesAt: Int { meshes.parts.count * Self.arguments }
 
     init(_ device: MTLDevice, _ library: MTLLibrary, forest: Forest, queue: MTLCommandQueue) throws {
         let textures = TextureLibrary(device)
@@ -74,31 +67,13 @@ final class ForestRenderer {
         // Any view may hold every plant at any level, so each list has room for all of them.
         var room = 0
         var draws = Data()
-        var wholes: [TreeMeshes.Part] = []
-        func add(_ part: TreeMeshes.Part, first: Int, count: Int, room more: Int) {
+        for (i, part) in meshes.parts.enumerated() {
             var item = MTLDrawIndexedPrimitivesIndirectArguments(
-                indexCount: UInt32(count), instanceCount: 0, indexStart: UInt32(part.first + first),
+                indexCount: UInt32(part.indices), instanceCount: 0, indexStart: UInt32(part.first),
                 baseVertex: Int32(part.base), baseInstance: UInt32(room))
             withUnsafeBytes(of: &item) { draws.append(contentsOf: $0) }
-            room += more
+            room += forest.tally[i / Forest.levels]
         }
-        for (index, wedge) in meshes.wedges.enumerated() {
-            let (row, _) = index.quotientAndRemainder(dividingBy: TreeMeshes.wedgeCount)
-            let (kind, level) = row.quotientAndRemainder(dividingBy: TreeMeshes.wedgeLevels)
-            add(meshes.part(kind, level), first: wedge.first, count: wedge.count, room: Self.wedgeRoom)
-        }
-        for kind in Forest.kinds.indices {
-            for level in TreeMeshes.wedgeLevels..<Forest.levels {
-                let part = meshes.part(kind, level)
-                add(part, first: 0, count: part.indices, room: forest.tally[kind])
-                wholes.append(part)
-            }
-        }
-        self.wholes = wholes
-        let bounds = meshes.wedges.map { V4($0.middle, $0.count > 0 ? $0.reach : 0) }
-        guard let bounds = device.makeBuffer(bytes: bounds, length: bounds.count * 16)
-        else { throw MetalFailure.allocation("tree wedges") }
-        self.bounds = bounds
         var item = MTLDrawPrimitivesIndirectArguments(
             vertexCount: 4, instanceCount: 0, vertexStart: 0, baseInstance: UInt32(room))
         withUnsafeBytes(of: &item) { draws.append(contentsOf: $0) }
@@ -172,7 +147,7 @@ final class ForestRenderer {
                 far: V4(0.0009, 0, Self.pictureLevel, 0.06), lens: lens),
             // The lake breaks up what it reflects, so it can do with less.
             Sight(
-                planes: Self.sides(mirror?.clip ?? frame.clip), near: Self.swaps * V4(0.6, 0.6, 0.6, 0.5),
+                planes: Self.sides(mirror?.clip ?? frame.clip), near: Self.swaps * V4(repeating: 0.4),
                 far: V4(0.003, 3, Self.pictureLevel, 0.06), lens: lens),
         ]
         for (index, view) in shadows.enumerated() {
@@ -183,7 +158,10 @@ final class ForestRenderer {
                     depth: view.sun, span: Self.casting(view)))
         }
         guard let blit = command.makeBlitCommandEncoder() else { throw MetalFailure.encoding("tree draws") }
-        for finding in findings {
+        func needed(_ index: Int) -> Bool {
+            index < Self.shadow ? index == Self.scene || mirror != nil : redrawn(index - Self.shadow)
+        }
+        for (index, finding) in findings.enumerated() where needed(index) {
             blit.copy(from: blank, sourceOffset: 0, to: finding.draws, destinationOffset: 0, size: blank.length)
         }
         blit.endEncoding()
@@ -192,9 +170,8 @@ final class ForestRenderer {
             encoder.set(frame, at: 0)
             encoder.setBuffer(plants, offset: 0, index: 1)
             meshes.kinds.withUnsafeBytes { encoder.setBytes($0.baseAddress!, length: $0.count, index: 2) }
-            encoder.setBuffer(bounds, offset: 0, index: 7)
             for (index, (sight, finding)) in zip(sights, findings).enumerated()
-            where index < Self.shadow ? index == Self.scene || mirror != nil : redrawn(index - Self.shadow) {
+            where needed(index) {
                 encoder.set(sight, at: 3)
                 encoder.setBuffer(finding.draws, offset: 0, index: 4)
                 encoder.setBuffer(finding.draws, offset: picturesAt, index: 5)
@@ -215,16 +192,8 @@ final class ForestRenderer {
                 indirectBuffer: finding.draws, indirectBufferOffset: index * Self.arguments)
         }
         // Near trees first, so that they hide what stands behind them before it is painted.
-        let row = TreeMeshes.wedgeCount
-        for level in 0..<TreeMeshes.wedgeLevels where near {
-            for kind in Forest.kinds.indices {
-                let start = (kind * TreeMeshes.wedgeLevels + level) * row
-                for index in start..<(start + row) where meshes.wedges[index].count > 0 { draw(index) }
-            }
-        }
-        let rest = Forest.levels - TreeMeshes.wedgeLevels
-        for level in 0..<rest {
-            for index in stride(from: level, to: wholes.count, by: rest) { draw(meshes.wedges.count + index) }
+        for level in (near ? 0 : 2)..<Forest.levels {
+            for kind in Forest.kinds.indices { draw(kind * Forest.levels + level) }
         }
     }
 
