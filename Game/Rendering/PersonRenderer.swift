@@ -103,7 +103,8 @@ final class PersonRenderer {
         }
         switch name {
         case "Face", "Hands": return plain(.skin, 0xFFFFFF, 0.46, "Skin")
-        case "Jacket": return cloth(0x3E6C86, 0x25323D, "Ripstop", repeats: 9, roughness: 0.86, fuzz: 0.05, weave: 0.22)
+        case "Jacket":
+            return cloth(0x3E6C86, 0x25323D, "Ripstop", repeats: 9, roughness: 0.86, fuzz: 0.05, weave: 0.22)
         case "Vest": return cloth(0xD99A22, 0xD99A22, "Cordura", repeats: 16, roughness: 0.78)
         case "VestSide": return cloth(0x33373C, 0x33373C, "Cordura", repeats: 16, roughness: 0.8)
         case "Piping", "Webbing", "Zip": return cloth(0x1F2124, 0x1F2124, "Webbing", repeats: 40, roughness: 0.66)
