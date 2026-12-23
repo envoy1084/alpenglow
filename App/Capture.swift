@@ -23,15 +23,23 @@ enum Capture {
         return V3(parts[0], parts[1], parts[2])
     }
 
-    @MainActor static func runIfAsked(resources: URL) throws -> Bool {
-        guard let path = value("capture") else { return false }
-        if let screen = value("screen") {
-            try ScreenCapture.run(screen, to: URL(fileURLWithPath: path), resources: resources)
-            return true
+    /// A camera that rides beside the kayak: metres right, up and ahead of the cockpit, aimed at another such point.
+    private static func ride(_ scene: Scene) {
+        guard let from = vector("beside") else { return }
+        let kayak = scene.kayak
+        let ahead = normalize(kayak.forward * V3(1, 0, 1))
+        func place(_ p: V3) -> V3 {
+            V3(kayak.position.x, 0, kayak.position.z) + V3(-ahead.z, 0, ahead.x) * p.x + V3(0, p.y, 0) + ahead
+                * p.z
         }
-        guard let device = MTLCreateSystemDefaultDevice() else { throw BuildError.resource("No Metal GPU.") }
-        let size = (value("size") ?? "3024x1964").split(separator: "x").compactMap { Int($0) }
-        let lake = try LakeSurvey(assets: resources.appendingPathComponent("Assets"))
+        let eye = place(from)
+        scene.fixedEye = Eye(
+            position: eye, forward: normalize(place(vector("at") ?? .zero) - eye),
+            fov: value("fov").flatMap(Float.init) ?? 48)
+    }
+
+    /// The lake as the arguments describe it.
+    static func scene(_ lake: LakeSurvey, resources: URL) throws -> Scene {
         let scene = try Scene(lake, assets: resources.appendingPathComponent("Assets"))
         if let hour = value("hour").flatMap(Float.init) { scene.weather.hour = hour }
         if let kind = value("weather").flatMap(Weather.Kind.init) {
@@ -49,20 +57,6 @@ enum Capture {
             scene.fixedEye = Eye(
                 position: eye, forward: vector("look") ?? [0, 0, -1], fov: value("fov").flatMap(Float.init) ?? 48)
         }
-        // A camera that rides beside the kayak: metres right, up and ahead of the cockpit, aimed at another such point.
-        func ride() {
-            guard let from = vector("beside") else { return }
-            let kayak = scene.kayak
-            let ahead = normalize(kayak.forward * V3(1, 0, 1))
-            func place(_ p: V3) -> V3 {
-                V3(kayak.position.x, 0, kayak.position.z) + V3(-ahead.z, 0, ahead.x) * p.x + V3(0, p.y, 0) + ahead
-                    * p.z
-            }
-            let eye = place(from)
-            scene.fixedEye = Eye(
-                position: eye, forward: normalize(place(vector("at") ?? .zero) - eye),
-                fov: value("fov").flatMap(Float.init) ?? 48)
-        }
         if let view = value("view").flatMap(Int.init).flatMap(CameraRig.View.init) { scene.camera.select(view) }
         if let drive = value("drive").flatMap(Float.init) { scene.controls.drive = drive }
         if let turn = value("turn").flatMap(Float.init) { scene.controls.turn = turn }
@@ -76,7 +70,20 @@ enum Capture {
         if let spot = vector("lantern") { scene.lantern = SIMD2(spot.x, spot.z) }
         // Let the boat find its stroke before the first frame.
         for _ in 0..<Int((value("after").flatMap(Float.init) ?? 0) * 60) { scene.update(1.0 / 60) }
-        ride()
+        return scene
+    }
+
+    @MainActor static func runIfAsked(resources: URL) throws -> Bool {
+        guard let path = value("capture") else { return false }
+        if let screen = value("screen") {
+            try ScreenCapture.run(screen, to: URL(fileURLWithPath: path), resources: resources)
+            return true
+        }
+        guard let device = MTLCreateSystemDefaultDevice() else { throw BuildError.resource("No Metal GPU.") }
+        let size = (value("size") ?? "3024x1964").split(separator: "x").compactMap { Int($0) }
+        let lake = try LakeSurvey(assets: resources.appendingPathComponent("Assets"))
+        let scene = try scene(lake, resources: resources)
+        ride(scene)
         let renderer = try Renderer(
             device, resources: resources, lake: lake, output: .bgra8Unorm,
             scale: value("scale").flatMap(Float.init) ?? 0.5)
@@ -91,7 +98,7 @@ enum Capture {
         var times: [Double] = []
         let count = value("frames").flatMap(Int.init) ?? 48
         for index in 0..<count {
-            ride()
+            ride(scene)
             scene.update(1.0 / 60)
             let command = try renderer.draw(scene, dt: 1.0 / 60, output: output, whole: index == 0)
             command.waitUntilCompleted()

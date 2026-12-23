@@ -11,6 +11,7 @@ final class Director {
     let saves: SaveFolder
     let gamepad = Gamepad()
     private let rumble = Rumble()
+    private(set) var sound: Soundscape?
 
     private(set) var world: World?
     private var journey: Journey?
@@ -87,6 +88,7 @@ final class Director {
     func enter(_ world: World) {
         self.world = world
         interface.credits = world.credits
+        sound = Soundscape(world.sound)
         apply()
         showTitle()
         fade.open(seconds: 1.6)
@@ -122,6 +124,7 @@ final class Director {
             scene.lantern = guide?.next?.spot
             journey = Journey(from: scene.start.place, guide: guide)
             strokes = StrokeInput()
+            interface.readout.speed = 0
             charted = nil
             interface.stage = .playing
             showReadouts()
@@ -184,6 +187,7 @@ final class Director {
                 scene.restart()
             }
             journey = Journey(from: scene.start.place, guide: journey?.guide)
+            interface.readout.speed = 0
             interface.stage = .playing
             showReadouts()
         }
@@ -245,6 +249,7 @@ final class Director {
         world.scene.camera.width = settings.fieldOfView
         world.scene.camera.reduceMotion = settings.reduceMotion
         rumble.strength = settings.rumble
+        sound?.volumes = settings.volumes
         windowChanged()
     }
 
@@ -286,6 +291,7 @@ final class Director {
                 carry * dt, CameraSubject(kayak: scene.kayak, swell: scene.swell, lake: scene.lake))
         }
         scene.update(dt)
+        sound?.update(dt, scene, progress: journey?.guide?.progress ?? 0)
         focusLens(dt, scene)
         if playing {
             travel(dt, scene, world)
@@ -311,6 +317,7 @@ final class Director {
             case .near(let place): announce(place.name, place.kind)
             case .arrived(let stop):
                 progress.tourStop = max(stop, progress.tourStop ?? 0)
+                sound?.discover(world.tour.stops[stop].name)
                 announce(world.tour.stops[stop].name, "Stop \(stop + 1) of \(world.tour.stops.count)")
                 scene.lantern = trip.guide?.next?.spot
             }
@@ -393,35 +400,5 @@ final class Director {
         return try world.renderer.draw(
             world.scene, dt: world.scene.frozen ? 0 : dt, elapsed: dt, output: output, drawable: drawable,
             whole: jumped ?? true)
-    }
-
-    /// Draws the current view once more without the panel and saves it.
-    func takePicture(width: Int, height: Int) {
-        guard let world, interface.stage == .photo else { return }
-        do {
-            let device = world.renderer.device
-            let spec = MTLTextureDescriptor.texture2DDescriptor(
-                pixelFormat: .bgra8Unorm, width: width, height: height, mipmapped: false)
-            spec.usage = [.renderTarget, .shaderRead]
-            guard let texture = device.makeTexture(descriptor: spec) else {
-                throw BuildError.resource("Not enough memory for the picture.")
-            }
-            let command = try draw(1.0 / 60, to: texture)
-            command?.waitUntilCompleted()
-            let image = try PictureFile.image(texture)
-            let url = try PictureFile.next()
-            interface.pictures += 1
-            DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-                let result = Result { try PictureFile.write(image, to: url) }
-                DispatchQueue.main.async {
-                    switch result {
-                    case .success: self?.say("Saved in Pictures, Alpenglow")
-                    case .failure(let error): self?.say(error.localizedDescription)
-                    }
-                }
-            }
-        } catch {
-            say("The picture was not saved. \(error.localizedDescription)")
-        }
     }
 }

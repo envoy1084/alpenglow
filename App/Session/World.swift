@@ -7,6 +7,7 @@ import Metal
 struct World {
     let scene: Scene
     let renderer: Renderer
+    let sound: SoundStage
     let places: [Place]
     let tour: Tour
     let credits: [CreditSection]
@@ -21,7 +22,8 @@ struct World {
         return World(
             scene: try Scene(lake, assets: assets),
             renderer: try Renderer(device, resources: resources, lake: lake, output: .bgra8Unorm, scale: scale),
-            places: try Place.load(resources), tour: try Tour.load(resources),
+            sound: try SoundStage(lake, assets: assets), places: try Place.load(resources),
+            tour: try Tour.load(resources),
             credits: try CreditSection.load(resources))
     }
 }

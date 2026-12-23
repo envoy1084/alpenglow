@@ -97,6 +97,8 @@ assets:
 	$(PYTHON) Art/Forest/leaves.py
 	$(PYTHON) Art/Forest/grow.py
 	$(PYTHON) Art/Forest/plant.py
+	$(PYTHON) Art/Sound/clips.py
+	$(PYTHON) Art/Sound/score.py
 	$(PYTHON) Art/Models/skins.py $(KAYAK_SOURCES)/assets/kayak/textures T_Kayak_
 	$(PYTHON) Art/Models/skins.py $(KAYAK_SOURCES)/assets/paddle/exports T_Paddle_
 	$(BLENDER) $(KAYAK_SOURCES)/assets/kayak/blender/Kayak.blend $(EXPORT) kayak 0 Assets/Models/Kayak.model

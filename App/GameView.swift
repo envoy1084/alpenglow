@@ -30,7 +30,7 @@ final class GameView: GameSurface {
     }
 
     private func load(_ gpu: MTLDevice, _ resources: URL) {
-        DispatchQueue.global(qos: .userInitiated).async { [director] in
+        DispatchQueue.global(qos: .userInitiated).async { [self, director] in
             let result = Result {
                 try World.load(resources, device: gpu) { skyline in
                     DispatchQueue.main.async { director.interface.skyline = skyline }
@@ -38,7 +38,16 @@ final class GameView: GameSurface {
             }
             DispatchQueue.main.async {
                 switch result {
-                case .success(let world): director.enter(world)
+                case .success(let world):
+                    director.enter(world)
+                    director.sound?.muted = Rehearsal.saves != nil
+                    // Without speakers the game still plays.
+                    do {
+                        try director.sound?.start()
+                        if self.isPaused { try director.sound?.setPaused(true) }
+                    } catch {
+                        director.say("There is no sound. \(error.localizedDescription)")
+                    }
                 case .failure(let error):
                     director.interface.failure = "Alpenglow cannot start. \(error.localizedDescription)"
                 }
@@ -61,6 +70,9 @@ final class GameView: GameSurface {
         mouseSteers = false
         mouse = .zero
         if paused { director.pause() }
+        do { try director.sound?.setPaused(paused) } catch {
+            director.say("The sound did not come back. \(error.localizedDescription)")
+        }
     }
 
     override func render(dt: Float, drawable: CAMetalDrawable) throws {

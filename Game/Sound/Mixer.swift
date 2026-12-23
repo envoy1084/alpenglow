@@ -1,0 +1,182 @@
+import Foundation
+import os
+import simd
+
+/// Things the game asks to happen, timed from the moment the audio thread picks them up.
+enum Cue {
+    case shot(Shot)
+    case splash(emitter: Int, Splash, delay: Float)
+    case drip(emitter: Int, radius: Float, level: Float, delay: Float)
+}
+
+/// Everything the audio thread needs to know about this moment.
+struct Hearing {
+    var listener = Listener()
+    var levels = Levels()
+    var stems = SIMD4<Float>.zero
+    /// 1 when the ears are under water.
+    var submerged: Float = 0
+    /// 1 inside a boathouse.
+    var enclosed: Float = 0
+}
+
+/// Renders the soundscape. `render` runs on the audio thread and `post` on the game's thread.
+final class Mixer {
+    private static let block = 128
+    /// Balance of the groups at full level, set so that an hour on the lake measures about -20 LUFS.
+    private static let trim: [Float] = [0.62, 3.6, 0.8, 1]
+    private struct Inbox {
+        var hearing = Hearing()
+        var textures: [Texture] = []
+        var cues: [Cue] = []
+        var music: MusicStream?
+    }
+    private struct Pending {
+        var cue: Cue
+        var wait: Int
+    }
+
+    private let inbox = OSAllocatedUnfairLock(uncheckedState: Inbox())
+    private let emitters: [Emitter]
+    private let voices = (0..<48).map { _ in ClipVoice() }
+    private var hearing = Hearing()
+    private var textures: [Texture]
+    private var arrived: [Cue] = []
+    private var pending: [Pending] = []
+    private var music: MusicStream?
+    private let buses = (0..<8).map { _ in samples(Mixer.block) }
+    private let scratch = samples(Mixer.block)
+    private let gains = samples(4)
+    private let room = Room()
+    private let limiter = Limiter()
+    private var muffle = (Smooth(), Smooth(), Smooth(), Smooth())
+    private var submerged: Float = 0
+    private var enclosed: Float = 0
+
+    init(_ emitters: [Emitter]) {
+        self.emitters = emitters
+        textures = Array(repeating: Texture(), count: emitters.count)
+        arrived.reserveCapacity(512)
+        pending.reserveCapacity(1024)
+        inbox.withLockUnchecked {
+            $0.textures = textures
+            $0.cues.reserveCapacity(512)
+        }
+    }
+
+    deinit {
+        buses.forEach { $0.deallocate() }
+        scratch.deallocate()
+        gains.deallocate()
+    }
+
+    func post(_ hearing: Hearing, _ textures: [Texture], _ cues: [Cue], music: MusicStream?) {
+        // The old piece must not be freed on the audio thread, so the caller keeps it until the next one.
+        inbox.withLockUnchecked {
+            $0.hearing = hearing
+            for i in textures.indices { $0.textures[i] = textures[i] }
+            if $0.cues.count < 400 { $0.cues.append(contentsOf: cues) }
+            $0.music = music
+        }
+    }
+
+    private func collect() {
+        // Never wait for the game. A missed turn is made up 3 ms later.
+        _ = inbox.withLockIfAvailableUnchecked {
+            hearing = $0.hearing
+            for i in textures.indices { textures[i] = $0.textures[i] }
+            swap(&arrived, &$0.cues)
+            if music !== $0.music { music = $0.music }
+        }
+        for cue in arrived where pending.count < 1000 {
+            let delay: Float
+            switch cue {
+            case .shot(let shot): delay = shot.delay
+            case .splash(_, _, let time), .drip(_, _, _, let time): delay = time
+            }
+            pending.append(Pending(cue: cue, wait: Int(max(0, delay) * soundRate)))
+        }
+        arrived.removeAll(keepingCapacity: true)
+    }
+
+    private func release(_ count: Int) {
+        var i = 0
+        while i < pending.count {
+            guard pending[i].wait < count else {
+                pending[i].wait -= count
+                i += 1
+                continue
+            }
+            switch pending[i].cue {
+            case .shot(let shot): voices.first { $0.free }?.start(shot)
+            case .splash(let emitter, let splash, _): emitters[emitter].burst(splash)
+            case .drip(let emitter, let radius, let level, _):
+                emitters[emitter].drip(radius, level, pending[i].wait)
+            }
+            pending.swapAt(i, pending.count - 1)
+            pending.removeLast()
+        }
+    }
+
+    func render(_ left: Samples, _ right: Samples, count: Int) {
+        var done = 0
+        while done < count {
+            let size = min(Self.block, count - done)
+            collect()
+            release(size)
+            renderBlock(left + done, right + done, size)
+            done += size
+        }
+    }
+
+    private func renderBlock(_ left: Samples, _ right: Samples, _ count: Int) {
+        for bus in buses { bus.update(repeating: 0, count: count) }
+        for (emitter, texture) in zip(emitters, textures) {
+            let bus = emitter.group.rawValue * 2
+            emitter.render(
+                toward: texture, listener: hearing.listener, buses[bus], buses[bus + 1], scratch: scratch,
+                count: count)
+        }
+        for voice in voices where !voice.free {
+            let bus = voice.group.rawValue * 2
+            voice.render(
+                listener: hearing.listener, buses[bus], buses[bus + 1], scratch: scratch, count: count)
+        }
+        let time = Float(count) / soundRate
+        let ease = 1 - exp(-time / 0.02)
+        submerged += (hearing.submerged - submerged) * (1 - exp(-time / 0.05))
+        enclosed += (hearing.enclosed - enclosed) * (1 - exp(-time / 0.3))
+        room.render(buses[0], buses[1], amount: enclosed, count: count)
+        let music = SoundGroup.music.rawValue * 2
+        self.music?.render(buses[music], buses[music + 1], levels: hearing.stems, count: count)
+
+        // Water closes over the ears: everything from the air is dull and far, the music only softens.
+        let dull = Smooth.share(20000 * pow(0.018, submerged))
+        let shed = Smooth.share(20000 * pow(0.07, enclosed))
+        for group in SoundGroup.allCases {
+            let l = buses[group.rawValue * 2]
+            let r = buses[group.rawValue * 2 + 1]
+            var level = hearing.levels[group] * Self.trim[group.rawValue]
+            if group == .nature { level *= (1 - 0.75 * submerged) * (1 - 0.55 * enclosed) }
+            if group == .music { level *= 1 - 0.4 * submerged }
+            let step = (level - gains[group.rawValue]) * ease / Float(count)
+            for n in 0..<count {
+                gains[group.rawValue] += step
+                l[n] *= gains[group.rawValue]
+                r[n] *= gains[group.rawValue]
+            }
+        }
+        let master = hearing.levels.master
+        for n in 0..<count {
+            var l = buses[0][n]
+            var r = buses[1][n]
+            l += muffle.2.pass(buses[2][n], shed)
+            r += muffle.3.pass(buses[3][n], shed)
+            l = muffle.0.pass(l, dull)
+            r = muffle.1.pass(r, dull)
+            left[n] = (l + buses[4][n] + buses[6][n]) * master
+            right[n] = (r + buses[5][n] + buses[7][n]) * master
+        }
+        limiter.render(left, right, count: count)
+    }
+}

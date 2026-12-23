@@ -13,8 +13,12 @@ extension Director {
         }
         let rows = rows
         switch step {
-        case .up where !rows.isEmpty: interface.point(at: (interface.row + rows.count - 1) % rows.count)
-        case .down where !rows.isEmpty: interface.point(at: (interface.row + 1) % rows.count)
+        case .up where !rows.isEmpty:
+            sound?.touch(.move)
+            interface.point(at: (interface.row + rows.count - 1) % rows.count)
+        case .down where !rows.isEmpty:
+            sound?.touch(.move)
+            interface.point(at: (interface.row + 1) % rows.count)
         case .left: change(-1)
         case .right: change(1)
         case .choose: choose()
@@ -24,6 +28,7 @@ extension Director {
     }
 
     func back() {
+        sound?.touch(.back)
         switch interface.stage {
         case .photo: closePhoto()
         case .paused where interface.pages.count == 1: resume()
@@ -37,6 +42,7 @@ extension Director {
     private func change(_ by: Int) {
         let rows = rows
         guard rows.indices.contains(interface.row) else { return }
+        sound?.touch(.move)
         switch rows[interface.row].kind {
         case .choice(_, let step): step(by)
         case .amount(let value, _, let set): set(value + Float(by) * (interface.stage == .photo ? 0.02 : 0.05))
@@ -47,6 +53,7 @@ extension Director {
     private func choose() {
         let rows = rows
         guard rows.indices.contains(interface.row) else { return }
+        sound?.touch(.choose)
         switch rows[interface.row].kind {
         case .action(let run): run()
         case .choice(_, let step): step(1)

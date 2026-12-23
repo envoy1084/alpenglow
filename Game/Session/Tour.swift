@@ -46,6 +46,8 @@ struct TourGuide {
     }
 
     var next: Tour.Stop? { reached < tour.stops.count ? tour.stops[reached] : nil }
+    /// Share of the stops behind the boat, 0 to 1.
+    var progress: Float { Float(reached) / Float(tour.stops.count) }
     var complete: Bool { next == nil && queue.isEmpty && line == nil }
 
     /// True when the boat has just arrived at a stop.
