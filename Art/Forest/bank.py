@@ -8,6 +8,7 @@ from scipy.spatial import cKDTree
 
 from bank_trees import FORMS, tree
 from plant import KIND, OUT, RECORD
+from leaves import bank_blades
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "Shore"))
 from scatter import Heights  # noqa: E402
@@ -68,6 +69,7 @@ def place():
 
 
 if __name__ == "__main__":
+    bank_blades()
     for name in FORMS:
         crown = None
         for level in range(4):

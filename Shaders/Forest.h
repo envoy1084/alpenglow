@@ -37,13 +37,20 @@ inline float leafNoise(float2 pixel, float frame) {
     return dither(float2(pixel.y, -pixel.x), frame + 17.);
 }
 
-// Layers of the leaf map from here on are bark.
+// Two sets of twigs follow the sprays, then nine bark scans and the bank blades.
 constant uint firstTwig = 12;
 constant uint firstBark = 3 * firstTwig;
+constant uint bladeLayer = firstBark + 9;
+
+inline bool isLeaf(uint layer) {
+    return layer < firstBark || layer == bladeLayer;
+}
 
 // Cut-out that keeps the same share of a spray at every size: one row of `cover` per layer, one value per mip
 // level.
 inline float wholeLeaf(float alpha, float lod, uint layer, constant float *cover) {
+    // Bark has no coverage rows. The individual blades follow the twig entries.
+    layer = min(layer, firstBark);
     float at = clamp(lod, 0., 11.);
     int low = int(at);
     return alpha * mix(cover[layer * 12 + low], cover[layer * 12 + min(low + 1, 11)], at - float(low));

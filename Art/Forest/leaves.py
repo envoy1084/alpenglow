@@ -14,6 +14,7 @@ from scipy import ndimage
 
 from bark import bark, smooth_bark
 from leaf_sheet import DRAW, Sheet
+from foliage import BLADE, BLADE_ROWS
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "Models"))
 from skins import compress  # noqa: E402
@@ -346,6 +347,25 @@ def layers():
     yield bark("moss_wood", (0.19, 0.17, 0.14))
 
 
+def bank_blades():
+    """One detached blade per cell. Leave a gutter around the petiole and the pointed tip."""
+    rng = np.random.default_rng(73)
+    sheet = Sheet()
+    size = DRAW // 4
+    for row, layer in enumerate(BLADE_ROWS):
+        for column in range(4):
+            x, y = (column + .5) * size, (row + 1) * size
+            start = (x, y - 55)
+            sheet.stick((x, y - 5), start, 5., 3., (.11, .094, .034))
+            leaf(sheet, rng, list(SEEDS)[layer], start, -np.pi / 2, size - 78, .82 + .09 * column, .39)
+    color, relief = sheet.finish()
+    table = OUT / "Leaves.json"
+    sprays = json.loads(table.read_text())[:3 * len(SEEDS)]
+    compress(color, OUT / f"Leaves.{BLADE}.ktx", True, True)
+    compress(relief, OUT / f"LeavesRelief.{BLADE}.ktx", False, True)
+    table.write_text(json.dumps(sprays + [coverage(color)]))
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     table = []
@@ -355,6 +375,7 @@ def main():
         compress(color, OUT / f"Leaves.{i}.ktx", True, True)
         compress(relief, OUT / f"LeavesRelief.{i}.ktx", False, True)
     (OUT / "Leaves.json").write_text(json.dumps(table))
+    bank_blades()
 
 
 if __name__ == "__main__":

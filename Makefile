@@ -125,6 +125,7 @@ BLENDER := blender -b --disable-autoexec --python-exit-code 1
 EXPORT := --python Art/Models/export_model.py --
 
 bank:
+	$(PYTHON) Art/Forest/scans.py
 	$(PYTHON) Art/Forest/bank.py
 
 forest:

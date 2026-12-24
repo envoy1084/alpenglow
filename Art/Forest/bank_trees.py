@@ -39,15 +39,30 @@ def roots(mesh, rng, radius, bark, level):
         reach = radius * rng.uniform(5, 10)
         toe = reach * way
         foot = toe - UP * (.27 + .72 * max(0, toe[0]))
-        knee = toe * .47 + side * radius + UP * (.095 - .3 * toe[0])
+        knee = toe * .47 + side * radius + UP * (.065 - .3 * toe[0])
         spots = [UP * radius * 3.4, (way + UP * 1.64) * radius, knee, foot, foot - UP * .29]
-        mesh.tube(spots, radius * np.array([.88, .74, .47, .17, .03]), [8, 6, 4, 3][level], bark)
+        along = np.linspace(0, 4, [16, 12, 8, 6][level])
+        root = PchipInterpolator(np.arange(5), spots)(along)
+        widths = np.interp(along, np.arange(5), [.73, .60, .39, .17, .03])
+        mesh.tube(root, radius * widths, [10, 8, 6, 4][level], bark)
 
 
 def dress(mesh, rng, stem, layer, hue, level):
     # Keep the same stem, tips, order and orientation through each change of detail.
     mesh.group += 1
     side = unit(np.cross(stem[-1] - stem[0], UP))
+    # Independent leaves on the exposed stretch before the spray starts. A separate
+    # seed keeps the branch layout and tip poses identical across levels.
+    blades = np.random.default_rng(707 * mesh.group + layer)
+    direction = unit(stem[1] - stem[0])
+    for i in range([6, 5, 3, 0][level]):
+        t = [.32, .77, .55, .19, .89, .66][i]
+        if layer == ASH:
+            t = [.25, .55, .83][i // 2]
+        aim = direction * .42 + side * (-1 if i % 2 else 1) + blades.normal(0, .32, 3)
+        face = UP + blades.normal(0, .54, 3)
+        span = blades.uniform(.067, .114) * (1.09 if layer == HAZEL else 1.)
+        mesh.blade(stem[0] * (1 - t) + stem[1] * t, aim, face, span, layer, hue, (mesh.group + i) % 4)
     for i in range(7):
         j = i // 2 + 1
         way = unit(stem[j] - stem[j - 1])
@@ -68,11 +83,14 @@ def bough(mesh, rng, base, way, radius, bark, layer, level, dead):
     bow = rng.uniform(.12, .42) * UP + side * rng.uniform(-.24, .24)
     spots = base + u * way + u * (1 - u) * 4 * bow + u * rng.normal(0, .035, (7, 3))
     r = np.linspace(radius, .0032, len(spots))
-    r[0] *= 1.55
+    # Start inside the parent. Flare the first exposed ring into a small collar.
+    spots = np.insert(spots, 1, .81 * spots[0] + .19 * spots[1], axis=0)
+    r = np.insert(r, 1, 1.18 * r[0])
+    r[0] *= .56
     mesh.tube(spots, r, [6, 5, 4, 3][level], bark, .57)
     hue = rng.uniform(.12, .94)
     for shoot in range(5 if layer in (ASH, HAZEL) or dead else 10):
-        j = 2 + shoot % 5
+        j = 3 + shoot % 5
         direction = unit(spots[j] - spots[j - 1]) + side * (-1 if shoot % 2 else 1) * rng.uniform(.6, 1.56)
         direction += UP * rng.uniform(-.54, .32)
         length = rng.uniform(.32, .68) * (.68 if layer == HAZEL else 1.)
@@ -121,4 +139,9 @@ def tree(name, level):
                 direction[1] = max(.02, direction[1])
             dead = j < 6 and rng.random() < .39
             bough(mesh, rng, spots[j], unit(direction) * length, min(.027, r[j] * .62), bark, layer, level, dead)
+    # The largest group count sets the dispatch height for every visible tree.
+    # Neighbouring shoots together fit one 96-vertex batch at the coarsest level.
+    if layer in (ALDER, BEECH):
+        mesh.groups = [(group + 1) // 2 for group in mesh.groups]
+        mesh.group //= 2
     return mesh, height

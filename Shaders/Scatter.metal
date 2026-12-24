@@ -279,8 +279,11 @@ fragment Shaded paintHerb(PlantIn in [[stage_in]], bool front [[front_facing]], 
     // At the bank a gap to the water admits light under the roof. Fallen leaves have no sway.
     float bank = (1. - smoothstep(3., 6., world.y)) * smoothstep(0., .4, world.y) *
                  (1. - smoothstep(32., 55., length(in.offset)));
-    if (kind.shape.w == 0.)
-        s.albedo *= mix(float3(1.), float3(1.38, .94, .91), bank);
+    if (kind.shape.w == 0.) {
+        float dry = fract(in.seed * 17.);
+        float3 litter = mix(float3(.52, .46, .40), float3(1.45, .98, .79), dry);
+        s.albedo *= mix(float3(1.), litter, bank);
+    }
     s.open = mix(clear * mix(1., .3, roof), map.w * mix(.54, .86, depth), .62 * bank * roof);
     s.leaf = s.albedo * float3(.75, .85, .4);
     float under = smoothstep(0., -.3, world.y);

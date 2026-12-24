@@ -98,21 +98,22 @@ kernel void findPlants(uint id [[thread_position_in_grid]], constant Frame &f [[
     float edge = level < last ? near[level] : INFINITY;
     float into = saturate((away / edge - 1. + sight.far.w) / max(sight.far.w, 1e-4));
     if (scene && level < meshLevels) {
-        float share = level == meshLevels - 1 && into > 0. ? -into : density;
+        // An old crown can reach its picture during the change of planting.
+        float share = level == meshLevels - 1 && into > 0. ? -(1. - density * (1. - into)) : density;
         uint at = atomic_fetch_add_explicit(&trees, 1, memory_order_relaxed);
         seen[at] = {id, share};
         // Opaque wood holds one level. The leaves on each bough fade separately.
         list(level, density);
         if (share < 0.)
-            list(meshLevels, into);
+            list(meshLevels, into * density);
         return;
     }
     if (sight.far.w == 0. || into <= 0.) {
         list(level, density);
         return;
     }
-    list(level, -into);
-    list(level + 1, into);
+    list(level, -(1. - density * (1. - into)));
+    list(level + 1, into * density);
 }
 
 // Millions of these are made each frame, so they are kept small.
@@ -166,12 +167,11 @@ inline Shaded paint(LeafIn in, bool wood, constant Frame &f, constant float *cov
                     texture3d<float> air, texture2d<float> ridges, depth2d_array<float> shadow,
                     texture2d<float> nearLight, texture2d<float> nearPlace) {
     float noise = dither(in.clip.xy, f.jitter.w);
-    bool leaf = in.layer < firstBark;
+    bool leaf = isLeaf(in.layer);
     float4 color = colors.sample(spray, in.uv, in.layer, bias(finer));
     float lod = colors.calculate_unclamped_lod(spray, in.uv) + finer;
     // Asked of every pixel: the cut compares neighbours, and they must all have an answer.
-    bool cut =
-        cutLeaf(color.a, lod, min(uint(in.layer), firstBark - 1), leafNoise(in.clip.xy, f.jitter.w), cover);
+    bool cut = cutLeaf(color.a, lod, in.layer, leafNoise(in.clip.xy, f.jitter.w), cover);
     // A flat spray seen along its edge would show as a bright streak.
     float3 plane = normalize(cross(dfdx(in.offset), dfdy(in.offset)));
     float away = length(in.offset), across = abs(dot(plane, in.offset)) / away;
@@ -192,7 +192,8 @@ inline Shaded paint(LeafIn in, bool wood, constant Frame &f, constant float *cov
         color = colors.sample(tiled, at, in.layer, gradient2d(dx, dy));
         relief = reliefs.sample(tiled, at, in.layer, gradient2d(dx, dy));
     }
-    float3 normal = mapNormal(normalize(float3(in.normal)), in.offset, in.uv, (relief.xy * 2. - 1.) * 1.15);
+    float strength = leaf && plants[in.plant].bank == 2 ? .76 : 1.15;
+    float3 normal = mapNormal(normalize(float3(in.normal)), in.offset, in.uv, (relief.xy * 2. - 1.) * strength);
     Foliage a;
     a.albedo = color.rgb * float3(in.tint);
     a.normal = normal;
@@ -206,6 +207,10 @@ inline Shaded paint(LeafIn in, bool wood, constant Frame &f, constant float *cov
         float moss =
             saturate(brokenNoise(in.uv * float2(3., 5.)) * 1.7 - .45 - in.light.z * 1.6 - a.normal.z * .25);
         a.albedo = mix(a.albedo, float3(.030, .048, .012), moss * .8);
+        if (plants[in.plant].bank == 2) {
+            float damp = 1. - smoothstep(.01, .14, float(in.light.z) + .022 * moss);
+            a.albedo *= mix(float3(1.), float3(.37, .31, .26), damp);
+        }
     }
     Near nigh = {float3(0.), 1., 1.};
     if (f.air.z <= 0.)
@@ -253,7 +258,7 @@ vertex CastPoint castLeaf(uint id [[vertex_id]], uint instance [[instance_id]], 
     Plant p = plants[seen[instance].plant];
     Stance t = stand(p, kinds[p.kind], f);
     float3 local = float3(v.place) * t.scale.xyx;
-    float3 past, moved = sway(local, float(v.tag.z) / 255., p, f, past);
+    float3 past, moved = windOnTwig(v, local, p, f, past);
     float3 q = t.offset + t.out(local) + moved - view.centre.xyz;
     CastPoint out;
     out.clip = onShadow(q, view);
@@ -267,7 +272,7 @@ fragment void cutCast(CastPoint in [[stage_in]], constant float *cover [[buffer(
                       texture2d_array<float> colors [[texture(0)]]) {
     if (in.density < 1. && dither(in.clip.xy, 0.) >= in.density)
         discard_fragment();
-    if (in.layer < firstBark) {
+    if (isLeaf(in.layer)) {
         float alpha = colors.sample(spray, in.uv, in.layer).a;
         if (wholeLeaf(alpha, colors.calculate_unclamped_lod(spray, in.uv), in.layer, cover) < .5)
             discard_fragment();

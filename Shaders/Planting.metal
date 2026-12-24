@@ -168,8 +168,8 @@ inline Choice carpet(Site s) {
     // Litter collects in pockets between the tufts on sheltered shelves.
     if (s.lakeside && s.height < 4. && s.wood > .24 && s.wet < .28) {
         float pocket = brokenNoise(s.at * .65 + 14.);
-        if (s.luck < .22 + .76 * pocket)
-            return {fallenLeaves, .84 + .43 * s.size, 1., .004};
+        if (s.luck < .12 + .76 * smoothstep(.38, .69, pocket))
+            return {fallenLeaves, .61 + .61 * s.size, 1., .004};
         return nothing;
     }
     if (s.wood < .3 && (s.green > .012 || (s.height < 5. && brokenNoise(s.at * .31 + 90.) > .38))) {
