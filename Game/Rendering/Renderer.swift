@@ -352,17 +352,21 @@ final class Renderer {
         encoder.set(frame, at: 0)
         encoder.setFragmentTexture(water.caustics.map, index: CausticMap.slot)
         near.bind(encoder)
-        forest.draw(encoder, frame, sky: sky, shadows: shadows, ridges: terrain.ridges, mirror: mirror)
-        terrain.draw(encoder, frame, sky: sky, shadows: shadows, mirror: mirror)
+        // Whole surfaces first: the GPU shades only the nearest of them. Leaves have holes, so each layer of them
+        // costs its shading, unless something in front is there already. The ground takes long to shade and close
+        // trees hide much of it, so it waits for them, but not in the mirror, where trees are thin.
         models.draw(
             encoder, objects, sky: sky, shadows: shadows, ridges: terrain.ridges, view: frame.clip,
             far: mirror)
+        person.draw(encoder, sky: sky, shadows: shadows, ridges: terrain.ridges, mirror: mirror)
+        if mirror { terrain.draw(encoder, frame, sky: sky, shadows: shadows, mirror: true) }
+        forest.draw(encoder, frame, sky: sky, shadows: shadows, ridges: terrain.ridges, mirror: mirror)
+        if !mirror { terrain.draw(encoder, frame, sky: sky, shadows: shadows, mirror: false) }
         scatter.draw(encoder, mirror ? .near : .seen, terrain: terrain, sky: sky, shadows: shadows)
         streams.draw(encoder, sky: sky, shadows: shadows, ridges: terrain.ridges)
         wildlife.draw(encoder, sky: sky, shadows: shadows, ridges: terrain.ridges, mirror: mirror)
         lantern.draw(encoder, sky: sky, shadows: shadows, ridges: terrain.ridges)
         farShore.drawSolids(encoder, frame, sky: sky, terrain: terrain, shadows: shadows)
-        person.draw(encoder, sky: sky, shadows: shadows, ridges: terrain.ridges, mirror: mirror)
         crowd.draw(encoder, sky: sky, shadows: shadows, ridges: terrain.ridges)
     }
 
