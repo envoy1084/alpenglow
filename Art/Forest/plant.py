@@ -14,9 +14,10 @@ from PIL import Image
 from scipy import ndimage
 from scipy.spatial import cKDTree
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "Lake"))
+sys.path[:0] = [str(Path(__file__).resolve().parents[1] / folder) for folder in ("Lake", "Shore")]
 import bake  # noqa: E402
 import survey  # noqa: E402
+from scatter import Bank  # noqa: E402
 
 import clearings  # noqa: E402
 import grow  # noqa: E402
@@ -308,6 +309,20 @@ def beyond(rng, stand, basin):
     return parts
 
 
+def rooted(plants):
+    """Stands every tree on the ground the game draws, deep enough that no root shows on the lower side. Where that
+    ground is under the lake nothing grows. Those by the water are seated in bank.py."""
+    ground, (x, _, z) = Bank(), plants["place"].T.astype(float)
+    foot, steep = ground.at(x, z), np.linalg.norm(ground.slope(x, z), axis=1)
+    free = plants["spare"][:, 0] == 0
+    sunk = 0.04 + np.minimum(steep, 2.5) * plants["height"] * 0.022
+    out = plants.copy()
+    out["place"][free, 1] = (foot - sunk)[free]
+    keep = (foot > 0.08) | ~free
+    print("in the lake", int((~keep).sum()), flush=True)
+    return out[keep]
+
+
 def in_tiles(plants):
     """Neighbouring threads in findPlants should see the same hillside and take the same path."""
     tile = np.floor(plants["place"][:, [0, 2]] / 32).astype(int)
@@ -322,7 +337,7 @@ def main():
     wood = [crowns(rng, grove, stand), understorey(rng, grove), bank(rng, grove), beyond(rng, stand, basin), town(rng, stand, basin)]
     plants = np.concatenate(wood)
     plants = clearings.clear(plants, WIDE, 9000)
-    plants = in_tiles(plants)
+    plants = in_tiles(rooted(plants))
     plants.tofile(OUT / "Plants.bin")
     print("Plants.bin", len(plants), "plants", {n: int((plants["kind"] == k).sum()) for n, k in KIND.items()})
 
