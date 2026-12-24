@@ -30,13 +30,19 @@ final class ResolutionGovernor {
 
     /// Falls quickly when frames run late and climbs back with care, so the
     /// size does not hunt between two neighbouring steps.
-    func update() {
+    func update(within range: ClosedRange<Float>) {
         settled += 1
+        while step > 0, Self.steps[step] > range.upperBound { step -= 1 }
+        while step < Self.steps.count - 1, Self.steps[step] < range.lowerBound { step += 1 }
         let time = load.withLock { $0 }
-        if time > interval * 0.876, step > 0, settled > 45 {
+        if time > interval * 0.876, step > 0, Self.steps[step - 1] >= range.lowerBound,
+            settled > 45
+        {
             step -= 1
             settled = 0
-        } else if time > 0, time < interval * 0.63, step < Self.steps.count - 1, settled > 240 {
+        } else if time > 0, time < interval * 0.63, step < Self.steps.count - 1,
+            Self.steps[step + 1] <= range.upperBound, settled > 240
+        {
             step += 1
             settled = 0
         }

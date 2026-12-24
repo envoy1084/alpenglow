@@ -238,6 +238,19 @@ inline float3 turfed(float3 seen, float2 at) {
     return mix(seen, turf, green * .85);
 }
 
+// Metres of lake that light from the bed crosses on its way to an eye above it.
+inline float murk(float3 offset, float height) {
+    float out = length_squared(offset.xz) / dot(offset, offset);
+    return max(0., -height) / sqrt(1. - out / 1.777);
+}
+
+// The bed under so much lake that less than a hundredth of it comes through: chalk, in its mean light.
+inline float3 deepBed(float3 world, constant Frame &f, device const float4 *sh, texture2d<float> ridges) {
+    float2 far = farShadow(world, ridges);
+    float3 day = f.sunlight.rgb * saturate(f.sun.y) * far.x + skylight(float3(0., 1., 0.), sh) * far.y;
+    return float3(.15, .145, .11) / pi * day * exp(float3(.30, .115, .105) * world.y);
+}
+
 fragment Shaded paintGround(GroundIn in [[stage_in]], constant Frame &f [[buffer(0)]],
                             constant Survey &survey [[buffer(2)]], device const float4 *sh [[buffer(3)]],
                             texture2d<float> basin [[texture(0)]], texture2d<float> shore [[texture(1)]],
@@ -256,6 +269,9 @@ fragment Shaded paintGround(GroundIn in [[stage_in]], constant Frame &f [[buffer
     Land land{basin, shore, falls};
     float3 world = in.offset + f.eye.xyz;
     world.y = in.lift;
+    if (murk(in.offset, world.y) > 9.)
+        return {float4(deepBed(world, f, sh, ridges), 1.),
+                screenMotion(f.clip * float4(in.offset, 1.), in.before, f)};
     float2 at = world.xz;
     float range = length(in.offset);
     float footprint = range * f.up.w;
