@@ -92,7 +92,8 @@ final class Raft: Band {
                 creature.position = flight.place
                 creature.attitude = flight.attitude * simd_quatf(angle: bird.tilt.y, axis: [1, 0, 0])
             } else {
-                creature.position = V3(bird.place.x, bird.height - bird.depth, bird.place.y)
+                creature.position = V3(
+                    bird.place.x, bird.height - bird.depth - bird.member.habit.sits, bird.place.y)
                 creature.attitude = bodyAttitude(yaw: bird.yaw, pitch: bird.tilt.y, roll: bird.tilt.x)
             }
             return creature
