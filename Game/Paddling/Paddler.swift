@@ -319,7 +319,8 @@ struct Paddler {
         case .scullingDraw: shape = Hold.scullingDraw(phase * 2 * .pi)
         case .scullingPry: shape = Hold.scullingPry(phase * 2 * .pi)
         case .scullingBrace: shape = Hold.scullingBrace(phase * 2 * .pi, press.value)
-        case .roll: shape = roll?.pose(assist: rollCare) ?? Hold.hugged
+        case .roll:
+            shape = roll?.pose(assist: rollCare, heel: level.value, lean: lean, layback: layback) ?? Hold.hugged
         case .capsized, .swim: shape = Hold.hugged
         case .rest:
             let ease = ease(min(1, max(0, (idle - 5) / 2.5)))

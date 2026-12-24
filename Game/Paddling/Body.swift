@@ -112,7 +112,7 @@ struct Body {
                 turns: turns, places: places, paddle: held, pull: feel.pull, spin: feel.spin,
                 spinRate: feel.spinRate, load: kayak.handForce.map { out.act($0) * 0.6 }, grip: grips.tight,
                 wet: grips.wet, under: kayak.under,
-                solid: kayak.paddler.roll == nil && !kayak.needsExit))
+                solid: !kayak.needsExit))
         for i in 0..<physique.count {
             let part = physique.bone(i)
             turns[part.bone] = part.turn
