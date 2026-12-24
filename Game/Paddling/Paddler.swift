@@ -74,7 +74,8 @@ struct Paddler {
     private var rolled = false
     private var seed = Seed(value: 77)
     /// No two strokes land in quite the same place or take quite the same time.
-    private var wander = V3.zero
+    private var (wander, wandering) = (V3.zero, V3.zero)
+    private var (windup, winding): (Float, Float) = (1, 1)
     private var tempo: Float = 1
     /// Share of the stroke done a second.
     private var speed: Float = 0.7
@@ -122,9 +123,7 @@ struct Paddler {
         steady = 0
         if let path = path(stroke) {
             strokes += 1
-            let tired = 1 + fatigue
-            wander = V3(seed.next() - 0.5, (seed.next() - 0.5) * 0.6, seed.next() - 0.5) * 0.05 * tired
-            tempo = 1 + (seed.next() - 0.5) * 0.07 * tired
+            vary()
             phase = 0
             let first = shape()
             phase = dt * 0.8 / path.seconds
@@ -143,18 +142,28 @@ struct Paddler {
         }
     }
 
-    mutating func update(_ dt: Float, _ controls: Controls, _ senses: Senses, aboard: Bool = true) {
+    private mutating func vary() {
+        let tired = 1 + fatigue
+        wandering = V3(seed.next() - 0.5, (seed.next() - 0.5) * 0.6, seed.next() - 0.5) * 0.05 * tired
+        tempo = 1 + (seed.next() - 0.5) * 0.09 * tired
+        winding = 1 + (seed.next() - 0.65) * 0.12 * tired
+    }
+
+    /// `cadence` is strokes a minute against those with a touring blade. A narrow blade slips more and is swung faster.
+    mutating func update(
+        _ dt: Float, _ controls: Controls, _ senses: Senses, cadence: Float = 1, aboard: Bool = true
+    ) {
         resistance += (senses.load - resistance) * min(1, dt * 30)
         let asked = controls.order?.power ?? max(abs(controls.drive), abs(controls.turn), abs(controls.slide))
         let busy = path(stroke) != nil || stroke == .roll
         let power: Float = busy ? (controls.sprint || stroke == .roll ? 1 : asked * 0.62) : 0.05
-        endurance.update(dt, power: power, underWater: senses.under > 0.8)
+        endurance.update(dt, power: power, tires: controls.tires, underWater: senses.under > 0.8)
 
         if !aboard {
             if stroke != .swim { begin(.swim, side, dt) }
         } else {
             recover(dt, controls, senses)
-            if roll == nil, stroke != .capsized { paddle(dt, controls, senses, power) }
+            if roll == nil, stroke != .capsized { paddle(dt, controls, senses, power, cadence) }
         }
         shapeInputs(dt, controls, senses)
         transition.advance(dt)
@@ -200,14 +209,16 @@ struct Paddler {
         }
     }
 
-    private mutating func paddle(_ dt: Float, _ controls: Controls, _ senses: Senses, _ power: Float) {
+    private mutating func paddle(
+        _ dt: Float, _ controls: Controls, _ senses: Senses, _ power: Float, _ cadence: Float
+    ) {
         let wanted =
             controls.direct
             ? controls.order?.choice
             : StrokeChoice.next(controls, speed: senses.speed, heel: senses.heel, after: side, during: stroke)
         if let path = path(stroke) {
             let wet = path.wet.contains(phase)
-            var pace = (0.72 + 0.62 * power) / path.seconds * tempo
+            var pace = (0.72 + 0.62 * power) / path.seconds * tempo * cadence
             if controls.sprint { pace *= 1.18 }
             // A sweep has to outrun the water passing the boat.
             if stroke == .sweep || stroke == .bowSweep || stroke == .sternSweep {
@@ -244,6 +255,7 @@ struct Paddler {
             guard let wanted else { return begin(.rest, side, dt) }
             if let again = path.again, wanted.stroke == stroke, wanted.side == side {
                 phase = again
+                vary()
             } else {
                 begin(wanted.stroke, wanted.side, dt)
             }
@@ -263,6 +275,8 @@ struct Paddler {
 
     private mutating func shapeInputs(_ dt: Float, _ controls: Controls, _ senses: Senses) {
         idle += dt
+        wander += (wandering - wander) * min(1, dt * 5)
+        windup += (winding - windup) * min(1, dt * 5)
         let slicing =
             stroke == .rest || stroke == .capsized || stroke == .swim
             || transition.far && stroke != .lowBrace && stroke != .highBrace
@@ -332,6 +346,7 @@ struct Paddler {
                 )
             }
             shape.paddle = shape.paddle.moved(wander)
+            shape.trunk *= windup
         }
         if side == .left { shape.paddle = shape.paddle.mirrored }
         shape.trunk *= -side.sign
