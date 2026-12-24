@@ -12,6 +12,8 @@ from access import Water
 from surveyed import Ground, ROOT
 
 MODELS = ROOT / "Assets/Models"
+VESSELS = {"RowLake", "RowClassic", "RowLakeCovered", "MotorBoat", "FishingBoat", "SailingDinghy",
+           "BuoyYellow", "BuoyMooring", "Lotschberg", "LotschbergDetail"}
 
 
 def house_positions():
@@ -53,7 +55,7 @@ def pack(path, position=None, lake=None):
         if head.get("deflated"):
             return
         # Leave the distant meshes and walkable decks readable by the forest and crowd bakes.
-        if path.stem == "HotelTerrace" or not (head.get("dressed") or "Face" in path.stem or path.stem == "LotschbergDetail"):
+        if path.stem == "HotelTerrace" or not (head.get("dressed") or "Face" in path.stem or path.stem in VESSELS):
             return
         body = source.read()
     removed = []

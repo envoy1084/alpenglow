@@ -21,4 +21,4 @@ The close meshes also use the CC0 height maps of [Rock Wall 08](https://polyhave
 
 The varnished hulls reuse the deck strips from Brown Planks 09 and Wood Planks Grey.
 The chrome, nameplates, paddleboard and boat fittings are made by the scripts here.
-After a partial rebuild, run `make pack-models` before copying the assets.
+After a partial rebuild, run `make pack-models` before copying the assets. It packs the close vessel meshes losslessly and leaves the distant hulls and walkable decks readable by the other bakes.
