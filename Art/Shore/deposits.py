@@ -6,10 +6,15 @@ from scipy.spatial.transform import Rotation
 from contacts import vertices
 
 
-def fan(shore, stream):
+def outlet(shore, stream):
     line = np.array(stream["line"])[:, ::2]
     heights = shore.bank.at(*line.T)
     mouth = np.flatnonzero(heights > 0)[-1]
+    return line, mouth
+
+
+def fan(shore, stream):
+    line, mouth = outlet(shore, stream)
     start = line[mouth]
     forward = start - line[mouth - 4]
     forward /= np.linalg.norm(forward)

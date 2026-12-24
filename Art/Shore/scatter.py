@@ -16,7 +16,7 @@ import numpy as np
 from scipy import ndimage
 
 from contacts import contacts, vertices
-from deposits import fallen, fan, sunken
+from deposits import fallen, fan, outlet, sunken
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "Assets/Shore"
@@ -328,6 +328,24 @@ class Scatter:
         down = np.arctan2(-slope[:, 0], -slope[:, 1]) + rng.normal(0, 0.5, len(x))
         self.place(["Root"], x, z, rng.uniform(0.7, 1.7, len(x)), np.full(len(x), 0.35), 0.06, 0.95, down)
 
+    def seated(self, table):
+        """Reject bad seats after the last random draw so neighbouring stones keep their grain."""
+        kind = table["k"]
+        keep = np.ones(len(table), dtype=bool)
+        # A loose chip has no shelf to rest on above a bank steeper than 45 degrees.
+        chips = (kind >= self.names.index("Karst00")) & (kind <= self.names.index("Karst11"))
+        chips &= (table["s"] < .26) & (table["p"][:, 1] > .35)
+        keep[chips] = np.linalg.norm(self.bank.slope(*table["p"][chips, ::2].T), axis=1) < 1.
+        # The survey is cut away under the falls. A wall scan across this cut exposes its open rim.
+        walls = np.isin(kind, [self.names.index("FaceA"), self.names.index("FaceB")])
+        centres = table["p"][walls, ::2]
+        for stream in self.streams:
+            course, mouth = outlet(self, stream)
+            channel = course[np.linalg.norm(course - course[mouth], axis=1) < 11]
+            gap = np.linalg.norm(centres[:, None] - channel, axis=2).min(axis=1)
+            keep[walls] &= gap >= 4. + stream["width"] / 2
+        return table[keep]
+
     def write(self):
         place, size, q, kind = (np.concatenate([r[i] for r in self.records]) for i in range(4))
         table = np.zeros(len(place), [("p", "<f4", 3), ("s", "<f4"), ("q", "<i2", 4), ("k", "<u2"), ("r", "<u2"),
@@ -335,12 +353,13 @@ class Scatter:
         table["p"], table["s"], table["k"] = place, size, kind
         table["q"] = np.round(q / np.linalg.norm(q, axis=1, keepdims=True) * 32767)
         table["r"] = self.rng.integers(0, 65536, len(place))
+        table = self.seated(table)
         (OUT / "Scatter.bin").write_bytes(b"ASCT" + struct.pack("<I", len(table)) + table.tobytes())
         np.packbits(self.distance < 37, bitorder="little").tofile(OUT / "Lakeside.bin")
         boxes = contacts(table, self.kinds)
         (OUT / "rocks.json").write_text(json.dumps(boxes, separators=(",", ":")))
         shutil.copy(Path(__file__).parent / "kinds.json", OUT / "kinds.json")
-        counts = np.bincount(kind, minlength=len(self.names))
+        counts = np.bincount(table["k"], minlength=len(self.names))
         print({n: int(c) for n, c in zip(self.names, counts) if c}, len(boxes), "hull contact boxes")
 
 
