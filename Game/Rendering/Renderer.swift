@@ -30,6 +30,7 @@ final class Renderer {
     private var contact = WaterContact()
     private var film = LensFilm()
     private let mist: MistRenderer
+    private let near: NearLight
     private let scatter: ScatterRenderer
     private let streams: StreamRenderer
     private let fleet: Fleet
@@ -62,6 +63,7 @@ final class Renderer {
         farShore = try FarShore(
             device, library, life: farShoreLife, lake: lake, assets: lake.folder.deletingLastPathComponent())
         mist = try MistRenderer(library)
+        near = try NearLight(library)
         scatter = try ScatterRenderer(device, library, assets: lake.folder.deletingLastPathComponent())
         streams = try StreamRenderer(device, library, assets: lake.folder.deletingLastPathComponent())
         person = try PersonRenderer(device, library, assets: lake.folder.deletingLastPathComponent())
@@ -107,6 +109,7 @@ final class Renderer {
         mirrorMotion = try device.renderTarget(
             .rg16Float, wide, high, label: "Mirror motion", transient: true)
         mirrorDepth = try device.renderTarget(.depth32Float, wide, high, label: "Mirror depth")
+        try near.prepare(device, width: width, height: height)
         pictured = nil
     }
 
@@ -276,6 +279,7 @@ final class Renderer {
             try depths.draw(
                 command, frame, color: color, depth: depth, water: water, sky: sky, shadows: shadows,
                 ridges: terrain.ridges)
+            try near.gather(command, frame, color: color, depth: depth, motion: motion)
             try water.markSurface(command, depth: depth)
             try mist.layMist(
                 command, frame, amount: scene.weather.mist, over: color, depth: depth, sky: sky,
@@ -306,6 +310,7 @@ final class Renderer {
         encoder.setDepthStencilState(solid)
         encoder.set(frame, at: 0)
         encoder.setFragmentTexture(water.caustics.map, index: CausticMap.slot)
+        near.bind(encoder)
         forest.draw(encoder, sky: sky, shadows: shadows, ridges: terrain.ridges, mirror: mirror)
         terrain.draw(encoder, frame, sky: sky, shadows: shadows, mirror: mirror)
         models.draw(

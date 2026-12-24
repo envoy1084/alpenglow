@@ -82,11 +82,12 @@ struct PoseTransition {
         guard clock < 1 else { return plan }
         let rotation = Self.turn(turn.at(clock, seconds)) * plan.paddle.rotation
         let rest = body.at(clock, seconds)
-        return (
-            PaddlePose(
-                centre: plan.paddle.centre + centre.at(clock, seconds) + V3(0, clear * hump, 0),
-                axis: rotation.act([1, 0, 0]), face: rotation.act([0, 0, 1]),
-                gripShift: plan.paddle.gripShift + rest.y), plan.trunk + rest.x
-        )
+        let straight = PaddlePose(
+            centre: plan.paddle.centre + centre.at(clock, seconds) + V3(0, clear * hump, 0),
+            axis: rotation.act([1, 0, 0]), face: rotation.act([0, 0, 1]),
+            gripShift: plan.paddle.gripShift + rest.y)
+        // From one side of the boat to the other the paddle comes home to the lap on its way, level and in front.
+        let paddle = long ? straight.mixed(Hold.rest.paddle.moved([0, 0.10, 0]), 0.8 * hump) : straight
+        return (paddle, plan.trunk + rest.x)
     }
 }

@@ -1,4 +1,5 @@
 #include "Caustics.h"
+#include "Near.h"
 #include "Normals.h"
 #include "Planted.h"
 
@@ -130,8 +131,9 @@ fragment Shaded paintStone(PlantIn in [[stage_in]], constant Frame &f [[buffer(0
                            texture2d_array<float> reliefs [[texture(6)]], texture2d<float> sky [[texture(7)]],
                            texture3d<float> air [[texture(8)]], texture2d<float> ridges [[texture(9)]],
                            depth2d_array<float> shadow [[texture(10)]], texture2d<float> color [[texture(11)]],
-                           texture2d<float> surface [[texture(12)]],
-                           texture2d<float> caustics [[texture(20)]]) {
+                           texture2d<float> surface [[texture(12)]], texture2d<float> caustics [[texture(20)]],
+                           texture2d<float> nearLight [[texture(21)]],
+                           texture2d<float> nearPlace [[texture(22)]]) {
     Land land{basin, shore, falls};
     float3 world = in.offset + f.eye.xyz, n = normalize(in.normal), broad = n;
     float range = length(in.offset);
@@ -208,10 +210,13 @@ fragment Shaded paintStone(PlantIn in [[stage_in]], constant Frame &f [[buffer(0
     s.open *= far.y;
     float lit = far.x * nearShadow(in.offset, broad, in.clip.xy, f, shadow);
     float3 toEye = normalize(-in.offset);
+    Near nigh = nearTo(in.before, f, nearLight, nearPlace);
+    s.open *= nigh.open;
+    lit *= nigh.sun;
     float3 c =
         shade(s, toEye, lit * heightLight(world.y, f) * causticSun(world, range, f, caustics), f, sh, sky);
-    c += s.albedo * lit * rippleLight(world, s.normal, range, f, caustics);
-    c += s.albedo * leafLight(roof, f, sh) * corner * map.w * far.x;
+    c += s.albedo * (nigh.bounce + lit * rippleLight(world, s.normal, range, f, caustics));
+    c += s.albedo * leafLight(roof, f, sh) * corner * map.w * far.x * nigh.open;
     // The lake throws light back up at what hangs over it.
     float3 bounce = float3(.012, .036, .038) / pi *
                     (f.sunlight.rgb * saturate(f.sun.y) * .9 + skylight(float3(0., 1., 0.), sh));
@@ -235,7 +240,9 @@ fragment Shaded paintHerb(PlantIn in [[stage_in]], bool front [[front_facing]], 
                           texture2d<float> fallsCover [[texture(4)]], texture2d<float> sky [[texture(7)]],
                           texture3d<float> air [[texture(8)]], texture2d<float> ridges [[texture(9)]],
                           depth2d_array<float> shadow [[texture(10)]], texture2d<float> color [[texture(11)]],
-                          texture2d<float> surface [[texture(12)]], texture2d<float> caustics [[texture(20)]]) {
+                          texture2d<float> surface [[texture(12)]], texture2d<float> caustics [[texture(20)]],
+                          texture2d<float> nearLight [[texture(21)]],
+                          texture2d<float> nearPlace [[texture(22)]]) {
     float4 paint = color.sample(tiled, in.uv);
     if (leafShare(paint.a, in.uv, float2(color.get_width(), color.get_height())) < .5)
         discard_fragment();
@@ -265,10 +272,13 @@ fragment Shaded paintHerb(PlantIn in [[stage_in]], bool front [[front_facing]], 
     float2 far = farShadow(world, ridges);
     s.open *= far.y;
     float lit = far.x * nearShadow(in.offset, float3(0., 1., 0.), in.clip.xy, f, shadow) * mix(.45, 1., depth);
+    Near nigh = nearTo(in.before, f, nearLight, nearPlace);
+    s.open *= nigh.open;
+    lit *= nigh.sun;
     float3 c =
         shade(s, toEye, lit * heightLight(world.y, f) * causticSun(world, length(in.offset), f, caustics), f,
               sh, sky);
-    c += s.albedo * leafLight(roof, f, sh) * clear * far.x;
+    c += s.albedo * (nigh.bounce + leafLight(roof, f, sh) * clear * far.x * nigh.open);
     Shaded out;
     out.color = delivered(c, world, in.offset, air);
     out.motion = screenMotion(f.clip * float4(in.offset, 1.), in.before, f);

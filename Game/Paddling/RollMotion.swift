@@ -8,7 +8,12 @@ import simd
 struct RollMotion {
     enum Stage: String { case tipping, setup, sweep, finish, done, failed }
 
+    /// A screw roll sweeps out and flicks at once and ends over the rear deck. A C to C sets the blade square out
+    /// first, then flicks from one bend of the trunk to the other and stays upright.
+    enum Style: String, Codable, CaseIterable { case sweep, cToC }
+
     private(set) var stage: Stage
+    let style: Style
     /// The side the paddler comes up on.
     let side: Side
     private(set) var clock: Float = 0
@@ -24,10 +29,11 @@ struct RollMotion {
     static let setupTime: Float = 1.0
     private static let sweepTime: Float = 1.15
     /// Hands ride this far from the middle of the shaft, away from the working blade.
-    private static let extended: Float = 0.26
+    private static let extended: Float = 0.12
 
-    init(side: Side, capsized: Bool) {
+    init(side: Side, capsized: Bool, style: Style = .sweep) {
         self.side = side
+        self.style = style
         stage = capsized ? .setup : .tipping
     }
 
@@ -65,8 +71,10 @@ struct RollMotion {
             sweep += dt / Self.sweepTime * (0.7 + 0.3 * strength)
             let late = (1 - controls.assist) * 0.25
             flicking =
-                flicking || (controls.assist > 0.01 ? sweep > 0.42 + late : controls.edge * side.sign > 0.3)
-            if flicking { flick = min(1, flick + dt / (0.55 / max(0.4, strength))) }
+                flicking
+                || (controls.assist > 0.01
+                    ? sweep > (style == .sweep ? 0.42 : 0.92) + late : controls.edge * side.sign > 0.3)
+            if flicking { flick = min(1, flick + dt / ((style == .sweep ? 0.55 : 0.42) / max(0.4, strength))) }
             if flicking { pressed = min(1, pressed + dt / 0.9) }
             if turned < 0.75 { enter(.finish) }
             if clock > 2.6 || (!controls.roll && sweep < 0.4) { enter(.failed) }
@@ -85,8 +93,8 @@ struct RollMotion {
         // Throw the trunk over the side, then pull the boat on top with the knees.
         case .tipping: return .lean((pulled ? 0.6 : -0.95) * sign, hurry: 5)
         // Hang still until the boat has turned right over, then reach for the surface on the far side.
-        case .setup: return .lean((reaching ? -1.1 : 0.1) * sign, hurry: 5)
-        case .sweep: return .lean(mix(Float(-1.1), 0.95, t: ease(flick)) * sign, hurry: 6 + 4 * flick)
+        case .setup: return .lean((reaching ? -0.85 : 0.1) * sign, hurry: 5)
+        case .sweep: return .lean(mix(Float(-0.85), 0.95, t: ease(flick)) * sign, hurry: 6 + 4 * flick)
         // Head last: only now does the trunk come over the boat, and swinging it in stops the hull's own spin.
         case .finish: return .heel(0)
         case .done, .failed: return .limp
@@ -95,10 +103,11 @@ struct RollMotion {
 
     /// Tucked over the fore deck, then back over the rear deck, then upright. Radians, positive back.
     var layback: Float {
+        let end: Float = style == .sweep ? 0.85 : 0.10
         switch stage {
-        case .tipping, .setup, .failed: return -0.75
-        case .sweep: return mix(Float(-0.75), 0.85, t: ease(min(1, max(0, (sweep - 0.2) / 0.7))))
-        case .finish: return mix(Float(0.85), -0.08, t: ease(min(1, max(0, (clock - 0.3) / 0.9))))
+        case .tipping, .setup, .failed: return -0.60
+        case .sweep: return mix(Float(-0.60), end, t: ease(min(1, max(0, (sweep - 0.2) / 0.7))))
+        case .finish: return mix(end, -0.08, t: ease(min(1, max(0, (clock - 0.3) / 0.9))))
         case .done: return -0.08
         }
     }
@@ -111,8 +120,8 @@ struct RollMotion {
             stage == .finish ? 0.70 - 0.62 * ease(min(1, max(0, clock - 0.2) / 1.2)) : 0.05 + 0.65 * ease(pressed)
         let level = V3(sin(around), 0, -cos(around))
         let onward = V3(cos(around), 0, sin(around))
-        let hands = V3(0.40, 0.0, -0.18 + 0.20 * min(1, sweep))
-        let out = normalize(level + V3(0, (-sink - hands.y) / 1.14, 0))
+        let hands = V3(0.40, 0.0, -0.38 + 0.36 * min(1, sweep))
+        let out = normalize(level + V3(0, (-sink - hands.y) / (PaddlePose.bladeReach + Self.extended), 0))
         // Too flat skids, too steep stalls. Without help the angle is only roughly right.
         let climb: Float = 0.30 - 0.22 * (1 - assist) * sin(clock * 5)
         let lift = V3(0, cos(climb), 0) - onward * sin(climb)
@@ -120,7 +129,7 @@ struct RollMotion {
         let blade = hands + out * reach
         return (
             PaddlePose(blade: blade, up: -out, face: -lift, side: .right, extended: Self.extended),
-            mix(Float(-40), 35, t: min(1, sweep))
+            mix(Float(-24), 35, t: min(1, sweep))
         )
     }
 }

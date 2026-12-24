@@ -149,12 +149,30 @@ struct MenuBook {
     }
 
     private var controls: [MenuRow] {
-        Action.Group.allCases.map { group in open(group.rawValue, .keys(group), "Change the keys") }
+        let mode = director.settings.controlMode
+        let groups = Action.Group.allCases.filter { group in
+            Action.allCases.contains { $0.group == group && ($0.mode ?? mode) == mode }
+        }
+        return [
+            .pick(
+                "Controls",
+                mode == .simple
+                    ? "You say where to go. The paddler picks the stroke"
+                    : "You call every stroke: which side, what it does and where the blade goes",
+                mode, name: Self.named
+            ) { [director] in director.settings.controlMode = $0 }
+        ]
+            + groups.map { group in
+                open(group.rawValue, .keys(group), "Change the keys", apart: group == groups[0])
+            }
             + [.act("Reset all keys", apart: true) { director.bindings = Bindings() }]
     }
 
     private func keys(_ group: Action.Group) -> [MenuRow] {
-        Action.allCases.filter { $0.group == group }.map { MenuRow(title: $0.title, kind: .key($0)) }
+        let mode = director.settings.controlMode
+        return Action.allCases.filter { $0.group == group && ($0.mode ?? mode) == mode }.map {
+            MenuRow(title: $0.title, kind: .key($0))
+        }
     }
 
     static func named<Value: RawRepresentable>(_ value: Value) -> String where Value.RawValue == String {

@@ -41,6 +41,9 @@ struct Settings: Codable, Equatable {
         }
     }
 
+    /// Who chooses the stroke: the paddler, for a wish to go somewhere, or the player, stroke by stroke.
+    enum ControlMode: String, Codable, CaseIterable { case simple, advanced }
+
     enum Readouts: String, Codable, CaseIterable { case fading, always, hidden }
 
     enum TextSize: String, Codable, CaseIterable {
@@ -65,6 +68,7 @@ struct Settings: Codable, Equatable {
     var units = Units.metric
     var readouts = Readouts.fading
     var assist = Assist.natural
+    var controlMode = ControlMode.simple
     var lookSpeed: Float = 1
     var invertLook = false
     var rumble: Float = 0.8
@@ -92,6 +96,7 @@ struct Settings: Codable, Equatable {
         read(.units, &units)
         read(.readouts, &readouts)
         read(.assist, &assist)
+        read(.controlMode, &controlMode)
         read(.lookSpeed, &lookSpeed)
         read(.invertLook, &invertLook)
         read(.rumble, &rumble)

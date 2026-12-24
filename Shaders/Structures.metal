@@ -1,3 +1,4 @@
+#include "Near.h"
 #include "Models.h"
 
 // What a building knows about each vertex. Written by Art/Structures/mesh.py.
@@ -112,7 +113,9 @@ fragment Shaded paintBuilt(BuiltIn in [[stage_in]], bool front [[front_facing]],
                            device const float4 *sh [[buffer(3)]], texture2d<float> color [[texture(0)]],
                            texture2d<float> surface [[texture(1)]], texture2d<float> sky [[texture(2)]],
                            texture3d<float> air [[texture(3)]], texture2d<float> ridges [[texture(4)]],
-                           depth2d_array<float> shadow [[texture(5)]]) {
+                           depth2d_array<float> shadow [[texture(5)]],
+                           texture2d<float> nearLight [[texture(21)]],
+                           texture2d<float> nearPlace [[texture(22)]]) {
     float3 n = normalize(in.normal), toEye = normalize(-in.offset), world = in.offset + f.eye.xyz;
     if (dot(n, toEye) < 0.)
         n = -n;
@@ -182,8 +185,10 @@ fragment Shaded paintBuilt(BuiltIn in [[stage_in]], bool front [[front_facing]],
         float wet = world.y < .32 ? smoothstep(.22, .04, world.y + (brokenNoise(side * 4.) - .5) * .15) : 0.;
         s.albedo *= mix(1., .45, wet);
         s.coat = max(wet, saturate(f.air.w) * saturate(n.y) * .7);
-        s.open *= far.y;
-        c = shade(s, toEye, lit, f, sh, sky);
+        Near nigh = nearTo(in.before, f, nearLight, nearPlace);
+        s.open *= far.y * nigh.open;
+        lit *= nigh.sun;
+        c = shade(s, toEye, lit, f, sh, sky) + s.albedo * (1. - s.metal) * nigh.bounce;
         float3 bounce = f.sunlight.rgb * saturate(f.sun.y) * far.x * float3(.05, .06, .045) / pi;
         c += s.albedo * (1. - s.metal) * bounce * (1. - .5 * n.y) * s.open;
     }

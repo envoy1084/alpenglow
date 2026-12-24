@@ -22,8 +22,8 @@ struct Weather: Equatable {
     /// Share of the month since new moon.
     var moonAge: Float = 0.62
 
-    /// Stops of compensation. Grey days are meant to look grey.
-    var exposure: Float { 0.35 - 0.3 * simd_smoothstep(0.7, 1.15, clouds) - 1.7 * night }
+    /// Stops of compensation. A closed sky is brighter than the land under it, and a camera opens up for the land.
+    var exposure: Float { 0.35 + 0.3 * simd_smoothstep(0.7, 1.15, clouds) - 1.7 * night }
 
     var windDirection: SIMD2<Float> {
         let a = windFrom * .pi / 180

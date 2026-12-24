@@ -126,11 +126,16 @@ kernel void bakeClouds(constant Frame &f [[buffer(0)]], constant uint2 &slice [[
         float rise = saturate((altitude - cloudBase) / (cloudTop - cloudBase));
         // Octaves stand in for light that bounces many times inside the cloud.
         float glow = 0., a = 1., b = 1., e = 1.;
-        for (int k = 0; k < 6; ++k, a *= .42, b *= .74, e *= .55) {
+        for (int k = 0; k < 5; ++k, a *= .36, b *= .58, e *= .5) {
             float g = .8 * e, g2 = g * g;
             glow += b * exp(-shade * a) * (1. - g2) / (4. * pi * powr(1. + g2 - 2. * g * c, 1.5));
         }
-        float3 source = sun * glow * 1.7 + mix(below, above, .25 + .75 * rise) * .5;
+        // The sky reaches in from above as far as the cloud overhead lets it, the lake lights the base.
+        float roof = 0.;
+        for (float up : {.06f, .19f, .46f})
+            roof += vapour(q + float3(0., up, 0.), altitude + up, false, f, noise) * up;
+        float sky = exp(-roof * cloudLoss * .11);
+        float3 source = sun * glow * 2.6 + (above * mix(.24, .66, sky) + below * .34 * (1. - rise));
         float pass = exp(-amount * cloudLoss * fine);
         light += through * source * (1. - pass);
         depth += t * through * (1. - pass);
