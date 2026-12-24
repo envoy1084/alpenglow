@@ -68,6 +68,9 @@ final class CraftView {
         return objects
     }
 
+    /// How far from the middle the rings sit that keep water off the hands.
+    private static let dripRing: Float = 0.5
+
     private func paddle(_ outfit: Outfit, now: Matrix, before: Matrix) -> [ModelRenderer.Placed] {
         let extra = (outfit.paddleLength - PaddleKind.usualLength) / 2
         // Where the blades begin.
@@ -80,7 +83,7 @@ final class CraftView {
         return kinds.compactMap { paddles[$0] }.map { pair in
             var placed = ModelRenderer.Placed(model: pair.near, far: pair.far, now: now, before: before)
             placed.moves = moves
-            placed.wetLine = 0.4
+            placed.wetLine = outfit.paddle == .greenland ? -0.4 : -Self.dripRing
             placed.gear = outfit.paddle == .touring ? ["Touring"] : []
             if outfit.blades != .asMade {
                 placed.coats["Paddle_GlassFibre"] = ModelRenderer.Coat(
