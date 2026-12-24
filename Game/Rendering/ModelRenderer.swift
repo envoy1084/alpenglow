@@ -68,7 +68,9 @@ final class ModelRenderer {
         var base: Float
     }
 
-    private let paint, paintBuilt, cast: MTLRenderPipelineState
+    private let paint, paintBuilt, paintCut, paintBuiltCut, cast: MTLRenderPipelineState
+    /// The one skin of buildings with holes in it.
+    private static let lattice = "Built_Gallery"
     private let skins = NSMapTable<NSString, ModelSkin>.strongToWeakObjects()
     private let lock = NSLock()
     private let textures: TextureLibrary
@@ -79,12 +81,10 @@ final class ModelRenderer {
         self.device = device
         textures = TextureLibrary(device)
         folder = assets
-        paint = try library.pipeline("placeModel", "paintModel") {
-            $0.colorAttachments[1].pixelFormat = .rg16Float
-        }
-        paintBuilt = try library.pipeline("placeBuilt", "paintBuilt") {
-            $0.colorAttachments[1].pixelFormat = .rg16Float
-        }
+        paint = try library.painted("placeModel", "paintModel", cuts: false)
+        paintCut = try library.painted("placeModel", "paintModel", cuts: true)
+        paintBuilt = try library.painted("placeBuilt", "paintBuilt", cuts: false)
+        paintBuiltCut = try library.painted("placeBuilt", "paintBuilt", cuts: true)
         cast = try library.pipeline("castModel", nil)
     }
 
@@ -131,7 +131,7 @@ final class ModelRenderer {
         let look = Self.finish(part.skin)
         // Dark trims keep their own colour.
         let coat = part.tint.y > 0.1 ? placed.coats[part.skin] : nil
-        let foliage: Float = part.skin == "Built_Gallery" ? -1 : part.skin == "Built_Leaf" ? 1 : 0
+        let foliage: Float = part.skin == Self.lattice ? -1 : part.skin == "Built_Leaf" ? 1 : 0
         let stone = part.skin == "Built_Ashlar" || part.skin == "Built_Rubble"
         return Item(
             now: placed.now * local, before: placed.before * earlier, tint: V4(part.tint, look.metal),
@@ -159,10 +159,13 @@ final class ModelRenderer {
             let model = far ? object.far : object.model
             let middle = simd_make_float3(object.now * V4(model.middle, 1))
             guard sides.sees(middle, reach: model.reach) else { continue }
-            encoder.setRenderPipelineState(model.dressing == nil ? paint : paintBuilt)
             encoder.setVertexBuffer(model.dressing, offset: 0, index: 3)
+            let fades = !far && object.coverage != 1
             for part in model.parts where part.isShown(object.gear) {
                 guard let skin = part.maps else { continue }
+                let cuts = fades || part.skin == Self.lattice
+                encoder.setRenderPipelineState(
+                    model.dressing == nil ? (cuts ? paintCut : paint) : (cuts ? paintBuiltCut : paintBuilt))
                 encoder.set(item(object, part), at: 2)
                 encoder.setFragmentTexture(skin.color, index: 0)
                 encoder.setFragmentTexture(skin.surface, index: 1)

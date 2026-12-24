@@ -7,9 +7,16 @@
 
 struct WaterPoint {
     float4 clip [[position]];
-    float4 before;
     float3 offset;
     float2 rest; // where this water sits when the lake is flat
+};
+
+// The nearest water of a pixel, kept in tile memory until the whole lake is drawn. Far waves are thinner than a
+// pixel, so shading each triangle as it comes would paint most pixels several times.
+struct WaterPlace {
+    float4 offset [[color(2)]]; // from the eye. w: 1 seen from above, -1 from below, 0 no water
+    float2 rest [[color(3)]];
+    float4 footprint [[color(4)]]; // how far `rest` moves from this pixel to the next, across and down
 };
 
 vertex WaterPoint raiseWater(uint id [[vertex_id]], constant Frame &f [[buffer(0)]],
@@ -43,7 +50,6 @@ vertex WaterPoint raiseWater(uint id [[vertex_id]], constant Frame &f [[buffer(0
     out.rest = at;
     out.offset = float3(at.x, -range * range / 1.272e7, at.y) + move - f.eye.xyz;
     out.clip = f.clip * float4(out.offset, 1.);
-    out.before = f.previous * float4(out.offset, 1.);
     return out;
 }
 
@@ -168,40 +174,50 @@ inline float3 fromBelow(float3 offset, float3 toEye, float3 n, float3 day, const
     return mix(c * 1.777, deep, back);
 }
 
-fragment Shaded paintWater(WaterPoint in [[stage_in]], bool under [[front_facing]],
-                           constant Frame &f [[buffer(0)]], constant Survey &survey [[buffer(2)]],
-                           device const float4 *sh [[buffer(3)]], constant Swirl *swirls [[buffer(6)]],
-                           constant int &whirls [[buffer(7)]], texture2d<float> swell [[texture(0)]],
-                           texture2d<float> wake [[texture(1)]], texture2d<float> ripple [[texture(2)]],
-                           texture2d<float> square [[texture(3)]], texture2d<float> mirror [[texture(4)]],
-                           texture2d<float> behind [[texture(5)]], depth2d<float> bed [[texture(6)]],
-                           texture2d<float> sky [[texture(7)]], texture3d<float> air [[texture(8)]],
-                           texture2d<float> ridges [[texture(9)]], depth2d_array<float> shadow [[texture(10)]],
-                           texture2d<float> trail [[texture(11)]], texture2d<float> basin [[texture(12)]],
-                           texture2d<float> shore [[texture(13)]], texture2d<float> shape [[texture(14)]],
-                           depth2d<float> mirrorDepth [[texture(15)]], texture2d<float> falls [[texture(16)]],
-                           texture3d<float> field [[texture(17)]], texture2d<float> caustics [[texture(20)]],
-                           constant HullField &hull [[buffer(8)]]) {
+fragment WaterPlace placeWater(WaterPoint in [[stage_in]], bool under [[front_facing]],
+                               constant Frame &f [[buffer(0)]], texture2d<float> wake [[texture(1)]],
+                               texture2d<float> shape [[texture(14)]], texture3d<float> field [[texture(17)]],
+                               constant HullField &hull [[buffer(8)]]) {
     // The lake stays out of the boat.
-    float3 aboard = (f.boat * float4(in.offset, 1.)).xyz;
-    float gap = hullDistance(aboard, hull, field);
-    if (gap < -.004)
+    if (hullDistance((f.boat * float4(in.offset, 1.)).xyz, hull, field) < -.004)
         discard_fragment();
-    float2 uv = in.clip.xy * f.size.zw;
     // A lens half under water sees each side of the surface only from its own side.
-    bool wet = lensDepth(uv, f, shape, wake) > 0.;
+    bool wet = lensDepth(in.clip.xy * f.size.zw, f, shape, wake) > 0.;
     if (wet != under && (f.eye.y < 1.6))
         discard_fragment();
+    return {float4(in.offset, under ? -1. : 1.), in.rest, float4(dfdx(in.rest), dfdy(in.rest))};
+}
+
+fragment Shaded paintWater(float4 pixel [[position]], WaterPlace in, constant Frame &f [[buffer(0)]],
+                           constant Survey &survey [[buffer(2)]], device const float4 *sh [[buffer(3)]],
+                           constant Swirl *swirls [[buffer(6)]], constant int &whirls [[buffer(7)]],
+                           texture2d<float> swell [[texture(0)]], texture2d<float> wake [[texture(1)]],
+                           texture2d<float> ripple [[texture(2)]], texture2d<float> square [[texture(3)]],
+                           texture2d<float> mirror [[texture(4)]], texture2d<float> behind [[texture(5)]],
+                           depth2d<float> bed [[texture(6)]], texture2d<float> sky [[texture(7)]],
+                           texture3d<float> air [[texture(8)]], texture2d<float> ridges [[texture(9)]],
+                           depth2d_array<float> shadow [[texture(10)]], texture2d<float> trail [[texture(11)]],
+                           texture2d<float> basin [[texture(12)]], texture2d<float> shore [[texture(13)]],
+                           texture2d<float> shape [[texture(14)]], depth2d<float> mirrorDepth [[texture(15)]],
+                           texture2d<float> falls [[texture(16)]], texture3d<float> field [[texture(17)]],
+                           texture2d<float> caustics [[texture(20)]], constant HullField &hull [[buffer(8)]]) {
+    if (in.offset.w == 0.)
+        discard_fragment();
+    float3 offset = in.offset.xyz;
+    float2 uv = pixel.xy * f.size.zw;
     float2 at = in.rest;
-    float range = length(in.offset);
-    float3 toEye = -in.offset / range;
-    float3 world = in.offset + f.eye.xyz;
+    float range = length(offset);
+    float3 toEye = -offset / range;
+    float3 world = offset + f.eye.xyz;
+    float3 aboard = (f.boat * float4(offset, 1.)).xyz;
+    float gap = hullDistance(aboard, hull, field);
 
     // Slopes of the swell, the ripples and the wake. What is too small to see becomes roughness.
     float4 w = wakeAt(at, f, wake), drift = wakeAt(at, f, trail);
     // The temporal upscaler rebuilds detail finer than one pixel of this picture, so let some of it through.
     const float keen = .6;
-    Facets s = waterFacets(at, dfdx(at) * keen, dfdy(at) * keen, range, drift.y, f, swell, ripple, square);
+    Facets s = waterFacets(at, in.footprint.xy * keen, in.footprint.zw * keen, range, drift.y, f, swell, ripple,
+                           square);
     Wash wash = washAt(at, f);
     float foam = saturate(drift.x + wash.foam);
     float2 slope = s.slope + w.yz + wash.slope;
@@ -229,7 +245,8 @@ fragment Shaded paintWater(WaterPoint in [[stage_in]], bool under [[front_facing
         }
         slope *= mix(1., swash.gain, .7);
     }
-    float4 shapeHere = shape.sample(tiled, at / swellSpan);
+    float4 shapeHere = shape.sample(tiled, at / swellSpan,
+                                    gradient2d(in.footprint.xy / swellSpan, in.footprint.zw / swellSpan));
     // A crest breaks in torn clumps. What it leaves is drawn out along the wind and thins for some seconds.
     float broken = shapeHere.w;
     float2 raft = at, sunward = f.sun.xz;
@@ -247,14 +264,14 @@ fragment Shaded paintWater(WaterPoint in [[stage_in]], bool under [[front_facing
     float3 n = normalize(float3(-slope.x, 1., -slope.y));
 
     float2 far = farShadow(world, ridges);
-    float lit = far.x * nearShadow(in.offset, float3(0., 1., 0.), in.clip.xy, f, shadow);
+    float lit = far.x * nearShadow(offset, float3(0., 1., 0.), pixel.xy, f, shadow);
     // The side of the boat hides part of the sky from the water beside it.
     float3 overcast = skylight(float3(0., 1., 0.), sh) * far.y * (.5 + .5 * gap / sqrt(gap * gap + .04));
     float3 day = f.sunlight.rgb * saturate(f.sun.y) * (.35 + .65 * lit) * far.x + overcast;
     Shaded out;
-    out.motion = screenMotion(f.clip * float4(in.offset, 1.), in.before, f);
-    if (under) {
-        out.color = float4(foamed(fromBelow(in.offset, toEye, n, day, f, behind, sky), foam, at, range * f.up.w,
+    out.motion = screenMotion(f.clip * float4(offset, 1.), f.previous * float4(offset, 1.), f);
+    if (in.offset.w < 0.) {
+        out.color = float4(foamed(fromBelow(offset, toEye, n, day, f, behind, sky), foam, at, range * f.up.w,
                                   day * .5, float2(0.)),
                            1.);
         return out;
@@ -279,7 +296,7 @@ fragment Shaded paintWater(WaterPoint in [[stage_in]], bool under [[front_facing
     float3 middle = reflect(-toEye, n);
     middle.y = abs(middle.y) + .003;
     middle = normalize(middle);
-    float reach = meet(f.mirror * float4(in.offset.x, -(in.offset.y + f.eye.y) - f.eye.y, in.offset.z, 1.),
+    float reach = meet(f.mirror * float4(offset.x, -(offset.y + f.eye.y) - f.eye.y, offset.z, 1.),
                        f.mirror * float4(middle.x, -middle.y, middle.z, 0.), .06, 1.75, 16, f, mirrorDepth);
     // Right at the bank the picture has a gap where the lake cuts it off, so look a little past that.
     reach = reach != 0. ? max(abs(reach), .7) : 600.;
@@ -295,12 +312,12 @@ fragment Shaded paintWater(WaterPoint in [[stage_in]], bool under [[front_facing
     float blur = clamp(log2(max(1., pixels * (.16 + .5 * nv))), 0., 6.);
     float3 image = 0.;
     const float normal[6] = {-1.38, -.67, -.21, .21, .67, 1.38};
-    float shift = (dither(in.clip.xy, f.jitter.w) - .5) * .4;
+    float shift = (dither(pixel.xy, f.jitter.w) - .5) * .4;
     for (int i = 0; i < 6; ++i) {
         float2 lean = ahead * along * (normal[i] + shift);
         float3 ray = reflect(-toEye, normalize(n + float3(-lean.x, 0., -lean.y)));
         ray.y = abs(ray.y) + .003;
-        image += mirrored(in.offset, normalize(ray), reach, blur, f, mirror, mirrorDepth, sky);
+        image += mirrored(offset, normalize(ray), reach, blur, f, mirror, mirrorDepth, sky);
     }
     image /= 6.;
 
@@ -320,7 +337,7 @@ fragment Shaded paintWater(WaterPoint in [[stage_in]], bool under [[front_facing
         sunken = sunkenHull(aboard + (f.boat * float4(dive, 0.)).xyz * path, path * -dive.y, lit, overcast, day,
                             range, hull, f, field, caustics);
     else {
-        float3 land = refracted(in.offset, toEye, n, uv, world.y - ground, f, bed);
+        float3 land = refracted(offset, toEye, n, uv, world.y - ground, f, bed);
         path = land.z;
         // The picture shows the boat where the bent ray passes under it.
         float3 shown = cameraRay(land.xy, f) * .05 / max(bed.sample(smooth_, land.xy), 1e-6);
@@ -337,7 +354,7 @@ fragment Shaded paintWater(WaterPoint in [[stage_in]], bool under [[front_facing
     float3 inside = day;
     float close = smoothstep(22., 9., range) * step(.03, f.sun.y);
     if (close > 0.) {
-        float sun = beams(in.offset, toEye, n, min(path, 9.), range, in.clip.xy, f, shadow, caustics);
+        float sun = beams(offset, toEye, n, min(path, 9.), range, pixel.xy, f, shadow, caustics);
         inside = mix(day, f.sunlight.rgb * saturate(f.sun.y) * far.x * (.2 + .8 * sun) + overcast, close);
     }
     float3 body = waterGlow / pi * inside * (1. - pass * exp(-waterLoss * depth * .8));
@@ -353,10 +370,10 @@ fragment Shaded paintWater(WaterPoint in [[stage_in]], bool under [[front_facing
     if (range < 13. && ground > -1.35 && f.wind.z < 3.)
         c = flotsam(c, at, day, ground, range, f);
     // The film of water thins to nothing where it meets stones and the hull.
-    float straight = .05 / max(bed.sample(smooth_, uv), 1e-7) - dot(in.offset, normalize(f.forward.xyz));
+    float straight = .05 / max(bed.sample(smooth_, uv), 1e-7) - dot(offset, normalize(f.forward.xyz));
     float edge = smoothstep(-1., -.27, ground) * smoothstep(40., 26., range);
     float film = saturate(straight / (beside ? .004 : .025 + edge * .13));
     c = mix(behind.sample(smooth_, uv, level(0)).rgb, c, film);
-    out.color = float4(throughAir(c, in.offset, air), 1.);
+    out.color = float4(throughAir(c, offset, air), 1.);
     return out;
 }

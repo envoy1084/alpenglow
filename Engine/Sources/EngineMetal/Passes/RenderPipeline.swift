@@ -6,17 +6,19 @@ extension MTLLibrary {
         return shader
     }
 
-    /// Pass nil for the fragment stage when writing only depth.
+    /// Pass nil for the fragment stage when writing only depth. `constants` go to the fragment function.
     public func pipeline(
         _ vertex: String, _ fragment: String?, color: MTLPixelFormat = .rgba16Float,
-        depth: MTLPixelFormat = .depth32Float,
+        depth: MTLPixelFormat = .depth32Float, constants: MTLFunctionConstantValues? = nil,
         configure: (MTLRenderPipelineDescriptor) -> Void = { _ in }
     ) throws -> MTLRenderPipelineState {
         let spec = MTLRenderPipelineDescriptor()
         spec.label = fragment ?? vertex
         spec.vertexFunction = try requiredFunction(vertex)
         if let fragment {
-            spec.fragmentFunction = try requiredFunction(fragment)
+            spec.fragmentFunction =
+                try constants.map { try makeFunction(name: fragment, constantValues: $0) }
+                ?? requiredFunction(fragment)
             spec.colorAttachments[0].pixelFormat = color
         }
         spec.depthAttachmentPixelFormat = depth

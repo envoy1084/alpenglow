@@ -53,14 +53,11 @@ final class CloudLayer {
         }
     }
 
+    /// The shade of the same frame comes first: it makes the noise.
     func paint(
         _ encoder: MTLComputeCommandEncoder, _ frame: Frame, clear: MTLTexture, ambient: MTLBuffer, whole: Bool
     ) {
-        if !seeded {
-            encoder.setTexture(volume, index: 0)
-            encoder.run(vapour, over: volume)
-            seeded = true
-        }
+        seeded = true
         encoder.set(brush, at: 0)
         encoder.setBuffer(ambient, offset: 0, index: 2)
         for target in whole ? paintings : [paintings[2]] {
@@ -81,6 +78,10 @@ final class CloudLayer {
         let mountains = terrain.mountains
         let height = all ? terrain.ridges.height : terrain.ridges.height / Self.shadeSlices
         try command.compute("Cloud shade") { encoder in
+            if !seeded {
+                encoder.setTexture(volume, index: 0)
+                encoder.run(vapour, over: volume)
+            }
             encoder.set(frame, at: 0)
             encoder.set(SIMD2<UInt32>(0, all ? 0 : UInt32(shadeSlice * height)), at: 1)
             for (extent, heights, shade) in [

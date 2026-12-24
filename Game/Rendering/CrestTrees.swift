@@ -1,5 +1,7 @@
 import EngineCore
 import EngineMetal
+import Foundation
+import ImageIO
 import Metal
 import simd
 
@@ -10,7 +12,7 @@ final class CrestTrees {
     private let paint: MTLRenderPipelineState
 
     init(_ device: MTLDevice, _ library: MTLLibrary, lake: LakeSurvey) throws {
-        let (places, blocks) = Self.blocks(Self.crests(lake.basin))
+        let (places, blocks) = Self.blocks(Self.crests(lake.basin, wooded: try Self.woodland(lake.folder)))
         guard let spots = device.makeBuffer(bytes: places, length: places.count * MemoryLayout<V4>.stride) else {
             throw MetalFailure.allocation("trees on ridges")
         }
@@ -34,8 +36,28 @@ final class CrestTrees {
         return (sorted, blocks)
     }
 
+    /// Tells where Shaders/CrestTrees.metal finds woods of seven metres, which it asks of every tree it shows.
+    private static func woodland(_ folder: URL) throws -> (SIMD2<Float>) -> Bool {
+        let file = folder.appendingPathComponent("Woods.png")
+        guard let source = CGImageSourceCreateWithURL(file as CFURL, nil),
+            let image = CGImageSourceCreateImageAtIndex(source, 0, nil), image.bitsPerPixel == 8,
+            let texels = image.dataProvider?.data as Data?
+        else { throw BuildError.resource("Woods.png is missing or not grey. Run make assets.") }
+        let span: Float = 24576
+        let (size, row) = (image.width, image.bytesPerRow)
+        return { place in
+            let spot = (place / span + 0.5) * Float(size) - 0.5
+            // The highest of the four texels that the shader blends.
+            return [(0, 0), (1, 0), (0, 1), (1, 1)].contains { aside, down in
+                let column = min(size - 1, max(0, Int(spot.x.rounded(.down)) + aside))
+                let line = min(size - 1, max(0, Int(spot.y.rounded(.down)) + down))
+                return Float(texels[line * row + column]) / 255 * 40 >= 7
+            }
+        }
+    }
+
     /// Places below the tree line that stand out of their surroundings, with a number from 0 to 1 each.
-    private static func crests(_ ground: HeightGrid) -> [V4] {
+    private static func crests(_ ground: HeightGrid, wooded: (SIMD2<Float>) -> Bool) -> [V4] {
         let around = 9
         let step = 2
         // Metres above the ground sixty metres away on all sides.
@@ -55,7 +77,9 @@ final class CrestTrees {
                     let x = (Float(column) + 2 * seed.next() - Float(ground.size) / 2) * ground.spacing
                     let z = (Float(row) + 2 * seed.next() - Float(ground.size) / 2) * ground.spacing
                     let height = ground.height(x, z)
-                    if height > 20, height < 1400 { found.append(V4(x, height, z, seed.next())) }
+                    guard height > 20, height < 1400 else { continue }
+                    let tree = V4(x, height, z, seed.next())
+                    if wooded(SIMD2(x, z)) { found.append(tree) }
                 }
             }
         }
@@ -66,10 +90,13 @@ final class CrestTrees {
     func draw(_ encoder: MTLRenderCommandEncoder, _ frame: Frame, terrain: TerrainRenderer) {
         encoder.setRenderPipelineState(paint)
         encoder.setVertexTexture(terrain.woods, index: 5)
-        for block in blocks where block.isSeen(frame) {
+        let eye = SIMD2(frame.eye.x, frame.eye.z)
+        // Nearer than this the forest itself stands on the ridge, see `grown` in Shaders/CrestTrees.metal.
+        let begins: Float = 2200
+        for block in blocks where distance(block.middle, eye) + block.reach > begins && block.isSeen(frame) {
             encoder.setVertexBuffer(spots, offset: block.items.lowerBound * MemoryLayout<V4>.stride, index: 5)
             encoder.drawPrimitives(
-                type: .triangle, vertexStart: 0, vertexCount: 3, instanceCount: block.items.count)
+                type: .triangle, vertexStart: 0, vertexCount: 3 * block.items.count)
         }
     }
 }

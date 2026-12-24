@@ -35,7 +35,9 @@ final class WakeField {
 
     private let disturb, forwardRows, forwardColumns, backRows, backColumns, move, carry,
         keep, hold, hear: MTLComputePipelineState
-    private let pool, spectrum, moved: MTLTexture
+    /// Height and velocity potential of each cell.
+    private let lake: MTLBuffer
+    private let spectrum, moved: MTLTexture
     private var spare: MTLTexture
     /// Height and slope.
     let shape: MTLTexture
@@ -51,25 +53,29 @@ final class WakeField {
     init(_ device: MTLDevice, _ library: MTLLibrary) throws {
         let n = Self.points
         disturb = try library.kernel("disturbWater")
-        forwardRows = try library.waves(n, columns: false, inverse: false)
-        forwardColumns = try library.waves(n, columns: true, inverse: false)
-        backRows = try library.waves(n, columns: false, inverse: true)
-        backColumns = try library.waves(n, columns: true, inverse: true)
+        func transform(columns: Bool, inverse: Bool) throws -> MTLComputePipelineState {
+            try library.kernel(
+                "transformWake",
+                constants: .waves(n, columns: columns, inverse: inverse, fresh: !columns && !inverse))
+        }
+        forwardRows = try transform(columns: false, inverse: false)
+        forwardColumns = try transform(columns: true, inverse: false)
+        backRows = try transform(columns: false, inverse: true)
+        backColumns = try transform(columns: true, inverse: true)
         move = try library.kernel("moveWake")
         carry = try library.kernel("carryFoam")
         keep = try library.kernel("storeWake")
         hold = try library.kernel("holdStill")
         hear = try library.kernel("hearWake")
-        pool = try device.computeTarget(.rgba32Float, n, n, label: "Wake state")
-        spectrum = try device.computeTarget(.rgba32Float, n, n, label: "Wake spectrum")
-        moved = try device.computeTarget(.rgba32Float, n, n, label: "Wake moved on")
+        spectrum = try device.computeTarget(.rg32Float, n, n, label: "Wake spectrum")
+        moved = try device.computeTarget(.rg32Float, n, n, label: "Wake moved on")
         shape = try device.computeTarget(.rgba16Float, n, n, label: "Wake")
         trail = try device.computeTarget(.rgba16Float, n, n, label: "Wake trail")
         spare = try device.computeTarget(.rgba16Float, n, n, label: "Wake trail before")
-        guard let buffer = device.makeBuffer(length: n * n * 4, options: .storageModePrivate) else {
-            throw MetalFailure.allocation("splashes")
-        }
-        splashes = buffer
+        guard let splashes = device.makeBuffer(length: n * n * 4, options: .storageModePrivate),
+            let lake = device.makeBuffer(length: n * n * 8, options: .storageModePrivate)
+        else { throw MetalFailure.allocation("wake") }
+        (self.splashes, self.lake) = (splashes, lake)
         ears = try (0..<3).map { _ in
             guard let ear = device.makeBuffer(length: Echo.along * Echo.across * 4, options: .storageModeShared)
             else { throw MetalFailure.allocation("wake heights") }
@@ -91,27 +97,32 @@ final class WakeField {
             encoder.setBuffer(splashes, offset: 0, index: 5)
             encoder.setList(contact.swirls, at: 6)
             encoder.set(Int32(contact.swirls.count), at: 7)
-            encoder.setTextures([pool, terrain.basin, terrain.shore, terrain.falls, swell])
-            encoder.run(disturb, over: pool)
+            encoder.setBuffer(lake, offset: 0, index: 8)
+            encoder.setTextures([shape, terrain.basin, terrain.shore, terrain.falls, swell])
+            encoder.run(disturb, over: shape)
             for solid in solids { still(encoder, solid) }
             encoder.set(hull, at: 1)
+            encoder.setList(contact.pushes, at: 2)
             encoder.setTextures([trail, spare])
             encoder.run(carry, over: spare)
         }
         swap(&trail, &spare)
-        guard let blit = command.makeBlitCommandEncoder() else { throw MetalFailure.encoding("wake") }
-        blit.copy(from: pool, to: spectrum)
-        blit.endEncoding()
         try command.compute("Wake") { encoder in
-            encoder.set(frame, at: 0)
-            encoder.transform(forwardRows, spectrum)
-            encoder.transform(forwardColumns, spectrum)
+            encoder.setBuffer(lake, offset: 0, index: 0)
+            encoder.setTextures([moved, spectrum])
+            encoder.transform(forwardRows, points: Self.points, signals: 1)
             encoder.setTextures([spectrum, moved])
+            encoder.transform(forwardColumns, points: Self.points, signals: 1)
+            encoder.set(frame, at: 0)
+            encoder.setTextures([moved, spectrum])
             encoder.run(move, over: moved)
-            encoder.transform(backRows, moved)
-            encoder.transform(backColumns, moved)
+            encoder.setTextures([spectrum, moved])
+            encoder.transform(backRows, points: Self.points, signals: 1)
+            encoder.setTextures([moved, spectrum])
+            encoder.transform(backColumns, points: Self.points, signals: 1)
             encoder.set(hull, at: 1)
-            encoder.setTextures([pool, moved, shape])
+            encoder.setBuffer(lake, offset: 0, index: 8)
+            encoder.setTextures([shape, spectrum, shape])
             encoder.run(keep, over: shape)
             encoder.set(Echo.spacing, at: 2)
             encoder.setBuffer(ears[ear], offset: 0, index: 3)
@@ -149,33 +160,12 @@ final class WakeField {
             Solid(
                 place: V4(solid.position.x, solid.position.z, solid.halfExtents.x, solid.halfExtents.z),
                 turn: V4(turn.x, turn.y, first.x, first.y)), at: 1)
-        encoder.run(hold, over: pool, size: MTLSize(width: side, height: side, depth: 1))
-    }
-}
-
-extension MTLLibrary {
-    /// One pass of the wave transform over lines of `points`.
-    func waves(_ points: Int, columns: Bool, inverse: Bool) throws -> MTLComputePipelineState {
-        let values = MTLFunctionConstantValues()
-        var (points, columns, inverse) = (Int32(points), columns, inverse)
-        values.setConstantValue(&points, type: .int, index: 0)
-        values.setConstantValue(&columns, type: .bool, index: 1)
-        values.setConstantValue(&inverse, type: .bool, index: 2)
-        return try kernel("transformWaves", constants: values)
+        encoder.set(Int32(Self.points), at: 2)
+        encoder.run(hold, over: shape, size: MTLSize(width: side, height: side, depth: 1))
     }
 }
 
 extension MTLComputeCommandEncoder {
-    func transform(_ kernel: MTLComputePipelineState, _ grid: MTLTexture) {
-        setComputePipelineState(kernel)
-        setTexture(grid, index: 0)
-        for index in 0..<2 { setThreadgroupMemoryLength(grid.width * 16, index: index) }
-        dispatchThreadgroups(
-            MTLSize(width: grid.width, height: 1, depth: 1),
-            threadsPerThreadgroup: MTLSize(width: grid.width / 2, height: 1, depth: 1))
-        for index in 0..<2 { setThreadgroupMemoryLength(0, index: index) }
-    }
-
     /// A short list. An empty one still needs a binding, so it sends one zeroed element.
     func setList<Value: BitwiseCopyable>(_ values: [Value], at index: Int) {
         if values.isEmpty {

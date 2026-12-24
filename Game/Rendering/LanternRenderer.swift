@@ -48,7 +48,7 @@ final class LanternRenderer {
             $0.colorAttachments[1].pixelFormat = .rg16Float
         }
         halo = try library.pipeline("placeHalo", "paintHalo") {
-            $0.colorAttachments[1].pixelFormat = .rg16Float
+            WaterRenderer.addTargets($0)
             $0.colorAttachments[1].writeMask = []
             guard let light = $0.colorAttachments[0] else { return }
             light.isBlendingEnabled = true

@@ -43,6 +43,8 @@ final class Renderer {
     var framePause: Double = 0
     /// The clouds have no picture yet at their new size.
     private var repaints = false
+    /// Nil where macOS or the GPU cannot make pictures between frames.
+    let smoother: PictureInterpolating?
     private var color, motion, depth, mirror, mirrorMotion, mirrorDepth: MTLTexture?
     private var last: (matrix: Matrix, eye: V3, shot: Int, time: Float)?
     private var count: Float = 0
@@ -87,6 +89,11 @@ final class Renderer {
             device, library, assets: lake.folder.deletingLastPathComponent(), copies: frames.capacity)
         lantern = try LanternRenderer(device, library)
         bokeh = try Bokeh(library)
+        if #available(macOS 26, *), MotionSmoother.isSupported(device) {
+            smoother = try MotionSmoother(library)
+        } else {
+            smoother = nil
+        }
         depths = try DepthsRenderer(device, library)
         fleet = try Fleet(models)
         backdrop = try library.pipeline("fullscreen", "drawSky") {
@@ -197,9 +204,11 @@ final class Renderer {
     }
 
     /// `dt` moves the water and `elapsed` the light meter, which keeps running while the world stands still.
+    /// `middle` also gets the picture halfway from the last frame to this one, if the quality asks for it and this Mac
+    /// can make it.
     func draw(
         _ scene: Scene, dt: Float, elapsed: Float? = nil, output: MTLTexture, drawable: CAMetalDrawable? = nil,
-        whole: Bool = false
+        whole: Bool = false, middle: MTLTexture? = nil
     ) throws -> MTLCommandBuffer {
         let whole = whole || repaints
         repaints = false
@@ -260,24 +269,24 @@ final class Renderer {
         try farShore.prepare(scene.farShore, scene.weather, eye: scene.eye.position)
         let command = try frames.submit(presenting: drawable, noSoonerThan: framePause) { command, slot in
             try wildlife.prepare(scene.wildlife.creatures, frame: frame, index: slot)
-            try sky.update(command, frame, weather: scene.weather, whole: whole)
+            var below = frame
+            let turn = Matrix([1, 0, 0, 0], [0, -1, 0, 0], [0, 0, 1, 0], [0, -2 * scene.eye.position.y, 0, 1])
+            below.clip = fit * frame.clip * turn
+            below.air.z = 1
+            // What the vertices need comes first, so the GPU can raise them while it works on sky and water.
             try terrain.update(command, frame)
-            try sky.fillAir(command, frame, terrain: terrain)
             try sky.clouds.shade(command, frame, terrain: terrain, whole: whole)
-            try scatter.update(
-                command, frame, terrain: terrain, craft: craftObjects, reach: quality.groundReach)
+            try scatter.update(command, frame, terrain: terrain, craft: craftObjects, reach: quality.groundReach)
+            try forest.find(
+                command, frame, mirror: mirrors ? below : nil, shadows: views, redrawn: shadows.redraws,
+                ridges: terrain.ridges, quality: quality)
+            try sky.update(command, frame, weather: scene.weather, whole: whole)
+            try sky.fillAir(command, frame, terrain: terrain)
             try water.update(
                 command, frame, swell: scene.swell, hull: craft.hull(scene.kayak), contact: contact,
                 solids: scene.moorings.standing(near: scene.kayak.position, within: 10), terrain: terrain,
                 sprayShare: quality.sprayShare, outfit: scene.kayak.outfit)
 
-            var below = frame
-            let turn = Matrix([1, 0, 0, 0], [0, -1, 0, 0], [0, 0, 1, 0], [0, -2 * scene.eye.position.y, 0, 1])
-            below.clip = fit * frame.clip * turn
-            below.air.z = 1
-            try forest.find(
-                command, frame, mirror: mirrors ? below : nil, shadows: views, redrawn: shadows.redraws,
-                ridges: terrain.ridges, quality: quality)
             try shadows.draw(command, frame, views: views) { encoder, index in
                 models.castShadows(encoder, objects, view: views[index])
                 if index < 2 {
@@ -289,6 +298,14 @@ final class Renderer {
                 scatter.castShadows(encoder, index)
             }
 
+            try command.render("Scene", color: color, depth: depth, secondary: motion) { encoder in
+                try solids(encoder, frame, objects, mirror: false)
+                backdrop(encoder, frame: frame)
+                farShore.drawAir(encoder, frame, sky: sky, terrain: terrain, shadows: shadows, mirror: false)
+            }
+            try forest.depths.capture(command, depth: depth)
+            try water.copyScene(command, color: color, depth: depth)
+            // Only the lake needs it, so its vertices can be raised while the GPU paints the scene.
             if mirrors {
                 try command.render("Mirror", color: mirror, depth: mirrorDepth, secondary: mirrorMotion) {
                     encoder in
@@ -301,14 +318,9 @@ final class Renderer {
                 }
                 try command.mipmaps(mirror)
             }
-            try command.render("Scene", color: color, depth: depth, secondary: motion) { encoder in
-                try solids(encoder, frame, objects, mirror: false)
-                backdrop(encoder, frame: frame)
-                farShore.drawAir(encoder, frame, sky: sky, terrain: terrain, shadows: shadows, mirror: false)
-            }
-            try forest.depths.capture(command, depth: depth)
-            try water.copyScene(command, color: color, depth: depth)
-            try command.render("Lake", color: color, depth: depth, secondary: motion, keeping: true) { encoder in
+            try command.render(
+                "Lake", color: color, depth: depth, secondary: motion, notes: water.places, keeping: true
+            ) { encoder in
                 encoder.setDepthStencilState(solid)
                 encoder.set(frame, at: 0)
                 water.draw(
@@ -336,12 +348,29 @@ final class Renderer {
             try motes.draw(
                 command, frame, swarms: scene.wildlife.swarms, over: resolved, depth: depth, sky: sky,
                 shadows: shadows, ridges: terrain.ridges)
+            var between: MTLTexture?
+            if quality.isMotionSmoothed, middle != nil, let smoother, let scaler = temporal.scaler {
+                let halfway = try smoother.middle(
+                    command, of: resolved, scaler, eye: scene.eye, passed: dt, isCut: frame.forward.w == 0)
+                // Rain is too fast to follow from one frame to the next, so it falls anew at its own moment.
+                var moment = frame
+                moment.eye.w -= dt / 2
+                try mist.drawRain(command, moment, over: halfway, depth: depth, sky: sky)
+                between = halfway
+            }
             try mist.drawRain(command, frame, over: resolved, depth: depth, sky: sky)
             let focused = try bokeh.apply(
                 command, scene: resolved, depth: depth, lens: scene.optics, fov: scene.eye.fov)
             try lens.measure(command, frame, scene: focused, skylight: sky.ambient)
             try lens.develop(
                 command, frame, scene: focused, grade: scene.grade, finish: finish, motion: motion, output: output)
+            if let between, let middle {
+                let seen = try bokeh.apply(
+                    command, scene: between, depth: depth, lens: scene.optics, fov: scene.eye.fov)
+                try lens.develop(
+                    command, frame, scene: seen, grade: scene.grade, finish: finish, motion: motion, output: middle
+                )
+            }
             governor.watch(command)
         }
         return command
@@ -354,17 +383,26 @@ final class Renderer {
         encoder.set(frame, at: 0)
         encoder.setFragmentTexture(water.caustics.map, index: CausticMap.slot)
         near.bind(encoder)
-        forest.draw(encoder, frame, sky: sky, shadows: shadows, ridges: terrain.ridges, mirror: mirror)
-        terrain.draw(encoder, frame, sky: sky, shadows: shadows, mirror: mirror)
+        // Whole surfaces first: the GPU shades only the nearest of them. Leaves have holes, so each layer of them
+        // costs its shading, unless something in front is there already. The ground takes long to shade and close
+        // trees hide much of it, so it waits for them, but not in the mirror, where trees are thin.
         models.draw(
             encoder, objects, sky: sky, shadows: shadows, ridges: terrain.ridges, view: frame.clip,
             far: mirror)
+        person.draw(encoder, sky: sky, shadows: shadows, ridges: terrain.ridges, mirror: mirror)
+        if mirror {
+            terrain.draw(
+                encoder, frame, sky: sky, shadows: shadows, mirror: true, pixel: frame.up.w / quality.mirrorShare)
+        }
+        forest.draw(encoder, frame, sky: sky, shadows: shadows, ridges: terrain.ridges, mirror: mirror)
+        if !mirror {
+            terrain.draw(encoder, frame, sky: sky, shadows: shadows, mirror: false, pixel: frame.up.w)
+        }
         scatter.draw(encoder, mirror ? .near : .seen, terrain: terrain, sky: sky, shadows: shadows)
         streams.draw(encoder, sky: sky, shadows: shadows, ridges: terrain.ridges)
         wildlife.draw(encoder, sky: sky, shadows: shadows, ridges: terrain.ridges, mirror: mirror)
         lantern.draw(encoder, sky: sky, shadows: shadows, ridges: terrain.ridges)
         farShore.drawSolids(encoder, frame, sky: sky, terrain: terrain, shadows: shadows)
-        person.draw(encoder, sky: sky, shadows: shadows, ridges: terrain.ridges, mirror: mirror)
         crowd.draw(encoder, sky: sky, shadows: shadows, ridges: terrain.ridges)
     }
 

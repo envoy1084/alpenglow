@@ -10,6 +10,8 @@ import simd
 /// [--rain 0] [--shot crane, with --view 3] [--beside x,y,z --at x,y,z]
 /// [--passes] [--script "drive=1:6 slide=1:0.8"] [--place x,z,heading] [--watch grebe --from 2,0.5,3]
 /// [--size 3024x1964] [--frames 60] [--steady] [--set graphics.water=low]
+/// `--smooth` draws 30 frames a second and also writes the frame before, `out.before.png`, and the generated picture
+/// between the two, `out.middle.png`. A film gets all of them.
 /// `--captures list.txt` loads the game once and draws every line of the list: "out.png --view 0 --after 4".
 enum Capture {
     /// What the picture at hand was asked for with.
@@ -26,6 +28,9 @@ enum Capture {
     /// Frames follow each other as in the game, without waiting for each to finish, and the time from one to the
     /// next counts. Without it each frame has the GPU to itself, which hides what neighbours do side by side.
     static var isSteady: Bool { arguments.contains("--steady") }
+
+    /// Every second picture is generated, as with smooth motion in the game.
+    static var isSmooth: Bool { arguments.contains("--smooth") }
 
     static func vector(_ name: String) -> V3? {
         guard let parts = value(name)?.split(separator: ",").compactMap({ Float($0) }), parts.count == 3 else {
@@ -148,14 +153,23 @@ enum Capture {
                 device, resources: resources, lake: lake, farShore: scene.farShore, output: .bgra8Unorm)
         self.renderer = renderer
         let settings = Capture.settings
-        try renderer.adopt(GraphicsQuality(settings.graphics, settings.display))
+        var quality = GraphicsQuality(settings.graphics, settings.display)
+        quality.isMotionSmoothed = Capture.isSmooth
+        try renderer.adopt(quality)
         scene.kayak.outfit = Capture.outfit
         renderer.finish = Finish(settings, headroom: value("headroom").flatMap(Float.init) ?? 1)
         renderer.governor.fixed = value("scale").flatMap(Float.init) ?? 0.5
         let spec = MTLTextureDescriptor.texture2DDescriptor(
             pixelFormat: .bgra8Unorm, width: size[0], height: size[1], mipmapped: false)
         spec.usage = [.renderTarget, .shaderRead]
-        guard let output = device.makeTexture(descriptor: spec) else { throw MetalFailure.allocation("capture") }
+        // The last two frames, and the picture between them if one is generated.
+        let pictures = try (0..<(Capture.isSmooth ? 3 : 1)).map { _ in
+            guard let picture = device.makeTexture(descriptor: spec) else {
+                throw MetalFailure.allocation("capture")
+            }
+            return picture
+        }
+        let middle = Capture.isSmooth ? pictures[2] : nil
         // A name ending in .mp4 records every frame after the picture has settled.
         let movie =
             path.hasSuffix(".mp4")
@@ -165,9 +179,11 @@ enum Capture {
         let timer = Capture.isTimed ? PassTimer(device) : nil
         let count = value("frames").flatMap(Int.init) ?? 48
         var watched: Int?
+        let steps = Capture.isSmooth ? 2 : 1
+        func output(_ index: Int) -> MTLTexture { pictures[Capture.isSmooth ? index % 2 : 0] }
         for index in 0..<count {
             Capture.ride(scene)
-            scene.update(1.0 / 60)
+            for _ in 0..<steps { scene.update(1.0 / 60) }
             // Follow the nearest animal of a kind from a fixed offset.
             if let kind = value("watch").flatMap(AnimalKind.init), let from = Capture.vector("from") {
                 watched = watched ?? scene.wildlife.nearest(kind, to: scene.kayak.position)?.id
@@ -187,7 +203,8 @@ enum Capture {
             PassTimer.current = index >= 8 ? timer : nil
             // The light meter settles at once.
             let command = try renderer.draw(
-                scene, dt: 1.0 / 60, elapsed: index == 0 ? 60 : nil, output: output, whole: index == 0)
+                scene, dt: Float(steps) / 60, elapsed: index == 0 ? 60 : nil, output: output(index),
+                whole: index == 0, middle: middle)
             if Capture.isSteady {
                 if index >= 8 { ends.append(command) }
                 if index == count - 1 { command.waitUntilCompleted() }
@@ -196,7 +213,10 @@ enum Capture {
             command.waitUntilCompleted()
             PassTimer.current?.finishFrame()
             if let error = command.error { throw error }
-            if index >= 8 { try movie?.add(output) }
+            if index >= 8 {
+                if let middle { try movie?.add(middle) }
+                try movie?.add(output(index))
+            }
             if index >= 8 { times.append((command.gpuEndTime - command.gpuStartTime) * 1000) }
         }
         if Capture.isSteady { times = zip(ends, ends.dropFirst()).map { ($1.gpuEndTime - $0.gpuEndTime) * 1000 } }
@@ -215,7 +235,13 @@ enum Capture {
         if let movie {
             try movie.finish()
         } else {
-            try PictureFile.write(PictureFile.image(output), to: URL(fileURLWithPath: path))
+            let file = URL(fileURLWithPath: path)
+            try PictureFile.write(PictureFile.image(output(count - 1)), to: file)
+            guard let middle else { return }
+            for (name, picture) in [("before", output(count)), ("middle", middle)] {
+                let other = file.deletingPathExtension().appendingPathExtension("\(name).\(file.pathExtension)")
+                try PictureFile.write(PictureFile.image(picture), to: other)
+            }
         }
     }
 }

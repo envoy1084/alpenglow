@@ -79,8 +79,10 @@ final class TerrainRenderer {
         }
     }
 
-    func draw(_ encoder: MTLRenderCommandEncoder, _ frame: Frame, sky: SkyLight, shadows: ShadowMaps, mirror: Bool)
-    {
+    func draw(
+        _ encoder: MTLRenderCommandEncoder, _ frame: Frame, sky: SkyLight, shadows: ShadowMaps, mirror: Bool,
+        pixel: Float
+    ) {
         encoder.setRenderPipelineState(paint)
         encoder.setCullMode(.none)
         encoder.set(survey, at: 2)
@@ -105,6 +107,7 @@ final class TerrainRenderer {
                 high: V3(high.x + 4, ground.y + 4 + (length(far) > 900 ? 40 : 0), high.y + 4) - eye)
         }
         encoder.setRenderPipelineState(paintMountains)
-        mountains.draw(encoder, frame)
+        // Ripples break up what the lake mirrors, so half as fine will do there.
+        mountains.draw(encoder, frame, stray: mirror ? pixel : pixel / 2)
     }
 }

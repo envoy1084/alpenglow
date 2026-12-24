@@ -37,6 +37,10 @@ struct Screen {
 };
 
 constant float pi = 3.14159265;
+// Whether this copy of a shader may leave out pixels. One that may not lets the GPU skip whatever is hidden
+// before it is shaded. See `MTLLibrary.painted` in Swift.
+constant bool cuts [[function_constant(8)]];
+
 constexpr sampler smooth_(filter::linear, mip_filter::linear, address::clamp_to_edge);
 // The temporal rebuild makes half as many pixels again out of what is drawn, each way. Colours and reliefs are
 // read that much finer than the drawn pixels ask, or the rebuilt picture stays soft.

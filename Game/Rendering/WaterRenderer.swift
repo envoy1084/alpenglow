@@ -8,7 +8,8 @@ final class WaterRenderer {
     private static let ripplePoints = 512
 
     private let raise, seed, rows, columns, store: MTLComputePipelineState
-    private let paint: MTLRenderPipelineState
+    private let place, paint: MTLRenderPipelineState
+    private let cover: MTLDepthStencilState
     private var grid: TerrainClipmap
     private let slope, ripples, leans, ripple, square: MTLTexture
     /// Sideways and upward shift of the swell, and the foam on its crests.
@@ -21,20 +22,29 @@ final class WaterRenderer {
     /// Where the picture is lake, for the temporal rebuild.
     private(set) var restless: MTLTexture?
     private(set) var hull: HullField
+    /// Where the nearest water of each pixel is, while the lake is drawn.
+    private(set) var places: [MTLTexture] = []
     private var swirls: [WakeField.Swirl] = []
     private let mark: MTLComputePipelineState
+
+    /// Every pipeline of the lake pass names all its targets: motion, then `WaterPlace` in Shaders/Water.metal.
+    static func addTargets(_ spec: MTLRenderPipelineDescriptor) {
+        spec.colorAttachments[1].pixelFormat = .rg16Float
+        for (index, format) in placeFormats.enumerated() { spec.colorAttachments[2 + index].pixelFormat = format }
+    }
+    private static let placeFormats: [MTLPixelFormat] = [.rgba32Float, .rg32Float, .rgba16Float]
 
     init(_ device: MTLDevice, _ library: MTLLibrary, hull: HullField, cells: Int) throws {
         let n = Self.ripplePoints
         raise = try library.kernel("raiseSwell")
         seed = try library.kernel("seedRipples")
-        rows = try library.waves(n, columns: false, inverse: true)
-        columns = try library.waves(n, columns: true, inverse: true)
+        rows = try library.kernel("transformWaves", constants: .waves(n, columns: false, inverse: true))
+        columns = try library.kernel("transformWaves", constants: .waves(n, columns: true, inverse: true))
         store = try library.kernel("storeRipples")
         mark = try library.kernel("markWater")
-        paint = try library.pipeline("raiseWater", "paintWater") {
-            $0.colorAttachments[1].pixelFormat = .rg16Float
-        }
+        place = try library.pipeline("raiseWater", "placeWater", configure: Self.addTargets)
+        paint = try library.pipeline("fullscreen", "paintWater", configure: Self.addTargets)
+        cover = try device.depthTest(.always, write: false)
         self.hull = hull
         grid = try Self.surface(device, cells: cells)
         shape = try device.computeTarget(.rgba16Float, 512, 512, label: "Swell", mipmaps: true)
@@ -64,8 +74,9 @@ final class WaterRenderer {
             encoder.setTextures([ripples, leans])
             encoder.run(seed, over: ripples)
             for grid in [ripples, leans] {
-                encoder.transform(rows, grid)
-                encoder.transform(columns, grid)
+                encoder.setTexture(grid, index: 0)
+                encoder.transform(rows, points: Self.ripplePoints, signals: 2)
+                encoder.transform(columns, points: Self.ripplePoints, signals: 2)
             }
             encoder.setTextures([ripples, leans, ripple, square])
             encoder.run(store, over: ripple)
@@ -94,6 +105,10 @@ final class WaterRenderer {
                 color.pixelFormat, color.width, color.height, label: "Under water")
             bed = try color.device.renderTarget(
                 depth.pixelFormat, depth.width, depth.height, label: "Under water depth")
+            places = try Self.placeFormats.map {
+                try color.device.renderTarget(
+                    $0, color.width, color.height, label: "Water place", transient: true)
+            }
             restless = try color.device.computeTarget(.r8Unorm, color.width, color.height, label: "Restless")
         }
         guard let blit = command.makeBlitCommandEncoder(), let behind, let bed else {
@@ -116,7 +131,7 @@ final class WaterRenderer {
         _ encoder: MTLRenderCommandEncoder, _ frame: Frame, sky: SkyLight, shadows: ShadowMaps,
         terrain: TerrainRenderer, mirror: MTLTexture, mirrorDepth: MTLTexture
     ) {
-        encoder.setRenderPipelineState(paint)
+        encoder.setRenderPipelineState(place)
         encoder.set(terrain.survey, at: 2)
         encoder.setVertexTextures([shape, wake.shape, terrain.basin, terrain.shore, terrain.falls])
         encoder.setFragmentList(swirls, at: 6)
@@ -140,5 +155,8 @@ final class WaterRenderer {
                 low: V3(low.x - 3, -4 - length_squared(far) / 1.272e7, low.y - 3) - eye,
                 high: V3(high.x + 3, 4, high.y + 3) - eye)
         }
+        encoder.setRenderPipelineState(paint)
+        encoder.setDepthStencilState(cover)
+        encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
     }
 }

@@ -30,4 +30,7 @@ struct GraphicsQuality: Codable, Equatable {
     var nearLight = true
     /// How far off buildings and boats show every board, against the usual.
     var buildingReach: Float = 1
+    /// Makes the picture halfway between two frames too, for about 7 ms a frame on an M3 Pro. Only captures show it so
+    /// far: the window needs a display link that paces two pictures a frame, and a frame cheap enough to keep 30 a second.
+    var isMotionSmoothed = false
 }
