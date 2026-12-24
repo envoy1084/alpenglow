@@ -16,6 +16,17 @@ extension Trials {
         }
         check("life repeats", strayed.max() ?? 99, 0...0.01, "m")
 
+        // The June brood leaves the hen as summer ends. A winter visit still finds the adults.
+        again.weather.dayOfYear = 161
+        run(again, 1)
+        let chicks = again.wildlife.creatures.filter { $0.kind == .sawbillChick }
+        check("sawbills raise a brood", Float(chicks.count), 1...100, "chicks")
+        again.weather.dayOfYear = 16
+        run(again, 1)
+        let winter = again.wildlife.creatures
+        check("winter brood", Float(winter.filter { $0.kind == .sawbillChick }.count), 0...0, "chicks")
+        check("winter sawbills", Float(winter.filter { $0.kind == .goosander }.count), 1...100, "adults")
+
         guard let duckling = scene.wildlife.nearest(.duckling, to: scene.kayak.position) else {
             return check("finds the ducklings", 0, 1...1, "")
         }
