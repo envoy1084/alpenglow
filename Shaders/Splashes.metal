@@ -1,3 +1,4 @@
+#include "Foam.h"
 #include "Streams.h"
 
 // Mist, drops and foam round the foot of each fall, laid over the finished picture.
@@ -161,16 +162,12 @@ fragment float4 paintFoam(ApronPoint in [[stage_in]], constant Frame &f [[buffer
     float jet =
         exp(-pow(abs(in.at.x) / (in.width * .55 + out_ * .28), 2.)) * exp(-out_ / (in.width * 1.1 + 1.5));
     float2 q = float2(in.at.x + (valueNoise(in.at * .8 + t * .3) - .5) * .9, in.at.y - t * speed * .45);
-    float lace = 1. - abs(brokenNoise(q * 1.6) * 2. - .94) * 2.4;
-    float fine = 1. - abs(brokenNoise(q * 5.3 + 7.) * 2. - .94) * 2.;
-    float foam =
-        smoothstep(1.02 - jet * .75, 1.5 - jet * .6,
-                   saturate(lace) * .65 + saturate(fine) * .45 * smoothstep(.1, .02, seen) + jet * .30);
-    // Bubbles: thick foam is white, thin foam a film with holes.
-    float bubbles = mix(.5, valueNoise(q * 23.) * .6 + valueNoise(q * 61.) * .4, smoothstep(.03, .006, seen));
-    foam *= smoothstep(.0, .75, foam + bubbles - .35);
-    foam = max(foam, smoothstep(.45, .85, jet) * (.55 + .5 * bubbles));
-    foam *= fade * saturate(jet * 3.) * .9;
+    // Lanes that widen as they drift. Away from the plunge only thin nets of bubbles are left.
+    float lanes = smoothstep(.36, .68, brokenNoise(q * float2(1.9, .55)));
+    float fresh = smoothstep(.40, .95, jet), worn = saturate(jet * 1.5) * lanes * .42;
+    float thick = saturate(max(fresh, worn) * fade);
+    float foam = foamCover(thick, q, seen) * mix(.45, .95, thick);
+    float bubbles = mix(.5, valueNoise(q * 150.), smoothstep(.01, .003, seen));
     // Rings from the plunge, crossed by the chop the jet makes.
     float k = 5.2, w = sqrt(9.81 * k), phase = k * r - w * t;
     float2 out2 = in.at / max(r, .1);
