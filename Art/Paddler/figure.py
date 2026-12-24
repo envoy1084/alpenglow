@@ -188,7 +188,29 @@ class Figure:
                 p = (p - self.joints[bone]) @ turns[bone].T + places[bone]
             out[at] += share[at, None] * p
         soft = self.smooth(out)
-        return soft + np.einsum("nij,nj->ni", axes(soft, self.quads, self.first), self.detail)
+        out = soft + np.einsum("nij,nj->ni", axes(soft, self.quads, self.first), self.detail)
+        joints = self.joints if places is None else places
+        for side in "LR":
+            out += elbow_bone(out, *(joints[sk.arm(side, b)] for b in (sk.SHOULDER, sk.ELBOW, sk.HAND)))
+        return out
+
+
+def elbow_bone(place, shoulder, elbow, wrist):
+    """How the tip of the ulna moves the skin of a bent elbow: a hard point, flat tendon and bone on either side of it
+    along the arm, and a hollow on each side across it."""
+    up, down = unit(shoulder - elbow), unit(wrist - elbow)
+    bend = np.pi - np.arccos(np.clip(up @ down, -1, 1))
+    share = step(0.7, 1.9, bend)
+    if share == 0:
+        return np.zeros_like(place)
+    out, along = -unit(up + down), unit(down - up)
+    q = place - elbow
+    o, t, s = q @ out, q @ along - 0.003, q @ np.cross(out, along)
+    behind = step(0.004, 0.022, o) * step(0.09, 0.07, np.linalg.norm(q, axis=1))
+    point = 0.0085 * np.exp(-((t / 0.015) ** 2) - (s / 0.0145) ** 2)
+    flat = 0.0032 * np.exp(-(((np.abs(t) - 0.036) / 0.016) ** 2) - (s / 0.022) ** 2)
+    hollow = 0.0030 * np.exp(-(((np.abs(s) - 0.026) / 0.010) ** 2) - (t / 0.018) ** 2)
+    return (share * behind * (point - flat - hollow))[:, None] * out
 
 
 def sleeve_weights(side, distance):

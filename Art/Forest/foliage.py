@@ -174,6 +174,24 @@ class Mesh:
         self.folded(root, way, flat, span * scale, left, right, droop, fold, layer + variant * CLOSE,
                     hue, coverage[variant - 1])
 
+    def flat_twig(self, root, way, flat, scale, layer, droop, hue, variant):
+        """The same twig as a single flat card, for a few steps away."""
+        span, left, right, coverage = TWIG[layer]
+        span *= scale
+        way = unit(way)
+        across = unit(np.cross(way, flat))
+        flat = unit(np.cross(across, way))
+        tip = root + (way - (flat * 0.35 + UP * 0.65) * droop) * span
+        place, normal, uv = [], [], []
+        for spot, v, turn in ((root, 1, 0.), (tip, 0, droop * 1.4)):
+            for u in (left, right):
+                place.append(spot + across * (u - 0.5) * span)
+                normal.append(unit(flat + way * turn))
+                uv.append([u, v])
+        self.middles.append((root + tip) / 2)
+        self.areas.append(span * span * coverage[variant - 1])
+        self.add(place, normal, uv, np.tile([0, layer + variant * CLOSE, 1.0, hue], (4, 1)), [[0, 1, 2], [1, 3, 2]])
+
     def blade(self, root, way, face, span, layer, hue, column):
         self.folded(root, way, face, span, 0., 1., .24, .17, BLADE, hue, .27)
         self.uv[-1] = (self.uv[-1] * .98 + .01 + [column, BLADE_ROWS.index(layer)]) * .25
