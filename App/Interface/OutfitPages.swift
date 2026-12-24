@@ -30,9 +30,9 @@ extension MenuBook {
                 piece.title, "\(piece.note). \(kilograms(piece.load.mass))", \.gear,
                 .flag(isOn) { edit { if isOn { $0.gear.remove(piece) } else { $0.gear.insert(piece) } } },
                 heading: Outfit.usualGear.contains(piece) ? "On deck" : "For longer days",
-                isChanged: isOn != Outfit.usualGear.contains(piece),
+                isChanged: isOn != Outfit.dayGear.contains(piece),
                 reset: {
-                    if Outfit.usualGear.contains(piece) { $0.gear.insert(piece) } else { $0.gear.remove(piece) }
+                    if Outfit.dayGear.contains(piece) { $0.gear.insert(piece) } else { $0.gear.remove(piece) }
                 })
         } + [
             row(

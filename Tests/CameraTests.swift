@@ -56,7 +56,7 @@ extension Trials {
             0...0, "")
 
         scene.weather = OpeningCamera.weather
-        scene.begin(at: Start.all[0])
+        scene.begin(at: OpeningCamera.start)
         scene.camera.select(.title)
         var opening = Flight()
         run(scene, OpeningCamera.seconds + 0.1) { _ in opening.follow(scene) }
@@ -64,7 +64,8 @@ extension Trials {
         check("opening flies without a jump", opening.jolt, 0...1, "m/s in a frame")
         check("opening ends", scene.camera.opening.isOver ? 1 : 0, 1...1, "")
         check(
-            "lands where the light is", angleDelta(scene.subject.course - Start.all[0].heading), -0.2...0.2, "rad")
+            "lands where the light is", angleDelta(scene.subject.course - OpeningCamera.start.heading), -0.2...0.2,
+            "rad")
         let before = scene.eye
         scene.camera.sitDown()
         scene.update(1.0 / 60)

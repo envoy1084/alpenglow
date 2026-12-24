@@ -12,7 +12,10 @@ extension SettingRow {
         percent(
             "Width from behind", "Wider feels faster. Narrower brings the mountains closer.", "Width of view",
             \.cameras.chaseWidth, in: 0.7...1.4),
-        percent("Width from the seat", "", "Width of view", \.cameras.seatWidth, in: 0.7...1.4),
+        amount(
+            "Width from the seat", "Narrower is closer to what eyes see. Wider shows more of the boat.",
+            "Width of view", \.cameras.seatAngle, in: Settings.Cameras.seatAngles, step: 1
+        ) { "\(Int($0))°" },
         percent("Width on the bow", "", "Width of view", \.cameras.bowWidth, in: 0.7...1.4),
         percent("Width from beside", "", "Width of view", \.cameras.besideWidth, in: 0.7...1.4),
         amount(
@@ -168,7 +171,7 @@ extension SettingRow {
         SettingRow(
             title: "Time of day", note: "Sun and moon stand where they really would.", heading: "Day",
             kind: .choice(
-                ["Dawn", "Morning", "Midday", "Afternoon", "Evening", "Dusk", "Night"],
+                ["Dawn", "Morning", "Midday", "Afternoon", "Low sun", "Evening", "Dusk", "Night"],
                 get: { $0.outing.clock == nil ? Outing.Moment.allCases.firstIndex(of: $0.outing.moment)! : -1 },
                 set: {
                     $0.outing.moment = Outing.Moment.allCases[$1]

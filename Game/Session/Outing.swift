@@ -1,7 +1,7 @@
 /// The day the player picked: when, in what weather, and how fast time runs.
 struct Outing: Codable, Equatable {
     enum Moment: String, Codable, CaseIterable {
-        case dawn, morning, midday, afternoon, evening, dusk, night
+        case dawn, morning, midday, afternoon, lowSun, evening, dusk, night
 
         var hour: Float {
             switch self {
@@ -9,6 +9,7 @@ struct Outing: Codable, Equatable {
             case .morning: 8.8
             case .midday: 13
             case .afternoon: 17.4
+            case .lowSun: 18.67
             case .evening: 20.3
             case .dusk: 21.5
             case .night: 23.8
@@ -44,7 +45,8 @@ struct Outing: Codable, Equatable {
         }
     }
 
-    var moment = Moment.afternoon
+    /// The sun stands over the lake and draws a path to the bow.
+    var moment = Moment.lowSun
     /// An hour set by hand. Nil goes by the moment.
     var clock: Float?
     var season = Season.july

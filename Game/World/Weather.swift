@@ -135,7 +135,8 @@ extension Weather {
         self.hour = hour
         switch kind {
         case .clear: (windSpeed, clouds, cirrus, haze) = (1.6, 0.02, 0.62, 0.7)
-        case .fair: break
+        // The clouds of a summer day build over the ridges and stand highest in the late afternoon.
+        case .fair: clouds += 0.19 * simd_smoothstep(15, 18, hour) * (1 - simd_smoothstep(20, 22, hour))
         case .breezy: (windSpeed, clouds, cirrus, haze) = (7.5, 0.62, 0.4, 0.6)
         case .mist: (windSpeed, clouds, cirrus, haze, mist) = (0.6, 0.35, 0.6, 1.1, 0.9)
         case .overcast: (windSpeed, clouds, cirrus, haze) = (3.4, 1.25, 0, 1.6)

@@ -67,6 +67,7 @@ final class PlayerHands {
                 director.wish = Wish(actions)
             }
             director.restartHeldDown = actions.on(.restart)
+            director.scene?.camera.glancing = actions.on(.glance)
             turn += (keys * Self.turning.keys + stick * Self.turning.stick) * dt
             let nearer = actions.axis(.nearer, .farther)
             if nearer != 0 { director.zoom(nearer * dt * 14) }

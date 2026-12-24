@@ -30,7 +30,7 @@ struct CameraRig {
         case menu
 
         /// The ones the player steps through on the water.
-        static let riding: [View] = [.chase, .seated, .bow, .beside, .film]
+        static let riding: [View] = [.seated, .chase, .bow, .beside, .film]
     }
 
     private(set) var view = View.chase
@@ -56,6 +56,8 @@ struct CameraRig {
         didSet { if taste.distance != oldValue.distance { distance = taste.distance } }
     }
     var reduceMotion = false
+    /// The player holds the eyes on the deck.
+    var glancing = false
     /// Radians to the right, so that a menu page beside the picture leaves the boat in sight.
     var aside: Float = 0
     /// The bars of the music, so that the film cuts with them. Nil in silence.
@@ -114,7 +116,10 @@ struct CameraRig {
             eye = chase.update(
                 dt, subject, look: look, distance: distance, height: taste.height, stiffness: taste.stiffness,
                 sway: sway)
-        case .seated: eye = seated.update(dt, subject, look: look, sway: sway)
+        case .seated:
+            eye =
+                seated.update(
+                    dt, subject, look: look, fov: taste.seatAngle, down: glancing, sway: sway)
         case .bow: eye = bow.update(dt, subject, look: look, sway: sway)
         case .beside:
             eye = beside.update(
@@ -123,7 +128,8 @@ struct CameraRig {
         case .photo: eye = photo.eye(subject)
         case .menu: eye = menu.update(dt, subject, still: reduceMotion)
         case .title:
-            let seat = seated.update(dt, subject, look: .zero, sway: sway)
+            let seat = seated.update(
+                dt, subject, look: .zero, fov: taste.seatAngle, down: false, sway: sway)
             eye = opening.update(dt, subject, seat: widened(levelled(seat, subject), .seated), still: reduceMotion)
         }
         if view == .seated || view == .bow { eye = levelled(eye, subject) }

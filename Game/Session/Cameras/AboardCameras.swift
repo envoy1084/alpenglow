@@ -20,14 +20,18 @@ private func attitude(yaw: Float, pitch: Float, roll: Float) -> simd_quatf {
         * simd_quatf(angle: roll, axis: [0, 0, 1])
 }
 
-/// From the paddler's eyes.
+/// From the paddler's eyes, level over the lake: the horizon near the middle, the bow below it.
 struct SeatedCamera {
-    static let millimetres: Float = 18
-    /// Looks a little down, so that the deck and the hands are in view.
-    private static let ease: Float = -0.27
+    /// Looks a little down, so that the bow and the hands stay in view.
+    private static let ease: Float = -0.05
+    /// Down at the map and the compass.
+    private static let deck: Float = -0.62
     /// How quickly the view follows the bow, as in `Glide`: while it swings with the strokes, and in a real turn.
     private static let following: (swing: Float, turn: Float) = (1.5, 2.2)
-
+    /// The eyes are this many seconds ahead of the bow in a turn, and never more than this many radians.
+    private static let early: (seconds: Float, most: Float) = (0.2, 0.105)
+    /// Midway between the eyes of someone who sits upright and still, in kayak axes.
+    private static let upright = V3(0, 0.80, -0.12)
     private static let hips = V3(0, 0.08, 0.05)
 
     private var sense = CourseSense()
@@ -35,9 +39,14 @@ struct SeatedCamera {
     private var place: Glide<V3>?
     /// Lead into a turn, pitch and roll of the head, dip towards a brace.
     private var head: Glide<SIMD4<Float>>?
+    private var glance = Glide(SIMD2<Float>.zero)
     private var jolt = Jolt()
+    private var breath = Breath()
 
-    mutating func update(_ dt: Float, _ subject: CameraSubject, look: SIMD2<Float>, sway: Float) -> Eye {
+    /// `fov` is the height of the view in degrees. `down` holds the eyes on the deck.
+    mutating func update(
+        _ dt: Float, _ subject: CameraSubject, look: SIMD2<Float>, fov: Float, down: Bool, sway: Float
+    ) -> Eye {
         let kayak = subject.kayak
         let tilt = HullTilt(kayak)
         // Each stroke swings the bow a few degrees. The eyes stay on the course and leave that to the hull.
@@ -47,31 +56,40 @@ struct SeatedCamera {
         course = heading
         // Names of all braces end the same way, whatever strokes are added.
         let bracing = kayak.paddler.stroke.rawValue.hasSuffix("Brace") ? kayak.paddler.side.sign : 0
-        let lead = min(0.3, max(-0.3, turning * 0.4)) * simd_smoothstep(0.1, 0.8, abs(turning))
+        // The eased course trails a turn by two over its speed.
+        let ahead = turning * (2 / pace + Self.early.seconds) * simd_smoothstep(0.06, 0.3, abs(turning))
+        let bow = angleDelta(subject.course - heading)
+        let lead = min(max(bow, 0) + Self.early.most, max(min(bow, 0) - Self.early.most, ahead))
         // Lying back over the rear deck turns the face to the sky, not into the chest.
         let back = max(0, atan2(subject.eyes.z - Self.hips.z, subject.eyes.y - Self.hips.y) - 0.15)
+        let still = min(1, sway)
         let goal = SIMD4(
-            lead * sway, tilt.pitch * 0.12 * sway + min(0.7, back * 0.8),
-            tilt.rollFelt(0.14 * sway) - (lead * 0.10 + bracing * 0.05) * sway, bracing * sway)
+            lead * still, tilt.pitch * 0.12 * sway + min(0.7, back * 0.8),
+            tilt.rollFelt(0.30 * still) - (lead * 0.10 + bracing * 0.05) * sway, bracing * sway)
         var head = self.head ?? Glide(goal)
-        head.pull(to: goal, speed: SIMD4(2.6, 5, 6, 5), dt)
+        // A roll quicker than about one a second stays in the hull.
+        head.pull(to: goal, speed: SIMD4(3.4, 5, 5, 5), dt)
         self.head = head
+        glance.pull(to: [down ? Self.deck : 0, 0], speed: 7.8, dt)
 
-        var place = self.place ?? Glide(subject.eyes)
-        place.pull(to: subject.eyes, speed: 14, dt)
+        // Upside down the head goes where the body goes, whatever the player likes.
+        let own = kayak.capsized || kayak.paddler.roll != nil ? 1 : still
+        let eyes = mix(Self.upright, subject.eyes, t: own)
+        var place = self.place ?? Glide(eyes)
+        place.pull(to: eyes, speed: 14, dt)
         self.place = place
+        let air = breath.update(dt, effort: kayak.paddler.endurance.effort, pulled: kayak.paddler.pulled) * sway
         let turn = simd_quatf(angle: -heading, axis: [0, 1, 0])
         var spot = kayak.point(Self.clear(place.value, of: kayak.paddler.pose))
-        spot += turn.act(V3(head.value.w * 0.03, -abs(head.value.w) * 0.02, 0))
-        spot += jolt.update(dt, velocity: kayak.pointVelocity(subject.eyes)) * sway
+        spot += turn.act(V3(head.value.w * 0.03, air.x - abs(head.value.w) * 0.02, 0))
+        spot += jolt.update(dt, velocity: kayak.pointVelocity(eyes)) * sway
         let gust = Self.gust(subject) * sway
         spot += V3(subject.wind.x, 0, subject.wind.y) * (gust * 0.0011)
         let view = attitude(
-            yaw: heading + head.value.x + look.x, pitch: Self.ease + head.value.y + look.y, roll: head.value.z)
+            yaw: heading + head.value.x + look.x,
+            pitch: Self.ease + head.value.y + glance.value.x + air.y + look.y, roll: head.value.z)
         let side = dot(CameraSubject.direction(heading + .pi / 2, 0), V3(subject.wind.x, 0, subject.wind.y))
-        var eye = Eye(
-            position: spot, forward: view.act([0, 0, -1]), up: view.act([0, 1, 0]),
-            fov: LensSettings.angle(Self.millimetres))
+        var eye = Eye(position: spot, forward: view.act([0, 0, -1]), up: view.act([0, 1, 0]), fov: fov)
         eye.naked = true
         Handheld.apply(V3(side * gust * 0.0004, 0, side * gust * 0.0008), to: &eye)
         return eye

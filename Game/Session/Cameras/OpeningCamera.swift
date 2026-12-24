@@ -15,6 +15,8 @@ struct OpeningCamera {
     }
 
     static let seconds: Float = 34
+    /// Where the boat lies: off the wooded bank, with the bow to the sunrise.
+    static let start = Start(name: "", note: "", place: Start.all[0].place, heading: 0.98)
     /// First light: the peaks have the sun, and the lake hardly stirs.
     static let weather: Weather = {
         var weather = Weather(.fair, hour: 5.9)

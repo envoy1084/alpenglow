@@ -9,6 +9,9 @@ struct Outfit: Codable, Equatable {
         .deckLines,
     ]
 
+    /// What the boat carries at first. With the fore deck clear the lake is in sight from the seat.
+    static let dayGear = usualGear.subtracting([.deckBag, .bottle, .paddleFloat])
+
     enum Pattern: String, Codable, CaseIterable {
         case plain, stripe, bow, chevron, ridge, fade
 
@@ -27,7 +30,7 @@ struct Outfit: Codable, Equatable {
         }
     }
 
-    var gear = Outfit.usualGear
+    var gear = Outfit.dayGear
     var hull = Paint.shell
     var deck = Paint.orange
     var accent = Paint.white

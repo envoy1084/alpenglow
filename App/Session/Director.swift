@@ -154,7 +154,7 @@ final class Director {
     func showTitle() {
         guard let scene else { return }
         stopJourney()
-        scene.begin(at: Start.all[0])
+        scene.begin(at: OpeningCamera.start)
         scene.days.pace = 0
         scene.weather = OpeningCamera.weather
         scene.camera.select(.title)

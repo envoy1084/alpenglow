@@ -50,7 +50,7 @@ enum Layout: String, CaseIterable, Codable {
         case .lookDown: list = [.rightStickDown, nil]
         case .ahead: list = [.rightStickPress, nil]
         case .camera: list = [.north, nil]
-        case .braceLeft, .braceRight, .restart, .nearer, .farther, .sideLeft, .sideRight, .easier, .shaft:
+        case .braceLeft, .braceRight, .restart, .glance, .nearer, .farther, .sideLeft, .sideRight, .easier, .shaft:
             list = [nil, nil]
         }
         return list.map { $0.map(Trigger.pad) }
@@ -110,6 +110,7 @@ enum Layout: String, CaseIterable, Codable {
         case .lookRight: mode == .simple ? .right : .l
         case .lookUp: mode == .simple ? .up : .i
         case .lookDown: mode == .simple ? .down : .k
+        case .glance: .y
         case .ahead: .tab
         case .camera: .v
         case .nearer: .equal
@@ -122,7 +123,7 @@ enum Layout: String, CaseIterable, Codable {
 
     private static let left: [Action: Key] = [
         .lookLeft: .four, .lookRight: .five, .lookUp: .r, .lookDown: .v, .camera: .grave, .photo: .six,
-        .readouts: .option, .restart: .control, .nearer: .two, .farther: .y,
+        .readouts: .option, .restart: .control, .nearer: .two, .farther: .y, .glance: .n,
     ]
 
     private static let right: [Action: Key] = [
@@ -131,12 +132,13 @@ enum Layout: String, CaseIterable, Codable {
         .braceLeft: .u, .braceRight: .p, .roll: .y, .exit: .n, .sprint: .enter, .skeg: .m,
         .lookLeft: .leftBracket, .lookRight: .rightBracket, .lookUp: .quote, .lookDown: .slash,
         .ahead: .backslash, .camera: .semicolon, .photo: .nine, .readouts: .eight, .restart: .zero,
+        .glance: .h,
     ]
 
     private static let advancedLeft: [Action: Key] = [
         .edgeLeft: .four, .edgeRight: .five, .openBlade: .f, .closeBlade: .g, .shaft: .grave, .camera: .v,
         .photo: .six, .readouts: .option, .nearer: .three, .farther: .y, .lookLeft: .control, .lookRight: .n,
-        .lookUp: .h, .lookDown: .m,
+        .lookUp: .h, .lookDown: .m, .glance: .u,
     ]
 
     private static let advancedRight: [Action: Key] = [
@@ -144,6 +146,6 @@ enum Layout: String, CaseIterable, Codable {
         .placeAhead: .i, .placeBehind: .k, .placeWide: .rightShift, .placeSupport: .enter, .skeg: .comma,
         .easier: .nine, .harder: .zero, .shaft: .p, .roll: .y, .exit: .n, .ahead: .backslash,
         .camera: .semicolon, .photo: .seven, .readouts: .eight, .restart: .quote, .nearer: .rightBracket,
-        .farther: .leftBracket, .lookLeft: .h, .lookRight: .slash, .lookUp: .six, .lookDown: .b,
+        .farther: .leftBracket, .lookLeft: .h, .lookRight: .slash, .lookUp: .six, .lookDown: .b, .glance: .g,
     ]
 }

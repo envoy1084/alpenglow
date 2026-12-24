@@ -85,7 +85,7 @@ extension Director {
     /// Where the boat lies for the row in focus. Nil leaves it where it is.
     private func place(_ page: Interface.Page) -> Start? {
         switch page {
-        case .main: Start.all[0]
+        case .main: OpeningCamera.start
         case .places:
             Start.all.indices.contains(interface.row) ? Start.all[interface.row] : interface.start
         case .tour:

@@ -43,3 +43,21 @@ struct Jolt {
         return far > Self.most ? motion.value / far * Self.most : motion.value
     }
 }
+
+/// Lifts the head a few millimetres with each breath and lets it sink a little as the blade goes in.
+struct Breath {
+    private var phase: Float = 0
+    private var dip = Glide(SIMD2<Float>.zero)
+
+    /// Metres up and radians of pitch. `effort` is the share of full strength in use, `pulled` of the stroke done.
+    mutating func update(_ dt: Float, effort: Float, pulled: Float?) -> SIMD2<Float> {
+        let hard = min(1, max(0, effort))
+        // A quarter of a breath a second at rest, more than twice that after a sprint.
+        phase = (phase + dt * mix(0.25, 0.60, t: hard) * 2 * .pi).truncatingRemainder(dividingBy: 2 * .pi)
+        let atCatch = pulled.map { $0 > 0 && $0 < 0.4 } ?? false
+        dip.pull(to: atCatch ? [-0.004, -0.0025] : .zero, speed: 9, dt)
+        // In is quicker than out.
+        let lift = sin(phase + 0.35 * sin(phase))
+        return SIMD2(mix(0.002, 0.005, t: hard), mix(0.0017, 0.0032, t: hard)) * lift + dip.value
+    }
+}

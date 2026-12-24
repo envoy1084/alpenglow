@@ -30,12 +30,14 @@ struct Start: Equatable {
     static let all = [
         Start(
             name: "The wooded bank", note: "Quiet water between the island and the forest", place: [-60, 30],
-            heading: 0.98),
+            heading: 4.1),
         Start(
-            name: "Iseltwald", note: "Off the village, with the point ahead", place: [-960, 455], heading: 0.84),
+            name: "Iseltwald", note: "Off the village, with the long lake ahead", place: [-960, 455], heading: 4.1),
         Start(
             name: "Giessbach", note: "Below the falls, looking back down the lake", place: [3300, -2090],
             heading: 4.25),
-        Start(name: "Bönigen", note: "The open western end of the lake", place: [-5740, 3085], heading: 1.12),
+        Start(
+            name: "Bönigen", note: "The western end of the lake, with the hotel ahead", place: [-5740, 3085],
+            heading: 4.2),
     ]
 }
