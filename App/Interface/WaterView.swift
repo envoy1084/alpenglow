@@ -22,11 +22,17 @@ struct WaterView: View {
                     .opacity(interface.readoutsShown ? 1 : 0)
                 Spacer()
                 HStack(alignment: .bottom) {
-                    ReadoutView(readout: interface.readout, units: interface.settings.ride.units)
-                        .opacity(interface.readoutsShown ? 1 : 0)
+                    VStack(alignment: .leading, spacing: 14 * scale) {
+                        // Quiet, and always there: who steers the blade needs to see it.
+                        if let blade = interface.readout.blade {
+                            BladeView(blade: blade, stroke: interface.readout.stroke)
+                        }
+                        ReadoutView(readout: interface.readout, units: interface.settings.ride.units)
+                            .opacity(interface.readoutsShown ? 1 : 0)
+                    }
                     Spacer()
                 }
-                .padding(.leading, 44 * scale).padding(.bottom, 34 * scale)
+                .padding(.horizontal, 44 * scale).padding(.bottom, 34 * scale)
             }
             VStack {
                 if let name = interface.name { NameView(name: name).transition(.opacity) }
@@ -39,9 +45,17 @@ struct WaterView: View {
                     // The readouts stand beside it.
                     CaptionView(text: caption, room: width - 400 * scale).transition(.opacity)
                 }
-                HStack(spacing: 30 * scale) {
-                    ForEach(interface.hints) { HintView(hint: $0).transition(.opacity) }
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 30 * scale) { hints(interface.hints) }.padding(.horizontal, 210 * scale)
+                    VStack(spacing: 10 * scale) {
+                        let half = (interface.hints.count + 1) / 2
+                        HStack(spacing: 26 * scale) { hints(Array(interface.hints.prefix(half))) }
+                        HStack(spacing: 26 * scale) { hints(Array(interface.hints.dropFirst(half))) }
+                    }
+                    // Beside the readouts instead of over them.
+                    .padding(.leading, 230 * scale)
                 }
+                .frame(maxWidth: width - 40 * scale)
             }
             .padding(.bottom, 46 * scale)
         }
@@ -49,6 +63,10 @@ struct WaterView: View {
         .animation(.easeInOut(duration: 1.1), value: interface.name)
         .animation(.easeInOut(duration: 0.5), value: interface.caption)
         .animation(.easeInOut(duration: 0.4), value: interface.hints)
+    }
+
+    private func hints(_ all: [Interface.Hint]) -> some View {
+        ForEach(all) { HintView(hint: $0).fixedSize().transition(.opacity) }
     }
 
     private func shade(from edge: UnitPoint) -> some View {
@@ -127,7 +145,6 @@ struct ReadoutView: View {
                 Text(units.distance(readout.distance))
                 Text(String(format: "%d:%02d", Int(readout.hour), Int(readout.hour * 60) % 60))
                 if readout.skegDown { Text("Skeg down") }
-                if let stroke = readout.stroke { Text(stroke) }
             }
             .font(Typeface.plain(16 * scale)).monospacedDigit().foregroundStyle(Palette.snow.opacity(0.9))
         }

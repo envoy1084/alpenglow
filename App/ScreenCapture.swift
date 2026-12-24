@@ -4,7 +4,7 @@ import Metal
 import SwiftUI
 
 /// Photographs a screen of the game without a window:
-/// Alpenglow --capture out.png --screen title|main|places|graphics|...|pause|hud|tour|name|photo|loading
+/// Alpenglow --capture out.png --screen title|main|places|graphics|gear|strokes|...|pause|hud|tour|photo|loading
 /// [--size 3024x1964] [--row 2] [--drive 1] [--after 8] [--view 0] [--set reading.text=1.5] [--stop 2]
 @MainActor
 enum ScreenCapture {
@@ -18,6 +18,8 @@ enum ScreenCapture {
         )
         defer { try? FileManager.default.removeItem(at: saves.folder) }
         let director = Director(saves: saves)
+        director.interface.isStill = true
+        director.interface.size = CGSize(width: size[0] / 2, height: size[1] / 2)
         director.settings = Capture.settings
         director.outfits.worn = Capture.outfit
         // The same share every time makes two pictures comparable.
@@ -35,7 +37,10 @@ enum ScreenCapture {
             open(screen, director)
             director.wish.drive = Capture.value("drive").flatMap(Float.init) ?? 0
             settle(director, seconds: Capture.value("after").flatMap(Float.init) ?? 3)
-            if let row = Capture.value("row").flatMap(Int.init) { director.interface.point(at: row) }
+            if let row = Capture.value("row").flatMap(Int.init) {
+                director.focus(on: row)
+                settle(director, seconds: 3)
+            }
             for _ in 0..<48 {
                 director.tick(1.0 / 60)
                 try director.draw(1.0 / 60, to: output)?.waitUntilCompleted()
@@ -52,15 +57,20 @@ enum ScreenCapture {
 
     private static func open(_ screen: String, _ director: Director) {
         let pages: [String: Interface.Page] = [
-            "places": .places, "tours": .tour, "settings": .settings, "controls": .controls, "credits": .credits,
-            "bindings": .bindings(.hands), "keys": .keys(.steering, .hands), "strokes": .keys(.strokes, .hands),
-            "buttons": .keys(.steering, .pad), "boat": .boat,
+            "places": .places, "tours": .tour, "credits": .credits, "journal": .journal, "find": .find,
         ]
         if screen == "title" { return }
         director.showMenu()
-        if let page = pages[screen] ?? SettingPage(rawValue: screen).map(Interface.Page.page)
-            ?? OutfitPage(rawValue: screen).map(Interface.Page.outfit)
+        if let page = pages[screen] ?? Interface.ControlPage(rawValue: screen).map(Interface.Page.controls)
+            ?? SettingPage(rawValue: screen).map(Interface.Page.settings)
+            ?? OutfitPage(rawValue: screen).map(Interface.Page.boat)
         {
+            if Capture.value("paused") != nil {
+                director.begin(at: Start.all[0])
+                settle(director, seconds: 6)
+                director.pause()
+            }
+            director.interface.query = Capture.value("query") ?? ""
             return director.interface.open(page)
         }
         guard ["hud", "tour", "pause", "photo"].contains(screen) else { return }

@@ -17,7 +17,8 @@ struct RootView: View {
                 switch interface.stage {
                 case .loading: LoadingView(interface: interface).transition(.opacity)
                 case .title: TitleView(interface: interface).transition(.opacity)
-                case .menu, .paused: MenuView(director: director).transition(.opacity)
+                case .menu, .paused:
+                    if let page = interface.page { PageView(director: director, page: page).transition(.opacity) }
                 case .playing: WaterView(interface: interface).transition(.opacity)
                 case .photo: PhotoView(director: director).transition(.opacity)
                 }
@@ -38,64 +39,58 @@ struct RootView: View {
     }
 }
 
-/// The last light creeps along the skyline of the lake while the world loads.
-struct LoadingView: View {
-    let interface: Interface
+/// The open page and what stands beside it.
+struct PageView: View {
+    let director: Director
+    let page: Interface.Page
     @Environment(\.textScale) private var scale
-    @State private var lit = 0.0
 
     var body: some View {
-        ZStack {
-            Palette.ink
-            VStack(spacing: 44 * scale) {
-                ZStack {
-                    if let skyline = interface.skyline {
-                        Ridge(skyline: skyline, centre: 1.05, span: 2.7, rise: 0.66)
-                            .stroke(Palette.shade.opacity(0.35), lineWidth: 1)
-                        Ridge(skyline: skyline, centre: 1.05, span: 2.7, rise: 0.66)
-                            .trim(from: 0, to: lit)
-                            .stroke(Palette.glow, style: StrokeStyle(lineWidth: 1.6, lineCap: .round))
-                            .shadow(color: Palette.glow.opacity(0.7), radius: 9)
-                    }
-                }
-                .frame(height: 210 * scale)
-                Wordmark(size: 58 * scale)
-                Text(interface.failure ?? "Carrying the boat to the water")
-                    .font(Typeface.plain(16 * scale)).foregroundStyle(Palette.snow.opacity(0.72))
-                    .multilineTextAlignment(.center).frame(maxWidth: 520 * scale)
+        ZStack(alignment: .topTrailing) {
+            switch page {
+            case .main: MainMenuView(director: director).transition(.opacity)
+            case .pause: PauseView(director: director).transition(.opacity)
+            default:
+                if page.turnsBoat { TurningView(director: director) }
+                LinearGradient(colors: [.clear, Palette.ink.opacity(0.6)], startPoint: .top, endPoint: .bottom)
+                    .frame(height: 130 * scale).frame(maxHeight: .infinity, alignment: .bottom)
+                    .allowsHitTesting(false)
+                beside.frame(maxWidth: .infinity, maxHeight: .infinity)
+                PanelView(director: director, page: page).transition(.opacity)
+                FootView(director: director, page: page)
+                    .padding(.leading, 64 * scale).padding(.bottom, 34 * scale)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
             }
-            .padding(.horizontal, 60)
         }
-        .onAppear {
-            withAnimation(.easeOut(duration: 6)) { lit = 0.94 }
+        .animation(.easeOut(duration: 0.24), value: page)
+    }
+
+    @ViewBuilder private var beside: some View {
+        switch page {
+        case .boat(let part): BoatView(director: director, page: part).allowsHitTesting(false)
+        case .controls(.strokes): StrokeView(director: director)
+        default: Color.clear
         }
     }
 }
 
-struct TitleView: View {
-    let interface: Interface
-    @Environment(\.textScale) private var scale
+/// Takes the drag that walks round the boat.
+private struct TurningView: View {
+    let director: Director
+    @State private var before = CGSize.zero
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10 * scale) {
-            Spacer()
-            Wordmark(size: 132 * scale).legible()
-            HStack(spacing: 10 * scale) {
-                if interface.pad != nil {
-                    ForEach(interface.glyphs(.sprint), id: \.self) { GlyphView(glyph: $0, size: 15 * scale) }
-                    Text("to begin")
-                } else {
-                    Text("Press any key")
-                }
-            }
-            .font(Typeface.plain(19 * scale)).foregroundStyle(Palette.snow.opacity(0.88)).legible()
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.leading, 84 * scale).padding(.bottom, 84 * scale)
-        .background(alignment: .bottom) {
-            LinearGradient(colors: [.clear, Palette.ink.opacity(0.62)], startPoint: .top, endPoint: .bottom)
-                .frame(height: 420 * scale)
-        }
+        Color.clear.contentShape(Rectangle())
+            .gesture(
+                DragGesture(minimumDistance: 2)
+                    .onChanged { drag in
+                        let step = SIMD2(
+                            Float(before.width - drag.translation.width),
+                            Float(before.height - drag.translation.height))
+                        before = drag.translation
+                        director.scene?.camera.menu.turn(step * 0.0035)
+                    }
+                    .onEnded { _ in before = .zero })
     }
 }
 

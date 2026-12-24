@@ -27,13 +27,3 @@ struct SaveFolder {
         try encoder.encode(value).write(to: folder.appendingPathComponent(name + ".json"), options: .atomic)
     }
 }
-
-/// What the player has done so far.
-struct Progress: Codable, Equatable {
-    /// Furthest stop reached on the tour.
-    var tourStop: Int?
-    /// Metres paddled over all trips.
-    var distance: Float = 0
-    /// Controls already used, so their hints stay away.
-    var learned: Set<Action> = []
-}

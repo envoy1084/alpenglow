@@ -86,6 +86,14 @@ final class Kayak {
         hipLoad = 0
     }
 
+    /// Keeps a boat that nobody paddles from drifting off, as a hand on a jetty would.
+    func hold(at place: SIMD2<Float>, heading: Float, _ dt: Float) {
+        let share = 1 - exp(-dt * 0.5)
+        position += V3(place.x - position.x, 0, place.y - position.z) * share
+        let off = angleDelta(heading - atan2(forward.x, -forward.z))
+        attitude = simd_quatf(angle: -off * share, axis: [0, 1, 0]) * attitude
+    }
+
     private func wearOutfit() {
         body.load = outfit.load
         body.windage = outfit.windage

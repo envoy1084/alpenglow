@@ -25,6 +25,7 @@ struct CameraRig {
         case photo
         case title
         case beside
+        case menu
 
         /// The ones the player steps through on the water.
         static let riding: [View] = [.chase, .seated, .bow, .beside, .film]
@@ -42,6 +43,7 @@ struct CameraRig {
     var film = FilmCamera()
     private(set) var opening = OpeningCamera()
     var photo = PhotoCamera()
+    var menu = MenuCamera()
 
     /// Distance of the chase view, in metres.
     var distance: Float = 5.6 {
@@ -52,6 +54,8 @@ struct CameraRig {
         didSet { if taste.distance != oldValue.distance { distance = taste.distance } }
     }
     var reduceMotion = false
+    /// Radians to the right, so that a menu page beside the picture leaves the boat in sight.
+    var aside: Float = 0
     /// The bars of the music, so that the film cuts with them. Nil in silence.
     var beat: FilmCamera.Beat?
 
@@ -83,10 +87,8 @@ struct CameraRig {
 
     mutating func turn(_ change: SIMD2<Float>) {
         guard change != .zero else { return }
-        if view == .photo {
-            photo.turn(change)
-            return
-        }
+        if view == .photo { return photo.turn(change) }
+        if view == .menu { return menu.turn(change) }
         look += change
         look.y = min(1.2, max(-1.1, look.y))
         if view == .seated { look.x = min(2.5, max(-2.5, look.x)) }
@@ -117,12 +119,16 @@ struct CameraRig {
                 dt, subject, look: look, distance: distance, stiffness: taste.stiffness, sway: sway)
         case .film: eye = film.update(dt, subject, beat: beat, sway: sway, cut: &shot)
         case .photo: eye = photo.eye(subject)
+        case .menu: eye = menu.update(dt, subject, still: reduceMotion)
         case .title:
             let seat = seated.update(dt, subject, look: .zero, sway: sway)
             eye = opening.update(dt, subject, seat: widened(levelled(seat, subject), .seated), still: reduceMotion)
         }
         if view == .seated || view == .bow { eye = levelled(eye, subject) }
-        if view != .photo, view != .title, view != .film { eye = widened(eye, view) }
+        if ![.photo, .title, .film, .menu].contains(view) { eye = widened(eye, view) }
+        if aside != 0, view != .menu {
+            eye.forward = simd_quatf(angle: -aside, axis: eye.up).act(eye.forward)
+        }
         eye.shot = shot
         return eye
     }

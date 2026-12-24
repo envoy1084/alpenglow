@@ -43,6 +43,7 @@ extension Director {
 
     /// A day chosen while the boat waits on the water comes at once. What was left alone goes on as it is.
     private func changeDay(from before: Outing) {
+        // Between trips the page of the menu sets the sky.
         guard let scene, journey != nil else { return }
         let now = settings.outing
         if now.opening != before.opening { scene.weather = now.opening }

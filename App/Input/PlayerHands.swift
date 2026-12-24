@@ -39,6 +39,13 @@ final class PlayerHands {
         guard stage == .playing || stage == .photo else {
             actions.release()
             runOn(dt, keyboard, held)
+            let pad = director.gamepad.reading.shaped(director.settings.hands)
+            turn += pad.rightStick * 2.2 * dt
+            // The right stick walks round the boat, the triggers step up to it and back.
+            if stage == .menu || stage == .paused {
+                director.scene?.camera.menu.turn(turn)
+                director.scene?.camera.menu.zoom((pad.rightTrigger - pad.leftTrigger) * dt * 14)
+            }
             return
         }
         actions.read(
@@ -84,6 +91,11 @@ final class PlayerHands {
         case .down: .down
         case .left: .left
         case .right: .right
+        case .enter: .choose
+        case .escape: .back
+        case .delete: .usual
+        case .q, .leftBracket: .before
+        case .e, .rightBracket, .tab: .after
         default: nil
         }
     }
@@ -96,6 +108,9 @@ final class PlayerHands {
         case .padRight, .leftStickRight: .right
         case .south: .choose
         case .east: .back
+        case .north: .usual
+        case .leftShoulder: .before
+        case .rightShoulder: .after
         default: nil
         }
     }
@@ -103,7 +118,7 @@ final class PlayerHands {
     /// A direction that stays down goes on by itself after a moment, faster with time.
     private func runOn(_ dt: Float, _ keyboard: Keyboard, _ pad: Set<Trigger.Pad>) {
         let keys = [Key.up, .down, .left, .right].filter(keyboard.down).compactMap(Self.step)
-        let parts = pad.compactMap(Self.step).filter { $0 != .choose && $0 != .back }
+        let parts = pad.compactMap(Self.step).filter { [.up, .down, .left, .right].contains($0) }
         guard let step = (keys + parts).first else { return pressing = nil }
         guard let before = pressing, before.step == step else { return pressing = (step, 0) }
         let time = before.time + dt

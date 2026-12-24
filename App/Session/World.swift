@@ -20,7 +20,8 @@ struct World {
         TextureLibrary.halvings = settings.graphics.texturesHalved
         let assets = resources.appendingPathComponent("Assets")
         let lake = try LakeSurvey(assets: assets)
-        surveyed(Skyline(lake, from: Start.all[0].place))
+        let first = OpeningCamera.place
+        surveyed(Skyline(lake, from: SIMD2(first.x, first.z), eye: first.y))
         let scene = try Scene(lake, assets: assets)
         return World(
             scene: scene,

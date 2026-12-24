@@ -77,7 +77,10 @@ final class GameView: GameSurface {
     }
 
     @objc private func screenChanged() { windowChanged() }
-    @objc private func willQuit() { director.saveNow() }
+    @objc private func willQuit() {
+        director.bankJourney()
+        director.saveNow()
+    }
 
     private static let staysWindowed = CommandLine.arguments.contains("--windowed")
 
@@ -125,11 +128,10 @@ final class GameView: GameSurface {
             try clear(drawable)
             return
         }
+        if interface.size != bounds.size { interface.size = bounds.size }
         let stage = interface.stage
         usesRelativeMouse = stage == .playing
-        overlay.passes =
-            stage == .playing ? .everything : stage == .photo && interface.panelShown ? .picture : .nothing
-        if stage == .photo, !interface.panelShown { overlay.passes = .everything }
+        overlay.passes = passing(stage)
         // The new key may be a mouse button.
         if interface.binding != nil { overlay.passes = .everything }
         hands.gather(dt, keyboard)
@@ -139,6 +141,14 @@ final class GameView: GameSurface {
         if director.pictureWanted {
             director.pictureWanted = false
             director.takePicture(width: drawable.texture.width, height: drawable.texture.height)
+        }
+    }
+
+    private func passing(_ stage: Interface.Stage) -> OverlayView.Passing {
+        switch stage {
+        case .playing: return .everything
+        case .photo: return director.interface.panelShown ? .picture : .everything
+        default: return .nothing
         }
     }
 
@@ -210,6 +220,10 @@ final class GameView: GameSurface {
     override func rightMouseDragged(with event: NSEvent) { drag(event) }
     override func otherMouseDragged(with event: NSEvent) { drag(event) }
 
+    private func isBesidePage(_ event: NSEvent) -> Bool {
+        convert(event.locationInWindow, from: nil).x < bounds.width - director.interface.layout.width
+    }
+
     private func drag(_ event: NSEvent) { hands.move(SIMD2(Float(event.deltaX), -Float(event.deltaY))) }
 
     override func mouseDown(with event: NSEvent) { mouse(.left) }
@@ -253,10 +267,14 @@ final class GameView: GameSurface {
                 lastWheel = event.timestamp
             }
         case .menu, .paused:
+            if director.interface.page?.turnsBoat == true, isBesidePage(event) {
+                director.scene?.camera.menu.zoom(amount)
+                return
+            }
             wheeled += amount
             let rows = Int(wheeled / 1.2)
             wheeled -= Float(rows) * 1.2
-            for _ in 0..<abs(rows) { director.step(rows > 0 ? .up : .down) }
+            if rows != 0 { director.scroll(-rows) }
         default: break
         }
     }
@@ -274,8 +292,8 @@ final class OverlayView: NSHostingView<RootView> {
         switch passes {
         case .everything: return nil
         case .picture:
-            let fit = RootView.fit(bounds.size) * Double(rootView.director.settings.reading.text)
-            return point.x < bounds.width - PhotoView.width * fit ? nil : super.hitTest(point)
+            let page = rootView.director.interface.layout.width
+            return point.x < bounds.width - page ? nil : super.hitTest(point)
         case .nothing: return super.hitTest(point)
         }
     }

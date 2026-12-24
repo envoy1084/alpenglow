@@ -4,6 +4,7 @@ import simd
 extension Director {
     func openPhoto() {
         guard let scene, interface.stage == .playing || interface.stage == .paused, !fade.busy else { return }
+        leaveMenu(scene)
         ridingView = scene.camera.view
         scene.frozen = true
         scene.camera.photo.take(over: scene.eye)

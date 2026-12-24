@@ -25,7 +25,16 @@ final class Director {
     private var messageLeft: Float = 0
     private var nameLeft: Float = 0
     var ridingView = CameraRig.View.chase
+    /// The view of the trip that waits, while a menu page shows something else.
+    var waitingView: CameraRig.View?
     private var charted: SIMD2<Float>?
+    /// Where the boat lies behind the menu, on which page, and how long another place has been in focus.
+    var stagedStart: Start?
+    var stagedPage: Interface.Page?
+    var stageWait: Float = 0
+    var show = StrokeShow()
+    private var chipClock: Float = 0
+    private var chipAge: Float = 0
     private var lastWeather: Weather?
     private var restartHeld: Float = 0
     /// Keys, sticks and buttons of the moment, set by the window before each tick.
@@ -86,7 +95,8 @@ final class Director {
     }
     private(set) var progress: Progress {
         didSet {
-            guard progress.tourStop != oldValue.tourStop || progress.learned != oldValue.learned else { return }
+            guard progress != oldValue else { return }
+            interface.progress = progress
             save(progress, as: "Progress")
         }
     }
@@ -96,10 +106,11 @@ final class Director {
         settings = saves.read("Settings", over: Settings())
         bindingSets = saves.read("Keys") ?? BindingSets()
         outfits = saves.read(SaveFile.outfits.rawValue) ?? OutfitBook()
-        progress = saves.read("Progress") ?? Progress()
+        progress = saves.read("Progress", over: Progress())
         interface.settings = settings
         interface.bindingSets = bindingSets
         interface.outfits = outfits
+        interface.progress = progress
         gamepad.changed = { [weak self] in self?.deviceChanged() }
         deviceChanged()
     }
@@ -123,22 +134,38 @@ final class Director {
     func enter(_ world: World) {
         self.world = world
         interface.credits = world.credits
+        interface.marks = world.places.map { place in
+            let ground = world.scene.lake.basin.height(place.x, place.z)
+            return Interface.Mark(
+                name: place.name, place: V3(place.x, place.isPeak ? ground : max(3, ground), place.z),
+                isPeak: place.isPeak)
+        }
+        DispatchQueue.global(qos: .utility).async { [interface, lake = world.scene.lake] in
+            let shape = LakeShape(lake)
+            DispatchQueue.main.async { interface.lakeShape = shape }
+        }
         sound = Soundscape(world.sound)
         apply(after: nil)
         showTitle()
         fade.open(seconds: 1.6)
     }
 
-    private func showTitle() {
+    func showTitle() {
         guard let scene else { return }
         stopJourney()
         scene.begin(at: Start.all[0])
         scene.days.pace = 0
         scene.weather = OpeningCamera.weather
         scene.camera.select(.title)
+        stagedStart = nil
+        let first = OpeningCamera.place
+        chart(SIMD2(first.x, first.z), scene.lake, eye: first.y)
         interface.stage = .title
         interface.show(nil)
     }
+
+    /// Puts another picture behind the menu, through a short moment of dark.
+    func dip(_ change: @escaping () -> Void) { fade.through(quick: true, change) }
 
     /// The opening has flown into the seat. The trip starts in the picture on screen, without a cut.
     private func takeSeat(_ scene: Scene) {
@@ -158,7 +185,9 @@ final class Director {
         showReadouts()
     }
 
+    /// The picture of the menu comes through the dark, from wherever the opening has flown.
     func showMenu() {
+        stagedStart = nil
         interface.stage = .menu
         interface.show(.main)
     }
@@ -184,10 +213,16 @@ final class Director {
         begin(at: Start.all[0], tourStop: stop)
     }
 
-    private func stopJourney() {
-        progress.distance += journey?.distance ?? 0
-        if journey != nil { save(progress, as: "Progress") }
+    /// Writes the trip into the journal, also when the game ends in the middle of it.
+    func bankJourney() {
+        if let journey { progress.add(journey) }
         journey = nil
+    }
+
+    private func stopJourney() {
+        bankJourney()
+        waitingView = nil
+        scene?.camera.aside = 0
         scene?.lantern = nil
         scene?.frozen = false
         scene?.kayak.unmanned = false
@@ -209,6 +244,7 @@ final class Director {
 
     func resume() {
         guard interface.stage == .paused else { return }
+        if let scene { leaveMenu(scene) }
         scene?.frozen = false
         interface.stage = .playing
         interface.show(nil)
@@ -218,7 +254,8 @@ final class Director {
     func leave() {
         interface.show(nil)
         fade.through { [self] in
-            showTitle()
+            stopJourney()
+            stagedStart = nil
             showMenu()
         }
     }
@@ -228,6 +265,8 @@ final class Director {
         interface.show(nil)
         fade.through { [self] in
             guard let scene, let world else { return }
+            leaveMenu(scene)
+            if let journey { progress.add(journey) }
             scene.frozen = false
             if let guide = journey?.guide {
                 scene.begin(at: world.tour.stops[min(guide.reached, world.tour.stops.count) - 1].start)
@@ -312,14 +351,19 @@ final class Director {
                 restart()
             }
         } else {
-            scene.controls = Controls()
+            scene.controls = interface.stage == .menu ? demonstrate(dt, scene) : Controls()
         }
+        if interface.stage == .menu || interface.stage == .paused { stageMenu(dt) }
         if interface.stage == .photo {
             scene.camera.photo.move(carry * dt, scene.subject)
         }
         scene.update(dt)
         if interface.stage == .title, scene.camera.opening.isOver { takeSeat(scene) }
         sound?.update(dt, scene, progress: journey?.guide?.progress ?? 0)
+        interface.setEye(
+            interface.stage == .title || interface.stage == .menu || interface.stage == .paused
+                ? EyeFrame(scene.eye, aspect: interface.aspect) : nil)
+        timeChip(dt, world)
         focusLens(dt, scene)
         if playing {
             travel(dt, scene, world)
@@ -329,11 +373,29 @@ final class Director {
     }
 
     private func focusLens(_ dt: Float, _ scene: Scene) {
-        let menu = interface.stage == .menu || interface.stage == .paused
-        let wanted: Float = menu ? 0.011 : 0
-        veil += (wanted - veil) * (1 - exp(-dt * (settings.reading.reduceMotion ? 30 : 5)))
+        // Long lists of words read better over a soft picture.
+        let isSoft = interface.page == .credits || interface.page == .journal
+        veil += ((isSoft ? 0.009 : 0) - veil) * (1 - exp(-dt * (settings.reading.reduceMotion ? 30 : 5)))
         scene.lens.veil = veil
         scene.grade.light = fade.light
+    }
+
+    /// The page of the graphics tells twice a second what a frame costs.
+    private func timeChip(_ dt: Float, _ world: World) {
+        guard interface.page == .settings(.graphics) else {
+            if interface.chip != nil { interface.chip = nil }
+            (chipClock, chipAge) = (0, 0)
+            return
+        }
+        chipClock += dt
+        guard chipClock > 0.5 else { return }
+        let now = world.renderer.governor.milliseconds
+        guard now > 0 else { return }
+        // The first seconds still hold the page before and the way to this one.
+        let before = interface.chip.map(\.before) ?? now
+        interface.chip = (now, chipAge < 4 ? now : before)
+        chipAge += chipClock
+        chipClock = 0
     }
 
     private func travel(_ dt: Float, _ scene: Scene, _ world: World) {
@@ -341,7 +403,9 @@ final class Director {
         let before = Int(trip.distance / 500)
         for event in trip.update(dt, kayak: scene.kayak, places: world.places) {
             switch event {
-            case .near(let place): announce(place.name, place.kind)
+            case .near(let place):
+                progress.places.insert(place.name)
+                announce(place.name, place.kind)
             case .arrived(let stop):
                 progress.tourStop = max(stop, progress.tourStop ?? 0)
                 sound?.discover(world.tour.stops[stop].name)
@@ -369,6 +433,7 @@ final class Director {
         readout.hour = scene.weather.hour
         readout.skegDown = strokes.skeg
         readout.stroke = settings.controlMode == .advanced ? kayak.paddler.call : nil
+        readout.blade = settings.controlMode == .advanced ? blade(kayak) : nil
         interface.readout = readout
         chart(readout.place, scene.lake)
         hints.update(dt, wish: wish)
@@ -378,12 +443,23 @@ final class Director {
         interface.setHints(shown.map { interface.hint($0.0, $0.1) })
     }
 
+    private func blade(_ kayak: Kayak) -> Interface.Blade {
+        func spot(_ side: Side) -> SIMD2<Float> {
+            let blade = kayak.blade(side)
+            return SIMD2(blade.x, -blade.z)
+        }
+        return Interface.Blade(
+            left: spot(.left), right: spot(.right),
+            isLeftWet: kayak.bladeDepth[0] > 0, isRightWet: kayak.bladeDepth[1] > 0, effort: board.effort,
+            steepness: board.steepness, pitch: scene?.controls.pitch ?? 0)
+    }
+
     /// The horizon changes slowly, so it is only drawn afresh every 150 metres.
-    private func chart(_ place: SIMD2<Float>, _ lake: LakeSurvey) {
+    func chart(_ place: SIMD2<Float>, _ lake: LakeSurvey, eye: Float = 1) {
         if let charted, simd_distance(charted, place) < 150 { return }
         charted = place
         DispatchQueue.global(qos: .utility).async { [interface] in
-            let skyline = Skyline(lake, from: place)
+            let skyline = Skyline(lake, from: place, eye: eye)
             DispatchQueue.main.async { interface.skyline = skyline }
         }
     }

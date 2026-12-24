@@ -7,6 +7,8 @@ enum Palette {
     static let snow = Color(red: 0.965, green: 0.955, blue: 0.935)
     static let glow = Color(red: 1.0, green: 0.68, blue: 0.53)
     static let shade = Color(red: 0.62, green: 0.71, blue: 0.83)
+    /// Ground of the row in focus.
+    static let lit = glow.opacity(0.16)
 
     /// The light catches the tops first, as it does on the summits.
     static let summit = LinearGradient(
@@ -30,6 +32,12 @@ enum Typeface {
 
     static func plain(_ size: Double, _ weight: Font.Weight = .regular) -> Font {
         .custom("Jost", fixedSize: size).weight(weight)
+    }
+
+    /// Points that words take in one line, for things that are placed by hand.
+    static func width(_ text: String, _ size: Double) -> Double {
+        let font = NSFont(name: "Jost", size: size) ?? .systemFont(ofSize: size)
+        return (text as NSString).size(withAttributes: [.font: font]).width
     }
 
     /// The voice of the tour.
@@ -78,7 +86,7 @@ struct Wordmark: View {
     let size: Double
 
     var body: some View {
-        Text("Alpenglow").font(Typeface.plain(size, .light)).tracking(-size * 0.022)
+        Text("Alpenglow").fixedSize().font(Typeface.plain(size, .light)).tracking(-size * 0.022)
             .foregroundStyle(Palette.summit)
             .accessibilityAddTraits(.isHeader)
     }
