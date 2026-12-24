@@ -52,12 +52,12 @@ def cap(skull):
     front = np.exp(-((turn / 0.95) ** 2))
     # Room for hair, a stiff front that stands up, and cloth that caves in between the seams.
     lift = (
-        0.0050 + 0.005 * np.sin(np.pi * np.clip(v, 0, 1) ** 0.8) + 0.009 * front * np.sin(np.pi * np.clip(v * 1.1, 0, 1))
+        0.0050 + 0.007 * np.sin(np.pi * np.clip(v, 0, 1) ** 0.8) + 0.009 * front * np.sin(np.pi * np.clip(v * 1.1, 0, 1))
     )
     panel = (turn / (np.pi / 3)) % 1
     gap = np.abs(panel - np.round(panel)) * (np.pi / 3) * np.cos(rise) * r
-    lift -= 0.0011 * np.exp(-((gap / 0.003) ** 2)) * (v < 0.97)
-    lift += 0.0022 * noise((d * 3).reshape(-1, 3), 0.55, 4).reshape(rows, AROUND) * np.sin(np.pi * v)
+    lift -= 0.0016 * np.exp(-((gap / 0.003) ** 2)) * (v < 0.97)
+    lift += 0.0032 * noise((d * 3).reshape(-1, 3), 0.55, 4).reshape(rows, AROUND) * np.sin(np.pi * v)
     place = CROWN + d * (r + lift)[..., None]
     seam = np.minimum(gap, np.abs(v - 0.0) * 0.12 - 0.030 + 0.03)
     # Turn the edge under so the cap has a hem.
@@ -91,9 +91,9 @@ def cap(skull):
     top, seams = [], []
     steps = np.linspace(-0.06, 1, 16)
     for t in steps:
-        ahead = np.stack([np.sin(a) * 0.30, np.full(len(a), -0.20), -np.ones(len(a))], 1)
+        ahead = np.stack([np.sin(a) * 0.30, np.full(len(a), -0.17), -np.ones(len(a))], 1)
         p = root + unit(ahead) * (reach * t)[:, None]
-        p[:, 1] -= 0.15 * np.clip(t, 0, 1) * (np.abs(p[:, 0]) ** 2) / 0.07
+        p[:, 1] -= 0.14 * np.clip(t, 0, 1) * p[:, 0] ** 2 / 0.07 * np.sin(np.pi * reach / 0.14)
         top.append(p)
         seams.append(np.abs(((1 - t) * reach + 0.002) % 0.0085 - 0.00425) + 0.0002)
     top = np.array(top)
@@ -135,7 +135,7 @@ def strands(root, normal, flow, length, width, rng, curl=0.35, lift=0.3, steps=3
         t = k / steps
         rise = lift * t * (1 - curl * t)
         p = root + flow * (length * t)[:, None] + normal * (length * rise + 0.0002)[:, None]
-        w = across * width[:, None] / 2
+        w = across * width[:, None] * (1 - 0.8 * t**2) / 2
         places.append(np.stack([p - w, p + w], 1))
         uvs.append(
             np.stack(
@@ -188,16 +188,16 @@ def hair(place, normals, triangles, rng):
     high = np.clip((root[:, 1] - 0.735) / 0.08, 0, 1)
     back = np.clip((root[:, 2] - 0.05) / 0.08, 0, 1)[:, None]
     flow = np.array([0, -0.75, 0.65]) * (1 - back) + np.array([0, -1.0, 0.05]) * back
-    flow = flow + rng.normal(0, 0.16, root.shape)
-    length = (0.0035 + 0.006 * high) * rng.uniform(0.75, 1.2, len(root)) * (0.5 + 0.5 * thick)
-    return strands(root, normal, flow, length, rng.uniform(0.00042, 0.0015, len(root)), rng, lift=0.22)
+    flow = flow + rng.normal(0, 0.26, root.shape)
+    length = (0.0024 + 0.005 * high) * rng.uniform(0.75, 1.2, len(root)) * (0.5 + 0.5 * thick)
+    return strands(root, normal, flow, length, rng.uniform(0.00027, 0.00081, len(root)), rng, lift=0.16)
 
 
 def brow_offset(p):
     """Where a point lies across a brow: 0 on its line, 1 and -1 at its edges. Also used to shade the skin under it."""
     x = np.abs(p[..., 0])
-    line = np.interp(x, [0.012, 0.022, 0.038, 0.048, 0.058], [0.7975, 0.7999, 0.8034, 0.8038, 0.8002])
-    wide = np.interp(x, [0.011, 0.016, 0.036, 0.050, 0.059], [0.0020, 0.0049, 0.0043, 0.0026, 0.0004])
+    line = np.interp(x, [0.012, 0.022, 0.038, 0.048, 0.058], [0.8003, 0.8015, 0.8034, 0.8026, 0.7986])
+    wide = np.interp(x, [0.011, 0.016, 0.036, 0.050, 0.059], [0.0018, 0.0039, 0.0042, 0.0028, 0.0004])
     return (p[..., 1] - line - 0.001 * np.sign(p[..., 0])) / wide
 
 
@@ -212,7 +212,7 @@ def brows(place, normals, triangles, rng):
     up = np.interp(x, [0.012, 0.020, 0.040, 0.058], [1.5, 0.75, 0.25, -0.35]) - off * 0.35
     flow = np.stack([side, up, 0 * up], 1) + rng.normal(0, 0.12, root.shape)
     length = rng.uniform(0.0035, 0.007, len(root))
-    return strands(root, normal, flow, length, rng.uniform(0.00031, 0.00042, len(root)), rng, lift=0.12)
+    return strands(root, normal, flow, length, rng.uniform(0.00029, 0.00039, len(root)), rng, lift=0.12)
 
 
 def lashes(place, eyes, rng):
@@ -242,7 +242,7 @@ def lashes(place, eyes, rng):
                 normal,
                 flow,
                 length,
-                np.full(len(rim), 0.0004),
+                np.full(len(rim), 0.00054),
                 rng,
                 curl=0.45,
                 lift=2.6 if upper else 1.8,
@@ -282,7 +282,7 @@ def beard(place, normals, triangles, rng):
     root, n = scatter(place, normals, triangles[grows], 36000, rng)
     x, y = abs(root[:, 0]), root[:, 1]
     variation = noise(root, 0.011, 83)
-    jaw = np.clip((0.682 + 0.87 * x - y + variation * 0.006) / 0.018 + 0.5, 0, 1)
+    jaw = np.clip((0.686 + 0.84 * x - y + variation * 0.006) / 0.018 + 0.5, 0, 1)
     lip = np.exp(-(((y - 0.721 + 0.002 * variation + 0.25 * (x - 0.01)) / 0.0042) ** 2) - ((x - 0.013) / 0.012) ** 4)
     mouth = np.exp(-(((y - 0.704) / 0.011) ** 4) - (x / 0.027) ** 8)
     density = np.maximum(jaw, lip) * (1 - mouth) * np.clip((y - 0.649) / 0.015, 0, 1)
@@ -294,7 +294,7 @@ def beard(place, normals, triangles, rng):
         root,
         n,
         flow,
-        rng.uniform(0.00048, 0.00186, len(root)),
+        rng.uniform(0.00065, 0.00215, len(root)),
         rng.uniform(0.00015, 0.00032, len(root)),
         rng,
         lift=0.66,

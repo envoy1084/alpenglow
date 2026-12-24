@@ -10,7 +10,7 @@ from shapes import Piece, grid
 from skeleton import DECK, JAW, LID, step
 
 # Where the lips meet, from the middle of the mouth to its corner.
-MOUTH = ([0, 0.012, 0.020, 0.026], [0.7050, 0.7058, 0.7068, 0.7074])
+MOUTH = ([0, 0.012, 0.020, 0.026], [0.7050, 0.7062, 0.7081, 0.7092])
 
 
 def hand_over(weights, bone, share):

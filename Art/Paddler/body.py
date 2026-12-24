@@ -32,11 +32,17 @@ def portrait(place, eyes):
     temple = brush(0.071, 0.801, 0.019, 0.022, 0.052, 0.043)
     ear = brush(0.092, 0.773, 0.070, 0.012, 0.049, 0.03)
     brow = brush(0.031, 0.805, -0.037, 0.031, 0.010, 0.021)
-    # Wider masseter, shorter chin, more oblique mouth, less prominent ears.
+    # Keep the lip crease and smile lines together as the left corner curls up.
+    smile = brush(0.030, 0.714, -0.042, 0.016, 0.012, 0.023)
+    groove = brush(0.025 + 0.45 * (0.735 - y), 0.727, -0.041, 0.0036, 0.019, 0.026)
+    p[:, 0] += 0.0011 * side * smile
+    p[:, 1] += (0.0012 + side * 0.00055) * smile + 0.0017 * cheek
+    p[:, 2] += 0.00135 * groove - 0.0018 * cheek
+    # Broad jaw, short chin, less prominent ears.
     p[:, 0] += side * (-0.0012 * jaw + 0.0005 * cheek + 0.0018 * corner - 0.0025 * temple - 0.005 * ear)
     p[:, 0] += 0.0013 * nose + side * 0.0009 * nose - 0.0009 * chin
     p[:, 1] += 0.0018 * chin - 0.0065 * step(0.778, 0.722, y) * step(0.028, -0.028, z)
-    p[:, 1] += (0.0031 + side * 0.001) * corner + 0.0009 * side * brow - 0.0018 * nose
+    p[:, 1] += (0.0037 + side * 0.0011) * corner + 0.0009 * side * brow - 0.0018 * nose
     p[:, 2] -= 0.0031 * cheek + 0.0038 * chin + 0.0015 * lips + 0.002 * brow + 0.0016 * bridge
     p[:, 2] += 0.0028 * nose + 0.0016 * corner
     for eye in eyes:
@@ -46,7 +52,8 @@ def portrait(place, eyes):
         # The lower lid rises against glare, and one eye is a little more hooded.
         angle = (
             np.radians(
-                np.interp(rise, [-65, -28, -6, 4, 22, 48, 75], [0, 3.6, 3.6, -5.9, -5.9, -3, 0]) + 0.8 * np.sign(eye[0])
+                np.interp(rise, [-65, -28, -6, 4, 22, 48, 75], [0, 4.1, 4.1, -6.7, -6.7, -3.4, 0])
+                + 0.50 * np.sign(eye[0])
             )
             * near
         )

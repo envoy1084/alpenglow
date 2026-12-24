@@ -120,7 +120,7 @@ inline float3 relief(float3 n, Tangents t, float2 slope) {
 }
 
 // Iris, pupil and white of an eye. `spot` is the angle off the line of sight in radians.
-inline float3 eyeColor(float2 spot, float2 slant, thread float &rough) {
+inline float3 eyeColor(float2 spot, float2 slant) {
     float r = length(spot);
     // The iris lies behind the cornea, so it slides against the view.
     float2 q = spot - slant * .13 * smoothstep(.50, .30, r);
@@ -131,9 +131,8 @@ inline float3 eyeColor(float2 spot, float2 slant, thread float &rough) {
     iris *= mix(1., .16, smoothstep(.38, .465, d));
     iris *= smoothstep(.189, .220, d);
     float veins = smoothstep(.62, .80, brokenNoise(spot * 9. + 3.)) * smoothstep(.6, 1.2, r);
-    float3 white = mix(float3(.365, .31, .285), float3(.36, .15, .115),
+    float3 white = mix(float3(.305, .262, .241), float3(.36, .15, .115),
                        saturate(veins * .6 + smoothstep(.75, 1.5, r) * .45));
-    rough = .06;
     return mix(iris, white, smoothstep(.467, .515, r));
 }
 
@@ -212,16 +211,15 @@ fragment Shaded paintPerson(PersonIn in [[stage_in]], constant Frame &f [[buffer
         transmission = mix(skin.a, in.more.z, .54);
         float3 pore = pores.sample(tiled, in.uv * 23.).xyz;
         s.albedo = skin.rgb;
-        float2 slope = (m.xy * 2. - 1.) * float2(1., -1.) + .44 * (pore.xy * 2. - 1.);
+        float2 slope = (m.xy * 2. - 1.) * float2(1., -1.) + .32 * (pore.xy * 2. - 1.);
         s.normal = relief(smoothNormal, t, slope);
         s.roughness = clamp(m.z + (pore.z - .45) * .14, .28, .78);
         // The eye sockets, the nose and the jaw model a face only if their hollows stay dark.
-        s.open = pow(s.open, 1.28) * mix(.6, 1., m.w);
+        s.open = pow(s.open, 1.045) * mix(.68, 1., m.w);
     } else if (kind == eyeKind) {
         float2 slant = float2(dot(toEye, t.u), dot(toEye, t.v));
-        s.albedo = eyeColor(in.uv, slant, s.roughness);
+        s.albedo = eyeColor(in.uv, slant);
         s.albedo *= mix(1., .48, smoothstep(.5, 1.15, abs(in.uv.x)));
-        s.coat = 1.;
         // The upper lid and its lashes shade the top of the ball.
         s.open = mix(.62, .16, smoothstep(-.28, .29, in.uv.y));
     } else if (kind == hairKind) {
@@ -309,7 +307,22 @@ fragment Shaded paintPerson(PersonIn in [[stage_in]], constant Frame &f [[buffer
     float3 l = f.sun.xyz, h = normalize(l + toEye), sun = f.sunlight.rgb;
     float nl = saturate(dot(s.normal, l)), nv = max(.03, dot(s.normal, toEye));
     float3 c;
-    if (kind == hairKind) {
+    if (kind == skinKind) {
+        // Dry skin reflects less than clear varnish. The broad lobe integrates the horizon
+        // over a wide cone so a cheek never carries a sharp image of the lake.
+        float nh = saturate(dot(s.normal, h));
+        float specular = mix(.024, .038, wet);
+        float skyRough = mix(s.roughness, .20, wet);
+        float3 reflected = reflect(-toEye, s.normal);
+        float3 skyLight = skylight(s.normal, sh);
+        float3 environment = mix(skylight(reflected, sh) / pi,
+                                 roughSky(sky, reflected, skyRough, skyRough * 8.), mix(.24, .85, wet));
+        float2 split = splitSum(skyRough, nv);
+        float film = specular + (1. - specular) * pow(1. - saturate(dot(toEye, h)), 5.);
+        c = s.albedo / pi * (sun * cast * nl * .96 + skyLight * s.open);
+        c += sun * cast * nl * film * glint(s.roughness, nl, nv, nh);
+        c += environment * (specular * split.x + split.y) * s.open;
+    } else if (kind == hairKind) {
         // Strands shine along rings: one pale lobe, one that has been through the hair and took its colour.
         float3 strand = normalize(t.v + smoothNormal * .25);
         float tl = dot(strand, l), th = dot(strand, h), th2 = dot(normalize(strand - smoothNormal * .16), h);
@@ -317,19 +330,23 @@ fragment Shaded paintPerson(PersonIn in [[stage_in]], constant Frame &f [[buffer
         float first = pow(max(0., 1. - th * th), 60.), second = pow(max(0., 1. - th2 * th2), 18.);
         c = sun * cast * through * (s.albedo * 1.1 / pi + .022 * first + s.albedo * .16 * second);
         c += skylight(smoothNormal, sh) * s.open * s.albedo / pi;
-    } else {
-        c = shade(s, toEye, cast, f, sh, sky);
-    }
-    if (kind == eyeKind) {
+    } else if (kind == eyeKind) {
+        // The eyelids surround the ball. Only the central cornea reflects a clear sky.
+        float opening = smoothstep(1.12, .38, length(in.uv)) * smoothstep(-.45, -.18, in.uv.y);
         float3 reflected = reflect(-toEye, smoothNormal);
+        float3 irisLight = skylight(smoothNormal, sh) * s.open + sun * cast * (.18 + .82 * nl);
+        c = s.albedo * irisLight / pi;
+        c += sun * cast * nl * .025 * glint(.14, nl, nv, saturate(dot(smoothNormal, h))) * opening;
         // The cap cuts off the zenith. A narrow reflection of the sky remains under its rim.
         float window = smoothstep(.05, .20, reflected.y) * smoothstep(.74, .46, reflected.y);
-        c += roughSky(sky, reflected, .055, 0.) * .043 * window;
+        c += roughSky(sky, reflected, .055, 0.) * .023 * window * opening;
         // The bright opening below the peak is reflected in both corneas.
         float3 horizon = normalize(float3(toEye.x, 0., toEye.z) + float3(.0001, 0., 0.));
         float3 bright = normalize(horizon + float3(0., .32, 0.) + cross(horizon, float3(0., .26, 0.)));
         float catchlight = smoothstep(.994, .9996, dot(reflected, bright));
-        c += roughSky(sky, bright, .055, 0.) * catchlight * .88;
+        c += roughSky(sky, bright, .055, 0.) * catchlight * opening * 1.12;
+    } else {
+        c = shade(s, toEye, cast, f, sh, sky);
     }
     if (kind == skinKind) {
         // Light that enters skin comes out a little farther on, red the farthest: shade ends turn warm and

@@ -70,7 +70,7 @@ def skin_piece(seated):
             at = (corner == key).all(1)
             spot[at] = ((t[at] - key) * 0.98 + 0.01 + cell) / 2
         inside = corner[:, 0] == 1
-        spot[inside] = 0.002
+        spot[inside] = [0.002, 0.998]
         keys = np.concatenate([q.reshape(-1, 1), np.round(spot.reshape(-1, 2) * 65535)], 1).astype(int)
         unique, first, inverse = np.unique(keys, axis=0, return_index=True, return_inverse=True)
         f = inverse.reshape(-1, 4)
@@ -177,8 +177,16 @@ def reduced(look, piece, table, level):
     )
     if len(triangles) == 0:
         return None
-    # Attribute splits at the lips and UV cuts must keep the normal and skin of the same side.
-    selected = table[cKDTree(piece.place).query(place)[1]]
+    # Buckles, webbing and the folded hem have both sides within a millimetre of each other.
+    # Penalise sampling the wrong side when transferring the normal, the shadow and the cut.
+    if look in ("Face", "Hands", "Eye"):
+        nearest = cKDTree(piece.place).query(place)[1]
+    else:
+        distance, near = cKDTree(piece.place).query(place, k=12)
+        alignment = (normals_of(place, triangles)[:, None] * piece.tags["normals"][near]).sum(2)
+        match = np.argmin(distance + 0.005 * (1 - alignment), 1)
+        nearest = near[np.arange(len(place)), match]
+    selected = table[nearest]
     if look == "Hands":
         previous = place.copy()
         shaft_contact(place, triangles, sk.SHAFT_BIND)
@@ -221,8 +229,8 @@ def main(folder):
         if look == "Jacket":
             table["correction"] = corrections(piece.place, joints)
         for level in range(3):
-            # A coarser fist makes chords across the shaft. Reuse the middle level's index range.
-            if look == "Hands" and level == 2:
+            # Reuse the finer indices where chords would cut through the shaft, cap or foam.
+            if (look == "Hands" and level == 2) or (level == 1 and look in ("Webbing", "Peak", "Reflector")):
                 parts.append(dict(parts[-1], level=level))
                 continue
             mesh = reduced(look, piece, table, level)
