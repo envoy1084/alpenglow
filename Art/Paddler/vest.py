@@ -63,6 +63,10 @@ class Pad:
         lift = self.top(flat)
         sunk = d < step * 0.45
         lift[sunk] = self.base(flat[sunk]) - 0.002
+        # Cut each square along the seam, or a row of stitches would cross the cuts in zigzag.
+        a, b, c, e = d[quads].T
+        turned = np.abs(b - e) < np.abs(a - c)
+        quads[turned] = np.roll(quads[turned], -1, 1)
         triangles = np.vstack([quads[:, [2, 1, 0]], quads[:, [3, 2, 0]]])
         return Piece(look, trunk.wrap(flat, lift), triangles, flat, d + 0.0)
 
