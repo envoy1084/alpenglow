@@ -70,7 +70,7 @@ final class Renderer {
         farShore = try FarShore(
             device, library, life: farShoreLife, lake: lake, assets: lake.folder.deletingLastPathComponent())
         mist = try MistRenderer(library)
-        near = try NearLight(library)
+        near = try NearLight(device, library)
         scatter = try ScatterRenderer(device, library, assets: lake.folder.deletingLastPathComponent())
         streams = try StreamRenderer(device, library, assets: lake.folder.deletingLastPathComponent())
         person = try PersonRenderer(device, library, assets: lake.folder.deletingLastPathComponent())
@@ -229,6 +229,7 @@ final class Renderer {
             frame.mirror =
                 translation([late.x, late.y, 0]) * pictured.clip * translation(scene.eye.position - pictured.eye)
         }
+        near.isOn = quality.nearLight
         let craftObjects = craft.objects(
             scene.kayak, deck: contact.deck, eye: scene.eye.position, moved: frame.forward.w > 0)
         frame.boat = craftObjects[0].now.inverse

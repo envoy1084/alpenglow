@@ -19,6 +19,8 @@ extension Settings {
         var spray = Level.high
         var clouds = Level.high
         var buildings = Level.high
+        /// Things close together shade and light each other.
+        var nearLight = true
         /// Read when the game starts.
         var textures = Level.ultra
 
@@ -41,6 +43,7 @@ extension Settings {
             (treeDistance, ground, shadows, reflections, water) = (level, level, level, level, level)
             (spray, clouds, buildings) = (level, level, level)
             textures = level == .high ? .ultra : level
+            nearLight = level != .low
             treeDensity = Self.density(level)
         }
 

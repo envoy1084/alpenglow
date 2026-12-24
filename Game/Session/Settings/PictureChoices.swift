@@ -22,6 +22,7 @@ extension GraphicsQuality {
         waterCells = pick(graphics.water, (64, 96, 128, 192))
         sprayShare = pick(graphics.spray, (0.3, 0.6, 1, 1.8))
         cloudWidth = pick(graphics.clouds, (2560, 3840, 5120, 7680))
+        nearLight = graphics.nearLight
         buildingReach = pick(graphics.buildings, (0.5, 0.75, 1, 1.7))
     }
 }

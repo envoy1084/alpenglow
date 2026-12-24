@@ -26,6 +26,8 @@ struct GraphicsQuality: Codable, Equatable {
     var sprayShare: Float = 1
     /// Pixels round the horizon of the painted clouds. Painting takes 256 slices, so it must divide by them.
     var cloudWidth = 5120
+    /// Things close together shade and light each other.
+    var nearLight = true
     /// How far off buildings and boats show every board, against the usual.
     var buildingReach: Float = 1
 }

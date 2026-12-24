@@ -61,7 +61,7 @@ extension SettingRow {
             \.graphics.treeDistance),
         percent(
             "Tree density", "Share of the trees that stand. Fewer let you see further into the woods.", "Land",
-            \.graphics.treeDensity, in: 0.4...1, step: 0.1),
+            \.graphics.treeDensity, in: 0.6...1, step: 0.1),
         level("Grass and herbs", "How far from the eye small plants and stones lie.", "Land", \.graphics.ground),
         level(
             "Buildings", "How far off houses, jetties and boats show every board.", "Land", \.graphics.buildings),
@@ -69,6 +69,9 @@ extension SettingRow {
             "Textures", "Sharpness of surfaces up close. Less needs less memory.", "Land", \.graphics.textures,
             needsRestart: true),
         level("Shadows", "Fineness of the sun's shadows.", "Light and water", \.graphics.shadows),
+        flag(
+            "Contact light", "Things close together shade and light each other.", "Light and water",
+            \.graphics.nearLight),
         level("Reflections", "Fineness of the shore on the lake.", "Light and water", \.graphics.reflections),
         level("Water", "Fineness of the waves around the boat.", "Light and water", \.graphics.water),
         level("Spray", "Number of drops from blade and bow.", "Light and water", \.graphics.spray),
