@@ -86,6 +86,8 @@ def rows(bird):
     probe = p + way * length[:, None] * .65
     safe = np.minimum.reduce([np.hypot(-q[:, 2] - ef, q[:, 1] - eu) for q in (p, probe)])
     keep = (safe > eye * 1.24) & ~((-p[:, 2] > f - eye) & (np.abs(p[:, 1] - y) < eye * 2.0))
+    if "bare" in spec:
+        keep &= ~(spec["bare"](p) | spec["bare"](probe))
     return take[keep], way[keep], length[keep], down[take][keep]
 
 

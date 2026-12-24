@@ -3,6 +3,7 @@
 import numpy as np
 
 import birds as part
+import coots
 import grebes
 import mallards
 import swan as mute
@@ -249,7 +250,7 @@ def grebe(winter=False):
 def coot():
     ivory = np.array([.78, .74, .68])
     spec = dict(
-        cell=.0036, soft=.007, seed=12, iris=rgb("8E1210"), pupil=.55,
+        cell=.0036, soft=.007, seed=12, close=coots.profile, iris=rgb("8E1210"), pupil=.55,
         body=[(-.150, .040, .012, 1.3), (-.105, .042, .038, 1.3), (-.035, .032, .062, 1.2), (.040, .020, .060, 1.12), (.080, .030, .042, 1.05)],
         neck=[(.100, .062, .0285, 1), (.107, .092, .0215, .95), (.109, .116, .0205, .92)],
         head=[(.118, .138, .0215, .88), (.133, .137, .0165, .84), (.140, .134, .0110, .9)],
