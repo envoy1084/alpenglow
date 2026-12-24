@@ -181,7 +181,7 @@ inline float3 lightFoliage(Foliage a, Plant p, Near nigh, float rise, float3 off
              : (1. - smoothstep(38., 60., length(offset))) * (1. - smoothstep(6., 19., offset.y + f.eye.y));
     if (!card) {
         float grey = luminance(a.albedo);
-        a.albedo = mix(a.albedo, grey * float3(1.10, .96, 1.12), bank * .20);
+        a.albedo = mix(a.albedo, grey * float3(1.10, .96, 1.12), bank * .06);
         if (p.bank == 2 && a.leafy > 0. && dot(n, toEye) < 0.) {
             n = -n;
             a.albedo *= float3(1.05, 1.03, 1.20);
@@ -228,9 +228,9 @@ inline float3 lightFoliage(Foliage a, Plant p, Near nigh, float rise, float3 off
     c += average * float3(.42, .66, .72) * horizon * (.36 - .26 * n.y) * (a.albedo + .55 * through);
     // The same wax gives shaded leaves the colour of the sky where they can see it.
     c += (card ? average : skylight(reflect(-toEye, n), sh)) * a.leafy * open *
-         (.023 + bank * .010 + (.05 + bank * .055) * pow(1. - nv, 4.));
+         (.020 + (.05 + bank * .02) * pow(1. - nv, 4.));
     // Sunlit leaves all around throw some of their light into the shade.
-    c += a.albedo * mix(float3(.064, .091, .055), float3(.085, .085, .074), bank) * f.sunlight.rgb *
+    c += a.albedo * mix(float3(.064, .091, .055), float3(.080, .112, .050), bank) * f.sunlight.rgb *
          saturate(f.sun.y) * far.x * (.05 + .95 * a.open);
     return throughAir(c / pi + (a.albedo + through * .5) * nigh.bounce, offset, air);
 }
