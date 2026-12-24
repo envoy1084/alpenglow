@@ -48,7 +48,7 @@ final class CrowdRenderer {
             return made
         }
         paint = try library.pipeline("placeCrowd", "paintCrowd") {
-            $0.colorAttachments[1].pixelFormat = .rg16Float
+            $0.colorAttachments.addSceneTargets()
         }
         cast = try library.pipeline("castCrowd", nil)
         kayak = (try models.load("Kayak"), try models.load("KayakFar"))

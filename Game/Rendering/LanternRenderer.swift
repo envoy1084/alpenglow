@@ -45,7 +45,7 @@ final class LanternRenderer {
 
     init(_ device: MTLDevice, _ library: MTLLibrary) throws {
         paint = try library.pipeline("placeLantern", "paintLantern") {
-            $0.colorAttachments[1].pixelFormat = .rg16Float
+            $0.colorAttachments.addSceneTargets()
         }
         halo = try library.pipeline("placeHalo", "paintHalo") {
             WaterRenderer.addTargets($0)

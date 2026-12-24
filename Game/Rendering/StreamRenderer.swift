@@ -67,7 +67,7 @@ final class StreamRenderer {
         else { throw MetalFailure.allocation("streams") }
         (self.rows, self.triangles) = (rows, triangles)
         water = try library.pipeline("pourStream", "paintStream") {
-            $0.colorAttachments[1].pixelFormat = .rg16Float
+            $0.colorAttachments.addSceneTargets()
             // Ground and stones are already painted, and the curtains come back to front. The motion blends too, so
             // the bed seen through thin water stays sharp.
             for index in 0...1 {

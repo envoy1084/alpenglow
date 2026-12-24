@@ -45,7 +45,7 @@ final class ForestRenderer {
     private let count: Int
     private let findings: [Finding]
     private let search: MTLComputePipelineState
-    private let paint, paintMirror, card, distant, cast, castCard: MTLRenderPipelineState
+    private let paint, paintMirror, paintLeaves, card, distant, cast, castCard: MTLRenderPipelineState
     private static let arguments = MemoryLayout<MTLDrawIndexedPrimitivesIndirectArguments>.stride
     private var picturesAt: Int { meshes.parts.count * Self.arguments }
     private var closeAt: Int { picturesAt + MemoryLayout<MTLDrawPrimitivesIndirectArguments>.stride }
@@ -126,25 +126,26 @@ final class ForestRenderer {
         let canopy = MTLMeshRenderPipelineDescriptor()
         canopy.objectFunction = try library.requiredFunction("chooseBoughs")
         canopy.meshFunction = try library.requiredFunction("spreadLeaves")
-        canopy.fragmentFunction = try library.requiredFunction("paintLeaf")
+        canopy.fragmentFunction = try library.requiredFunction("placeOnLeaf")
         canopy.colorAttachments[0].pixelFormat = .rgba16Float
-        canopy.colorAttachments[1].pixelFormat = .rg16Float
+        canopy.colorAttachments.addSceneTargets()
         canopy.depthAttachmentPixelFormat = .depth32Float
         canopy.maxTotalThreadsPerObjectThreadgroup = 32
         canopy.maxTotalThreadsPerMeshThreadgroup = 96
         branches = try device.makeRenderPipelineState(descriptor: canopy, options: []).0
-        func moving(_ spec: MTLRenderPipelineDescriptor) { spec.colorAttachments[1].pixelFormat = .rg16Float }
+        func moving(_ spec: MTLRenderPipelineDescriptor) { spec.colorAttachments.addSceneTargets() }
         func leafPipeline(mirrored: Bool) throws -> MTLRenderPipelineState {
             let constants = MTLFunctionConstantValues()
             withUnsafePointer(to: mirrored) { constants.setConstantValue($0, type: .bool, index: 0) }
             let place = try library.makeFunction(name: "placeLeaf", constantValues: constants)
-            return try library.pipeline("placeCard", mirrored ? "paintLeaf" : "paintWood") {
+            return try library.pipeline("placeCard", mirrored ? "placeOnLeaf" : "paintWood") {
                 moving($0)
                 $0.vertexFunction = place
             }
         }
         paint = try leafPipeline(mirrored: false)
         paintMirror = try leafPipeline(mirrored: true)
+        paintLeaves = try library.pipeline("fullscreen", "paintLeaves", configure: moving)
         card = try library.pipeline("placeCard", "paintCard", configure: moving)
         distant = try library.pipeline("placeDistant", "paintDistant", configure: moving)
         cast = try library.pipeline("castLeaf", "cutCast", color: .invalid)
@@ -306,6 +307,14 @@ final class ForestRenderer {
             type: .triangleStrip, indirectBuffer: finding.draws, indirectBufferOffset: closeAt)
         encoder.setRenderPipelineState(distant)
         drawPictures(encoder, finding)
+    }
+
+    /// Lights the leaves that nothing covered since they were drawn. Depth plays no part any more.
+    func paint(_ encoder: MTLRenderCommandEncoder, sky: SkyLight, shadows: ShadowMaps, ridges: MTLTexture) {
+        encoder.setRenderPipelineState(paintLeaves)
+        encoder.setFragmentBuffer(sky.ambient, offset: 0, index: 3)
+        encoder.setFragmentTextures([leaves, reliefs, sky.air, ridges, shadows.map])
+        encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
     }
 
     func castShadows(_ encoder: MTLRenderCommandEncoder, _ index: Int) {

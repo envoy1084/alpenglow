@@ -1,4 +1,4 @@
-#include "ForestLeaf.h"
+#include "LeafPlace.h"
 
 // Only what stands above the lake is mirrored.
 constant bool mirrored [[function_constant(0)]];
@@ -178,10 +178,9 @@ inline bool cutLeaf(float alpha, float lod, uint layer, float noise, constant fl
     return (a - .5) / mix(max(width, .02), .5, blur) + .5 < noise;
 }
 
-inline Shaded paint(LeafIn in, bool wood, constant Frame &f, constant float *cover, const device Plant *plants,
-                    device const float4 *sh, texture2d_array<float> colors, texture2d_array<float> reliefs,
-                    texture3d<float> air, texture2d<float> ridges, depth2d_array<float> shadow,
-                    texture2d<float> nearLight, texture2d<float> nearPlace) {
+// What a leaf or a piece of bark is made of. False where the pixel falls beside it.
+inline bool leafAt(LeafIn in, bool wood, constant Frame &f, constant float *cover, const device Plant *plants,
+                   texture2d_array<float> colors, texture2d_array<float> reliefs, thread Foliage &a) {
     float noise = dither(in.clip.xy, f.jitter.w);
     bool leaf = isLeaf(in.layer);
     float4 color = colors.sample(spray, in.uv, in.layer, bias(finer));
@@ -195,10 +194,8 @@ inline Shaded paint(LeafIn in, bool wood, constant Frame &f, constant float *cov
     // Under an overhang the thin stems reach the lens with their leaves.
     bool fade = !wood || plants[in.plant].bank == 2;
     shown *= smoothstep(.45, .85, away);
-    if (notMine(in.share, noise) || (!wood && leaf && cut) || (fade && fract(noise + .37) >= shown)) {
-        discard_fragment();
-        return {};
-    }
+    if (notMine(in.share, noise) || (!wood && leaf && cut) || (fade && fract(noise + .37) >= shown))
+        return false;
     float4 relief = reliefs.sample(spray, in.uv, in.layer, bias(finer));
     if (wood) {
         float2 dx = dfdx(in.uv), dy = dfdy(in.uv);
@@ -221,7 +218,6 @@ inline Shaded paint(LeafIn in, bool wood, constant Frame &f, constant float *cov
     }
     float strength = leaf && plants[in.plant].bank == 2 ? .76 : 1.15;
     float3 normal = mapNormal(normalize(float3(in.normal)), in.offset, in.uv, (relief.xy * 2. - 1.) * strength);
-    Foliage a;
     a.albedo = color.rgb * float3(in.tint);
     a.normal = normal;
     a.open = in.light.x;
@@ -241,25 +237,43 @@ inline Shaded paint(LeafIn in, bool wood, constant Frame &f, constant float *cov
             a.albedo *= mix(float3(1.), float3(.37, .31, .26), damp);
         }
     }
-    Near nigh = {float3(0.), 1., 1.};
-    if (f.air.z <= 0.)
-        nigh = nearTo(float4(in.before.xy, 0., in.before.z), f, nearLight, nearPlace);
-    Shaded out;
-    out.color = float4(
-        lightFoliage(a, plants[in.plant], nigh, in.light.z, in.offset, in.clip.xy, f, sh, air, ridges, shadow),
-        1.);
-    out.motion = screenMotion(f.clip * float4(in.offset, 1.), float4(in.before.xy, 0., in.before.z), f);
-    return out;
+    return true;
 }
 
-fragment Shaded paintLeaf(LeafIn in [[stage_in]], constant Frame &f [[buffer(0)]],
-                          constant float *cover [[buffer(1)]], const device Plant *plants [[buffer(2)]],
-                          device const float4 *sh [[buffer(3)]], texture2d_array<float> colors [[texture(0)]],
-                          texture2d_array<float> reliefs [[texture(1)]], texture3d<float> air [[texture(2)]],
-                          texture2d<float> ridges [[texture(3)]], depth2d_array<float> shadow [[texture(4)]],
-                          texture2d<float> nearLight [[texture(21)]],
-                          texture2d<float> nearPlace [[texture(22)]]) {
-    return paint(in, false, f, cover, plants, sh, colors, reliefs, air, ridges, shadow, nearLight, nearPlace);
+fragment LeafPlace placeOnLeaf(LeafIn in [[stage_in]], constant Frame &f [[buffer(0)]],
+                               constant float *cover [[buffer(1)]], const device Plant *plants [[buffer(2)]],
+                               texture2d_array<float> colors [[texture(0)]],
+                               texture2d_array<float> reliefs [[texture(1)]]) {
+    Foliage a;
+    if (!leafAt(in, false, f, cover, plants, colors, reliefs, a)) {
+        discard_fragment();
+        return {};
+    }
+    Plant p = plants[in.plant];
+    return placed(a, shutIn(p, in.light.z), p.bank == 2,
+                  screenMotion(f.clip * float4(in.offset, 1.), float4(in.before.xy, 0., in.before.z), f),
+                  1. / in.clip.w);
+}
+
+// Light on the leaves that stay in sight, once for each pixel.
+fragment Shaded paintLeaves(Screen screen [[stage_in]], LeafPlace in, constant Frame &f [[buffer(0)]],
+                            device const float4 *sh [[buffer(3)]], texture3d<float> air [[texture(2)]],
+                            texture2d<float> ridges [[texture(3)]], depth2d_array<float> shadow [[texture(4)]],
+                            texture2d<float> nearLight [[texture(21)]],
+                            texture2d<float> nearPlace [[texture(22)]]) {
+    if (in.mark.w >= 0.) {
+        discard_fragment();
+        return {};
+    }
+    LineOfSight eye = lineOfSight(screen.uv, float2(0.), f);
+    float3 offset = eye.from - eye.way * in.mark.w;
+    Near nigh = {float3(0.), 1., 1.};
+    if (f.air.z <= 0.)
+        nigh = nearTo(f.previous * float4(offset, 1.), f, nearLight, nearPlace);
+    float shut;
+    Foliage a = foliage(in, shut);
+    float3 c = lightFoliage(a, shut, in.mark.z > .5, nigh, offset, screen.clip.xy, f, sh, air, ridges, shadow);
+    return {float4(c, 1.), in.motion};
 }
 
 fragment Shaded paintWood(LeafIn in [[stage_in]], constant Frame &f [[buffer(0)]],
@@ -269,7 +283,17 @@ fragment Shaded paintWood(LeafIn in [[stage_in]], constant Frame &f [[buffer(0)]
                           texture2d<float> ridges [[texture(3)]], depth2d_array<float> shadow [[texture(4)]],
                           texture2d<float> nearLight [[texture(21)]],
                           texture2d<float> nearPlace [[texture(22)]]) {
-    return paint(in, true, f, cover, plants, sh, colors, reliefs, air, ridges, shadow, nearLight, nearPlace);
+    Foliage a;
+    if (!leafAt(in, true, f, cover, plants, colors, reliefs, a)) {
+        discard_fragment();
+        return {};
+    }
+    Plant p = plants[in.plant];
+    float4 before = float4(in.before.xy, 0., in.before.z);
+    Near nigh = nearTo(before, f, nearLight, nearPlace);
+    float3 c = lightFoliage(a, shutIn(p, in.light.z), p.bank == 2, nigh, in.offset, in.clip.xy, f, sh, air,
+                            ridges, shadow);
+    return {float4(c, 1.), screenMotion(f.clip * float4(in.offset, 1.), before, f)};
 }
 
 struct CastPoint {

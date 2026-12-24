@@ -39,14 +39,13 @@ struct Facets {
     float2 spread; // variance of what is too small to see
 };
 
-inline void addRipples(thread Facets &s, texture2d<float> ripple, texture2d<float> square, float2 at, float2 dx,
-                       float2 dy, float2 turn, float span, bool fine, float weight) {
+inline void addRipples(thread Facets &s, texture2d<float> waves, float2 at, float2 dx, float2 dy, float2 turn,
+                       float span, float weight) {
     float2x2 r = float2x2(turn.x, turn.y, -turn.y, turn.x) * (1. / span);
-    gradient2d footprint = gradient2d(r * dx, r * dy);
-    float4 g = ripple.sample(tiled, r * at, footprint), q = square.sample(tiled, r * at, footprint);
-    float2 mean = fine ? g.zw : g.xy, whole = fine ? q.zw : q.xy;
-    s.slope += weight * span * (mean * r);
-    s.spread += weight * weight * max(0., whole - mean * mean);
+    // The slope in xy and its square in zw.
+    float4 mean = waves.sample(tiled, r * at, gradient2d(r * dx, r * dy));
+    s.slope += weight * span * (mean.xy * r);
+    s.spread += weight * weight * max(0., mean.zw - mean.xy * mean.xy);
 }
 
 // Rings where raindrops land: each cell of a grid holds one drop with its own beat.
@@ -68,7 +67,7 @@ inline float2 rainRings(float2 at, float time, float rain) {
 
 // Slope of the lake at a place, and how much of it hides inside the footprint `dx`, `dy`.
 inline Facets waterFacets(float2 at, float2 dx, float2 dy, float range, float calm, constant Frame &f,
-                          texture2d<float> swell, texture2d<float> ripple, texture2d<float> square) {
+                          texture2d<float> swell, texture2d<float> chop, texture2d<float> ripple) {
     Facets s;
     gradient2d footprint = gradient2d(dx / swellSpan, dy / swellSpan);
     float4 near = swell.sample(tiled, at / swellSpan, footprint);
@@ -86,21 +85,20 @@ inline Facets waterFacets(float2 at, float2 dx, float2 dy, float range, float ca
     float pick = smoothstep(.40, .54, brokenNoise(at * .11 + 31.)), a = sqrt(pick) * gust,
           b = sqrt(1. - pick) * gust;
     if (a > 0.) {
-        addRipples(s, ripple, square, at, dx, dy, float2(.985, .174), rippleSpan.x, false, a);
-        addRipples(s, ripple, square, at, dx, dy, float2(.951, -.309), rippleSpan.y * 1.27, true, a);
+        addRipples(s, chop, at, dx, dy, float2(.985, .174), rippleSpan.x, a);
+        addRipples(s, ripple, at, dx, dy, float2(.951, -.309), rippleSpan.y * 1.27, a);
     }
     if (b > 0.) {
-        addRipples(s, ripple, square, at, dx, dy, float2(.94, -.342), rippleSpan.x * 1.31, false, b);
-        addRipples(s, ripple, square, at, dx, dy, float2(.966, .259), rippleSpan.y, true, b);
+        addRipples(s, chop, at, dx, dy, float2(.94, -.342), rippleSpan.x * 1.31, b);
+        addRipples(s, ripple, at, dx, dy, float2(.966, .259), rippleSpan.y, b);
     }
     // Capillary ripples a finger long ride on the rest. They break the sun's image into sparks close by.
     float fur = smoothstep(16., 5., range) * gust;
     if (fur > .01)
-        addRipples(s, ripple, square, at + f.wind.xy * f.eye.w * .11, dx, dy, float2(.82, .572), .83, true,
-                   .55 * fur);
+        addRipples(s, ripple, at + f.wind.xy * f.eye.w * .11, dx, dy, float2(.82, .572), .83, .55 * fur);
     // The boat leaves short, crossed ripples behind where it smoothed the wind's.
     if (calm > .02)
-        addRipples(s, ripple, square, at, dx, dy, float2(-.31, .951), rippleSpan.y * 1.6, true,
+        addRipples(s, ripple, at, dx, dy, float2(-.31, .951), rippleSpan.y * 1.6,
                    .045 * saturate(calm) / sqrt(.012 * max(f.wind.z, .8)));
     if (f.air.w > 0.) {
         float seen = saturate(1.4 - (length(dx) + length(dy)) * 40.);

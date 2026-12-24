@@ -44,12 +44,26 @@ inline float3 groundNormal(float2 at, float spacing, constant Survey &s, Land la
     return normalize(float3(-dx, 2. * e, -dz));
 }
 
+// A place on a flat picture, and how far it moves from one pixel to the next.
+struct Spot {
+    float2 at, across, down;
+};
+
 // How thickly trees stand here, how wet the streams keep the ground, and how much of it is forest floor.
-inline float3 standing(float2 at, constant Survey &s, texture2d<float> cover, texture2d<float> fallsCover) {
-    float2 there = at - s.falls.xy;
+inline float3 standing(Spot spot, constant Survey &s, texture2d<float> cover, texture2d<float> fallsCover) {
+    float2 at = spot.at, there = at - s.falls.xy;
     if (max(abs(there.x), abs(there.y)) < s.falls.z * .47)
-        return fallsCover.sample(smooth_, there / s.falls.z + .5).rgb;
-    return max(abs(at.x), abs(at.y)) < 2040. ? cover.sample(smooth_, at / 4096. + .5).rgb : 0.;
+        return fallsCover
+            .sample(smooth_, there / s.falls.z + .5, gradient2d(spot.across / s.falls.z, spot.down / s.falls.z))
+            .rgb;
+    return max(abs(at.x), abs(at.y)) < 2040.
+               ? cover.sample(smooth_, at / 4096. + .5, gradient2d(spot.across / 4096., spot.down / 4096.)).rgb
+               : 0.;
+}
+
+// Close enough for the finest level.
+inline float3 standing(float2 at, constant Survey &s, texture2d<float> cover, texture2d<float> fallsCover) {
+    return standing(Spot{at, 0., 0.}, s, cover, fallsCover);
 }
 
 // How far crowns close the sky over a place, their edges included. Boughs reach out over the water.
@@ -90,14 +104,17 @@ struct Sample {
     float roughness;
 };
 
-// Two offset, rotated reads blended by noise hide the repeat.
-inline Sample matter(int layer, float2 p, float2 seed, texture2d_array<float> colors,
+// A material whose picture is `size` metres wide. Two offset, rotated reads blended by noise hide the repeat.
+inline Sample matter(int layer, Spot spot, float size, float2 seed, texture2d_array<float> colors,
                      texture2d_array<float> reliefs) {
+    const float2x2 turn = float2x2(.8, .6, -.6, .8) * .87;
+    float2 p = spot.at / size, across = spot.across * exp2(rebuilt) / size,
+           down = spot.down * exp2(rebuilt) / size;
+    gradient2d step(across, down), turned(turn * across, turn * down);
     float pick = smoothstep(.35, .65, brokenNoise(seed * .13 + float(layer) * 5.1));
-    float2 q = float2x2(.8, .6, -.6, .8) * p * .87 + 3.7;
-    float4 a = colors.sample(tiled, p, layer, bias(rebuilt)), b = colors.sample(tiled, q, layer, bias(rebuilt));
-    float4 ra = reliefs.sample(tiled, p, layer, bias(rebuilt)),
-           rb = reliefs.sample(tiled, q, layer, bias(rebuilt));
+    float2 q = turn * p + 3.7;
+    float4 a = colors.sample(tiled, p, layer, step), b = colors.sample(tiled, q, layer, turned);
+    float4 ra = reliefs.sample(tiled, p, layer, step), rb = reliefs.sample(tiled, q, layer, turned);
     float w = saturate(pick + (rb.b - ra.b) * .8 * (1. - abs(pick * 2. - 1.)));
     Sample s;
     s.color = mix(a.rgb, b.rgb, w);

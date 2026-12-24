@@ -2,25 +2,29 @@
 #include "Near.h"
 #include "FarGround.h"
 #include "Mountains.h"
+#include "Sight.h"
 #include "Slopes.h"
 #include "Bank.h"
 #include "Water.h"
 
 struct GroundPoint {
     float4 clip [[position]];
-    float4 before;
     float3 offset; // from the eye
-    float lift;    // height above the lake
-    float3 rest;   // the smooth survey, from the eye
+    float3 stray;  // from there back to the smooth survey
     float above [[clip_distance]][1];
 };
 
 struct GroundIn {
     float4 clip [[position]];
-    float4 before;
     float3 offset;
-    float lift;
-    float3 rest;
+    float3 stray;
+};
+
+// The nearest ground of a pixel, kept in tile memory until everything solid is drawn. Its triangles are often
+// thinner than a pixel, and the GPU shades four pixels for each, so only what stays in sight is painted, once.
+struct GroundPlace {
+    float4 stray [[color(2)]];  // w: metres ahead of the eye, 0 or less where something else is nearer
+    float2 facing [[color(3)]]; // of the triangle, folded onto a square
 };
 
 vertex GroundPoint raiseGround(uint id [[vertex_id]], constant Frame &f [[buffer(0)]],
@@ -46,12 +50,11 @@ vertex GroundPoint raiseGround(uint id [[vertex_id]], constant Frame &f [[buffer
     GroundPoint out;
     float3 place = raised(at, step, range, h, range < 130. ? standing(at, survey, cover, fallsCover).y : 0.,
                           survey, land, reliefs);
-    out.rest = float3(at.x, h, at.y) - f.eye.xyz;
+    float3 rest = float3(at.x, h, at.y) - f.eye.xyz;
     h = place.y + woodsLift(at, step, range, woods);
     out.offset = float3(place.x, h - range * range / 1.272e7, place.z) - f.eye.xyz;
-    out.lift = h;
+    out.stray = rest - out.offset;
     out.clip = f.clip * float4(out.offset, 1.);
-    out.before = f.previous * float4(out.offset, 1.);
     // Cut off at the lake, a far shore would leave a line of bright horizon under it in the mirror, and waves
     // would smear that. So it goes on down to the level of the mirrored eye.
     float foot = clamp((length(out.offset.xz) - 25.) * .03, 0., max(0., f.eye.y));
@@ -67,24 +70,28 @@ vertex GroundPoint raiseMountains(uint id [[vertex_id]], constant Frame &f [[buf
     float2 away = abs(p.xz - f.eye.xz);
     float range = length(away);
     GroundPoint out;
-    out.lift = p.y + woodsLift(p.xz, 50., range, woods);
-    out.offset = float3(p.x, out.lift - range * range / 1.272e7, p.z) - f.eye.xyz;
-    out.rest = p - f.eye.xyz;
+    float lift = p.y + woodsLift(p.xz, 50., range, woods);
+    out.offset = float3(p.x, lift - range * range / 1.272e7, p.z) - f.eye.xyz;
+    out.stray = p - f.eye.xyz - out.offset;
     out.clip = f.clip * float4(out.offset, 1.);
-    out.before = f.previous * float4(out.offset, 1.);
     out.above[0] = max(away.x, away.y) - ringReach;
     return out;
 }
 
+fragment GroundPlace placeGround(GroundIn in [[stage_in]]) {
+    return {float4(in.stray, 1. / in.clip.w), folded(normalize(cross(dfdx(in.offset), dfdy(in.offset))))};
+}
+
 // Rock as the light sees it at any distance, and how far the place stands out. `rest` lies on the smooth
-// survey.
-inline float4 cliffNormal(float3 rest, float3 n, float footprint, texture2d_array<float> reliefs) {
+// survey, `dx` and `dy` lead to the pixels beside and below.
+inline float4 cliffNormal(float3 rest, float3 dx, float3 dy, float3 n, float footprint,
+                          texture2d_array<float> reliefs) {
     float4 wall = scannedWall(rest, n.xz, log2(max(.001, footprint) / .0015), reliefs);
-    // The slope of the beds comes from the neighbouring pixels.
     float bed = beds(rest);
-    float3 dx = dfdx(rest), dy = dfdy(rest), a = cross(dy, n), b = cross(n, dx);
+    float3 a = cross(dy, n), b = cross(n, dx);
     float area = dot(dx, a);
-    float3 slope = (dfdx(bed) * a + dfdy(bed) * b) * sign(area) / max(abs(area), 1e-9);
+    float3 slope =
+        ((beds(rest + dx) - bed) * a + (beds(rest + dy) - bed) * b) * sign(area) / max(abs(area), 1e-9);
     slope *= min(1., 1.4 / max(length(slope), 1e-4)) * .8;
     return float4(normalize(n + (wall.xyz - slope) / (1. + footprint * 1.5)), wall.w + bed);
 }
@@ -129,7 +136,7 @@ inline float3 deepBed(float3 world, constant Frame &f, device const float4 *sh, 
     return float3(.15, .145, .11) / pi * day * exp(float3(.30, .115, .105) * world.y);
 }
 
-fragment Shaded paintGround(GroundIn in [[stage_in]], constant Frame &f [[buffer(0)]],
+fragment Shaded paintGround(Screen screen [[stage_in]], GroundPlace in, constant Frame &f [[buffer(0)]],
                             constant Survey &survey [[buffer(2)]], device const float4 *sh [[buffer(3)]],
                             texture2d<float> basin [[texture(0)]], texture2d<float> shore [[texture(1)]],
                             texture2d<float> photo [[texture(2)]], texture2d<float> cover [[texture(3)]],
@@ -144,39 +151,57 @@ fragment Shaded paintGround(GroundIn in [[stage_in]], constant Frame &f [[buffer
                             texture2d<float> newer [[texture(17)]], texture2d<float> caustics [[texture(20)]],
                             texture2d<float> nearLight [[texture(21)]],
                             texture2d<float> nearPlace [[texture(22)]]) {
+    float3 sx = dfdx(in.stray.xyz), sy = dfdy(in.stray.xyz);
+    float2 pixel = float2(dfdx(screen.uv.x), dfdy(screen.uv.y));
+    if (in.stray.w <= 0.) {
+        discard_fragment();
+        return {};
+    }
     Land land{basin, shore, falls};
-    float3 world = in.offset + f.eye.xyz;
-    world.y = in.lift;
-    if (murk(in.offset, world.y) > 9.)
-        return {float4(deepBed(world, f, sh, ridges), 1.),
-                screenMotion(f.clip * float4(in.offset, 1.), in.before, f)};
+    LineOfSight eye = lineOfSight(screen.uv, pixel, f);
+    float3 offset = eye.from + eye.way * in.stray.w, world = offset + f.eye.xyz;
+    world.y += length_squared(offset.xz) / 1.272e7;
+    float4 before = f.previous * float4(offset, 1.);
+    float2 motion = screenMotion(f.clip * float4(offset, 1.), before, f);
+    if (murk(offset, world.y) > 9.)
+        return {float4(deepBed(world, f, sh, ridges), 1.), motion};
+    // Where the lines of sight through the pixels beside and below meet the triangle.
+    float3 plane = unfolded(in.facing);
+    float ahead = dot(plane, offset - eye.from);
+    float3 dx = eye.from + eye.across * (ahead / dot(plane, eye.across)) - offset,
+           dy = eye.from + eye.down * (ahead / dot(plane, eye.down)) - offset;
     float2 at = world.xz;
-    float range = length(in.offset);
+    Spot spot = {at, dx.xz, dy.xz};
+    float range = length(offset);
     float footprint = range * f.up.w;
     float3 n = groundNormal(at, footprint, survey, land), broad = n;
-    float3 seen = turfed(photo.sample(smooth_, at / farSpan + .5).rgb, at);
-    float2 across = dfdx(at) / mountainSpan, down = dfdy(at) / mountainSpan;
+    gradient2d wide(dx.xz / farSpan, dy.xz / farSpan);
+    float3 seen = turfed(photo.sample(smooth_, at / farSpan + .5, wide).rgb, at);
     float beyond = outsideBasin(at);
     n = woodsNormal(n, at, footprint, range, woods);
     if (beyond > 0.) {
-        seen =
-            mix(seen, widePhoto.sample(smooth_, at / mountainSpan + .5, gradient2d(across, down)).rgb, beyond);
+        seen = mix(
+            seen,
+            widePhoto
+                .sample(smooth_, at / mountainSpan + .5, gradient2d(dx.xz / mountainSpan, dy.xz / mountainSpan))
+                .rgb,
+            beyond);
         n = normalize(mix(n, mountainNormal(at, footprint, wideNormals), beyond));
     }
     seen = fields(seen, world, broad, range, footprint);
-    float3 here = standing(at, survey, cover, fallsCover);
+    float3 here = standing(spot, survey, cover, fallsCover);
     // Woods too far for single trees: the lidar's canopy, dark where the photograph shows conifers.
-    here.x = max(here.x, smoothstep(3., 9., 40. * woods.sample(smooth_, at / farSpan + .5).r) * (1. - beyond));
+    here.x =
+        max(here.x, smoothstep(3., 9., 40. * woods.sample(smooth_, at / farSpan + .5, wide).r) * (1. - beyond));
     here.x = max(here.x, darkWoods(seen, world.y, broad) * beyond);
     float3 leaves =
         mix(float3(.012, .026, .009), float3(.034, .060, .012), smoothstep(.03, .13, luminance(seen)));
     // A metre in plan can cover twenty metres of cliff. The canopy map projects the
     // trees above and below across that whole face. Use the slope the camera actually sees.
-    float3 facing = normalize(cross(dfdx(in.offset), dfdy(in.offset)));
     // On the fine grid the displaced facets are smaller than the paint. Keep
     // its projection stable across them and follow the survey's larger breaks.
     float closeWall = smoothstep(42., 22., range);
-    facing = normalize(mix(abs(facing), abs(broad), closeWall * .87));
+    float3 facing = normalize(mix(abs(plane), abs(broad), closeWall * .87));
     float upright = smoothstep(.64, .32, min(facing.y, broad.y)) * smoothstep(1100., 800., range);
     float grain = brokenNoise(at * .31);
     Covering on;
@@ -208,7 +233,10 @@ fragment Shaded paintGround(GroundIn in [[stage_in]], constant Frame &f [[buffer
     if (on.cliff > 0. && range < 500.)
         on.earth = lowBank(at, survey, land);
     if (bare > 0. && range < 6000.) {
-        float4 crag = cliffNormal(in.rest + f.eye.xyz, n, footprint, reliefs);
+        // Beside an edge the neighbour lies on another slope, and what it strays by says nothing here.
+        sx *= step(length_squared(sx), length_squared(dx));
+        sy *= step(length_squared(sy), length_squared(dy));
+        float4 crag = cliffNormal(offset + in.stray.xyz + f.eye.xyz, dx + sx, dy + sy, n, footprint, reliefs);
         n = normalize(mix(n, crag.xyz, bare));
         // What lies back between the ledges sees less sky.
         s.open *= mix(1., clamp(.62 + crag.w * .55, .22, 1.), bare);
@@ -231,9 +259,9 @@ fragment Shaded paintGround(GroundIn in [[stage_in]], constant Frame &f [[buffer
         // blends them.
         float3 share = facing * facing * facing * facing;
         share *= smoothstep(.08, .32, share / max(max(share.x, share.y), share.z));
-        float pick = dither(floor(in.clip.xy * .5), f.jitter.w) * (share.x + share.y + share.z);
+        float pick = dither(floor(screen.clip.xy * .5), f.jitter.w) * (share.x + share.y + share.z);
         int side = pick < share.y ? 1 : pick < share.y + share.x ? 0 : 2;
-        float2 face_ = side == 1 ? world.xz : side == 0 ? world.zy : world.xy;
+        Spot face_ = side == 1 ? spot : side == 0 ? Spot{world.zy, dx.zy, dy.zy} : Spot{world.xy, dx.xy, dy.xy};
         Sample ground = bank(world, footprint, broad, n, face_, seen, on, colors, reliefs);
         // Stones darken and shine where the lake or a stream keeps them wet. Algae cover the bed below.
         float line = world.y + (grain - .5) * .12 + (ground.relief.z - .5) * .07;
@@ -272,19 +300,19 @@ fragment Shaded paintGround(GroundIn in [[stage_in]], constant Frame &f [[buffer
     s.open *= mix(1., clamp(.72 + hollow * .055, .22, 1.), smoothstep(300., 1200., range));
     detailFarGround(s, world, seen, saturate(here.x), range, footprint, f);
     float2 far = mix(farShadow(world, ridges), farShadow(world, wideShade, mountainSpan), beyond);
-    float lit = far.x * nearShadow(in.offset, mix(broad, wall, upright), in.clip.xy, f, shadow);
+    float lit = far.x * nearShadow(offset, mix(broad, wall, upright), screen.clip.xy, f, shadow);
     s.open *= far.y;
-    Near nigh = nearTo(in.before, f, nearLight, nearPlace);
+    Near nigh = nearTo(before, f, nearLight, nearPlace);
     s.open *= nigh.open;
     lit *= nigh.sun;
     Shaded out;
     float3 sunShare = lit * heightLight(world.y, f) * causticSun(world, range, f, caustics);
-    float3 c = shade(s, normalize(-in.offset), sunShare, f, sh, sky, sheen);
+    float3 c = shade(s, normalize(-offset), sunShare, f, sh, sky, sheen);
     // Woods and meadows have no surface that could shine under a low sun. Blades and crowns shade each other
     // instead, and their rims let some of the light through.
     float crowned = saturate(max(here.x, 1. - bare)) * smoothstep(300., 900., range);
     if (crowned > 0.) {
-        float along = saturate(dot(normalize(in.offset), f.sun.xyz)), nl = dot(s.normal, f.sun.xyz);
+        float along = saturate(dot(normalize(offset), f.sun.xyz)), nl = dot(s.normal, f.sun.xyz);
         float3 sun = f.sunlight.rgb * sunShare * (saturate(nl) + saturate(.25 + nl) * pow(along, 4.) * .5);
         c = mix(c, s.albedo / pi * (sun + skylight(s.normal, sh) * s.open), crowned);
     }
@@ -293,9 +321,9 @@ fragment Shaded paintGround(GroundIn in [[stage_in]], constant Frame &f [[buffer
     // Light reaching the bed has crossed the water above it. Water.metal takes off the way back.
     if (world.y < 0.)
         c *= exp(float3(.30, .115, .105) * world.y);
-    c = world.y < 0. ? c : behindClouds(throughAir(c, in.offset, air), in.offset, older, newer, f);
+    c = world.y < 0. ? c : behindClouds(throughAir(c, offset, air), offset, older, newer, f);
     out.color = float4(c, 1.);
-    out.motion = screenMotion(f.clip * float4(in.offset, 1.), in.before, f);
+    out.motion = motion;
     return out;
 }
 

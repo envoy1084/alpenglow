@@ -75,8 +75,8 @@ kernel void seedRipples(constant Frame &f [[buffer(0)]], texture2d<float, access
 }
 
 kernel void storeRipples(texture2d<float> grid [[texture(0)]], texture2d<float> lean [[texture(1)]],
-                         texture2d<float, access::write> slope [[texture(2)]],
-                         texture2d<float, access::write> square [[texture(3)]],
+                         texture2d<float, access::write> chop [[texture(2)]],
+                         texture2d<float, access::write> ripple [[texture(3)]],
                          uint2 at [[thread_position_in_grid]]) {
     // Water crowds towards the crests. That makes them sharp and the troughs wide.
     const float crowding = 1.7;
@@ -84,8 +84,9 @@ kernel void storeRipples(texture2d<float> grid [[texture(0)]], texture2d<float> 
     float4 d = lean.sample(tiled, uv, level(0)) * crowding;
     float4 s = float4(grid.sample(tiled, uv - d.xy / rippleWidth.x, level(0)).xy,
                       grid.sample(tiled, uv - d.zw / rippleWidth.y, level(0)).zw);
-    slope.write(s, at);
-    square.write(s * s, at);
+    // A slope lies beside its square, so one look at the lake finds both the mean and the spread.
+    chop.write(float4(s.xy, s.xy * s.xy), at);
+    ripple.write(float4(s.zw, s.zw * s.zw), at);
 }
 
 struct Swell {
