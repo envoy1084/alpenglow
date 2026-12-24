@@ -22,7 +22,9 @@ struct StrokeChoice: Equatable {
                 return .init(.lowBraceTurn, controls.turn > 0 ? .right : .left)
             }
             let lean = controls.edge != 0 ? controls.edge : heel * 3
-            let side: Side = lean < -0.1 ? .left : lean > 0.1 ? .right : last
+            // The brace itself rocks the boat a little. Only a real lean calls for the other side.
+            let enough: Float = current == .lowBrace && controls.edge == 0 ? 0.35 : 0.1
+            let side: Side = lean < -enough ? .left : lean > enough ? .right : last
             // Once sculling, a small roll back does not stop it.
             let low: Float = current == .scullingBrace ? 0.08 : 0.22
             if abs(controls.edge) > 0.5, abs(heel) > low { return .init(.scullingBrace, side) }
