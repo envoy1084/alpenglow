@@ -11,6 +11,7 @@ final class GameView: GameSurface {
     private let hands: PlayerHands
     private var lastWheel: TimeInterval = 0
     private var wheeled: Float = 0
+    private var paced: Float?
 
     init(frame: NSRect, gpu: MTLDevice, resources: URL) {
         director = Director(saves: Rehearsal.saves ?? .standard)
@@ -92,8 +93,9 @@ final class GameView: GameSurface {
         director.machine.highRange = (screen?.maximumPotentialExtendedDynamicRangeColorComponentValue ?? 1) > 1.05
         let limit = display.frameLimit.frames ?? director.machine.refresh
         let steady = director.machine.refresh % limit == 0
+        let isSmoothed = display.smoothMotion && director.machine.canSmooth && director.world != nil
         // Ninety does not divide 120. The display is asked for its own rate and each frame then waits its time.
-        preferredFramesPerSecond = steady ? limit : director.machine.refresh
+        preferredFramesPerSecond = isSmoothed ? limit / 2 : steady ? limit : director.machine.refresh
         director.framePause = steady ? 0 : 1 / Double(limit)
         let bright = display.highRange && director.machine.highRange
         colorPixelFormat = bright ? .rgba16Float : .bgra8Unorm
@@ -102,11 +104,23 @@ final class GameView: GameSurface {
         if let layer = layer as? CAMetalLayer {
             layer.displaySyncEnabled = display.verticalSync
             layer.wantsExtendedDynamicRangeContent = bright
+            pace(layer, isSmoothed ? Float(limit) : nil)
         }
         guard let window, window.styleMask.contains(.fullScreen) != display.fullScreen, !Self.staysWindowed else {
             return
         }
         window.toggleFullScreen(nil)
+    }
+
+    /// `rate` is nil where each frame goes to the screen by itself.
+    private func pace(_ layer: CAMetalLayer, _ rate: Float?) {
+        guard rate != paced else { return }
+        do {
+            pacer = try rate.flatMap { rate in try device.map { try PicturePacer(layer, device: $0, rate: rate) } }
+            paced = rate
+        } catch {
+            director.say("Motion stays as it was. \(error.localizedDescription)")
+        }
     }
 
     // MARK: The loop
@@ -122,11 +136,11 @@ final class GameView: GameSurface {
         }
     }
 
-    override func render(dt: Float, drawable: CAMetalDrawable) throws {
+    override func render(dt: Float, onto canvas: Canvas) throws -> MTLCommandBuffer? {
         let interface = director.interface
         guard director.world != nil else {
-            try clear(drawable)
-            return
+            if let drawable = canvas.drawable { try clear(drawable) }
+            return nil
         }
         if interface.size != bounds.size { interface.size = bounds.size }
         let stage = interface.stage
@@ -137,11 +151,13 @@ final class GameView: GameSurface {
         hands.gather(dt, keyboard)
         director.headroom = Float(window?.screen?.maximumExtendedDynamicRangeColorComponentValue ?? 1)
         director.tick(dt)
-        try director.draw(dt, to: drawable.texture, drawable: drawable)
+        let drawing = try director.draw(
+            dt, to: canvas.picture, between: canvas.between, drawable: canvas.drawable)
         if director.pictureWanted {
             director.pictureWanted = false
-            director.takePicture(width: drawable.texture.width, height: drawable.texture.height)
+            director.takePicture(width: canvas.picture.width, height: canvas.picture.height)
         }
+        return drawing
     }
 
     private func passing(_ stage: Interface.Stage) -> OverlayView.Passing {

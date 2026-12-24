@@ -41,6 +41,7 @@ final class Renderer {
     var finish = Finish()
     /// Least seconds between two frames, for rates that do not divide the display's.
     var framePause: Double = 0
+    var canSmooth: Bool { smoother != nil }
     /// The clouds have no picture yet at their new size.
     private var repaints = false
     /// Nil where macOS or the GPU cannot make pictures between frames.

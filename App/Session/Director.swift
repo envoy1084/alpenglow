@@ -383,7 +383,9 @@ final class Director {
     // MARK: Pictures
 
     @discardableResult
-    func draw(_ dt: Float, to output: MTLTexture, drawable: CAMetalDrawable? = nil) throws -> MTLCommandBuffer? {
+    func draw(
+        _ dt: Float, to output: MTLTexture, between: MTLTexture? = nil, drawable: CAMetalDrawable? = nil
+    ) throws -> MTLCommandBuffer? {
         guard let world else { return nil }
         let weather = world.scene.weather
         // Someone who drags the sun across the sky wants to see it now, not over the next second.
@@ -393,6 +395,6 @@ final class Director {
         lastWeather = weather
         return try world.renderer.draw(
             world.scene, dt: world.scene.frozen ? 0 : dt, elapsed: dt, output: output, drawable: drawable,
-            whole: jumped ?? true)
+            whole: jumped ?? true, middle: between)
     }
 }

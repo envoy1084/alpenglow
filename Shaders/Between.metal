@@ -21,12 +21,13 @@ kernel void mendBorders(texture2d<float> now [[texture(0)]], texture2d<float> be
         // First close by, then as far off as a hand moves in a thirtieth of a second.
         float2 p = saturate(uv + (float2(i % 5, i / 5 % 5) - 2.) * (i < 25 ? 20. : 75.) / size);
         float2 m = motion.sample(smooth_, p, level(0)).xy, from = uv - m * .5;
-        for (int k = 0; k < 2 && all(from > 0.) && all(from < 1.); ++k) {
-            m = motion.sample(smooth_, from, level(0)).xy;
+        // Past the border the motion goes on as it is where the limb comes in.
+        for (int k = 0; k < 3; ++k) {
+            m = motion.sample(smooth_, saturate(from), level(0)).xy;
             from = uv - m * .5;
         }
         bool isHidden = any(from < 0.) || any(from > 1.);
-        float z = depth.sample(smooth_, isHidden ? p : from);
+        float z = depth.sample(smooth_, saturate(from));
         if (z > nearest && (isHidden || length((motion.sample(smooth_, from, level(0)).xy - m) * size) < 3.)) {
             nearest = z;
             move = m;

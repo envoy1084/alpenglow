@@ -12,6 +12,7 @@ extension GraphicsQuality {
         self.init()
         // Without a limit of its own the rebuild goes up to every pixel of any display.
         rebuiltWidth = display.upscaling.width ?? 16384
+        isMotionSmoothed = display.smoothMotion
         mirrorShare = pick(graphics.reflections, (0.35, 0.5, 0.7, 1))
         mirrorInterval = pick(graphics.reflections, (3, 2, 2, 1))
         shadowTexels = pick(graphics.shadows, (1024, 1536, 2048, 4096))

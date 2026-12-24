@@ -51,6 +51,8 @@ extension Settings {
 
         var fullScreen = true
         var frameLimit = FrameLimit.sixty
+        /// Shows a made picture between each two drawn ones.
+        var smoothMotion = false
         var verticalSync = true
         var resolution = Resolution.automatic
         var upscaling = Upscaling.balanced
