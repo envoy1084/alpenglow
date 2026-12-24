@@ -23,7 +23,7 @@ BAKES := $(shell find Assets -type f ! -name 'Basin.png' ! -name '.DS_Store' 2>/
 # A fast build for daily work: only what changed is compiled, and the assets are linked instead of copied.
 DEV := $(OUT)/Dev.app/Contents
 
-.PHONY: dev app run engine format lint test check assets forest waterfront paddler people
+.PHONY: dev app run engine format lint test check assets forest waterfront pack-models paddler people
 dev: $(DEV)/MacOS/Alpenglow $(OUT)/Alpenglow.metallib
 	@mkdir -p $(DEV)/Resources
 	@cp App/Info.plist $(DEV)/
@@ -185,6 +185,10 @@ waterfront:
 	$(PYTHON) Art/Forest/plant.py
 	$(PYTHON) Art/Forest/shade.py
 	$(PYTHON) Art/Shore/scatter.py
+	$(MAKE) pack-models
+
+pack-models:
+	$(PYTHON) Art/Structures/pack.py
 
 # The person in the kayak: body, clothes, then the maps.
 paddler:
