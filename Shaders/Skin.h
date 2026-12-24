@@ -36,7 +36,7 @@ inline float3 skinShade(Surface s, SkinLight k, constant Frame &f, device const 
     float3 c = s.albedo / pi * sun * angle * reach * skinEdge(lh, nh);
     // Hollows are lit by the skin around them, which is why they are warm and never grey.
     float3 ambient = skylight(normalize(mix(s.normal, k.smoothNormal, .5)), sh);
-    float3 hollow = s.open / (1. - s.albedo * .55 * (1. - s.open));
+    float3 hollow = s.open / (1. - s.albedo * .80 * (1. - s.open));
     c += s.albedo / pi * ambient * hollow;
 
     // Oil makes a tight lobe over the broad one of the skin itself.

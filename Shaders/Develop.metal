@@ -10,7 +10,7 @@
 // camera takes out most of that, or skin looks ill. The gold of evening and the blue after sunset stay.
 inline float3 whiteBalance(float3 fallen, constant Frame &f) {
     float3 cast = fallen / max(luminance(fallen), 1e-6);
-    float share = .62 * smoothstep(.04, .30, f.sun.y) * smoothstep(1., 1.12, cast.b / max(cast.r, 1e-3));
+    float share = .42 * smoothstep(.04, .30, f.sun.y) * smoothstep(1., 1.12, cast.b / max(cast.r, 1e-3));
     float3 gain = pow(max(cast, .05), -share);
     return gain / max(luminance(gain * cast), 1e-3);
 }

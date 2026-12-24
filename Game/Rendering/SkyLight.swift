@@ -56,6 +56,7 @@ final class SkyLight {
                 clouds.paint(encoder, frame, clear: clear, ambient: ambient, whole: all)
                 guard all || fresh else { continue }
                 encoder.set(frame, at: 0)
+                encoder.setBuffer(ambient, offset: 0, index: 1)
                 encoder.setTextures([clear, scattered, clouds.older, clouds.newer, sky, blue])
                 encoder.run(view, over: sky)
                 encoder.setBuffer(ambient, offset: 0, index: 1)

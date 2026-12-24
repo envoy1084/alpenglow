@@ -303,6 +303,7 @@ final class PersonRenderer {
         bind(encoder, before, at: 6)
         encoder.set(previousFolds, at: 9)
         encoder.set(water, at: 7)
+        encoder.set(V4(clothes.deck.linear, 0), at: 16)
         encoder.setVertexBuffer(shapes, offset: 0, index: 10)
         encoder.setVertexBuffer(shapes, offset: creases, index: 13)
         encoder.setVertexBuffer(sleeves, offset: 0, index: 14)

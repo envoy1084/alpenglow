@@ -82,9 +82,10 @@ kernel void bakeManyScatter(constant Frame &f [[buffer(0)]], texture2d<float> cl
     out.write(float4(second / (1. - kept), 1.), at);
 }
 
-kernel void bakeSky(constant Frame &f [[buffer(0)]], texture2d<float> clear [[texture(0)]],
-                    texture2d<float> many [[texture(1)]], texture2d<float> older [[texture(2)]],
-                    texture2d<float> newer [[texture(3)]], texture2d<float, access::write> out [[texture(4)]],
+kernel void bakeSky(constant Frame &f [[buffer(0)]], device const float4 *sh [[buffer(1)]],
+                    texture2d<float> clear [[texture(0)]], texture2d<float> many [[texture(1)]],
+                    texture2d<float> older [[texture(2)]], texture2d<float> newer [[texture(3)]],
+                    texture2d<float, access::write> out [[texture(4)]],
                     texture2d<float, access::write> blue [[texture(5)]], uint2 at [[thread_position_in_grid]]) {
     float2 uv = (float2(at) + .5) / float2(out.get_width(), out.get_height());
     float3 d = skyDirection(uv), p = float3(0., earth + lakeHeight + .002, 0.);
@@ -95,8 +96,9 @@ kernel void bakeSky(constant Frame &f [[buffer(0)]], texture2d<float> clear [[te
     float4 cloud = cloudAt(d, older, newer, f);
     if (hits) {
         // Below the horizon lies the lake: its own colour, and the sky it mirrors between the wooded slopes.
-        float3 up = float3(d.x, -d.y, d.z),
-               lake = float3(.022, .066, .070) / pi * f.sunlight.rgb * saturate(f.sun.y);
+        float3 up = float3(d.x, -d.y, d.z), day = f.sunlight.rgb * saturate(f.sun.y);
+        day = day * mix(1., .12, smoothstep(.5, 1.1, f.air.y)) + skylight(float3(0., 1., 0.), sh);
+        float3 lake = float3(.022, .066, .070) / pi * day;
         float share = (.02 + .98 * pow(1. - up.y, 5.)) * smoothstep(.10, .34, up.y);
         if (share > 0.) {
             Scatter high = gather(p, up, sphere(p, up, airTop), 5, f, clear, many, [](float3) { return 1.; });
@@ -128,7 +130,7 @@ kernel void bakeAir(constant Frame &f [[buffer(0)]], texture2d<float> clear [[te
     Scatter s = gather(p, skyDirection(uv.xy), w * w * airReach, 6 + int(at.z) / 2, f, clear, many, sunny);
     // Under a closed sky the air between here and there is lit by cloud, not by the sun.
     float closed = smoothstep(.62, .98, f.air.y);
-    s.light = mix(s.light, float3(luminance(s.light)) * float3(.40, .43, .47), closed);
+    s.light = mix(s.light, float3(luminance(s.light)) * float3(.378, .436, .502), closed);
     out.write(float4(s.light, luminance(s.through)), at);
 }
 
