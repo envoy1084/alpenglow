@@ -93,7 +93,7 @@ extension MenuBook {
 
     private var clothes: [MenuRow] {
         [
-            paint("Jacket", "A dry jacket with tight cuffs", \.jacket, Paint.allCases),
+            paint("Shirt", "Light cotton, dry again before the next bay", \.shirt, Paint.allCases),
             paint("Buoyancy vest", "Bright colours are seen from the steamer", \.vest, Paint.allCases),
             paint("Cap", "Against the sun on the water", \.cap, Paint.allCases),
         ]

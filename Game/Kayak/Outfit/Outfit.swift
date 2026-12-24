@@ -37,7 +37,7 @@ struct Outfit: Codable, Equatable {
     var paddleLength: Float = PaddleKind.usualLength
     var blades = Paint.asMade
     var bags = Paint.asMade
-    var jacket = Paint.asMade
+    var shirt = Paint.asMade
     var vest = Paint.asMade
     var cap = Paint.asMade
     var sprayDeck = true
@@ -77,25 +77,25 @@ struct Outfit: Codable, Equatable {
             "Long tour",
             Outfit(
                 gear: usualGear.union([.lantern]), hull: .white, deck: .forest, accent: .amber, pattern: .ridge,
-                jacket: .rust, vest: .forest, cap: .rust, front: 12, day: 4, rear: 16)
+                shirt: .rust, vest: .forest, cap: .rust, front: 12, day: 4, rear: 16)
         ),
         (
             "Fast and light",
             Outfit(
                 gear: [.compass, .deckLines], hull: .white, deck: .graphite, accent: .red, pattern: .chevron,
-                paddle: .wing, paddleLength: 2.1, jacket: .graphite, vest: .red, cap: .white)
+                paddle: .wing, paddleLength: 2.1, shirt: .graphite, vest: .red, cap: .white)
         ),
         (
             "Greenland",
             Outfit(
                 gear: [.deckLines, .mapCase, .compass, .bilgePump], hull: .white, deck: .night, accent: .white,
-                pattern: .plain, paddle: .greenland, jacket: .graphite, vest: .night, cap: .graphite)
+                pattern: .plain, paddle: .greenland, shirt: .graphite, vest: .night, cap: .graphite)
         ),
         (
             "Evening fishing",
             Outfit(
                 gear: [.lantern, .fishingRod, .dryBag, .bottle, .bilgePump, .deckLines, .flag], hull: .sand,
-                deck: .lake, accent: .sand, pattern: .bow, paddleLength: 2.3, jacket: .forest, vest: .amber,
+                deck: .lake, accent: .sand, pattern: .bow, paddleLength: 2.3, shirt: .forest, vest: .amber,
                 cap: .forest, sprayDeck: false)
         ),
     ]
@@ -140,7 +140,7 @@ enum Paint: String, Codable, CaseIterable {
         return simd.pow(c, V3(repeating: 2.2))
     }
 
-    /// What a hull or a jacket can have. A blade can also stay as it came.
+    /// What a hull or a shirt can have. A blade can also stay as it came.
     static let solid = allCases.filter { $0 != .asMade }
 }
 
@@ -162,7 +162,7 @@ extension Outfit {
         read(.paddleLength, &paddleLength)
         read(.blades, &blades)
         read(.bags, &bags)
-        read(.jacket, &jacket)
+        read(.shirt, &shirt)
         read(.vest, &vest)
         read(.cap, &cap)
         read(.sprayDeck, &sprayDeck)

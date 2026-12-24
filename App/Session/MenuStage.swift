@@ -176,7 +176,7 @@ extension Director {
             }
         case .boat(.paddle): return boat(24, 14, 3.2, [0, 0.45, -0.2])
         case .boat(.clothes):
-            return interface.row == 2 ? boat(38, 4, 0.95, [0, 0.79, 0]) : boat(38, 8, 1.75, [0, 0.55, 0])
+            return interface.row == 2 ? boat(26, 5, 0.95, [0, 0.79, 0]) : boat(26, 8, 1.75, [0, 0.55, 0])
         case .boat(.load): return boat(90, 9, 9.4)
         case .boat(.outfits): return boat(48, 20, 6.8)
         case .controls(.strokes):

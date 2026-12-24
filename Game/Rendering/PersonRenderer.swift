@@ -82,7 +82,7 @@ final class PersonRenderer {
     private var now: [Joint] = []
     private var before: [Joint] = []
     private var inside = false
-    /// Colours of jacket, vest and cap, and whether the spray deck is on.
+    /// Colours of shirt, vest and cap, and whether the spray deck is on.
     var clothes = Outfit()
     /// How wet all of them is, and the clock that moves the water.
     private var water = SIMD2<Float>.zero
@@ -251,11 +251,16 @@ final class PersonRenderer {
 
     /// The colours the player chose in place of the ones the parts came with. Seams stay darker than the cloth.
     private func dressed(_ look: Look, as name: String) -> Look {
-        let paints = ["Jacket": clothes.jacket, "Vest": clothes.vest, "Cap": clothes.cap]
-        guard let paint = paints[name], paint != .asMade else { return look }
+        let paints: [String: (Paint, Float)] = [
+            "Shirt": (clothes.shirt, 1), "Vest": (clothes.vest, 1), "Cap": (clothes.cap, 1),
+            "Peak": (clothes.cap, 0.55),
+        ]
+        guard let (paint, share) = paints[name], paint != .asMade else { return look }
+        // Cloth swallows more light than varnish of the same colour.
+        let color = paint.linear * 0.68 * share
         var look = look
-        look.color = V4(paint.linear, look.color.w)
-        look.trim = V4(paint.linear * 0.45, look.trim.w)
+        look.color = V4(color, look.color.w)
+        look.trim = V4(color * 0.5, look.trim.w)
         return look
     }
 
