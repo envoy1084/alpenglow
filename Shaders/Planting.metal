@@ -162,13 +162,13 @@ inline Choice stones(Site s) {
     return {kinds[int(s.second * 3.99)], size, .5, .12 * size};
 }
 
-inline Choice carpet(Site s) {
+inline Choice carpet(Site s, bool bank) {
     if (s.height < .35 || s.normal.y < .62 || s.wet > .42)
         return nothing;
     if (s.lakeside && s.height < 3. && s.wood > .24 && s.luck < .20 && brokenNoise(s.at * 1.4) > .44)
         return {cushion, .65 + .72 * s.size, 1., .014};
     // Litter collects in pockets between the tufts on sheltered shelves.
-    if (s.lakeside && s.height < 4. && s.wood > .24 && s.wet < .28) {
+    if (bank && s.wet < .28) {
         float pocket = brokenNoise(s.at * .65 + 14.);
         if (s.luck < .12 + .76 * smoothstep(.38, .69, pocket))
             return {fallenLeaves, .61 + .61 * s.size, 1., .004};
@@ -185,7 +185,7 @@ inline Choice carpet(Site s) {
     return nothing;
 }
 
-inline Choice undergrowth(Site s) {
+inline Choice undergrowth(Site s, bool bank) {
     float steep = 1. - s.normal.y, clump = brokenNoise(s.at * .17 + 80.);
     // Reeds stand in the few bays where the bed is almost flat.
     if (s.height > -.9 && s.height < .22 && s.normal.y > .982 && brokenNoise(s.at * .034 + 20.) > .54)
@@ -204,7 +204,7 @@ inline Choice undergrowth(Site s) {
     if (s.lakeside && s.height < 4. && steep < .52 && s.wood + edge > .6) {
         // Ferns grow together in damp hollows. Leave dry patches open down to the litter.
         float hollow = brokenNoise(s.at * .58 + 34.);
-        if (s.wood > .24 && hollow > .43 && s.luck < .73 && steep < .43)
+        if (bank && hollow > .43 && s.luck < .73 && steep < .43)
             return {s.second < .73 ? malefern : fernA, .78 + .64 * s.size, .26, .028};
         if (s.second < .30 && clump > .38)
             return {hartstongue, .88 + .24 * s.size, .34, .012};
@@ -244,6 +244,28 @@ inline Choice undergrowth(Site s) {
     if (rest > .45 && rest < .47 && steep > .12)
         return {alpenrose, .7 + .6 * s.size, .3, .02};
     return nothing;
+}
+
+// Ferns can reach 130 m. Restore the old cover between 40 and 60 m, one site at a time.
+inline Choice groundCover(Site s, int group, float range) {
+    auto choose = [&](bool bank) { return group == 2 ? carpet(s, bank) : undergrowth(s, bank); };
+    if (!s.lakeside || s.height >= 4. || s.wood <= .24 || range >= 60.)
+        return choose(false);
+    float offset = range - (44. + 12. * fract(s.luck * 29.));
+    Choice c = choose(offset < 0.);
+    if (c.kind < 0 || abs(offset) >= 4.)
+        return c;
+    Choice other = choose(offset >= 0.);
+    float grown = smoothstep(0., 4., abs(offset));
+    if (c.kind != other.kind) {
+        c.size *= grown;
+    } else {
+        float share = .5 * (1. - grown);
+        c.size = mix(c.size, other.size, share);
+        c.follow = mix(c.follow, other.follow, share);
+        c.bury = mix(c.bury, other.bury, share);
+    }
+    return c;
 }
 
 inline Choice under(Site s) {
@@ -305,8 +327,7 @@ kernel void growScatter(constant Frame &f [[buffer(0)]], constant Kind *kinds [[
         return;
     Choice c = field.group == 0   ? pebbles(s)
                : field.group == 1 ? stones(s)
-               : field.group == 2 ? carpet(s)
-               : field.group == 3 ? undergrowth(s)
+               : field.group <= 3 ? groundCover(s, field.group, range)
                                   : under(s);
     if (c.kind < 0)
         return;
