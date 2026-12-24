@@ -47,7 +47,7 @@ struct ArmSolver {
     private static let lift = Range(0, 105, give: 18)
     private static let behind = Range(-180, 22, give: 12)
     private static let spin = Range(-55, 60, give: 14)
-    private static let twist = Range(-30, 84, give: 9)
+    private static let twist = Range(-30, 80, give: 8)
     private static let tilt = Range(-22, 32, give: 11)
     /// Half width and half depth of the ribs with a vest on, and the elbow's own thickness.
     private static let trunk = SIMD2<Float>(0.215, 0.175)
