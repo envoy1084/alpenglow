@@ -95,11 +95,15 @@ kernel void bakeSky(constant Frame &f [[buffer(0)]], texture2d<float> clear [[te
     float4 cloud = cloudAt(d, older, newer, f);
     if (hits) {
         // Below the horizon lies the lake: its own colour, and the sky it mirrors between the wooded slopes.
-        float3 up = float3(d.x, -d.y, d.z), sun = f.sunlight.rgb * saturate(f.sun.y);
-        Scatter high = gather(p, up, sphere(p, up, airTop), 12, f, clear, many, [](float3) { return 1.; });
-        float4 veil = cloudAt(up, older, newer, f);
+        float3 up = float3(d.x, -d.y, d.z),
+               lake = float3(.022, .066, .070) / pi * f.sunlight.rgb * saturate(f.sun.y);
         float share = (.02 + .98 * pow(1. - up.y, 5.)) * smoothstep(.10, .34, up.y);
-        s.light += s.through * mix(float3(.022, .066, .070) / pi * sun, high.light * veil.a + veil.rgb, share);
+        if (share > 0.) {
+            Scatter high = gather(p, up, sphere(p, up, airTop), 5, f, clear, many, [](float3) { return 1.; });
+            float4 veil = cloudAt(up, older, newer, f);
+            lake = mix(lake, high.light * veil.a + veil.rgb, share);
+        }
+        s.light += s.through * lake;
     }
     blue.write(float4(s.light, 1.), at);
     out.write(float4(s.light * cloud.a + cloud.rgb, luminance(s.through)), at);
