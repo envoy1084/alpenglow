@@ -9,7 +9,7 @@ final class WaterRenderer {
 
     private let raise, seed, rows, columns, store: MTLComputePipelineState
     private let paint: MTLRenderPipelineState
-    private let grid: IndexedMesh
+    private let grid: TerrainClipmap
     private let slope, ripples, leans, ripple, square: MTLTexture
     /// Sideways and upward shift of the swell, and the foam on its crests.
     let shape: MTLTexture
@@ -34,7 +34,7 @@ final class WaterRenderer {
         paint = try library.pipeline("raiseWater", "paintWater") {
             $0.colorAttachments[1].pixelFormat = .rg16Float
         }
-        grid = try .terrainClipmap(device: device, halfCells: 128, spacing: 0.04, levels: 13)
+        grid = try TerrainClipmap(device: device, halfCells: 128, spacing: 0.04, levels: 13)
         shape = try device.computeTarget(.rgba16Float, 512, 512, label: "Swell", mipmaps: true)
         slope = try device.computeTarget(.rgba16Float, 512, 512, label: "Swell slope", mipmaps: true)
         ripples = try device.computeTarget(.rgba32Float, n, n, label: "Ripple spectrum")
@@ -101,8 +101,8 @@ final class WaterRenderer {
     }
 
     func draw(
-        _ encoder: MTLRenderCommandEncoder, sky: SkyLight, shadows: ShadowMaps, terrain: TerrainRenderer,
-        mirror: MTLTexture, mirrorDepth: MTLTexture
+        _ encoder: MTLRenderCommandEncoder, _ frame: Frame, sky: SkyLight, shadows: ShadowMaps,
+        terrain: TerrainRenderer, mirror: MTLTexture, mirrorDepth: MTLTexture
     ) {
         encoder.setRenderPipelineState(paint)
         encoder.set(terrain.survey, at: 2)
@@ -115,6 +115,16 @@ final class WaterRenderer {
             wake.trail, terrain.basin, terrain.shore, shape, mirrorDepth, terrain.falls,
         ])
         encoder.setFragmentTexture(caustics.map, index: CausticMap.slot)
-        grid.draw(encoder)
+        let eye = simd_make_float3(frame.eye)
+        let sides = ViewSides(frame.clip)
+        grid.draw(encoder, around: [eye.x, eye.z]) { low, high, _ in
+            // Dry land hides the lake that is drawn under it.
+            if let ground = terrain.bounds(low - 4, high + 4), ground.x > 5 { return false }
+            let far = max(abs(low - [eye.x, eye.z]), abs(high - [eye.x, eye.z]))
+            // No wave reaches higher than a few metres, nor sideways.
+            return sides.sees(
+                low: V3(low.x - 3, -4 - length_squared(far) / 1.272e7, low.y - 3) - eye,
+                high: V3(high.x + 3, 4, high.y + 3) - eye)
+        }
     }
 }

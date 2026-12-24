@@ -16,33 +16,25 @@ BODY = "GEO-body_male_realistic"
 HEIGHT = 1.75
 
 
-def corners(polygon):
-    ids = list(polygon.vertices)
-    return ids + [ids[-1]] * (4 - len(ids))
-
-
 def body(out):
     item = bpy.data.objects[BODY]
     if item.name not in bpy.context.scene.collection.all_objects:
         bpy.context.scene.collection.objects.link(item)
     detail = next(m for m in item.modifiers if m.type == "MULTIRES")
-    scale = None
     # The sculpt faces -Y with its left hand at +X.
     turn = np.array([[-1, 0, 0], [0, 0, 1], [0, 1, 0]], float)
-    for level in (1, 2):
-        detail.levels = detail.render_levels = level
-        bpy.context.view_layer.update()
-        mesh = item.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh()
-        place = np.empty(len(mesh.vertices) * 3)
-        mesh.vertices.foreach_get("co", place)
-        place = place.reshape(-1, 3)
-        scale = scale or HEIGHT / np.ptp(place[:, 2])
-        faces = np.empty(len(mesh.loops), int)
-        mesh.loops.foreach_get("vertex_index", faces)
-        uv = np.empty(len(mesh.loops) * 2)
-        mesh.uv_layers[0].data.foreach_get("uv", uv)
-        np.savez(out / f"body{level}.npz", place=place @ turn.T * scale, quads=faces.reshape(-1, 4),
-                 uv=uv.reshape(-1, 4, 2))
+    detail.levels = detail.render_levels = 2
+    bpy.context.view_layer.update()
+    mesh = item.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh()
+    place = np.empty(len(mesh.vertices) * 3)
+    mesh.vertices.foreach_get("co", place)
+    place = place.reshape(-1, 3)
+    scale = HEIGHT / np.ptp(place[:, 2])
+    faces = np.empty(len(mesh.loops), int)
+    mesh.loops.foreach_get("vertex_index", faces)
+    uv = np.empty(len(mesh.loops) * 2)
+    mesh.uv_layers[0].data.foreach_get("uv", uv)
+    np.savez(out / "body2.npz", place=place @ turn.T * scale, quads=faces.reshape(-1, 4), uv=uv.reshape(-1, 4, 2))
     centre = item.matrix_world.inverted()
     eyes = {}
     for side in "LR":

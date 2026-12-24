@@ -1,150 +1,165 @@
-"""Seat the sculpted body and close its hands on the shaft.
-
-python Art/Paddler/body.py stand FOLDER   writes what heat.py needs
-python Art/Paddler/body.py seat FOLDER    writes seated.npz: skin meshes and joints in the bind pose
-"""
+"""Fit the exposed parts of the multires sculpt into the seated rig."""
 
 import sys
 from pathlib import Path
 
 import numpy as np
 import skeleton as sk
-from hands import Hand, edges, unit
-from scipy.sparse import coo_matrix
-from scipy.spatial import cKDTree
+from hands import Hand, shaft_contact, unit
+from skeleton import step
 
 
 def tiles(uv):
     return np.floor(uv.mean(1)).astype(int)
 
 
-def stand(folder):
-    body = np.load(folder / "body1.npz")
-    joints = sk.standing()
-    tails = joints + [0, 0.05, 0]
-    for bone in range(sk.PELVIS, sk.HEAD):
-        tails[bone] = joints[bone + 1]
-    tails[sk.HEAD] = joints[sk.HEAD] + [0, 0.16, -0.01]
-    for side in "LR":
-        for bone in range(sk.HAND):
-            tails[sk.arm(side, bone)] = joints[sk.arm(side, bone + 1)]
-        hand = sk.arm(side, sk.HAND)
-        tails[hand] = joints[hand] + (joints[hand] - joints[hand - 1]) * 1.4
-    np.savez(folder / "standing.npz", place=body["place"], quads=body["quads"], names=sk.NAMES, joints=joints,
-             tails=tails)
+def portrait(place, eyes):
+    """Resculpt both sides of the skull in metres, keeping the lip and lid rims together."""
+    p = place - sk.REST_HEAD + sk.SKULL
+    x, y, z = p.T.copy()
+    a, side = np.abs(x), np.sign(x)
 
+    def brush(cx, cy, cz, w, h, d):
+        return np.exp(-(((a - cx) / w) ** 2 + ((y - cy) / h) ** 2 + ((z - cz) / d) ** 2))
 
-def smooth(weights, quads, rounds):
-    e = edges(quads)
-    n = len(weights)
-    link = coo_matrix((np.ones(2 * len(e)), (np.r_[e[:, 0], e[:, 1]], np.r_[e[:, 1], e[:, 0]])), (n, n)).tocsr()
-    link = link.multiply(1 / np.maximum(1, link.sum(1))).tocsr()
-    for _ in range(rounds):
-        weights = 0.5 * weights + 0.5 * (link @ weights)
-    return weights / weights.sum(1, keepdims=True)
-
-
-def along_arm(weights, place, rest):
-    """Heat finds which arm; the share of each bone along it is set by hand, so the elbow bends cleanly."""
-    for side in "LR":
-        at = [sk.arm(side, b) for b in range(1, 6)]
-        whole = weights[:, at].sum(1)
-        ramps = []
-        for bone, wide in ((sk.UPPER, 0.05), (sk.ELBOW, 0.032), (sk.FOREARM, 0.06), (sk.HAND, 0.022)):
-            i = sk.arm(side, bone)
-            tail = rest[i + 1] if bone != sk.HAND else rest[i] * 2 - rest[i - 1]
-            d = (rest[i] - rest[i - 1]) / np.linalg.norm(rest[i] - rest[i - 1]) + (tail - rest[i]) / np.linalg.norm(
-                tail - rest[i])
-            t = np.clip((place - rest[i]) @ (d / np.linalg.norm(d)) / (2 * wide) + 0.5, 0, 1)
-            ramps.append(t * t * (3 - 2 * t))
-        left = np.ones(len(place))
-        for bone, ramp in zip(at, [*ramps, np.zeros(len(place))]):
-            weights[:, bone] = whole * left * (1 - ramp)
-            left = left * ramp
-    return weights
-
-
-def squint(place, eyes):
-    """Narrow the eyes the way people do on bright water: both lids slide over the eyeball."""
-    place = place.copy()
+    cheek = brush(0.046, 0.757, -0.023, 0.026, 0.022, 0.034)
+    jaw = brush(0.055, 0.704, 0.018, 0.033, 0.039, 0.052)
+    chin = brush(0.008, 0.677, -0.041, 0.031, 0.021, 0.026)
+    nose = brush(0.006, 0.749, -0.065, 0.017, 0.016, 0.014)
+    bridge = brush(0.003, 0.773, -0.055, 0.009, 0.021, 0.013)
+    lips = brush(0.008, 0.710, -0.052, 0.027, 0.016, 0.015)
+    corner = brush(0.026, 0.711, -0.046, 0.012, 0.014, 0.023)
+    temple = brush(0.071, 0.801, 0.019, 0.022, 0.052, 0.043)
+    ear = brush(0.092, 0.773, 0.070, 0.012, 0.049, 0.03)
+    brow = brush(0.031, 0.805, -0.037, 0.031, 0.010, 0.021)
+    # Keep the lip crease and smile lines together as the left corner curls up.
+    smile = brush(0.030, 0.714, -0.042, 0.016, 0.012, 0.023)
+    groove = brush(0.025 + 0.45 * (0.735 - y), 0.727, -0.041, 0.0036, 0.019, 0.026)
+    p[:, 0] += 0.0011 * side * smile
+    p[:, 1] += (0.0012 + side * 0.00055) * smile + 0.0017 * cheek
+    p[:, 2] += 0.00135 * groove - 0.0018 * cheek
+    # Broad jaw, short chin, less prominent ears.
+    p[:, 0] += side * (-0.0012 * jaw + 0.0005 * cheek + 0.0018 * corner - 0.0025 * temple - 0.005 * ear)
+    p[:, 0] += 0.0013 * nose + side * 0.0009 * nose - 0.0009 * chin
+    p[:, 1] += 0.0018 * chin - 0.0065 * step(0.778, 0.722, y) * step(0.028, -0.028, z)
+    p[:, 1] += (0.0037 + side * 0.0011) * corner + 0.0009 * side * brow - 0.0018 * nose
+    p[:, 2] -= 0.0031 * cheek + 0.0038 * chin + 0.0015 * lips + 0.002 * brow + 0.0016 * bridge
+    p[:, 2] += 0.0028 * nose + 0.0016 * corner
     for eye in eyes:
-        q = place - eye
+        q = p - eye
         rise = np.degrees(np.arctan2(q[:, 1], -q[:, 2]))
-        near = np.clip((0.021 - np.linalg.norm(q, axis=1)) / 0.007, 0, 1)
-        near = near * near * (3 - 2 * near) * np.clip((0.019 - np.abs(q[:, 0])) / 0.010, 0, 1)
-        slide = np.interp(rise, [-60, -28, -6, 4, 22, 45, 75], [0, 3.5, 3.5, -7.5, -7.5, -4, 0]) * near
-        c, s = np.cos(np.radians(slide)), np.sin(np.radians(slide))
-        # Positive slides up.
-        y, z = q[:, 1] * c - q[:, 2] * s, q[:, 2] * c + q[:, 1] * s
-        place[:, 1], place[:, 2] = eye[1] + y, eye[2] + z
-    return place
+        near = step(0.022, 0.014, np.linalg.norm(q, axis=1)) * step(0.017, 0.006, abs(q[:, 0]))
+        # The lower lid rises against glare, and one eye is a little more hooded.
+        angle = (
+            np.radians(
+                np.interp(rise, [-65, -28, -6, 4, 22, 48, 75], [0, 4.1, 4.1, -6.7, -6.7, -3.4, 0])
+                + 0.50 * np.sign(eye[0])
+            )
+            * near
+        )
+        c, s = np.cos(angle), np.sin(angle)
+        p[:, 1] = eye[1] + q[:, 1] * c - q[:, 2] * s
+        p[:, 2] = eye[2] + q[:, 1] * s + q[:, 2] * c
+    # The neck gasket compresses the trapezius under its top edge.
+    band = step(0.67, 0.641, y)
+    p[:, 0] *= 1 - 0.22 * band
+    p[:, 2] += (0.074 - z) * 0.22 * band
+    return p
+
+
+def tendons(hand):
+    """Lift the extensor tendons across the back of the hand before closing the fingers."""
+    rise = np.zeros(len(hand.place))
+    for finger in hand.fingers[:4]:
+        end = finger.joints[0]
+        start = hand.wrist + hand.across * ((end - hand.wrist) @ hand.across) * 0.38
+        d = end - start
+        along = (hand.place - start) @ d / (d @ d)
+        away = (hand.place - start - np.outer(along, d)) @ hand.across
+        relief = np.exp(-((away / 0.0031) ** 2)) * step(0.02, 0.27, along) * step(1.15, 0.85, along)
+        rise += relief * step(-0.004, -0.011, (hand.place - start) @ hand.palm)
+    hand.place -= np.outer(0.0011 * rise, hand.palm)
 
 
 def seat(folder):
-    coarse, fine = np.load(folder / "body1.npz"), np.load(folder / "body2.npz")
-    heat = np.load(folder / "heat.npy")
-    bad = heat.sum(1) < 0.5
-    if bad.any():
-        heat[bad] = heat[~bad][cKDTree(coarse["place"][~bad]).query(coarse["place"][bad])[1]]
-    heat = smooth(heat / heat.sum(1, keepdims=True), coarse["quads"], 6)
-    place, quads, tile = fine["place"].copy(), fine["quads"], tiles(fine["uv"])
-    joints = sk.standing()
-    hands, nails = {}, []
-    for side, column, s in (("L", 2, -1), ("R", 0, 1)):
+    sculpt = np.load(folder / "body2.npz")
+    tile = tiles(sculpt["uv"])
+    exposed = (tile[:, 0] < 3) & np.isin(tile[:, 1], [0, 2])
+    ids, quads = np.unique(sculpt["quads"][exposed], return_inverse=True)
+    quads = quads.reshape(-1, 4)
+    rest, uv = sculpt["place"][ids], sculpt["uv"][exposed]
+    tile = tile[exposed]
+    balls = np.load(folder / "eyes.npz")
+    eyes = np.stack([balls[k] - sk.REST_HEAD + sk.SKULL for k in "LR"])
+    joints = sk.seated(eyes)
+    place = portrait(rest, eyes)
+    weights = sk.weights(len(place))
+    weights[:, sk.NECK] = 1
+    nails = []
+    for side, column, sign in (("L", 2, -1), ("R", 0, 1)):
         mine = quads[(tile == [2, column]).all(1)]
         ids, inverse = np.unique(mine, return_inverse=True)
-        mirror = np.array([-s, 1, 1])
-        hand = Hand(place[ids] * mirror, inverse.reshape(-1, 4), joints[sk.arm("L", sk.HAND)]).solve()
-        place[ids] = hand.grip() * mirror
-        for finger in hand.fingers:
-            # The back of the last joint, where the nail is: middle, way to the tip, way out.
-            tip, last = finger.joints[3], finger.joints[2]
+        mirror = np.array([-sign, 1, 1])
+        hand = Hand(rest[ids] * mirror, inverse.reshape(-1, 4), sk.REST_WRIST).solve()
+        tendons(hand)
+        rotation, grip = sk.fit_arm(joints, side, hand)
+
+        def bind(p, hand=hand, mirror=mirror, rotation=rotation, grip=grip):
+            return ((p - hand.centre) * mirror) @ rotation.T + grip
+
+        share = hand.weights()
+        closed = bind(hand.grip(share))
+        shaft_contact(closed, inverse.reshape(-1, 4), grip)
+        place[ids] = closed
+        wrist_bone = sk.arm(side, sk.HAND)
+        weights[ids, sk.NECK] = 0
+        weights[ids, wrist_bone] = share[:, 0]
+        first = sk.extra(side, "index.1")
+        weights[ids, first : first + 15] = share[:, 1:]
+        for finger, angles in zip(hand.fingers, hand.angles):
+            start = sk.extra(side, finger.name + ".1")
+            joints[start : start + 3] = bind(hand.chain(finger, angles)[1][:3])
+            second, last, tip = finger.joints[1:]
             ahead = unit(tip - last)
-            out = -hand.palm if finger.name != "thumb" else unit(np.cross(hand.across, ahead) * [1, 1, 1])
+            out = -hand.palm if finger.name != "thumb" else unit(np.cross(hand.across, ahead))
             out = unit(out - ahead * (out @ ahead))
-            nails.append([(last * 0.32 + tip * 0.68) * mirror, ahead * mirror, out * mirror,
-                          finger.joints[1] * mirror, last * mirror])
-        hands[side] = [v * mirror for v in (hand.axis, hand.centre, hand.ahead)]
-    rest, turns, seats = sk.seated(hands)
-
-    def bind(place, level):
-        away, near = cKDTree(coarse["place"]).query(level["place"], k=4)
-        share = 1 / (away + 1e-4)
-        weights = (heat[near] * (share / share.sum(1, keepdims=True))[..., None]).sum(1)
-        weights = along_arm(weights, level["place"], rest)
-        for side, column in (("L", 2), ("R", 0)):
-            grid = tiles(level["uv"])
-            ids = np.unique(level["quads"][(grid == [2, column]).all(1)])
-            hand = sk.arm(side, sk.HAND)
-            far = np.linalg.norm(level["place"][ids] - rest[hand], axis=1)
-            beyond = (level["place"][ids] - rest[hand]) @ (rest[hand] - rest[hand - 1]) > 0
-            grip = ids[beyond & (far > 0.035)]
-            weights[grip] = 0
-            weights[grip, hand] = 1
-        return weights
-
-    weights = bind(place, fine)
-    eyes = np.load(folder / "eyes.npz")
-    place = squint(place, [eyes[k] for k in eyes])
-    out = sk.skin(place, weights, rest, turns, seats)
-    whole = sk.skin(coarse["place"], bind(coarse["place"], coarse), rest, turns, seats)
-    head = np.stack([(eyes[k] - rest[sk.HEAD]) @ turns[sk.HEAD].T + seats[sk.HEAD] for k in sorted(eyes)])
-    np.savez(folder / "seated.npz", place=out, quads=quads, uv=fine["uv"], weights=weights, joints=seats,
-             standing=fine["place"], coarse=whole, coarse_quads=coarse["quads"],
-             coarse_weights=bind(coarse["place"], coarse), eyes=head, rest=rest, turns=turns, nails=nails)
-    # Steps between standing and seated, for the cloth to follow.
-    steps = np.linspace(0, 1, 11)
-    many = [sk.between(turns, t) for t in steps]
-    roots = [rest[sk.PELVIS] * (1 - t) + sk.HIP * t for t in steps]
-    places = [sk.pose(rest, m, r) for m, r in zip(many, roots)]
-    share = bind(coarse["place"], coarse)
-    bodies = [sk.skin(coarse["place"], share, rest, m, p) for m, p in zip(many, places)]
-    np.savez(folder / "stages.npz", bodies=bodies, quads=coarse["quads"], rest=rest, turns=many, places=places,
-             weights=share)
-    assert abs(places[-1] - seats).max() < 2e-3, abs(places[-1] - seats).max()
-    print("eyes", head.round(3).tolist(), "wrists", seats[[12, 18]].round(3).tolist(), "elbows",
-          seats[[10, 16]].round(3).tolist(), "shoulders", seats[[8, 14]].round(3).tolist())
+            nails.append(np.array([last * 0.32 + tip * 0.68, ahead, out, second, last]) * mirror)
+        # Cut off the source forearm inside the gasket. Its flare would otherwise escape the cuff.
+        wrist, elbow = joints[wrist_bone], joints[sk.arm(side, sk.ELBOW)]
+        along = unit(wrist - elbow)
+        distance = (place[ids] - wrist) @ along
+        # Compress the wrist under the seal. The gasket and wrist share the same cross sections.
+        radial = place[ids] - wrist - np.outer(distance, along)
+        reach = np.linalg.norm(radial, axis=1)
+        taper = step(0.025, -0.005, distance)
+        place[ids] -= radial * (taper * np.maximum(0, 1 - 0.028 / reach))[:, None]
+        place[ids] += np.outer(np.maximum(-0.022 - distance, 0), along)
+        # A wrist can deviate while a closed fist stays square to the shaft. Blend that deviation
+        # through the back of the hand, keeping the palm and the web of each finger in contact.
+        radial = np.linalg.norm((place[ids] - grip)[:, 1:], axis=1)
+        palm = step(0.082, 0.034, radial)
+        weights[ids, sk.extra(side, "palm")] = share[:, 0] * palm
+        weights[ids, wrist_bone] *= 1 - palm
+        carpal = step(0.025, -0.002, distance) * (1 - palm)
+        weights[ids] *= 1 - carpal[:, None]
+        weights[ids, sk.extra(side, "carpal")] += carpal
+        print(
+            side,
+            "grip contacts in mm",
+            [round(float(1000 * radial[share[:, 1 + i * 3 : 4 + i * 3].sum(1) > 0.65].min()), 2) for i in range(5)],
+        )
+    np.savez(
+        folder / "seated.npz",
+        place=place,
+        quads=quads,
+        uv=uv,
+        weights=weights,
+        joints=joints,
+        standing=rest,
+        eyes=eyes,
+        nails=nails,
+    )
 
 
 if __name__ == "__main__":
-    {"stand": stand, "seat": seat}[sys.argv[1]](Path(sys.argv[2]))
+    seat(Path(sys.argv[1]))

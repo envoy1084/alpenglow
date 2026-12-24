@@ -67,12 +67,13 @@ fragment Shaded paintModel(ModelIn in [[stage_in]], bool front [[front_facing]],
     s.leaf = 0.;
     s.coat = item.finish.x;
     // Splashed up to a ragged line above the water.
-    float line = item.finish.y + (brokenNoise(in.uv * 37.) - .5) * .07;
-    float wet = smoothstep(line + .008, line - .008, world.y);
+    float line = item.finish.y + (brokenNoise(in.uv * 37.) - .5) * .05;
+    float wet = smoothstep(line + .03, line - .03, world.y);
     // Beads cling above the edge of the film.
     float beads = smoothstep(.70, .78, valueNoise(in.uv * 610.)) * smoothstep(line + .12, line, world.y);
     wet = max(wet, beads);
-    s.albedo *= mix(1., .7, wet);
+    // Wood and cloth drink water and darken. Gelcoat and paint only turn glossier.
+    s.albedo *= mix(1., mix(.7, .985, smoothstep(.1, .3, item.finish.x)), wet);
     s.roughness = mix(s.roughness, min(s.roughness, .12), wet);
     s.coat = max(s.coat, wet);
     float3 aboard = (f.boat * float4(in.offset, 1.)).xyz;
@@ -80,8 +81,8 @@ fragment Shaded paintModel(ModelIn in [[stage_in]], bool front [[front_facing]],
     if (deck.damp > 0.) {
         float sheet = smoothstep(.0006, .003, deck.film),
               froth = smoothstep(.55, .8, valueNoise(aboard.xz * 160.));
-        s.albedo = mix(s.albedo * mix(1., .72, deck.damp), float3(.75),
-                       .55 * froth * smoothstep(.006, .016, deck.film));
+        s.albedo = mix(s.albedo * mix(1., mix(.72, .96, smoothstep(.1, .3, item.finish.x)), deck.damp),
+                       float3(.75), .55 * froth * smoothstep(.006, .016, deck.film));
         s.roughness = mix(mix(s.roughness, .16, deck.damp * .85), .04, sheet);
         s.coat = max(s.coat, max(deck.damp * .8, sheet));
         // `f.boat` only turns and moves, so its transpose turns back.
