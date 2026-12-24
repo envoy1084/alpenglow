@@ -4,6 +4,7 @@ import numpy as np
 
 import birds as part
 import mallards
+import swan as mute
 from birds import B, Bird
 from patterns import cloud, mix, noise, ramp, rgb
 from plumage import WHITE, blank, contour, crest, down, painter, plume, web
@@ -288,7 +289,7 @@ def coot():
 def swan():
     cream = np.array([.65, .62, .57])
     spec = dict(
-        cell=.009, soft=.013, seed=21, pupil=.95,
+        cell=.009, soft=.013, seed=21, pupil=.95, close=mute.profile,
         body=[(-.430, .135, .035, 1.4), (-.320, .115, .110, 1.32), (-.120, .085, .180, 1.18), (.120, .060, .180, 1.12), (.260, .080, .125, 1.05)],
         neck=[(.34, .175, .072, .98), (.325, .285, .050, .94), (.318, .390, .038, .92), (.303, .490, .034, .92), (.278, .590, .033, .92), (.305, .660, .039, .92)],
         head=[(.350, .688, .0435, .86), (.392, .670, .028, .82), (.410, .660, .020, .9)],
@@ -315,6 +316,9 @@ def swan():
         c = mix(c, rgb("D8B98A"), ramp(h - .20, h + .02, s) * .66 * silk)
         ef, eu, _ = spec["eye"]
         lore = ramp(.030, .024, np.abs(y - (.672 + (f - .40) * -.70)) + np.maximum(0, (ef - .002) - f) * 2.5) * ramp(h, h + .02, s)
+        if "contour" in spec:
+            bridge = np.abs(y - (.576 - (f - ef) * .83))
+            lore = ramp(.016, .003, bridge - (f - ef) * .39) * ramp(ef - .009, ef, f)
         c = mix(c, BLACK, lore)
         look["color"] = c
         look["height"] = tiles.height * np.interp(s, [0, n, h], [.0022, .0010, .0004]) + silk * .0008

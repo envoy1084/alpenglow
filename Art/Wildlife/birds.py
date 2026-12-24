@@ -268,11 +268,13 @@ class Bird:
         for i in range(n):
             t = i / (n - 1) * 2 - 1
             a = t * s["spread"]
-            way = side(np.cos(a) * -1, s.get("rise", 0)) + [np.sin(a), 0, 0]
+            # Raised tail fans curl upwards, with the outer rectrices stepping down each side.
+            rise = s.get("rise", 0) - abs(t) * s.get("cup", 0)
+            way = side(-np.cos(a), rise) + [np.sin(a), 0, 0]
             size = s["length"] * (1 + s.get("fork", 0) * (abs(t) - 0.5))
             wide = s["width"] * (2.6 if self.level else 1)
             self.card(root + [t * s["base"], -abs(t) * s["base"] * 0.25 + 0.0006 * (n - abs(i - n / 2)), 0], way,
-                      [t * 0.25, 1, 0], size, wide, OUTER if s.get("outer") and abs(t) > 0.9 else TAIL, B["tail"], 0.02, 5)
+                      [t * s.get("roll", .25), 1, 0], size, wide, OUTER if s.get("outer") and abs(t) > 0.9 else TAIL, B["tail"], 0.02, 5)
 
     def wing(self, x):
         """An open wing in its glide shape: a lofted arm under small feathers, then the flight feathers."""
