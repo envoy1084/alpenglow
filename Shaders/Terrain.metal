@@ -2,6 +2,7 @@
 #include "Near.h"
 #include "FarGround.h"
 #include "Mountains.h"
+#include "Sight.h"
 #include "Slopes.h"
 #include "Bank.h"
 #include "Water.h"
@@ -22,7 +23,7 @@ struct GroundIn {
 // The nearest ground of a pixel, kept in tile memory until everything solid is drawn. Its triangles are often
 // thinner than a pixel, and the GPU shades four pixels for each, so only what stays in sight is painted, once.
 struct GroundPlace {
-    float4 stray [[color(2)]];  // w: metres ahead of the eye, 0 where something else is nearer
+    float4 stray [[color(2)]];  // w: metres ahead of the eye, 0 or less where something else is nearer
     float2 facing [[color(3)]]; // of the triangle, folded onto a square
 };
 
@@ -77,45 +78,8 @@ vertex GroundPoint raiseMountains(uint id [[vertex_id]], constant Frame &f [[buf
     return out;
 }
 
-// A unit vector on a square of -1 to 1 and back: the lower half folds out over the corners.
-inline float2 folded(float3 n) {
-    n /= abs(n.x) + abs(n.y) + abs(n.z);
-    return n.y >= 0. ? n.xz : (1. - abs(n.zx)) * select(float2(-1.), float2(1.), n.xz >= 0.);
-}
-
-inline float3 unfolded(float2 p) {
-    float3 n = float3(p.x, 1. - abs(p.x) - abs(p.y), p.y);
-    n.xz -= saturate(-n.y) * select(float2(-1.), float2(1.), n.xz >= 0.);
-    return normalize(n);
-}
-
 fragment GroundPlace placeGround(GroundIn in [[stage_in]]) {
     return {float4(in.stray, 1. / in.clip.w), folded(normalize(cross(dfdx(in.offset), dfdy(in.offset))))};
-}
-
-// Lines of sight: a place on the picture lies at `from` + way * metres ahead. The mirror looks up from below.
-struct Sight {
-    float3 from, way, across, down;
-};
-
-inline Sight sight(float2 uv, float2 pixel, constant Frame &f) {
-    float2 step = float2(2., -2.) * pixel, ndc = uv * float2(2., -2.) - float2(1., -1.) - f.jitter.xy;
-    float turn = 1.;
-    Sight s;
-    s.from = 0.;
-    if (f.air.z > 0.) {
-        ndc.y = (ndc.y - f.wash.w) / f.wash.z;
-        step.y /= f.wash.z;
-        turn = -1.;
-        s.from.y = -2. * f.eye.y;
-    }
-    s.way = f.forward.xyz + f.right.xyz * ndc.x + f.up.xyz * ndc.y;
-    s.across = s.way + f.right.xyz * step.x;
-    s.down = s.way + f.up.xyz * step.y;
-    s.way.y *= turn;
-    s.across.y *= turn;
-    s.down.y *= turn;
-    return s;
 }
 
 // Rock as the light sees it at any distance, and how far the place stands out. `rest` lies on the smooth
@@ -189,12 +153,12 @@ fragment Shaded paintGround(Screen screen [[stage_in]], GroundPlace in, constant
                             texture2d<float> nearPlace [[texture(22)]]) {
     float3 sx = dfdx(in.stray.xyz), sy = dfdy(in.stray.xyz);
     float2 pixel = float2(dfdx(screen.uv.x), dfdy(screen.uv.y));
-    if (in.stray.w == 0.) {
+    if (in.stray.w <= 0.) {
         discard_fragment();
         return {};
     }
     Land land{basin, shore, falls};
-    Sight eye = sight(screen.uv, pixel, f);
+    LineOfSight eye = lineOfSight(screen.uv, pixel, f);
     float3 offset = eye.from + eye.way * in.stray.w, world = offset + f.eye.xyz;
     world.y += length_squared(offset.xz) / 1.272e7;
     float4 before = f.previous * float4(offset, 1.);

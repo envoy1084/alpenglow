@@ -411,6 +411,7 @@ final class Renderer {
         crowd.draw(encoder, sky: sky, shadows: shadows, ridges: terrain.ridges)
         near.bind(encoder)
         terrain.paint(encoder, sky: sky, shadows: shadows)
+        forest.paint(encoder, sky: sky, shadows: shadows, ridges: terrain.ridges)
     }
 
     /// Sky fills whatever nothing else covered.

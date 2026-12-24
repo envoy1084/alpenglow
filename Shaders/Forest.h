@@ -169,11 +169,14 @@ inline float spraySun(float3 offset, float3 n, constant Frame &f, depth2d_array<
 }
 
 // Light on a crown. `rise` is height over the height of the whole tree.
-inline float3 lightFoliage(Foliage a, Plant p, Near nigh, float rise, float3 offset, float2 pixel,
+// How far neighbours close in this height of a crown.
+inline float shutIn(Plant p, float rise) {
+    return float(p.closed) / 255. * (1. - smoothstep(.35, 1., rise));
+}
+
+inline float3 lightFoliage(Foliage a, float shut, bool shore, Near nigh, float3 offset, float2 pixel,
                            constant Frame &f, device const float4 *sh, texture3d<float> air,
                            texture2d<float> ridges, depth2d_array<float> shadow, bool card = false) {
-    // Neighbours close the lower crown in.
-    float shut = float(p.closed) / 255. * (1. - smoothstep(.35, 1., rise));
     float3 n = a.normal, l = f.sun.xyz, toEye = normalize(-offset);
     // The low open edge receives sky from across the lake, even under a closed crown.
     float bank =
@@ -182,7 +185,7 @@ inline float3 lightFoliage(Foliage a, Plant p, Near nigh, float rise, float3 off
     if (!card) {
         float grey = luminance(a.albedo);
         a.albedo = mix(a.albedo, grey * float3(1.10, .96, 1.12), bank * .06);
-        if (p.bank == 2 && a.leafy > 0. && dot(n, toEye) < 0.) {
+        if (shore && a.leafy > 0. && dot(n, toEye) < 0.) {
             n = -n;
             a.albedo *= float3(1.05, 1.03, 1.20);
         }
