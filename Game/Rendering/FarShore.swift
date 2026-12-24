@@ -75,7 +75,7 @@ final class FarShore {
         (self.houses, streetLamps, streetLampCount) = (houses, lamps, standing.count)
 
         func solid(_ vertex: String, _ fragment: String) throws -> MTLRenderPipelineState {
-            try library.pipeline(vertex, fragment) { $0.colorAttachments[1].pixelFormat = .rg16Float }
+            try library.pipeline(vertex, fragment) { $0.colorAttachments.addSceneTargets() }
         }
         /// Laid over the picture. What shows through keeps its motion.
         func veil(_ vertex: String, _ fragment: String) throws -> MTLRenderPipelineState {
@@ -85,7 +85,7 @@ final class FarShore {
                 color.destinationRGBBlendFactor = .oneMinusSourceAlpha
                 color.destinationAlphaBlendFactor = .one
                 color.sourceAlphaBlendFactor = .zero
-                $0.colorAttachments[1].pixelFormat = .rg16Float
+                $0.colorAttachments.addSceneTargets()
                 $0.colorAttachments[1].writeMask = []
             }
         }
@@ -98,7 +98,7 @@ final class FarShore {
                 color.destinationRGBBlendFactor = .sourceColor
                 color.sourceAlphaBlendFactor = .zero
                 color.destinationAlphaBlendFactor = .one
-                $0.colorAttachments[1].pixelFormat = .rg16Float
+                $0.colorAttachments.addSceneTargets()
                 $0.colorAttachments[1].writeMask = []
             }
         }

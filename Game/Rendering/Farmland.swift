@@ -26,9 +26,9 @@ final class Farmland {
         }
         (ways, wayCount) = try load("Ways.bin", stride: 32)
         (things, thingCount) = try load("Meadows.bin", stride: 16)
-        paintWay = try library.pipeline("layWay", "paintWay") { $0.colorAttachments[1].pixelFormat = .rg16Float }
+        paintWay = try library.pipeline("layWay", "paintWay") { $0.colorAttachments.addSceneTargets() }
         paintThing = try library.pipeline("standThing", "paintThing") {
-            $0.colorAttachments[1].pixelFormat = .rg16Float
+            $0.colorAttachments.addSceneTargets()
         }
         paintShade = try shade("layThingShade", "paintThingShade")
     }

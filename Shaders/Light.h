@@ -5,6 +5,7 @@
 struct Shaded {
     float4 color [[color(0)]];
     float2 motion [[color(1)]];
+    float4 ground [[color(2)]] = 0.; // hides the ground behind it, see `GroundPlace` in Terrain.metal
 };
 
 struct Surface {

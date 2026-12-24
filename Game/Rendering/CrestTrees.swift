@@ -18,7 +18,7 @@ final class CrestTrees {
         }
         (self.spots, self.blocks) = (spots, blocks)
         paint = try library.pipeline("raiseSpire", "paintSpire") {
-            $0.colorAttachments[1].pixelFormat = .rg16Float
+            $0.colorAttachments.addSceneTargets()
         }
     }
 

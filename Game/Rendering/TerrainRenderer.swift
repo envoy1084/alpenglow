@@ -22,7 +22,8 @@ final class TerrainRenderer {
     var land: [MTLTexture] { [basin, shore, falls, cover, fallsCover] }
     private let grid, coarse: TerrainClipmap
     let bounds: HeightBounds
-    private let paint, paintMountains: MTLRenderPipelineState
+    private let placeGround, placeMountains, paint: MTLRenderPipelineState
+    private let always: MTLDepthStencilState
     private let cast: MTLComputePipelineState
     /// Metres of lake that let nothing of the bed through.
     private static let darkness: Float = 20
@@ -53,11 +54,13 @@ final class TerrainRenderer {
         grid = try TerrainClipmap(device: device, halfCells: 128, spacing: 0.1, levels: 10)
         coarse = try TerrainClipmap(device: device, halfCells: 64, spacing: 0.4, levels: 9)
         bounds = HeightBounds(lake)
-        func painted(_ vertex: String) throws -> MTLRenderPipelineState {
-            try library.pipeline(vertex, "paintGround") { $0.colorAttachments[1].pixelFormat = .rg16Float }
+        func pipeline(_ vertex: String, _ fragment: String) throws -> MTLRenderPipelineState {
+            try library.pipeline(vertex, fragment) { $0.colorAttachments.addSceneTargets() }
         }
-        paint = try painted("raiseGround")
-        paintMountains = try painted("raiseMountains")
+        placeGround = try pipeline("raiseGround", "placeGround")
+        placeMountains = try pipeline("raiseMountains", "placeGround")
+        paint = try pipeline("fullscreen", "paintGround")
+        always = try device.depthTest(.always, write: false)
         cast = try library.kernel("castRidges")
     }
 
@@ -79,20 +82,12 @@ final class TerrainRenderer {
         }
     }
 
-    func draw(
-        _ encoder: MTLRenderCommandEncoder, _ frame: Frame, sky: SkyLight, shadows: ShadowMaps, mirror: Bool,
-        pixel: Float
-    ) {
-        encoder.setRenderPipelineState(paint)
+    /// Marks the pixels where the ground is the nearest thing so far. `pixel` is its size in radians.
+    func place(_ encoder: MTLRenderCommandEncoder, _ frame: Frame, mirror: Bool, pixel: Float) {
+        encoder.setRenderPipelineState(placeGround)
         encoder.setCullMode(.none)
         encoder.set(survey, at: 2)
-        encoder.setFragmentBuffer(sky.ambient, offset: 0, index: 3)
         encoder.setVertexTextures([basin, shore, falls, reliefs, cover, fallsCover, woods])
-        encoder.setFragmentTextures([
-            basin, shore, photo, cover, colors, reliefs, sky.sky, sky.air, ridges, shadows.map,
-            falls, fallsCover, woods, mountains.photo, mountains.normals, mountains.shade,
-            sky.clouds.older, sky.clouds.newer,
-        ])
         let eye = simd_make_float3(frame.eye)
         let sides = ViewSides(frame.clip)
         (mirror ? coarse : grid).draw(encoder, around: [eye.x, eye.z]) { low, high, spacing in
@@ -106,8 +101,22 @@ final class TerrainRenderer {
                 low: V3(low.x - 4, ground.x - 4 - drop, low.y - 4) - eye,
                 high: V3(high.x + 4, ground.y + 4 + (length(far) > 900 ? 40 : 0), high.y + 4) - eye)
         }
-        encoder.setRenderPipelineState(paintMountains)
+        encoder.setRenderPipelineState(placeMountains)
         // Ripples break up what the lake mirrors, so half as fine will do there.
         mountains.draw(encoder, frame, stray: mirror ? pixel : pixel / 2)
+    }
+
+    /// Paints the marked pixels that nothing covered since.
+    func paint(_ encoder: MTLRenderCommandEncoder, sky: SkyLight, shadows: ShadowMaps) {
+        encoder.setRenderPipelineState(paint)
+        encoder.setDepthStencilState(always)
+        encoder.set(survey, at: 2)
+        encoder.setFragmentBuffer(sky.ambient, offset: 0, index: 3)
+        encoder.setFragmentTextures([
+            basin, shore, photo, cover, colors, reliefs, sky.sky, sky.air, ridges, shadows.map,
+            falls, fallsCover, woods, mountains.photo, mountains.normals, mountains.shade,
+            sky.clouds.older, sky.clouds.newer,
+        ])
+        encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
     }
 }

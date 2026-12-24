@@ -41,6 +41,8 @@ final class Renderer {
     /// Nil where macOS or the GPU cannot make pictures between frames.
     let smoother: PictureInterpolating?
     private var color, motion, depth, mirror, mirrorMotion, mirrorDepth: MTLTexture?
+    private var sceneGround: [MTLTexture] = []
+    private var mirrorGround: [MTLTexture] = []
     private var last: (matrix: Matrix, eye: V3, shot: Int, time: Float)?
     private var count: Float = 0
 
@@ -88,7 +90,7 @@ final class Renderer {
         depths = try DepthsRenderer(device, library)
         fleet = try Fleet(models)
         backdrop = try library.pipeline("fullscreen", "drawSky") {
-            $0.colorAttachments[1].pixelFormat = .rg16Float
+            $0.colorAttachments.addSceneTargets()
         }
         solid = try device.depthTest(write: true)
         still = try device.depthTest(write: false)
@@ -126,6 +128,12 @@ final class Renderer {
         mirrorMotion = try device.renderTarget(
             .rg16Float, wide, high, label: "Mirror motion", transient: true)
         mirrorDepth = try device.renderTarget(.depth32Float, wide, high, label: "Mirror depth")
+        func ground(_ width: Int, _ height: Int) throws -> [MTLTexture] {
+            try MTLRenderPipelineColorAttachmentDescriptorArray.groundFormats.map {
+                try device.renderTarget($0, width, height, label: "Ground place", transient: true)
+            }
+        }
+        (sceneGround, mirrorGround) = (try ground(width, height), try ground(wide, high))
         try near.prepare(device, width: width, height: height)
         pictured = nil
     }
@@ -273,7 +281,8 @@ final class Renderer {
                 scatter.castShadows(encoder, index)
             }
 
-            try command.render("Scene", color: color, depth: depth, secondary: motion) { encoder in
+            try command.render("Scene", color: color, depth: depth, secondary: motion, notes: sceneGround) {
+                encoder in
                 try solids(encoder, frame, objects, mirror: false)
                 backdrop(encoder, frame: frame)
                 farShore.drawAir(encoder, frame, sky: sky, terrain: terrain, shadows: shadows, mirror: false)
@@ -282,8 +291,9 @@ final class Renderer {
             try water.copyScene(command, color: color, depth: depth)
             // Only the lake needs it, so its vertices can be raised while the GPU paints the scene.
             if mirrors {
-                try command.render("Mirror", color: mirror, depth: mirrorDepth, secondary: mirrorMotion) {
-                    encoder in
+                try command.render(
+                    "Mirror", color: mirror, depth: mirrorDepth, secondary: mirrorMotion, notes: mirrorGround
+                ) { encoder in
                     try solids(encoder, below, objects, mirror: true)
                     var upright = frame
                     upright.air.z = 1
@@ -357,26 +367,23 @@ final class Renderer {
         encoder.setFragmentTexture(water.caustics.map, index: CausticMap.slot)
         near.bind(encoder)
         // Whole surfaces first: the GPU shades only the nearest of them. Leaves have holes, so each layer of them
-        // costs its shading, unless something in front is there already. The ground takes long to shade and close
-        // trees hide much of it, so it waits for them, but not in the mirror, where trees are thin.
+        // costs its shading, unless something in front is there already. The ground takes long to shade, so it only
+        // marks where it is, and what stays in sight is painted last.
         models.draw(
             encoder, objects, sky: sky, shadows: shadows, ridges: terrain.ridges, view: frame.clip,
             far: mirror)
         person.draw(encoder, sky: sky, shadows: shadows, ridges: terrain.ridges, mirror: mirror)
-        if mirror {
-            terrain.draw(
-                encoder, frame, sky: sky, shadows: shadows, mirror: true, pixel: frame.up.w / quality.mirrorShare)
-        }
+        terrain.place(
+            encoder, frame, mirror: mirror, pixel: mirror ? frame.up.w / quality.mirrorShare : frame.up.w)
         forest.draw(encoder, frame, sky: sky, shadows: shadows, ridges: terrain.ridges, mirror: mirror)
-        if !mirror {
-            terrain.draw(encoder, frame, sky: sky, shadows: shadows, mirror: false, pixel: frame.up.w)
-        }
         scatter.draw(encoder, mirror ? .near : .seen, terrain: terrain, sky: sky, shadows: shadows)
         streams.draw(encoder, sky: sky, shadows: shadows, ridges: terrain.ridges)
         wildlife.draw(encoder, sky: sky, shadows: shadows, ridges: terrain.ridges, mirror: mirror)
         lantern.draw(encoder, sky: sky, shadows: shadows, ridges: terrain.ridges)
         farShore.drawSolids(encoder, frame, sky: sky, terrain: terrain, shadows: shadows)
         crowd.draw(encoder, sky: sky, shadows: shadows, ridges: terrain.ridges)
+        near.bind(encoder)
+        terrain.paint(encoder, sky: sky, shadows: shadows)
     }
 
     /// Sky fills whatever nothing else covered.

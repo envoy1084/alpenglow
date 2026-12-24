@@ -67,7 +67,7 @@ final class StreamRenderer {
         else { throw MetalFailure.allocation("streams") }
         (self.rows, self.triangles) = (rows, triangles)
         water = try library.pipeline("pourStream", "paintStream") {
-            $0.colorAttachments[1].pixelFormat = .rg16Float
+            $0.colorAttachments.addSceneTargets()
         }
         func layer(_ vertex: String, _ fragment: String) throws -> MTLRenderPipelineState {
             try library.pipeline(vertex, fragment, depth: .invalid) {

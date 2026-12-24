@@ -126,12 +126,12 @@ final class ForestRenderer {
         canopy.meshFunction = try library.requiredFunction("spreadLeaves")
         canopy.fragmentFunction = try library.requiredFunction("paintLeaf")
         canopy.colorAttachments[0].pixelFormat = .rgba16Float
-        canopy.colorAttachments[1].pixelFormat = .rg16Float
+        canopy.colorAttachments.addSceneTargets()
         canopy.depthAttachmentPixelFormat = .depth32Float
         canopy.maxTotalThreadsPerObjectThreadgroup = 32
         canopy.maxTotalThreadsPerMeshThreadgroup = 96
         branches = try device.makeRenderPipelineState(descriptor: canopy, options: []).0
-        func moving(_ spec: MTLRenderPipelineDescriptor) { spec.colorAttachments[1].pixelFormat = .rg16Float }
+        func moving(_ spec: MTLRenderPipelineDescriptor) { spec.colorAttachments.addSceneTargets() }
         func leafPipeline(mirrored: Bool) throws -> MTLRenderPipelineState {
             let constants = MTLFunctionConstantValues()
             withUnsafePointer(to: mirrored) { constants.setConstantValue($0, type: .bool, index: 0) }

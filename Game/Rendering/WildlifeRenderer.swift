@@ -67,7 +67,7 @@ final class WildlifeRenderer {
         textures = TextureLibrary(device)
         folder = assets.appendingPathComponent("Wildlife")
         paint = try library.pipeline("placeAnimal", "paintAnimal") {
-            $0.colorAttachments[1].pixelFormat = .rg16Float
+            $0.colorAttachments.addSceneTargets()
         }
         cast = try library.pipeline("castAnimal", nil)
         palettes = try (0..<copies).map { _ in

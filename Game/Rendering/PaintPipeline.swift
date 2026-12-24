@@ -8,7 +8,18 @@ extension MTLLibrary {
         let constants = MTLFunctionConstantValues()
         withUnsafePointer(to: cuts) { constants.setConstantValue($0, type: .bool, index: 8) }
         return try pipeline(vertex, fragment, constants: constants) {
-            $0.colorAttachments[1].pixelFormat = .rg16Float
+            $0.colorAttachments.addSceneTargets()
         }
+    }
+}
+
+extension MTLRenderPipelineColorAttachmentDescriptorArray {
+    /// `GroundPlace` in Shaders/Terrain.metal: kept in tile memory until the ground is painted.
+    static let groundFormats: [MTLPixelFormat] = [.rgba32Float, .rg16Snorm]
+
+    /// What every pipeline of the scene and of the mirror draws into, after the color.
+    func addSceneTargets() {
+        self[1].pixelFormat = .rg16Float
+        for (index, format) in Self.groundFormats.enumerated() { self[2 + index].pixelFormat = format }
     }
 }

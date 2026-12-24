@@ -144,10 +144,10 @@ final class ScatterRenderer {
         grow = try library.kernel("growScatter")
         cap = try library.kernel("capScatter")
         stone = try library.pipeline("placeScatter", "paintStone") {
-            $0.colorAttachments[1].pixelFormat = .rg16Float
+            $0.colorAttachments.addSceneTargets()
         }
         leaf = try library.pipeline("placeScatter", "paintHerb") {
-            $0.colorAttachments[1].pixelFormat = .rg16Float
+            $0.colorAttachments.addSceneTargets()
         }
         castStone = try library.pipeline("castScatter", nil)
         castLeaf = try library.pipeline("castScatter", "cutShade") {
