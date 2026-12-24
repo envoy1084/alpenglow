@@ -7,6 +7,16 @@ struct Covering {
     float mist;  // how much spray drifts over it
 };
 
+// Soil on a slope under trees: dark with leaf mould and damp, with fallen leaves caught wherever they can lie.
+inline Sample woodedSoil(Spot spot, float size, texture2d_array<float> colors, texture2d_array<float> reliefs) {
+    float2 at = spot.at;
+    Sample earth = matter(soil, spot, size, at, colors, reliefs);
+    earth.color *= float3(.46, .42, .38);
+    Sample leaves = matter(litter, spot, 1.4, at + 13., colors, reliefs);
+    leaves.color *= .7;
+    return blend(earth, leaves, smoothstep(.36, .62, brokenNoise(at * 1.1 + 71.)) * .9);
+}
+
 // What the bank is made of within a few hundred metres of the eye.
 inline Sample bank(float3 world, float footprint, float3 n, float3 fine, Spot spot, float3 seen,
                    thread Covering &on, texture2d_array<float> colors, texture2d_array<float> reliefs) {
@@ -24,7 +34,7 @@ inline Sample bank(float3 world, float footprint, float3 n, float3 fine, Spot sp
             if (old > 0.)
                 ground = blend(ground, matter(mould, spot, 1.5, at, colors, reliefs), old);
             if (bare > 0.)
-                ground = blend(ground, matter(soil, spot, 2.3, at, colors, reliefs), bare);
+                ground = blend(ground, woodedSoil(spot, 2.3, colors, reliefs), bare);
             // Moss runs over the shaded floor in cushions.
             float cushion = smoothstep(.40 - on.mist * .1, .58 - on.mist * .1,
                                        brokenNoise(at * .53 + 31.) * .7 + ground.relief.z * .3);
@@ -70,7 +80,7 @@ inline Sample bank(float3 world, float footprint, float3 n, float3 fine, Spot sp
         Sample chip = matter(rock, spot, .97, side * 3., colors, reliefs);
         crag.color *= clamp(luminance(chip.color) / .2, .45, 1.7);
         crag.relief.xy += chip.relief.xy * .7;
-        crag.color *= float3(.66, .68, .70) * mix(1., .52, shady);
+        crag.color *= float3(.72, .675, .60) * mix(1., .52, shady);
         // Water runs down in dark and chalky streaks. Moss sits on every ledge that holds soil.
         float along = side.x + grain * .6;
         float dark = smoothstep(.50, .72, brokenNoise(float2(along * .55, world.y * .14)));
@@ -84,6 +94,8 @@ inline Sample bank(float3 world, float footprint, float3 n, float3 fine, Spot sp
         if (on.earth > 0.) {
             // A bank the waves have cut: dark soil with stones in it, damp towards the foot.
             Sample cut = matter(soil, spot, 1.3, side, colors, reliefs);
+            if (on.wood > 0.)
+                cut = blend(cut, woodedSoil(spot, 1.3, colors, reliefs), on.wood);
             cut.color *= mix(.55, 1., smoothstep(.2, 2.5, world.y));
             Sample rubble = matter(scree, spot, 1.1, side, colors, reliefs);
             cut = blend(cut, rubble, smoothstep(.5, .66, brokenNoise(side * .9 + 23.)));
@@ -95,6 +107,12 @@ inline Sample bank(float3 world, float footprint, float3 n, float3 fine, Spot sp
             if (turf > 0.) {
                 Sample blades = matter(grass, spot, 1.3, side, colors, reliefs);
                 blades.color = luminance(blades.color) * (.35 + .75 * grain) * float3(.52, .66, .24);
+                // Under trees it is moss that creeps, not turf.
+                if (on.wood > 0.) {
+                    Sample cushions = matter(lichen, spot, .9, side, colors, reliefs);
+                    cushions.color = float3(.030, .044, .010) * (.4 + cushions.relief.z);
+                    blades = blend(blades, cushions, on.wood);
+                }
                 cut = blend(cut, blades, turf);
             }
             crag = blend(crag, cut, on.earth);

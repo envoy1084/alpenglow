@@ -9,6 +9,11 @@ extension SettingRow {
             \.display.frameLimit, ["30", "60", "90", "120", "As the display"],
             missing: { $0.refresh < 90 ? "This display shows \($0.refresh) frames a second at most." : nil }),
         flag(
+            "Smooth motion",
+            "Draws every other picture and makes the ones between. Movement is smoother and answers a little later.",
+            "Screen", \.display.smoothMotion,
+            missing: { $0.canSmooth ? nil : "This Mac cannot make the pictures between." }),
+        flag(
             "Vertical sync", "Waits for the display, so that no picture is torn across the middle.", "Screen",
             \.display.verticalSync),
         pick(

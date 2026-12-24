@@ -24,6 +24,8 @@ struct SettingRow {
     struct Machine: Equatable {
         var highRange = false
         var refresh = 60
+        /// Whether it can make the picture between two frames.
+        var canSmooth = false
         var hasPad = false
     }
 

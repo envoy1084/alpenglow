@@ -139,7 +139,7 @@ extension Weather {
         case .breezy: (windSpeed, clouds, cirrus, haze) = (7.5, 0.62, 0.4, 0.6)
         case .mist: (windSpeed, clouds, cirrus, haze, mist) = (0.6, 0.35, 0.6, 1.1, 0.9)
         case .overcast: (windSpeed, clouds, cirrus, haze) = (3.4, 1.25, 0, 1.6)
-        case .rain: (windSpeed, clouds, cirrus, haze, mist, rain) = (4.6, 1.3, 0, 3.2, 0.25, 0.8)
+        case .rain: (windSpeed, clouds, cirrus, haze, mist, rain) = (4.6, 1.3, 0, 3.2, 0.03, 0.8)
         }
     }
 

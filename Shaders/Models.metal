@@ -144,7 +144,6 @@ fragment Shaded paintModel(ModelIn in [[stage_in]], bool front [[front_facing]],
         s.normal = normalize(mix(s.normal, n, sheet) + (float4(deck.lean, 0.) * f.boat).xyz * sheet);
     }
     float lit = farShadow(world, ridges).x * nearShadow(in.offset, n, in.clip.xy, f, shadow);
-    // The lake throws light back up at anything close above it.
     float range = length(in.offset);
     Near nigh = nearTo(in.before, f, nearLight, nearPlace);
     s.open *= nigh.open;
@@ -166,17 +165,7 @@ fragment Shaded paintModel(ModelIn in [[stage_in]], bool front [[front_facing]],
          farShadow(world, ridges).x;
     if (world.y < 0.)
         c *= exp(float3(.30, .115, .105) * world.y);
-    float3 bounce = float3(.028, .066, .070) / pi *
-                    (f.sunlight.rgb * saturate(f.sun.y) * .9 + skylight(float3(0., 1., 0.), sh));
-    bounce *= exp(-max(0., world.y));
-    if (enamel) {
-        // The sky probe already includes green ground below the horizon. Under the ship that
-        // hemisphere reflects sky and open water. Keep the ripple light and replace the ground.
-        float3 below = skylight(float3(0., -1., 0.), sh) / pi;
-        float3 reflected = .13 * skylight(float3(0., 1., 0.), sh) / pi + .25 * bounce;
-        bounce = reflected - below;
-    }
-    c += s.albedo * (1. - s.metal) * bounce * saturate(.5 - .5 * n.y) * s.open + s.albedo * item.glow.rgb;
+    c += s.albedo * item.glow.rgb;
     Shaded out;
     out.color = float4(throughAir(c, in.offset, air), 1.);
     out.motion = screenMotion(f.clip * float4(in.offset, 1.), in.before, f);

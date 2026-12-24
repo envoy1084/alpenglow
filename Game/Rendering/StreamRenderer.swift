@@ -68,6 +68,16 @@ final class StreamRenderer {
         (self.rows, self.triangles) = (rows, triangles)
         water = try library.pipeline("pourStream", "paintStream") {
             $0.colorAttachments.addSceneTargets()
+            // Ground and stones are already painted, and the curtains come back to front. The motion blends too, so
+            // the bed seen through thin water stays sharp.
+            for index in 0...1 {
+                let target = $0.colorAttachments[index]!
+                target.isBlendingEnabled = true
+                target.sourceRGBBlendFactor = .sourceAlpha
+                target.destinationRGBBlendFactor = .oneMinusSourceAlpha
+                target.sourceAlphaBlendFactor = .zero
+                target.destinationAlphaBlendFactor = .one
+            }
         }
         func layer(_ vertex: String, _ fragment: String) throws -> MTLRenderPipelineState {
             try library.pipeline(vertex, fragment, depth: .invalid) {
@@ -83,12 +93,19 @@ final class StreamRenderer {
         foam = try layer("spreadFoam", "paintFoam")
     }
 
-    func draw(_ encoder: MTLRenderCommandEncoder, sky: SkyLight, shadows: ShadowMaps, ridges: MTLTexture) {
+    func draw(
+        _ encoder: MTLRenderCommandEncoder, sky: SkyLight, shadows: ShadowMaps, terrain: TerrainRenderer
+    ) {
         encoder.setRenderPipelineState(water)
         encoder.setCullMode(.none)
         encoder.setVertexBuffer(rows, offset: 0, index: 1)
         encoder.setFragmentBuffer(sky.ambient, offset: 0, index: 3)
-        encoder.setFragmentTextures([sky.sky, sky.air, ridges, shadows.map])
+        withUnsafeBytes(of: terrain.survey) {
+            encoder.setFragmentBytes($0.baseAddress!, length: $0.count, index: 2)
+        }
+        encoder.setFragmentTextures([
+            sky.sky, sky.air, terrain.ridges, shadows.map, terrain.cover, terrain.fallsCover,
+        ])
         encoder.drawIndexedPrimitives(
             type: .triangle, indexCount: triangleCount, indexType: .uint32, indexBuffer: triangles,
             indexBufferOffset: 0, instanceCount: 3)

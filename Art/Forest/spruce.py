@@ -100,9 +100,11 @@ def conifer(seed, level, height, skirt, spread, layer=SPRUCE, dead=False):
                 length *= 0.35  # broken off
             bough(y + shape.uniform(-0.10, 0.10), a, length, tilt + shape.normal(0, 0.06))
         gap = (0.36 + 0.78 * (1 - t) ** 0.8) * (height / 30) ** 0.5 * shape.uniform(0.8, 1.32)
-        # Weak shoots grow from the trunk between two tiers.
-        for _ in range(int(y > height * skirt and not dead)):
-            bough(y + gap * shape.uniform(0.35, 0.65), shape.uniform(0, 2 * np.pi), reach * shape.uniform(0.3, 0.55), tilt)
+        # Weak shoots grow from the trunk between two tiers. From outside they hide it.
+        weak = 0 if dead or y < height * skirt else 2 if larch else 4
+        for k in range(weak):
+            a = spin + (k + shape.random()) / weak * 2 * np.pi
+            bough(y + gap * shape.uniform(0.2, 0.8), a, reach * shape.uniform(0.22, 0.48), tilt)
         y += gap
     if dead:
         return mesh, height, 0.62

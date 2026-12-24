@@ -15,7 +15,7 @@ extension Skeleton {
     }
 
     /// How far each finger opens in a light hold, from the first to the little one and the thumb, in radians.
-    private static let loosening: [Float] = [0.16, 0.34, 0.46, 0.55, 0.05]
+    private static let loosening: [Float] = [0.14, 0.27, 0.35, 0.40, 0.05]
     /// Share of it at each joint of the finger, from the knuckle out.
     private static let unfolding: [Float] = [1, 0.8, 0.5]
 

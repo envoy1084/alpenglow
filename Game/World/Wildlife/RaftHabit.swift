@@ -11,20 +11,24 @@ extension Raft {
         var dives = false
         var dabbles = false
         var flies = true
+        /// Metres the body lies deeper than its model does, for a bird at ease on small waves.
+        var sits: Float = 0
 
         static let mallard = Habit(
-            wings: .mallard, cruise: 0.42, haste: 1.1, length: 0.55, wary: 11, alarm: 4.5, dabbles: true)
+            wings: .mallard, cruise: 0.42, haste: 1.1, length: 0.55, wary: 11, alarm: 4.5, dabbles: true,
+            sits: 0.012)
         static let mother = Habit(
             wings: .mallard, cruise: 0.34, haste: 1.0, length: 0.55, wary: 13, alarm: 0, dabbles: true,
-            flies: false)
+            flies: false, sits: 0.012)
         static let duckling = Habit(
             wings: .mallard, cruise: 0.36, haste: 1.05, length: 0.16, wary: 13, alarm: 0, dabbles: true,
-            flies: false)
+            flies: false, sits: 0.015)
         static let goosander = Habit(
             wings: .goosander, cruise: 0.53, haste: 1.4, length: 0.63, wary: 14, alarm: 5, dives: true,
             flies: false)
         static let chick = Habit(
-            wings: .goosander, cruise: 0.54, haste: 1.4, length: 0.17, wary: 14, alarm: 0, flies: false)
+            wings: .goosander, cruise: 0.54, haste: 1.4, length: 0.17, wary: 14, alarm: 0, flies: false,
+            sits: 0.013)
         static let tufted = Habit(
             wings: .tufted, cruise: 0.38, haste: 1.2, length: 0.43, wary: 12, alarm: 5, dives: true)
         static let coot = Habit(

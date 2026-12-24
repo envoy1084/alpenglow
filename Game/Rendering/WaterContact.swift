@@ -122,7 +122,7 @@ final class WaterContact {
         spouts.append(
             .init(
                 .droplet, from: place - edge, to: place + edge, count: Int(70 * hard), speed: up, scatter: 0.65,
-                radius: 0.0007...0.0045))
+                radius: 0.0007...0.0030))
         spouts.append(
             .init(
                 .sheet, from: place - edge * 0.7, to: place + edge * 0.7, count: Int(3 * hard), speed: up * 0.8,
@@ -159,7 +159,7 @@ final class WaterContact {
         spouts.append(
             .init(
                 .droplet, from: tip - edge, to: middle + edge, count: Int(260 * hard), speed: throwing,
-                scatter: 0.42, radius: 0.0007...0.0048))
+                scatter: 0.42, radius: 0.0007...0.0030))
     }
 
     /// Water runs down to the lowest edge and falls: a string at first, then single drops.
@@ -178,7 +178,7 @@ final class WaterContact {
             spouts.append(
                 .init(
                     .droplet, from: lip - edge, to: lip + edge, count: Int(1100 * share * exp(-out / 0.17) * dt),
-                    speed: motion * 0.95, scatter: 0.03, radius: 0.0012...0.0062))
+                    speed: motion * 0.95, scatter: 0.03, radius: 0.0012...0.0034))
         }
         let count = drops(800 * exp(-out / 0.22) + 130 * exp(-out / 1.2), dt, 2 + i)
         guard count > 0 else { return }
@@ -258,7 +258,7 @@ final class WaterContact {
             spouts.append(
                 .init(
                     .droplet, from: from, to: to, count: count, speed: speed, scatter: 0.10,
-                    radius: 0.0008...0.0042))
+                    radius: 0.0008...0.0030))
             if film > 0.005 {
                 spouts.append(
                     .init(
@@ -305,7 +305,7 @@ final class WaterContact {
                 spouts.append(
                     .init(
                         .droplet, from: from, to: from - ahead * 0.35 + right * side * 0.08,
-                        count: Int(110 * min(1.5, fall)), speed: throwing, scatter: 0.5, radius: 0.0007...0.005))
+                        count: Int(110 * min(1.5, fall)), speed: throwing, scatter: 0.5, radius: 0.0007...0.0030))
                 spouts.append(
                     .init(
                         .sheet, from: from, to: from - ahead * 0.3 + right * side * 0.07,

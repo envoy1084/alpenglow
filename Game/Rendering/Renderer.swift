@@ -41,6 +41,7 @@ final class Renderer {
     var finish = Finish()
     /// Least seconds between two frames, for rates that do not divide the display's.
     var framePause: Double = 0
+    var canSmooth: Bool { smoother != nil }
     /// The clouds have no picture yet at their new size.
     private var repaints = false
     /// Nil where macOS or the GPU cannot make pictures between frames.
@@ -170,7 +171,7 @@ final class Renderer {
         if let last, !resized, last.shot == eye.shot, scene.time - last.time < 0.2 {
             frame.previous = last.matrix * translation(eye.position - last.eye)
             frame.forward.w = 1
-            let shutter: Float = eye.naked ? 1.0 / 1400 : 1.0 / 320
+            let shutter: Float = eye.naked ? 1.0 / 1400 : 1.0 / 640
             frame.jitter.z = scene.time > last.time ? min(1, shutter / (scene.time - last.time)) : 0
         }
         last = (matrix, eye.position, eye.shot, scene.time)
@@ -404,7 +405,6 @@ final class Renderer {
             encoder, frame, mirror: mirror, pixel: mirror ? frame.up.w / quality.mirrorShare : frame.up.w)
         forest.draw(encoder, frame, sky: sky, shadows: shadows, ridges: terrain.ridges, mirror: mirror)
         scatter.draw(encoder, mirror ? .near : .seen, terrain: terrain, sky: sky, shadows: shadows)
-        streams.draw(encoder, sky: sky, shadows: shadows, ridges: terrain.ridges)
         wildlife.draw(encoder, sky: sky, shadows: shadows, ridges: terrain.ridges, mirror: mirror)
         lantern.draw(encoder, sky: sky, shadows: shadows, ridges: terrain.ridges)
         farShore.drawSolids(encoder, frame, sky: sky, terrain: terrain, shadows: shadows)
@@ -412,6 +412,9 @@ final class Renderer {
         near.bind(encoder)
         terrain.paint(encoder, sky: sky, shadows: shadows)
         forest.paint(encoder, sky: sky, shadows: shadows, ridges: terrain.ridges)
+        // Water thin enough to show its bed is blended over what is painted by now.
+        encoder.setDepthStencilState(solid)
+        streams.draw(encoder, sky: sky, shadows: shadows, terrain: terrain)
     }
 
     /// Sky fills whatever nothing else covered.

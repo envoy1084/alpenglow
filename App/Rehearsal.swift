@@ -5,7 +5,7 @@ import EngineMac
 /// Alpenglow --windowed --rehearse "wait:6 return:0.1 w:4 w+d:2 escape:0.1"
 /// `click@0.1,0.5` clicks at a share of the width and height from the top left.
 /// `drag@0.2,0.5,0.4,0.5` drags from one place to another.
-/// Each step holds its keys for that many seconds. The window's number is printed for `screencapture -l`.
+/// `--set` changes the settings as it does for captures. Each step holds its keys for that many seconds. The window's number is printed for `screencapture -l`.
 @MainActor
 enum Rehearsal {
     private static let names: [String: Key] = [
@@ -34,6 +34,8 @@ enum Rehearsal {
             while view.director.world == nil { try? await Task.sleep(for: .milliseconds(100)) }
             print("window \(view.window?.windowNumber ?? 0)")
             fflush(stdout)
+            if all.contains("--set") { view.director.settings = Capture.settings }
+            let (began, first) = (CACurrentMediaTime(), view.pacer?.shown ?? 0)
             for (name, keys, seconds) in steps {
                 if name.hasPrefix("click@") { click(name.dropFirst(6), in: view) }
                 if name.hasPrefix("drag@") { await drag(name.dropFirst(5), in: view) }
@@ -41,6 +43,9 @@ enum Rehearsal {
                 try? await Task.sleep(for: .seconds(seconds))
                 keys.forEach { send($0, down: false, to: view) }
                 try? await Task.sleep(for: .milliseconds(120))
+            }
+            if let pacer = view.pacer {
+                print("\(Double(pacer.shown - first) / (CACurrentMediaTime() - began)) pictures a second")
             }
             let boat = view.director.scene?.kayak
             print("done, speed \(boat?.speed ?? 0) m/s, strokes \(boat?.paddler.strokes ?? 0)")

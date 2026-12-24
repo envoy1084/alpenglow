@@ -1,3 +1,4 @@
+#include "DeckLight.h"
 #include "Near.h"
 #include "Normals.h"
 #include "Skin.h"
@@ -291,11 +292,11 @@ inline Beads faceDrops(float2 uv, float time, float amount, float pixel) {
 
 fragment Shaded paintPerson(PersonIn in [[stage_in]], constant Frame &f [[buffer(0)]],
                             constant Look &look [[buffer(2)]], device const float4 *sh [[buffer(3)]],
-                            constant float2 &water [[buffer(7)]], texture2d<float> color [[texture(0)]],
-                            texture2d<float> map [[texture(1)]], texture2d<float> sky [[texture(2)]],
-                            texture3d<float> air [[texture(3)]], texture2d<float> ridges [[texture(4)]],
-                            depth2d_array<float> shadow [[texture(5)]], texture2d<float> pores [[texture(6)]],
-                            texture2d<float> diffusion [[texture(7)]],
+                            constant float2 &water [[buffer(7)]], constant float4 &deck [[buffer(16)]],
+                            texture2d<float> color [[texture(0)]], texture2d<float> map [[texture(1)]],
+                            texture2d<float> sky [[texture(2)]], texture3d<float> air [[texture(3)]],
+                            texture2d<float> ridges [[texture(4)]], depth2d_array<float> shadow [[texture(5)]],
+                            texture2d<float> pores [[texture(6)]], texture2d<float> diffusion [[texture(7)]],
                             texture2d<float> nearLight [[texture(21)]],
                             texture2d<float> nearPlace [[texture(22)]]) {
     int kind = int(look.color.w + .5);
@@ -313,7 +314,7 @@ fragment Shaded paintPerson(PersonIn in [[stage_in]], constant Frame &f [[buffer
     s.open = in.more.y;
     s.normal = smoothNormal;
     s.roughness = look.finish.x;
-    float fuzz = look.finish.z, dark = .8;
+    float fuzz = look.finish.z;
 
     float transmission = 0.;
     if (kind == skinKind) {
@@ -408,8 +409,6 @@ fragment Shaded paintPerson(PersonIn in [[stage_in]], constant Frame &f [[buffer
         s.albedo *= mix(1., .52, wet);
     else if (kind == hairKind)
         s.albedo *= mix(1., .55, water.x);
-    else if (kind == skinKind)
-        dark = .65;
     if (kind == skinKind && water.x > .02) {
         // Drops cling to a wet face, and now and then one runs down.
         Beads b = faceDrops(in.uv, water.y, water.x, pixel);
@@ -435,7 +434,9 @@ fragment Shaded paintPerson(PersonIn in [[stage_in]], constant Frame &f [[buffer
     if (kind == eyeKind)
         cast *= .62 * smoothstep(.30, -.24, in.uv.y);
     Near nigh = nearTo(in.before, f, nearLight, nearPlace);
-    s.open *= nigh.open;
+    DeckLight under = deckLight(in.offset, s.normal, deck.rgb, farShadow(world, ridges).x, f, sh);
+    float open = s.open * nigh.open;
+    s.open = open * (1. - under.hidden);
     cast *= nigh.sun;
 
     float3 l = f.sun.xyz, h = normalize(l + toEye), sun = f.sunlight.rgb;
@@ -487,11 +488,7 @@ fragment Shaded paintPerson(PersonIn in [[stage_in]], constant Frame &f [[buffer
         c += fuzz * edge * (s.albedo * .6 + .03) *
              (sun * cast * saturate(dot(smoothNormal, l) * .8 + .2) + skylight(smoothNormal, sh) * s.open) * .6;
     }
-    c += s.albedo * nigh.bounce;
-    // The lake throws light back up at anything close above it.
-    float3 bounce = float3(.058, .076, .078) / pi *
-                    (f.sunlight.rgb * saturate(f.sun.y) * .9 + skylight(float3(0., 1., 0.), sh));
-    c += s.albedo * bounce * saturate(.5 - .5 * smoothNormal.y) * s.open * dark;
+    c += s.albedo * (nigh.bounce + under.glow * open);
     Shaded out;
     out.color = float4(throughAir(c, in.offset, air), 1.);
     out.motion = screenMotion(f.clip * float4(in.offset, 1.), in.before, f);

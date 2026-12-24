@@ -95,12 +95,24 @@ def linked(quads, count):
     return link.multiply(1 / np.asarray(link.sum(1))).tocsr()
 
 
+def opened(place, quads, link, rounds=14):
+    """Rounds off folds that are pinched tighter than jersey bends, and leaves the others alone."""
+    normals = smooth_normals(place, quads)
+    tight = step(0.90, 0.66, ((link @ normals) * normals).sum(1))
+    # The cloth on both sides of a pinch gives way with it.
+    tight = np.maximum(tight, np.minimum(1, 1.6 * (link @ tight)))[:, None]
+    for _ in range(rounds):
+        place = place + 0.5 * tight * (link @ place - place)
+    return place
+
+
 def evened(place, quads, lines, rounds=2):
     """Takes the jitter of single threads out of a simulated pose. Ribbing and stitched hems lie in smooth curves."""
     link = linked(quads, len(place))
     for _ in range(rounds):
         for share in (0.5, -0.52):
             place = place + share * (link @ place - place)
+    place = opened(place, quads, link)
     rim = np.unique(border(quads))
     tight = np.maximum(step(0.024, 0.010, lines[:, 0]), 0.8 * step(0.034, 0.008, lines[:, 1]))[:, None]
     # Along the rim only the rim counts, or the hole would grow.
