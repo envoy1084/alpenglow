@@ -103,10 +103,10 @@ def srgb(c):
     return np.where(c < 0.0031308, c * 12.92, 1.055 * c ** (1 / 2.4) - 0.055)
 
 
-def build(name, mesh, bones, paint, cells, size=2048, facts=None):
+def build(name, mesh, bones, paint, cells, size=2048, facts=None, layout=unwrap):
     """`paint(texels)` returns colour, height, roughness and shine for the skin. `cells` draws one strip cell each."""
     table, faces = mesh.merged()
-    table, faces, uv, solid = unwrap(table, faces, size)
+    table, faces, uv, solid = layout(table, faces, size)
     fields = np.concatenate([table["place"], table["normal"], table["coord"][:, :1], np.cos(table["coord"][:, 1:]),
                              np.sin(table["coord"][:, 1:]), table["region"], table["open"]], 1)
     texel, seen = raster(uv, faces[:solid], size, fields)

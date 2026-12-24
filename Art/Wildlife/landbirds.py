@@ -64,7 +64,7 @@ def perching(k, **more):
 def finch():
     """Chaffinch, a singing male."""
     pink, slate, brown = rgb("B9735A"), rgb("6E7F8E"), rgb("7A5038")
-    spec = perching(.092, seed=31, wing=dict(above=rgb("2B2724"), paint=lambda c, r, a, top: mix(c, WHITE, np.maximum(ramp(.80, .86, a) * ramp(.40, .35, r), np.exp(-((a - .35) / .06) ** 2)) * top)))
+    spec = perching(.079, seed=31, wing=dict(above=rgb("2B2724"), paint=lambda c, r, a, top: mix(c, WHITE, np.maximum(ramp(.80, .86, a) * ramp(.40, .35, r), np.exp(-((a - .35) / .06) ** 2)) * top)))
 
     def color(t, silk, m):
         c = mix(mix(brown, rgb("6E7A4A"), ramp(-.01, -.035, m["f"])), pink, ramp(1.0, 1.5, m["turn"]))
@@ -81,7 +81,7 @@ def finch():
 
 def wagtail():
     grey, coal = rgb("8D9298"), BLACK * 1.3
-    spec = perching(.088, seed=33, tail=dict(length=.088, width=.010, outer=True, spread=.07), wing=dict(above=rgb("4A4B4D"), span=.125), eye=scale((.530, .492, .033), .088))
+    spec = perching(.088, seed=33, tail=dict(length=.078, width=.010, outer=True, spread=.07), wing=dict(above=rgb("4A4B4D"), span=.110), eye=scale((.530, .492, .033), .088))
 
     def color(t, silk, m):
         c = mix(grey, WHITE, ramp(1.1, 1.5, m["turn"]))
@@ -100,8 +100,8 @@ def wagtail():
 def swallow():
     blue, rust = rgb("141C36"), rgb("6E2B1A")
     spec = perching(.080, seed=35,
-                    tail=dict(length=.075, width=.012, spread=.24, fork=1.05, outer=False, count=12, base=.008),
-                    wing=dict(span=.150, chord=.048, bend=.020, narrow=.21, sweep=1.42, curl=.02, tip=[(0, .24), (.5, .42), (1, .60)], above=rgb("141B30"), below=(.36, .30, .25)),
+                    tail=dict(length=.057, width=.012, spread=.24, fork=1.05, outer=False, count=12, base=.008),
+                    wing=dict(span=.121, chord=.045, bend=.019, narrow=.21, sweep=1.42, curl=.02, tip=[(0, .24), (.5, .42), (1, .60)], above=rgb("141B30"), below=(.36, .30, .25)),
                     bill=dict(length=.011), leg=dict(toe=.010))
 
     def color(t, silk, m):
@@ -159,17 +159,18 @@ def gull():
 
 
 def kite():
-    """Black kite: long wings with fingers, a shallow fork in the tail it steers with."""
-    dark, warm, pale = rgb("2C2019"), rgb("523A2A"), rgb("7C6A58")
+    """Red kite. Long pale hands with black fingers and a deep fork in the rust tail."""
+    dark, warm, pale = rgb("372115"), rgb("A2582C"), rgb("B9B4A8")
     spec = perching(.30, seed=43, cell=.0080, soft=.014,
                     bill=dict(length=.036, color=rgb("24211F"), way=(1, -.35), rough=.3,
                               paint=lambda a, r, p: mix(rgb("22201E"), rgb("C9A640"), ramp(.42, .30, a)),
                               shape=[(0, .0085, .0125, -.003, -.009), (.4, .0070, .0100, -.003, -.009), (.75, .0042, .0050, -.004, -.0085), (1, .0008, -.010, -.0125, -.0126)]),
                     eye=scale((.530, .492, .024), .30), iris=rgb("8A6A35"), pupil=.5,
                     leg=dict(color=rgb("D0AE48"), toe=.055, thick=.0055, thigh=.028, joints=[scale(j, .30) for j in ((-.12, -.14, .10), (-.22, -.30, .11), (-.10, -.44, .11))]),
-                    tail=dict(length=.265, width=.048, spread=.26, fork=.26, count=12, base=.020),
-                    wing=dict(span=.70, chord=.215, bend=.075, thick=1.0, narrow=.165, sweep=1.40, curl=-.10, tip=[(0, .24), (.45, .38), (.75, .44), (1, .36)],
-                              above=rgb("443325"), below=rgb("3E2D22"), rim=pale, rimmed=.45, outer=.45, secondaries=14))
+                    tail=dict(length=.224, width=.054, spread=.32, fork=.55, count=12, base=.020),
+                    wing=dict(span=.792, chord=.245, bend=.075, thick=1.0, narrow=.165, sweep=1.40, curl=-.10, tip=[(0, .24), (.45, .38), (.75, .44), (1, .36)],
+                              above=rgb("693E2B"), below=warm, rim=pale, rimmed=.29, outer=.56, secondaries=14,
+                              paint=lambda c, r, a, top: mix(c, WHITE, (~top) * ramp(.5, .59, r) * ramp(.86, .73, r) * ramp(.86, .55, a))))
 
     def color(t, silk, m):
         c = mix(warm, dark, ramp(.75, .3, t.rim) * .8) * (.8 + .4 * t.id)[:, None]
@@ -181,29 +182,29 @@ def kite():
     barred = dict(bars=8, bar=rgb("241A14"))
     spec["cells"] = [plume(warm, dark=dark, edge=pale, band=.88), plume(warm, dark=dark), plume(rgb("3A2B21"), edge=rgb("5E4C3C"), band=.9), plume(dark, edge=warm),
                      # Inner primaries carry the pale window under the hand.
-                     plume(rgb("8B7862"), **barred, vane=.35), plume(rgb("453427"), **barred), plume(rgb("6A4E38"), **barred, edge=pale, band=.95), *[plume(dark)] * 3,
+                     plume(WHITE * .70, tip=dark, tip_at=.76, vane=.35), plume(rgb("453427"), **barred), plume(rgb("B36130"), edge=warm * .7, band=.95), *[plume(dark)] * 3,
                      plume(rgb("231A15"), vane=.30, point=4, half=rgb("33261D")), plume(warm)]
     return spec, painter(spec, coat(spec, (.017, .009, .006), .0009, color))
 
 
 def heron():
-    grey, pale = rgb("454D57"), np.array([.40, .40, .38])
+    grey, pale = rgb("505863"), np.array([.40, .40, .38])
     spec = dict(
         cell=.0072, soft=.012, seed=47, iris=rgb("D9B52A"), pupil=.45,
-        body=[(-.215, -.075, .020, 1.2), (-.155, -.050, .050, 1.10), (-.040, .000, .088, .95), (.075, .070, .078, .88), (.120, .125, .050, .85)],
-        neck=[(.150, .175, .0280, .85), (.152, .235, .0180, .85), (.105, .285, .0155, .85), (.072, .340, .0145, .85), (.082, .400, .0135, .85), (.115, .442, .0145, .88)],
-        head=[(.150, .462, .0200, .80), (.185, .463, .0165, .76), (.212, .459, .0110, .85)],
-        bill=dict(root=(.208, .458), way=(1, -.06), length=.125, color=rgb("C98A2C"), rough=.35,
+        body=[(-.215, -.075, .020, 1.2), (-.155, -.050, .050, 1.10), (-.040, .000, .096, 1.01), (.075, .065, .088, .95), (.120, .125, .050, .85)],
+        neck=[(.162, .173, .033, .85), (.165, .228, .023, .85), (.113, .274, .019, .85), (.060, .324, .017, .85), (.067, .389, .0155, .85), (.115, .433, .019, .88)],
+        head=[(.150, .455, .0260, .84), (.185, .457, .0205, .82), (.212, .453, .0120, .85)],
+        bill=dict(root=(.208, .453), way=(1, -.116), length=.133, color=rgb("C98A2C"), rough=.35,
                   shape=[(0, .0085, .0115, -.001, -.0100), (.3, .0068, .0085, -.001, -.0080), (.7, .0040, .0045, -.001, -.0050), (1, .0006, .0002, -.0006, -.0014)],
                   paint=lambda a, r, p: mix(rgb("D0922E"), rgb("5B4A30"), ramp(.3, 1.6, r) * ramp(2.8, 1.6, r) * .5)),
-        eye=(.186, .4665, .0062), lid=rgb("8A8A3A"),
+        eye=(.182, .4610, .0068), lid=rgb("8A8A3A"),
         leg=dict(joints=[(-.030, -.060, .035), (-.075, -.250, .042), (-.030, -.470, .045)], thick=.0060, thigh=.019, toe=.085, web=0, hind=.75, color=rgb("6E6248")),
         fold=dict(shoulder=(.08, .09), out=.075, drop=-.42, length=.36, width=.16, tips=(-.120, -.010), step=.008, reach=.17, rise=-.48, count=7, cross=.15,
                   layers=[dict(start=(.095, .02), stop=(-.10, .105), rows=11, columns=9, length=.060, width=.042, cell=part.BODY, spread=1.6, lift=.002, down=.35),
                           dict(start=(.03, -.045), stop=(-.12, .03), rows=6, columns=5, length=.095, width=.040, cell=part.COVERT, lift=.004, down=.40),
                           dict(start=(-.03, -.01), stop=(-.15, .06), rows=5, columns=5, length=.150, width=.040, cell=part.TERTIAL, lift=.007, down=.45)]),
         tail=dict(root=(-.20, -.070), length=.155, width=.040, spread=.20, base=.024, rise=-.30, count=12),
-        wing=dict(shoulder=(.08, .085, .055), span=.87, chord=.32, bend=.09, thick=1.0, narrow=.165, sweep=1.30, curl=.06, tip=[(0, .26), (.6, .36), (1, .30)],
+        wing=dict(shoulder=(.08, .085, .055), span=.842, chord=.32, bend=.09, thick=1.0, narrow=.165, sweep=1.30, curl=.06, tip=[(0, .26), (.6, .36), (1, .30)],
                   above=grey, below=grey * .8, secondaries=16,
                   paint=lambda c, r, a, top: mix(c, mix(WHITE, BLACK, ramp(.40, .46, r) * .9), ramp(.88, .97, a))))
     ink = rgb("15171C")
@@ -222,7 +223,7 @@ def heron():
     def extras(bird):
         for x in (-1, 1):
             for i in range(2):  # long black plumes at the nape
-                p = bird.skin.settle(side(.140 - .006 * i, .474, x * .010)[None])[0]
+                p = bird.skin.settle(side(.140 - .006 * i, .472, x * .010)[None])[0]
                 bird.card(p, side(-1, -.30 - .12 * i) + [x * .06, 0, 0], [x * .3, 1, 0], .15 - .03 * i, .010, part.CREST, B["head"], .10, 6)
             for i in range(5):  # loose silver plumes over the breast and the back
                 p = bird.onto(.125 - .008 * i, .115 - .014 * i, x)
