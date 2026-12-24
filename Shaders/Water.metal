@@ -355,7 +355,9 @@ fragment Shaded paintWater(float4 pixel [[position]], WaterPlace in, constant Fr
             sunken = behind.sample(smooth_, land.xy, level(0)).rgb;
     }
     float depth = path * max(.3, -dive.y);
-    float3 pass = exp(-waterLoss * min(path, 60.));
+    // Flour spreads the light on its way up, so outlines go sooner than colour: a metre down the bed is a
+    // shade.
+    float3 pass = exp(-waterLoss * min(path, 60.) * (1. + 1.6 * depth * depth));
     // Light enters the side of a wave that faces the sun and leaves from the side that faces the eye.
     float through = saturate(.5 + world.y * 2.5) * pow(saturate(dot(-toEye.xz, f.sun.xz) * .5 + .5), 2.);
     float sideways = saturate(dot(n.xz, toEye.xz) * 2.2 + .15);
