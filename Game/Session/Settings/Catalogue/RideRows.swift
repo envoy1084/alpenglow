@@ -119,8 +119,16 @@ extension SettingRow {
             "Help with balance", "How well the paddler's hips keep the boat upright.", "Paddling",
             \.ride.balance),
         flag(
-            "Help with strokes", "The paddler braces, edges into turns and holds the course unasked.", "Paddling",
+            "Help with strokes", "The paddler braces and edges into turns unasked.", "Paddling",
             \.ride.strokeHelp),
+        SettingRow(
+            title: "Steering help",
+            note: "Keeps the bow where you pointed it, against wind and waves. Firm also lowers the skeg.",
+            heading: "Paddling",
+            kind: .choice(
+                ["Off", "Light", "Steady", "Firm"],
+                get: { Settings.Steering.allCases.firstIndex(of: $0.steering) ?? -1 },
+                set: { $0.steering = Settings.Steering.allCases[$1] })),
         flag("The boat can go over", "Off: it leans far, but always comes back.", "Paddling", \.ride.capsize),
         flag(
             "Tiredness", "Hard strokes use up strength, easy ones give it back.", "Paddling", \.ride.tiredness),

@@ -150,6 +150,8 @@ final class Kayak {
         under = body.immerse(kayak: self, water: water, pushTrunk)
         body.blow(scene.weather, kayak: self, onHull: push, onTrunk: pushTrunk)
         hullDrag.apply(self, water, skeg: skeg, push)
+        // About the vertical, whichever way the boat leans.
+        sum.moment += basis.transpose * V3(0, -controls.helm, 0)
         grounding.apply(dt, self, scene.lake, push)
         for touch in scene.moorings.touches(self, for: dt) {
             touch.local.y > 0.4 ? pushTrunk(touch.force, at: touch.local) : push(touch.force, at: touch.local)

@@ -17,6 +17,7 @@ final class Director {
     var journey: Journey?
     var strokes = StrokeInput()
     var board = StrokeBoard()
+    var keeper = HeadingKeeper()
     var hints = HintCoach()
     private(set) var fade = Fade()
     private var veil: Float = 0
@@ -179,6 +180,7 @@ final class Director {
         journey = Journey(from: scene.start.place, guide: guide)
         strokes = StrokeInput()
         board = StrokeBoard()
+        keeper = HeadingKeeper()
         interface.readout.speed = 0
         charted = nil
         interface.stage = .playing
@@ -340,11 +342,7 @@ final class Director {
         if let change = fade.update(dt) { change() }
         let playing = interface.stage == .playing
         if playing {
-            scene.controls =
-                settings.controlMode == .advanced
-                ? board.update(dt, direct, kayak: scene.kayak, assist: settings.ride.assist)
-                : strokes.update(dt, wish, kayak: scene.kayak, assist: settings.ride.assist)
-            scene.controls.assist = settings.ride.balance
+            scene.controls = paddling(dt, scene)
             restartHeld = restartHeldDown ? restartHeld + dt : 0
             if restartHeld > 0.7 {
                 restartHeld = -100

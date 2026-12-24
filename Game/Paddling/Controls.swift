@@ -22,6 +22,8 @@ struct Controls {
     /// Harder, faster strokes.
     var sprint = false
     var skeg: Float = 0
+    /// Newton metres that help the bow round to the right. Help for players, not physics: see `HeadingKeeper`.
+    var helm: Float = 0
     /// Hold to roll up. Upright it tips the boat over first. Letting go early gives up.
     var roll = false
     /// Leave the boat after a capsize, then climb back in.

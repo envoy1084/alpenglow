@@ -96,7 +96,7 @@ lint: $(ENGINE)/libEngine.a
 	$(SWIFT) -typecheck $(MODULES) $(GAME) $(APP)
 
 # All trials side by side, or a few: make test ONLY="kayak shore"
-TRIALS := settings input strokes keys tour cameras kayak outfit world handling capsizes shore wildlife
+TRIALS := settings input strokes keys tour cameras kayak outfit world handling capsizes shore wildlife steering
 test: $(addprefix trial-,$(or $(ONLY),$(TRIALS)))
 trial-%: $(OUT)/Tests
 	@$(OUT)/Tests $*

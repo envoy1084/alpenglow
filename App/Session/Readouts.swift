@@ -55,7 +55,7 @@ extension Director {
         readout.next = trip.next(from: kayak)
         readout.place = SIMD2(kayak.position.x, kayak.position.z)
         readout.hour = scene.weather.hour
-        readout.skegDown = strokes.skeg
+        readout.skegDown = scene.controls.skeg > 0.5
         readout.stroke = settings.controlMode == .advanced ? kayak.paddler.call : nil
         readout.blade = settings.controlMode == .advanced ? blade(kayak) : nil
         interface.readout = readout
