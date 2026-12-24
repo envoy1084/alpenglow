@@ -229,9 +229,12 @@ final class Renderer {
             frame.mirror =
                 translation([late.x, late.y, 0]) * pictured.clip * translation(scene.eye.position - pictured.eye)
         }
+        // Lamps on board come on while the sun goes down.
+        let dusk = min(1, max(0, (0.06 - scene.weather.sun.y) / 0.10))
+        person.clothes = scene.kayak.outfit
         near.isOn = quality.nearLight
         let craftObjects = craft.objects(
-            scene.kayak, deck: contact.deck, eye: scene.eye.position, moved: frame.forward.w > 0)
+            scene.kayak, deck: contact.deck, eye: scene.eye.position, dusk: dusk, moved: frame.forward.w > 0)
         frame.boat = craftObjects[0].now.inverse
         let objects =
             try craftObjects

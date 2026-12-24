@@ -25,6 +25,15 @@ final class Kayak {
     private(set) var grounding = Grounding()
     private(set) var bilge = Bilge()
     private(set) var wetted: Float = 0
+    /// What it carries, how it is painted, and the paddle.
+    var outfit = Outfit() {
+        didSet {
+            guard outfit != oldValue else { return }
+            wearOutfit()
+        }
+    }
+    /// Metres by which the middle of a blade stands further out than the strokes think.
+    private var extraReach: Float = 0
     /// Leaves the person and the paddle out of the picture.
     var unmanned = false
     /// The player chose that the boat cannot go over. It leans and always comes back.
@@ -68,12 +77,25 @@ final class Kayak {
         attitude = simd_quatf(angle: -heading, axis: [0, 1, 0])
         motion.settle(at: attitude.inverse.act([current.x, 0, current.y]))
         body = CrewBody()
+        wearOutfit()
         paddler = Paddler()
         blades = [Blade(), Blade()]
         grounding = Grounding()
         bilge = Bilge()
         crew = .aboard
         hipLoad = 0
+    }
+
+    private func wearOutfit() {
+        body.load = outfit.load
+        body.windage = outfit.windage
+        extraReach =
+            (outfit.paddleLength - PaddleKind.usualLength) / 2 + outfit.paddle.blade.reach - PaddlePose.bladeReach
+    }
+
+    /// Middle of a blade in the boat's axes, for the paddle in use.
+    func blade(_ side: Side) -> V3 {
+        paddler.pose.blade(side) + paddler.pose.axis * (side.sign * extraReach)
     }
 
     func update(_ dt: Float, _ controls: Controls, scene: Scene) {
@@ -84,7 +106,10 @@ final class Kayak {
         let senses = senses(scene.swell)
         paddler.update(dt, controls, senses, aboard: crew == .aboard)
         updateCrew(dt, controls)
-        bilge.update(dt, handsFree: crew == .aboard && paddler.stroke == .rest)
+        bilge.update(
+            dt, handsFree: crew == .aboard && paddler.stroke == .rest,
+            hasPump: outfit.gear.contains(.bilgePump))
+        if !outfit.sprayDeck { bilge.take(shipped(water) * dt) }
         body.bilge = bilge.litres
 
         let basis = simd_float3x3(attitude)
@@ -105,24 +130,22 @@ final class Kayak {
         wetted = lift.wetted
         sum.force += basis.transpose * lift.force
         sum.moment += basis.transpose * lift.moment
-        push([0, bilge.weight - body.lowerMass * HullShape.gravity, 0], at: body.lowerCentre)
+        push([0, -body.dryMass * HullShape.gravity, 0], at: body.dryCentre)
         push([0, -bilge.weight, 0], at: bilge.centre(heel: heel))
         pushTrunk([0, -body.trunkMass * HullShape.gravity, 0], at: body.trunkCentre)
         let weight = sum.hinge
         under = body.immerse(kayak: self, water: water, pushTrunk)
-        body.blow(scene.weather, kayak: self) { force, local in
-            local.y > 0.2 ? pushTrunk(force, at: local) : push(force, at: local)
-        }
+        body.blow(scene.weather, kayak: self, onHull: push, onTrunk: pushTrunk)
         hullDrag.apply(self, water, skeg: skeg, push)
         grounding.apply(dt, self, scene.lake, push)
         for touch in scene.moorings.touches(self, for: dt) {
             touch.local.y > 0.4 ? pushTrunk(touch.force, at: touch.local) : push(touch.force, at: touch.local)
         }
         for side in Side.allCases {
-            let local = paddler.pose.blade(side)
+            let local = blade(side)
             blades[side.rawValue].update(
                 dt, local, face: paddler.pose.face, shaft: paddler.pose.axis, bite: paddler.bite,
-                kayak: self, swell: scene.swell)
+                shape: outfit.paddle.blade, kayak: self, swell: scene.swell)
             if crew == .aboard { pushTrunk(blades[side.rawValue].force, at: local) }
         }
         shareBetweenHands()
@@ -145,6 +168,23 @@ final class Kayak {
         if rate > 1e-6 { attitude = (attitude * simd_quatf(angle: rate * dt, axis: spin / rate)).normalized }
     }
 
+    /// Litres a second that run over the coaming when nothing covers the cockpit.
+    private func shipped(_ water: WaterPatch) -> Float {
+        guard crew == .aboard else { return 0 }
+        // The rim is a loop of 1.9 m. Water runs over each eighth of it as over a weir.
+        var flow: Float = 0
+        for place in Self.rim {
+            let offset = attitude.act(place)
+            let head = water.height(offset) - offset.y - position.y
+            if head > 0 { flow += 0.24 * 1700 * head * sqrt(head) }
+        }
+        return flow
+    }
+    private static let rim = (0..<8).map { step -> V3 in
+        let angle = Float(step) * .pi / 4
+        return V3(0.22 * sin(angle), 0.32 - 0.05 * cos(angle), -0.42 * cos(angle))
+    }
+
     private func senses(_ swell: Swell) -> Paddler.Senses {
         func level(_ side: Side) -> Float {
             let place = point(paddler.pose.blade(side))
@@ -165,7 +205,7 @@ final class Kayak {
             for hand in Side.allCases {
                 let other = dot(pose.grip(hand.other) - pose.centre, pose.axis)
                 let own = dot(pose.grip(hand) - pose.centre, pose.axis)
-                let blade = side.sign * PaddlePose.bladeReach
+                let blade = side.sign * (PaddlePose.bladeReach + extraReach)
                 handForce[hand.rawValue] += force * ((blade - other) / (own - other))
             }
         }

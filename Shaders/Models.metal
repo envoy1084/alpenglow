@@ -44,6 +44,26 @@ DeckWater deckWater(float3 at, float up, constant Item &item, float time) {
     return w;
 }
 
+// How much of the second colour a place on the boat has. `at` is in the boat's axes.
+float patternShare(float3 at, float edge, int pattern) {
+    float side = abs(at.x), end = abs(at.z);
+    // Half the width of the deck, from the lines of the hull.
+    float half_ = .325 * sqrt(max(0., 1. - pow(end / 2.15, 2.4)));
+    float d = -1.;
+    if (pattern == 1)
+        d = .032 - side;
+    else if (pattern == 2)
+        d = end - 1.48;
+    else if (pattern == 3) {
+        float v = at.z < 0. ? -at.z - 1.02 + side * 1.1 : at.z - 1.32 + side * 1.1;
+        d = max(min(v, .16 - v), min(v - .24, .30 - v));
+    } else if (pattern == 4)
+        d = min(side - half_ * .74, 1.70 - end); // The ends are too slim for an edge of their own.
+    else if (pattern == 5)
+        return smoothstep(-1.2, 1.5, at.z);
+    return smoothstep(-edge, edge, d);
+}
+
 fragment Shaded paintModel(ModelIn in [[stage_in]], bool front [[front_facing]],
                            constant Frame &f [[buffer(0)]], constant Item &item [[buffer(2)]],
                            device const float4 *sh [[buffer(3)]], texture2d<float> color [[texture(0)]],
@@ -59,7 +79,14 @@ fragment Shaded paintModel(ModelIn in [[stage_in]], bool front [[front_facing]],
         n = -n;
     float3 world = in.offset + f.eye.xyz;
     Surface s;
-    s.albedo = color.sample(tiled, in.uv).rgb * item.tint.rgb;
+    s.albedo = color.sample(tiled, in.uv).rgb;
+    float3 aboard = (f.boat * float4(in.offset, 1.)).xyz;
+    if (item.paint.w > 0.) {
+        float share = patternShare(aboard, max(.0008, fwidth(aboard.x) + fwidth(aboard.z)), int(item.accent.w));
+        s.albedo = max3(s.albedo.r, s.albedo.g, s.albedo.b) * item.paint.w *
+                   mix(item.paint.rgb, item.accent.rgb, share);
+    } else
+        s.albedo *= item.tint.rgb;
     s.normal = mapNormal(n, in.offset, in.uv, (map.xy * 2. - 1.) * item.finish.w);
     s.roughness = clamp(map.z * item.finish.z, .05, 1.);
     s.metal = item.tint.w;
@@ -75,7 +102,6 @@ fragment Shaded paintModel(ModelIn in [[stage_in]], bool front [[front_facing]],
     s.albedo *= mix(1., .7, wet);
     s.roughness = mix(s.roughness, min(s.roughness, .12), wet);
     s.coat = max(s.coat, wet);
-    float3 aboard = (f.boat * float4(in.offset, 1.)).xyz;
     DeckWater deck = deckWater(aboard, (f.boat * float4(n, 0.)).y, item, f.eye.w);
     if (deck.damp > 0.) {
         float sheet = smoothstep(.0006, .003, deck.film),

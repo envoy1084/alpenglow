@@ -70,6 +70,15 @@ final class Director {
             unsaved.insert(.keys)
         }
     }
+    /// The boat, the paddle and the clothes, and the outfits kept for another day.
+    var outfits: OutfitBook {
+        didSet {
+            guard outfits != oldValue else { return }
+            interface.outfits = outfits
+            scene?.kayak.outfit = outfits.worn
+            unsaved.insert(.outfits)
+        }
+    }
     /// The keys of the controls in use.
     var bindings: Bindings {
         get { bindingSets[settings.controlMode] }
@@ -86,9 +95,11 @@ final class Director {
         self.saves = saves
         settings = saves.read("Settings", over: Settings())
         bindingSets = saves.read("Keys") ?? BindingSets()
+        outfits = saves.read(SaveFile.outfits.rawValue) ?? OutfitBook()
         progress = saves.read("Progress") ?? Progress()
         interface.settings = settings
         interface.bindingSets = bindingSets
+        interface.outfits = outfits
         gamepad.changed = { [weak self] in self?.deviceChanged() }
         deviceChanged()
     }

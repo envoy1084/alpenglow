@@ -15,6 +15,8 @@ struct MenuBook {
         case .settings: "Settings"
         case .page(.world): "Day and weather"
         case .page(let page): page.title
+        case .boat: "Your boat"
+        case .outfit(let page): page.title
         case .controls: "Controls"
         case .bindings(let device): device == .hands ? "Keys and mouse" : "Controller"
         case .keys(let group, _): group.rawValue
@@ -31,6 +33,8 @@ struct MenuBook {
         case .tour: tour
         case .settings: settings
         case .page(let page): settings(page)
+        case .boat: boat
+        case .outfit(let page): outfit(page)
         case .controls: controls
         case .bindings(let device): bindings(device)
         case .keys(let group, let device): keys(group, device)
@@ -48,7 +52,8 @@ struct MenuBook {
         [
             open("Paddle", .places, "Choose a place and go where you like"),
             open("Guided tour", .tour, "Five kilometres from Iseltwald to Giessbach"),
-            open("Settings", .settings, apart: true),
+            open("Your boat", .boat, "Gear, colours, paddle, clothes and load", apart: true),
+            open("Settings", .settings),
             open("Controls", .controls),
             open("Credits", .credits),
             .act("Quit") { director.quit() },
@@ -97,6 +102,7 @@ struct MenuBook {
             .act("Back to the water") { director.resume() },
             .act("Photo mode", "Stop the moment and walk around it") { director.openPhoto() },
             open("Day and weather", .page(.world), outing, apart: true),
+            open("Your boat", .boat, "Gear, colours, paddle, clothes and load"),
             open("Settings", .settings),
             open("Controls", .controls),
             .act("Start again", "From where this trip began, or the last lantern", apart: true) {

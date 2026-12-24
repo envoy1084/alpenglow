@@ -10,7 +10,7 @@ final class Interface {
     enum Stage { case loading, title, menu, playing, paused, photo }
 
     enum Page: Hashable {
-        case main, places, tour, settings, page(SettingPage), credits, pause, photo
+        case main, places, tour, settings, page(SettingPage), boat, outfit(OutfitPage), credits, pause, photo
         case controls, bindings(Bindings.Device), keys(Action.Group, Bindings.Device)
     }
 
@@ -64,6 +64,7 @@ final class Interface {
 
     var settings = Settings()
     var bindingSets = BindingSets()
+    var outfits = OutfitBook()
     var bindings: Bindings { bindingSets[settings.controlMode] }
     var machine = SettingRow.Machine()
     /// The controller in use, if there is one.

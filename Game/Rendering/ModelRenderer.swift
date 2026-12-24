@@ -15,6 +15,8 @@ final class ModelRenderer {
         var glow: V4
         var film: simd_float2x4
         var damp: simd_float2x4
+        var paint: V4
+        var accent: V4
     }
 
     private struct Skin {
@@ -37,6 +39,19 @@ final class ModelRenderer {
         var wetLine: Float = -10
         /// Water on the kayak's fore deck.
         var deck: DeckWater?
+        /// Names of the gear on board, for models whose parts depend on it.
+        var gear: Set<String>?
+        /// New colours by skin.
+        var coats: [String: Coat] = [:]
+    }
+
+    /// Paint that takes the place of a skin's own colour and keeps its marks.
+    struct Coat {
+        var paint: Paint
+        var accent = Paint.white
+        var pattern = Outfit.Pattern.plain
+        /// Brightest channel of the skin's own colour, linear.
+        var base: Float
     }
 
     private let paint, paintBuilt, cast: MTLRenderPipelineState
@@ -100,12 +115,16 @@ final class ModelRenderer {
         let local = translation(part.origin) * (placed.moves[part.name] ?? identity)
         let earlier = placed.movesBefore[part.name].map { translation(part.origin) * $0 } ?? local
         let look = Self.finish(part.skin)
+        // Dark trims keep their own colour.
+        let coat = part.tint.y > 0.1 ? placed.coats[part.skin] : nil
         return Item(
             now: placed.now * local, before: placed.before * earlier, tint: V4(part.tint, look.metal),
             finish: V4(
                 look.coat, part.skin == "Built_Leaf" ? 1 : placed.model.dressing == nil ? placed.wetLine : 0, 1, 1),
             glow: V4(repeating: part.name == "Lamp" ? placed.lamp * 14 : 0),
-            film: Self.lanes(placed.deck?.film), damp: Self.lanes(placed.deck?.damp))
+            film: Self.lanes(placed.deck?.film), damp: Self.lanes(placed.deck?.damp),
+            paint: coat.map { V4($0.paint.linear, 1 / $0.base) } ?? .zero,
+            accent: coat.map { V4($0.accent.linear, Float($0.pattern.number)) } ?? .zero)
     }
 
     func draw(
@@ -124,7 +143,7 @@ final class ModelRenderer {
             guard sides.allSatisfy({ dot($0, middle) > -model.reach }) else { continue }
             encoder.setRenderPipelineState(model.dressing == nil ? paint : paintBuilt)
             encoder.setVertexBuffer(model.dressing, offset: 0, index: 3)
-            for part in model.parts {
+            for part in model.parts where part.isShown(object.gear) {
                 guard let skin = skins[part.skin] else { continue }
                 encoder.set(item(object, part), at: 2)
                 encoder.setFragmentTexture(skin.color, index: 0)
@@ -156,7 +175,7 @@ final class ModelRenderer {
             guard abs(dot(aside, simd_make_float3(view.right))) < room,
                 abs(dot(aside, simd_make_float3(view.up))) < room
             else { continue }
-            for part in object.far.parts {
+            for part in object.far.parts where part.isShown(object.gear) {
                 encoder.set(item(object, part), at: 2)
                 object.far.mesh.draw(encoder, triangles: part.triangles)
             }

@@ -145,6 +145,7 @@ enum Capture {
         self.renderer = renderer
         let settings = Capture.settings
         try renderer.adopt(GraphicsQuality(settings.graphics, settings.display))
+        scene.kayak.outfit = Capture.outfit
         renderer.finish = Finish(settings, headroom: value("headroom").flatMap(Float.init) ?? 1)
         renderer.governor.fixed = value("scale").flatMap(Float.init) ?? 0.5
         let spec = MTLTextureDescriptor.texture2DDescriptor(

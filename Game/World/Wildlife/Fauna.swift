@@ -108,7 +108,7 @@ final class Fauna {
             let wet = kayak.bladeDepth[i] > 0
             defer { bladeWasIn[i] = wet }
             guard wet, !bladeWasIn[i] else { return nil }
-            let place = kayak.point(kayak.paddler.pose.blade(side))
+            let place = kayak.point(kayak.blade(side))
             return V4(place.x, 0, place.z, min(1, 0.25 + length(kayak.bladeSpeed[i]) * 0.18))
         }
     }

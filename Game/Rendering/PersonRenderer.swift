@@ -37,6 +37,8 @@ final class PersonRenderer {
     private var now: [Matrix] = []
     private var before: [Matrix] = []
     private var inside = false
+    /// Colours of jacket, vest and cap, and whether the spray deck is on.
+    var clothes = Outfit()
     /// How wet all of them is, and the clock that moves the water.
     private var water = SIMD2<Float>.zero
     private var last: [Matrix]?
@@ -136,6 +138,23 @@ final class PersonRenderer {
         inside = length(simd_make_float3(boat.now * V4(body.eyes, 1))) < Self.headRoom
     }
 
+    /// The colours the player chose in place of the ones the parts came with.
+    private func dressed(_ look: Look, as name: String) -> Look {
+        var look = look
+        func dye(_ paint: Paint, _ usual: Paint) {
+            guard paint != usual else { return }
+            look.color = V4(paint.linear, look.color.w)
+        }
+        let usual = Outfit()
+        switch name {
+        case "Jacket": dye(clothes.jacket, usual.jacket)
+        case "Vest": dye(clothes.vest, usual.vest)
+        case "Cap": dye(clothes.cap, usual.cap)
+        default: break
+        }
+        return look
+    }
+
     private func bind(_ encoder: MTLRenderCommandEncoder, _ matrices: [Matrix], at slot: Int) {
         matrices.withUnsafeBytes { encoder.setVertexBytes($0.baseAddress!, length: $0.count, index: slot) }
     }
@@ -153,7 +172,8 @@ final class PersonRenderer {
             encoder.setFragmentTexture(texture, index: 2 + index)
         }
         for part in parts where mirror || !inside || !Self.head.contains(part.name) {
-            encoder.set(part.look, at: 2)
+            guard part.name != "Neoprene" || clothes.sprayDeck else { continue }
+            encoder.set(dressed(part.look, as: part.name), at: 2)
             encoder.setFragmentTexture(part.color, index: 0)
             encoder.setFragmentTexture(part.weave, index: 1)
             mesh.draw(encoder, triangles: part.triangles)

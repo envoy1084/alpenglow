@@ -19,6 +19,7 @@ enum ScreenCapture {
         defer { try? FileManager.default.removeItem(at: saves.folder) }
         let director = Director(saves: saves)
         director.settings = Capture.settings
+        director.outfits.worn = Capture.outfit
         // The same share every time makes two pictures comparable.
         if director.settings.display.resolution == .automatic { director.settings.display.resolution = .medium }
         let world = try World.load(resources, device: device, scale: 0.5, settings: director.settings) {
@@ -53,11 +54,13 @@ enum ScreenCapture {
         let pages: [String: Interface.Page] = [
             "places": .places, "tours": .tour, "settings": .settings, "controls": .controls, "credits": .credits,
             "bindings": .bindings(.hands), "keys": .keys(.steering, .hands), "strokes": .keys(.strokes, .hands),
-            "buttons": .keys(.steering, .pad),
+            "buttons": .keys(.steering, .pad), "boat": .boat,
         ]
         if screen == "title" { return }
         director.showMenu()
-        if let page = pages[screen] ?? SettingPage(rawValue: screen).map(Interface.Page.page) {
+        if let page = pages[screen] ?? SettingPage(rawValue: screen).map(Interface.Page.page)
+            ?? OutfitPage(rawValue: screen).map(Interface.Page.outfit)
+        {
             return director.interface.open(page)
         }
         guard ["hud", "tour", "pause", "photo"].contains(screen) else { return }

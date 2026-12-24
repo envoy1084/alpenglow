@@ -1,7 +1,7 @@
 import EngineCore
 
 /// The two files that hold what the player chose.
-enum SaveFile: String { case settings = "Settings", keys = "Keys" }
+enum SaveFile: String { case settings = "Settings", keys = "Keys", outfits = "Outfits" }
 
 /// Changes to the display that wait for a word from the player, who may not see a thing any more.
 struct SettingTrial {
@@ -25,6 +25,7 @@ extension Director {
         sound?.volumes = settings.volumes
         if before?.display != settings.display { windowChanged() }
         adoptPicture()
+        scene?.kayak.outfit = outfits.worn
         if let before { changeDay(from: before.outing) }
     }
 
@@ -98,6 +99,7 @@ extension Director {
             save(trial?.undone(settings) ?? settings, as: SaveFile.settings.rawValue)
         }
         if unsaved.contains(.keys) { save(bindingSets, as: SaveFile.keys.rawValue) }
+        if unsaved.contains(.outfits) { save(outfits, as: SaveFile.outfits.rawValue) }
         unsaved = []
     }
 }
