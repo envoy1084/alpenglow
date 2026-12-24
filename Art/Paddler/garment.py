@@ -40,7 +40,7 @@ class Hems:
         flat = flat.reshape(-1, 2)
         n = len(self.rim)
         rows = [self.rim[flat]] + [count + n * k + flat for k in range(len(self.ROWS))]
-        self.turned = np.vstack([np.stack([b[:, 0], b[:, 1], a[:, 1], a[:, 0]], 1)[:, ::-1] for a, b in zip(rows, rows[1:])])
+        self.turned = np.vstack([np.stack([b[:, 0], b[:, 1], a[:, 1], a[:, 0]], 1) for a, b in zip(rows, rows[1:])])
         self.source = np.r_[np.arange(count), np.tile(self.rim, len(self.ROWS))]
         self.flat = flat
         # Which quad and which corners of it each edge belongs to.
@@ -61,6 +61,12 @@ class Hems:
             for p, q in zip(rows, rows[1:])
         ]
         return np.vstack([uv, *strips])
+
+    def carried(self, place, shapes):
+        """The turned edge is sewn to the cloth over it and moves as that does, or it would slip out from under it."""
+        gap, near = cKDTree(place[: self.count]).query(place[self.count :], k=4)
+        share = 1 / (gap + 0.0005) ** 2
+        return np.einsum("nk,nk...->n...", share / share.sum(1, keepdims=True), shapes[near])
 
     def fold(self, place):
         normal = smooth_normals(place, self.quads)
@@ -153,6 +159,8 @@ def build(figure, keys, data, runs):
     ribbed = lines[:, 0] - NECK_BAND
     band = 0.0012 * step(0.0005, -0.0030, ribbed) - 0.0007 * np.exp(-((ribbed / 0.0025) ** 2))
     band += 0.0006 * step(0.001, -0.001, lines[:, 1] - SLEEVE_BAND)
+    # The rib rides just clear of the neck.
+    band += 0.0010 * step(0.012, 0.0, lines[:, 0])
     band[count:] = 0
 
     def finished(place):
@@ -169,7 +177,9 @@ def build(figure, keys, data, runs):
     for i, (run, k) in enumerate(frames):
         p, n = finished(runs[run][1][k])
         targets[i], turns[i] = lesson.back(i, p), lesson.turned_back(i, n)
-    folds = creased(lesson, targets, place, link)
+    # The rib of the collar is too stiff for folds of its own.
+    free = step(0.008, 0.034, lines[:, 0])[:, None, None]
+    folds = free * creased(lesson, targets, place, link)
     shapes = lesson.fit(targets, place) + folds
     error = np.sqrt(np.mean([(lesson.back(i, lesson.shown(i, shapes)) - targets[i]) ** 2 for i in range(0, len(frames), 9)]))
     print(f"Shirt learned from {len(frames)} frames, {1000 * error:.1f} mm off on average")
@@ -183,6 +193,7 @@ def build(figure, keys, data, runs):
             pushed += (np.abs(push).max(1) > 0.004).mean()
         shapes = lesson.fit(targets, place) + folds
         print(f"Skin came through {100 * pushed / len(frames):.2f} % of the cloth")
+    shapes[count:] = hems.carried(place, shapes)
     uv = hems.pattern(data["uv"])
     piece, ids = corner_cut(place, whole, uv, "Shirt")
     piece.uv[:, 1] = 1 - piece.uv[:, 1]
@@ -194,8 +205,9 @@ def build(figure, keys, data, runs):
     piece.tags["edge"], piece.tags["neck"] = edge[ids], lines[ids, 0]
     under = np.zeros(len(weights))
     under[count:] = np.repeat(hems.ROWS[:, 1], len(hems.rim))
+    piece.tags["under"] = under[ids]
     piece.tags["grip"] = np.stack(sleeves.grip(data["along"][hems.source], under), 1)[ids]
-    pose_turns = lesson.fit(turns, normals) + creased(lesson, turns, normals, link)
+    pose_turns = lesson.fit(turns, normals) + free * creased(lesson, turns, normals, link)
     piece.tags.update(normals=normals[ids], poses=shapes[ids], pose_turns=pose_turns[ids])
     return piece
 

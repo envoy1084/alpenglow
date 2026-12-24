@@ -300,8 +300,9 @@ fragment Shaded paintPerson(PersonIn in [[stage_in]], constant Frame &f [[buffer
                             texture2d<float> nearPlace [[texture(22)]]) {
     int kind = int(look.color.w + .5);
     float3 toEye = normalize(-in.offset), smoothNormal = normalize(in.normal);
+    // Seen from behind it is the inside of cloth, or the rounded edge of a shape.
     if (dot(smoothNormal, toEye) < 0.)
-        smoothNormal = normalize(smoothNormal - dot(smoothNormal, toEye) * 1.02 * toEye);
+        smoothNormal = normalize(smoothNormal - dot(smoothNormal, toEye) * 2. * toEye);
     float3 world = in.offset + f.eye.xyz;
     float seam = in.more.x, pixel = length(in.offset) * f.up.w;
     Tangents t = tangents(smoothNormal, in.offset, in.uv);

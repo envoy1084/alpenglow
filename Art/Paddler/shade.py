@@ -4,6 +4,16 @@ import numpy as np
 from embreex.mesh_construction import TriangleMesh
 from embreex.rtcore_scene import EmbreeScene
 from hands import unit
+from scipy.spatial import cKDTree
+
+
+def hem(piece):
+    """Rays from the turned edge of thin cloth start inside its fold. It takes its light from the edge beside it."""
+    under, open_ = piece.tags["under"], piece.tags["open"]
+    outside = under == 0
+    near = cKDTree(piece.place[outside]).query(piece.place[~outside])[1]
+    share = np.interp(under[~outside], [0.0005, 0.0017], [0.9, 0.45])
+    open_[~outside] = np.maximum(open_[~outside], open_[outside][near] * share)
 
 
 def bake(looks):
@@ -28,6 +38,8 @@ def bake(looks):
             hit = scene.run(start, ray.astype(np.float32), reach, query="DISTANCE")
             amount += np.clip(hit / 0.175, 0, 1) ** 0.85
         piece.tags["open"] = np.maximum(0.14, amount / count)
+        if "under" in piece.tags:
+            hem(piece)
         if look in ("Teeth", "Gums"):
             piece.tags["open"] *= 0.22
         if look in ("Face", "Scalp", "Hands", "Arms"):
