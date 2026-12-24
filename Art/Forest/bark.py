@@ -1,12 +1,24 @@
 """Bark, its relief and height in the same array as the leaf surfaces."""
 
+from functools import lru_cache
+
 import numpy as np
 from PIL import Image
 from scipy import ndimage
 
-from scans import CACHE
+from scans import CACHE, SCANS
 
 SIZE = 2048
+
+
+@lru_cache(maxsize=8)
+def trunk_height(index):
+    # Shape the coarse fissures in the silhouette. Smaller relief stays in the normal map.
+    directory = CACHE / SCANS[index if index == 0 else index - 1]
+    height = next(path for path in directory.iterdir() if path.stem.lower() == "displacement")
+    with Image.open(height) as image:
+        field = np.asarray(image.convert("L").resize((128, 128), Image.BOX), dtype=np.float32)
+    return np.clip((field - field.mean()) / max(1, field.std()), -2.5, 2.5)
 
 
 def bark(folder, tone):

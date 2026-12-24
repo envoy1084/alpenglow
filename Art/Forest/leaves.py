@@ -125,10 +125,11 @@ def outline(kind, u, v):
     else:
         half = 0.33 * np.sin(np.pi * np.clip(u, 0, 1) ** 0.90) ** 0.80 * (1 + 0.02 * np.sin(u * 60))
         tilt, count = 0.80, 11
-    wave = (u - a * tilt) * count
+    # Secondary veins curve towards the tip, in alternate pairs from the midrib.
+    wave = (u - a * (tilt + 0.38 * a) + 0.008 * np.sin(22 * u + 3 * s)) * count + 0.11 * s
     vein = 0.6 * np.exp(-(((wave % 1 - 0.5) / 0.075) ** 2)) * (u > 0.04)
     vein = np.maximum(vein, np.exp(-((a / 0.013) ** 2)))
-    return half - a, vein, np.sin(wave * 2 * np.pi) * s * 0.16
+    return half - a, vein, np.sin(wave * 2 * np.pi) * s * 0.11
 
 
 def leaf(sheet, rng, kind, at, angle, length, light, curl=0.0):
@@ -143,6 +144,11 @@ def leaf(sheet, rng, kind, at, angle, length, light, curl=0.0):
     v = (-px * np.sin(angle) + py * np.cos(angle)) / length / squash
     v = v + 0.10 * rng.uniform(-1, 1) * np.sin(np.pi * np.clip(u, 0, 1))
     inside, vein, ripple = outline(kind, u, v)
+    # A few old leaves have a torn edge, often with a dry margin around it.
+    if length > 300 and np.sin(length * 0.3 + angle) > 0.36:
+        gap = 0.47 + 0.29 * np.sin(angle * 8)
+        bite = np.hypot((u - gap) * 0.7, inside - 0.012) - 0.027
+        inside = np.where(v * np.cos(length) > 0, np.minimum(inside, bite), inside)
     cover = np.clip(inside * length + 0.5, 0, 1).astype(np.float32) * ((u > 0) & (u < 1) | (kind == "maple"))
     base = {"beech": (0.055, 0.112, 0.024), "maple": (0.054, 0.102, 0.026), "hazel": (0.053, 0.102, 0.026),
             "willow": (0.077, 0.125, 0.055), "alder": (0.041, 0.087, 0.020), "ash": (0.068, 0.116, 0.024),
@@ -151,19 +157,29 @@ def leaf(sheet, rng, kind, at, angle, length, light, curl=0.0):
     if kind == "whitebeam" and rng.random() < 0.23:
         base = np.array([0.132, 0.158, 0.112]) * light
     # Small cross veins fork to either side of each rib. Chlorophyll thins at the rim.
-    fork = np.abs(np.sin(76 * u + 135 * np.abs(v) + 0.8 * np.sin(61 * v + 24 * u)))
-    vein = np.maximum(vein, 0.24 * np.exp(-80 * fork**2))
+    fork = np.sin(71 * u + 141 * np.abs(v) + 1.6 * np.sin(63 * v + 21 * u))
+    fine = np.sin(161 * u - 82 * v + 1.7 * np.sin(48 * u + 18 * v))
+    vein = np.maximum(vein, 0.28 * np.exp(-54 * fork**2) + 0.13 * np.exp(-32 * fine**2))
     grain = rng.normal(0, 1, (2 * pad, 2 * pad)).astype(np.float32)
     mottle = 1 + 0.08 * grain + 0.33 * ndimage.uniform_filter(grain, 8) + 0.15 * np.exp(-inside.clip(0) * 34)
-    tone = base[None, None] * (mottle * (1 + 0.55 * vein))[..., None]
-    brown = np.clip(1 - inside * 60, 0, 1) * 0.25
+    # Small patches of chlorosis collect at the tip and along the thinner tissue.
+    flecks = ndimage.uniform_filter(grain, 13) * 13
+    wear = np.clip((flecks - 1.8) * 0.47, 0, 1) * (0.23 + 0.77 * np.clip(u, 0, 1))
+    mottle += 0.07 * np.clip(flecks, -1.5, 1.5)
+    tone = base[None, None] * (mottle * (1 + 0.70 * vein))[..., None]
+    tone[..., 0] *= 1 + wear * 1.7
+    brown = np.clip(1 - inside * 60, 0, 1) * 0.25 + wear * 0.26
     tone = tone * (1 - brown[..., None]) + np.array([0.09, 0.075, 0.02]) * brown[..., None]
     lean = rng.normal(0, 0.34, 2)
     across = ripple - np.tanh(v * 24) * (0.16 + 0.5 * curl)
     along = curl * (np.clip(u, 0, 1) - 0.35)
     normal = np.dstack([lean[0] - np.sin(angle) * across + np.cos(angle) * along,
                         lean[1] - np.cos(angle) * across - np.sin(angle) * along])
-    thickness = 0.50 * vein + 0.18 * np.exp(-np.abs(v) * 12)
+    # Veins stand proud of the blade, including in reflected light.
+    dy, dx = np.gradient(vein)
+    normal[..., 0] -= dx * 0.57
+    normal[..., 1] += dy * 0.57
+    thickness = 0.61 * vein + 0.18 * np.exp(-np.abs(v) * 12)
     transmission = np.clip(rng.uniform(0.72, 0.96) * mottle - thickness, 0.1, 1)
     sheet.stamp(x0, y0, cover, tone.astype(np.float32), normal.astype(np.float32), transmission)
 

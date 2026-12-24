@@ -139,7 +139,7 @@ def shoot(mesh, rng, limb, place, aim, face, length, layer, bark, hue):
 def broadleaf(seed, level, height, layer, bark, bole, spread, stems=1, spray=0.50, size=1.25, step=0.45, lean=0.0,
               skirt=0.45, dense=1.0):
     shape = np.random.default_rng(seed)
-    mesh = Mesh()
+    mesh = Mesh(level == 0)
     low = height * bole
     keep, grow = DETAIL[level]
     if layer in (MAPLE, ASH):

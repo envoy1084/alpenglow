@@ -11,7 +11,7 @@ DETAIL = [(2.2, 0.64), (0.76, 1.06), (0.34, 1.53), (0.13, 2.08)]
 def conifer(seed, level, height, skirt, spread, layer=SPRUCE, dead=False):
     fir, larch = layer == FIR, layer == LARCH
     shape, dress = np.random.default_rng(seed), np.random.default_rng(seed + 1000)
-    mesh = Mesh()
+    mesh = Mesh(level == 0)
     bark = SNAG if dead else FIR_BARK if fir else SPRUCE_BARK
     levels = height * np.linspace(0, 1, 26 if level == 0 else 14)**1.4
     lean = shape.normal(0, 0.012, 2)

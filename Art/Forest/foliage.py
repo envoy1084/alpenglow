@@ -11,16 +11,21 @@ from pathlib import Path
 import numpy as np
 from scipy import ndimage
 
+from bark import trunk_height
+
 OUT = Path(__file__).resolve().parents[2] / "Assets/Forest"
 SPRUCE, BEECH, MAPLE, HAZEL, ASH, WILLOW, ALDER, FIR, LARCH, LIME, WHITEBEAM, YEW = range(12)
 # Each spray has a single twig of it, painted for close by, this many layers on.
 CLOSE = 12
 SPRUCE_BARK, BEECH_BARK, MAPLE_BARK, FIR_BARK, ASH_BARK, WILLOW_BARK, HAZEL_BARK, ALDER_BARK, SNAG = range(36, 45)
-# Metres one map of a single twig spans, and the part of its width that holds leaves.
-TWIG = {SPRUCE: (0.42, 0.06, 0.94), BEECH: (0.30, 0.18, 0.86), MAPLE: (0.40, 0.18, 0.86), HAZEL: (0.33, 0.20, 0.84),
-        ASH: (0.46, 0.02, 1.0), WILLOW: (0.38, 0.14, 0.86), ALDER: (0.33, 0.14, 0.86),
-        FIR: (0.37, 0.02, 0.98), LARCH: (0.34, 0.02, 0.98), LIME: (0.36, 0.12, 0.90),
-        WHITEBEAM: (0.33, 0.16, 0.84), YEW: (0.30, 0.04, 0.96)}
+# Width in metres, U limits enclosing both twig maps, and their mean covered area.
+# Trimming the empty margins saves fragment work without changing the size or shade of a leaf.
+TWIG = {
+    SPRUCE: (0.42, 0.06, 0.89, 0.16), BEECH: (0.30, 0.29, 0.75, 0.14), MAPLE: (0.40, 0.21, 0.75, 0.22),
+    HAZEL: (0.33, 0.28, 0.74, 0.21), ASH: (0.46, 0.16, 1.0, 0.18), WILLOW: (0.38, 0.28, 0.75, 0.08),
+    ALDER: (0.33, 0.28, 0.73, 0.12), FIR: (0.37, 0.01, 0.90, 0.25), LARCH: (0.34, 0.07, 0.88, 0.21),
+    LIME: (0.36, 0.25, 0.73, 0.20), WHITEBEAM: (0.33, 0.32, 0.76, 0.12), YEW: (0.30, 0.13, 0.98, 0.29),
+}
 UP = np.array([0.0, 1.0, 0.0])
 RECORD = [("p", "<f4", 3), ("n", "<i2", 2), ("t", "<f2", 2), ("g", "u1", 4), ("s", "u1", 4)]
 
@@ -74,7 +79,8 @@ class Crown:
 
 
 class Mesh:
-    def __init__(self):
+    def __init__(self, fine):
+        self.fine = fine
         self.place, self.normal, self.uv, self.tag, self.faces = [], [], [], [], []
         self.middles, self.areas = [], []
         self.count = 0
@@ -92,6 +98,14 @@ class Mesh:
 
     def tube(self, spots, radii, sides, layer, sway=0.0, turns=1):
         spots = np.asarray(spots, float)
+        relief = self.fine and sides >= 14 and np.max(radii) > 0.09
+        if relief:
+            # More rings near the root flare and the first forks, where the paddler can approach the trunk.
+            run = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(spots, axis=0), axis=1))])
+            at = np.unique(np.concatenate([run, np.arange(0, min(5., run[-1]), 0.045)]))
+            radii = np.interp(at, run, radii)
+            spots = np.stack([np.interp(at, run, v) for v in spots.T], 1)
+            sides = max(sides, 48)
         n = len(spots)
         ways = np.gradient(spots, axis=0)
         ways /= np.linalg.norm(ways, axis=1, keepdims=True) + 1e-9
@@ -110,6 +124,11 @@ class Mesh:
         span = np.clip(2 * np.pi * np.max(radii) / turns, 0.18, 1.65)
         uv = np.stack(np.broadcast_arrays(np.linspace(0, turns, sides + 1)[None], run[:, None] / span), -1)
         uv += np.mod(spots[0, [0, 2]] * [1.18, 2.61], 1)
+        if relief and layer != BEECH_BARK:
+            field = trunk_height(layer - SPRUCE_BARK)
+            coords = np.moveaxis(uv[..., ::-1], -1, 0) * field.shape[0] - 0.5
+            height = ndimage.map_coordinates(field, coords, order=1, mode="grid-wrap")
+            place += ring * (height * np.minimum(0.0035, r * 0.02))[..., None]
         tag = np.zeros((n, sides + 1, 4))
         tag[..., 1] = layer
         tag[..., 2] = np.linspace(sway * 0.3, sway, n)[:, None]
@@ -143,7 +162,7 @@ class Mesh:
 
     def twig(self, root, way, flat, scale, layer, droop, fold, hue):
         """A single twig as two wings that fold along the stem and sink towards the tip."""
-        span, left, right = TWIG[layer]
+        span, left, right, coverage = TWIG[layer]
         span *= scale
         way = unit(way)
         across = unit(np.cross(way, flat))
@@ -160,7 +179,7 @@ class Mesh:
         faces = [[c * 2 + a, c * 2 + b, c * 2 + d] for c in range(2) for a, b, d in ((0, 2, 1), (2, 3, 1))]
         normal = np.concatenate(normal)
         self.middles.append(stem.mean(0))
-        self.areas.append(span * span * (right - left) * 0.3)
+        self.areas.append(span * span * coverage)
         variant = 1 + (self.count // 6) % 2
         self.add(np.concatenate(place), normal / np.linalg.norm(normal, axis=1, keepdims=True), np.concatenate(uv),
                  np.tile([0, layer + variant * CLOSE, 1.0, hue], (6, 1)), faces)

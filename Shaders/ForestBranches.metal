@@ -91,8 +91,8 @@ inline TreeVertex blade(device const TreeVertex *twig, uint at, float curl) {
     n = normalize(n - curl * (normalize(along) * ((1. - 2. * v) * bend) - across * (.11 * (1. - 2. * u))));
     a.normal = packed_short2(short2(fold(n) * 32767.));
     a.uv = half2(mix(float(a.uv.x), float(c.uv.x), u), 1. - v);
-    a.tag.x = uchar(mix(float(a.tag.x), float(b.tag.x), v));
-    a.view = uchar4(mix(float4(a.view), float4(b.view), v));
+    a.tag.x = uchar(mix(mix(float(a.tag.x), float(c.tag.x), u), mix(float(b.tag.x), float(d.tag.x), u), v));
+    a.view = uchar4(mix(mix(float4(a.view), float4(c.view), u), mix(float4(b.view), float4(d.view), u), v));
     return a;
 }
 
