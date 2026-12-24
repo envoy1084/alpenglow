@@ -53,7 +53,7 @@ inline float3 gustiness(float2 p, constant Frame &f) {
     float2 old = smoothstep(edge.x, edge.y, past);
     float3 g = float3(max3(fresh, old.x * .74, old.y * .37), max(fresh, old.x * .42), fresh);
     // Below about 2 m/s most of the lake is glass to the short ripples. A strong wind leaves no glass at all.
-    return mix(mix(float3(.25, .08, .04), float3(.75), smoothstep(1.5, 9., speed)), 1.3, g);
+    return mix(mix(float3(.25, .12, .16), float3(.75), smoothstep(1.5, 9., speed)), 1.3, g);
 }
 
 inline float insideWake(float2 p, constant Frame &f) {
@@ -116,7 +116,7 @@ inline Facets waterFacets(float2 at, float2 dx, float2 dy, float range, float ca
         max(0., near.zw - near.xy * near.xy) * (1. - far) + max(0., other.zw - other.xy * other.xy) * far;
     // A light air raises few of the short ripples. What is left bends the mirror into long joined pieces.
     float brisk = smoothstep(2.5, 5., f.wind.z);
-    float3 gust = gustiness(at, f) * (1. - .4 * saturate(calm)) * mix(float3(1., .5, .33), float3(1.), brisk);
+    float3 gust = gustiness(at, f) * (1. - .4 * saturate(calm)) * mix(float3(1., .62, .6), float3(1.), brisk);
     // Two copies of each tile, traded by noise, never line up twice.
     float pick = smoothstep(.40, .54, brokenNoise(at * .11 + 31.));
     float2 a = sqrt(pick) * gust.xy, b = sqrt(1. - pick) * gust.xy;
