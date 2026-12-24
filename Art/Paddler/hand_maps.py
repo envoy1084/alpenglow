@@ -111,7 +111,7 @@ def paint(figure, column, nails, heads):
     net = -np.abs(grain(rng, (1.1, 4.0), SIDE)) * 0.48 - np.abs(grain(rng, (4.0, 1.1), SIDE)) * 0.48
     height = pore + net + grain(rng, 7, SIDE) * 0.72
     creased = -np.abs(grain(rng, (1.3, 16), SIDE)) - np.abs(grain(rng, (16, 1.3), SIDE))
-    height += 9 * gaussian_filter(raised, 7)
+    height += 7 * gaussian_filter(raised, 14)
     height = (height + folds * creased * 2.4 - 8 * wrinkles) * (1 - 0.93 * nail)
     color *= (1 + 0.06 * np.clip(height / 1.5, -1.5, 1))[..., None]
     rough = 0.62 - 0.24 * nail + 0.035 * grain(rng, 24, SIDE)
