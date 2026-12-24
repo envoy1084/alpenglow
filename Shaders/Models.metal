@@ -53,6 +53,7 @@ fragment Shaded paintModel(ModelIn in [[stage_in]], bool front [[front_facing]],
                            texture2d<float> caustics [[texture(20)]],
                            texture2d<float> nearLight [[texture(21)]],
                            texture2d<float> nearPlace [[texture(22)]]) {
+    modelCoverage(item.glow.w, in.clip.xy, f);
     float4 map = surface.sample(tiled, in.uv);
     float3 n = normalize(in.normal), toEye = normalize(-in.offset);
     if (dot(n, toEye) < 0. && !front)

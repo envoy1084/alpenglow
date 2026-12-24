@@ -108,10 +108,19 @@ final class Settlement {
                 }
                 let near = try fetch(shown.near, within: shown.closeUp)
                 let medium = try fetch(shown.medium, within: 150, distant: true)
-                result.append(
-                    ModelRenderer.Placed(
-                        model: near ?? medium ?? shown.far, far: shown.far, now: now,
-                        before: now, lamp: lamp, wetLine: shown.wetLine))
+                var placed = ModelRenderer.Placed(
+                    model: near ?? medium ?? shown.far, far: shown.far, now: now,
+                    before: now, lamp: lamp, wetLine: shown.wetLine)
+                // The two shells have different baked shade. Exchange their coverage over the last six metres.
+                if near != nil, shown.closeUp == 30, gap > 24 {
+                    let fraction = (30 - gap) / 6
+                    placed.coverage = fraction * fraction * (3 - 2 * fraction)
+                    result.append(
+                        .init(
+                            model: medium ?? shown.far, far: shown.far, now: now, before: now, lamp: lamp,
+                            wetLine: shown.wetLine, coverage: -placed.coverage))
+                }
+                result.append(placed)
                 guard let near, !near.panels.isEmpty else { continue }
                 for panel in near.panels {
                     let gap = panel.distanceToFace(localEye)

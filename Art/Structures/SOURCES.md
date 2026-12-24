@@ -42,3 +42,5 @@ Run `make pack-models` after a partial rebuild. The waterfront bake runs it auto
 A model with `deflated` in its AMDL header has a raw DEFLATE body. Each block stores the byte planes of the differences between adjacent rows of 32-bit words. The loader restores the original vertices, indices and dressing before upload. Distant models and walkable decks stay readable by the forest and crowd bakes.
 
 The [Poly Haven licence](https://polyhaven.com/license) covers the CC0 scans listed above. The close log walls use the 4K Weathered Brown Planks scan. Rough Wood supplies the grain under the paint. The scripts generate end grain, leaf veins, pits in metal and worn paint. The structures bake uses the same embreex package as the people bake for shadows in the joinery.
+
+Between 24 and 30 m the close shell gives up its pixels to the next level. Shadows and reflections use the distant shell once.

@@ -116,6 +116,7 @@ fragment Shaded paintBuilt(BuiltIn in [[stage_in]], bool front [[front_facing]],
                            depth2d_array<float> shadow [[texture(5)]],
                            texture2d<float> nearLight [[texture(21)]],
                            texture2d<float> nearPlace [[texture(22)]]) {
+    modelCoverage(item.glow.w, in.clip.xy, f);
     float3 n = normalize(in.normal), toEye = normalize(-in.offset), world = in.offset + f.eye.xyz;
     if (dot(n, toEye) < 0.)
         n = -n;

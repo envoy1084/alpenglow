@@ -35,6 +35,8 @@ final class ModelRenderer {
         var deck: DeckWater?
         /// Millimetre relief above a continuous backing. Its parent casts the shadow and reflection.
         var relief = false
+        /// The close mesh covers this fraction of pixels. Its partner takes the complement.
+        var coverage: Float = 1
     }
 
     private let paint, paintBuilt, cast: MTLRenderPipelineState
@@ -100,7 +102,7 @@ final class ModelRenderer {
             finish: V4(
                 look.coat, placed.model.dressing == nil ? placed.wetLine : foliage,
                 placed.relief && placed.model.dressing != nil ? 2 : stone ? -1 : 1, 1),
-            glow: V4(repeating: part.name == "Lamp" ? placed.lamp * 14 : 0),
+            glow: V4(V3(repeating: part.name == "Lamp" ? placed.lamp * 14 : 0), placed.coverage),
             film: Self.lanes(placed.deck?.film), damp: Self.lanes(placed.deck?.damp))
     }
 
@@ -115,7 +117,7 @@ final class ModelRenderer {
             encoder.setFragmentTexture(texture, index: 2 + index)
         }
         for object in objects {
-            if far && object.relief { continue }
+            if far && (object.relief || object.coverage < 0) { continue }
             let model = far ? object.far : object.model
             let middle = simd_make_float3(object.now * V4(model.middle, 1))
             guard sides.sees(middle, reach: model.reach) else { continue }
@@ -135,7 +137,7 @@ final class ModelRenderer {
         encoder.setRenderPipelineState(cast)
         encoder.setCullMode(.none)
         for object in objects {
-            if object.relief { continue }
+            if object.relief || object.coverage < 0 { continue }
             // Beyond the widest shadow square nothing casts.
             let middle = simd_make_float3(object.now * V4(object.far.middle, 1))
             guard length(middle) - object.far.reach < ShadowMaps.widths.last! * 2.2 else { continue }
