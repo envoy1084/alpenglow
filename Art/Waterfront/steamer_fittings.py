@@ -8,6 +8,7 @@ WHITE = (0.95, 0.94, 0.91)
 BRASS, OAK = (0.74, 0.45, 0.17), (0.94, 0.56, 0.39)
 DARK, RED = (0.05, 0.055, 0.06), (0.33, 0.03, 0.025)
 WATERLINE = .216
+BOW_LEADS = -24.86, -19.4
 
 
 def rivets(m, base, normal, tint, radius=0.016):
@@ -159,6 +160,21 @@ def bridge_gear(m, deck):
             m.tube("Paint", [[1.502 * s, 8.57, z + k] for k in (-0.42, 0.19)], 0.015, 8, DARK)
 
 
+def scrollwork(m, sign, edge, sheer):
+    """Gilt relief follows the curved bulwark. A flat painted panel cuts through the bow."""
+    def vine(z, rise, radius):
+        points = np.stack([sign * (edge(z) + .006), sheer(z) + .65 + rise, z], 1)
+        m.tube("SteelZinc", points, radius, 7, BRASS)
+
+    vine(np.linspace(-24.45, -20.63, 28), 0, .014)
+    t = np.linspace(0, 1, 28)
+    angle = 1.84 * np.pi * t
+    for i, start in enumerate(np.linspace(-24.23, -20.87, 8)):
+        r = .179 - i * .011
+        curl = r * (1 - .76 * t)
+        vine(start + curl * np.sin(angle), (-1)**i * (r - curl * np.cos(angle)), .019 - .011 * t)
+
+
 def wale(m, edge, sheer):
     """Riveted upper strake. The handrail follows its sheer, with oval fairleads fore and aft."""
     for s in (-1, 1):
@@ -168,10 +184,11 @@ def wale(m, edge, sheer):
         for y in (0.075, 1.041):
             p = np.stack([s * (x + 0.003), sheer(z) + y, z], 1)
             rivets(m, p, n, WHITE, 0.016)
-        for place in (-25.6, -24.86, -19.4, 17.23, 24.2, 24.96):
+        scrollwork(m, s, edge, sheer)
+        for place in (-25.6, *BOW_LEADS, 17.23, 24.2, 24.96):
             slope = (edge(place + 0.1) - edge(place - 0.1)) / 0.2
             with m.at(shift(s * (edge(place) + 0.014), sheer(place) + 0.61, place),
-                      spin(s * (90 - np.degrees(np.arctan(slope))))):
+                      spin(s * (90 + np.degrees(np.arctan(slope))))):
                 angle = np.linspace(0, 2 * np.pi, 33)
                 rim = np.stack([0.231 * np.cos(angle), 0.096 * np.sin(angle), 0 * angle], 1)
                 m.disc("Paint", rim[:-1], [0, 0, 1], DARK)

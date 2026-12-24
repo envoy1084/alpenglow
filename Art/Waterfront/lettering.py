@@ -12,7 +12,7 @@ SHEET = {
     "arm0": (720, 200, 660, 150), "arm1": (720, 358, 660, 150), "arm2": (720, 516, 660, 150),
     "arm3": (720, 674, 660, 150), "place": (720, 832, 420, 150),
     "flag": (1400, 200, 640, 640), "gauge": (1960, 860, 80, 1180),
-    "ship": (0, 1210, 1024, 128), "scroll": (0, 1346, 1024, 160),
+    "ship": (0, 1210, 1024, 128),
     "private": (720, 1000, 420, 190), "bathing": (1160, 860, 420, 190),
     "number": (1160, 1060, 420, 110), "map": (0, 1516, 700, 520), "blaze": (1600, 860, 340, 170),
     "dial": (1400, 1200, 300, 300),
@@ -102,21 +102,6 @@ def gauge():
     return image
 
 
-def scroll():
-    """Gilt leaves at the bow."""
-    image, pen = plate("scroll", ENAMEL)
-    for i in range(9):
-        x, r = 60 + i * 104, 52 - i * 3.6
-        for t in np.linspace(0, 1, 26):
-            a = t * 5.2 + (np.pi if i % 2 else 0)
-            q = r * (1 - 0.75 * t)
-            px, py = x + q * np.cos(a), 80 + q * np.sin(a)
-            w = 7 - 4 * t
-            pen.ellipse((px - w, py - w, px + w, py + w), fill=GOLD)
-        pen.line((x, 80 + (r if i % 2 else -r), x + 104, 80 + (r if i % 2 else -r) * 0.7), fill=GOLD, width=7)
-    return image
-
-
 def survey():
     image, pen = plate("map", (214, 226, 205))
     pen.rectangle((0, 0, 700, 60), fill=BLUE)
@@ -159,7 +144,7 @@ def signs(flat):
     pen.line((150, 150, 190, 48), fill=BLACK, width=10)
     pages = {
         "iseltwald": station("iseltwald", "Iseltwald"), "giessbach": station("giessbach", "Giessbach See"),
-        "timetable": timetable(), "flag": flag(), "gauge": gauge(), "ship": ship, "scroll": scroll(),
+        "timetable": timetable(), "flag": flag(), "gauge": gauge(), "ship": ship,
         "place": place, "number": number, "blaze": blaze, "dial": dial, "map": survey(),
         "arm0": arm("arm0", [("Bönigen", "2 h"), ("Interlaken Ost", "2 h 40 min")]),
         "arm1": arm("arm1", [("Giessbach", "1 h 30 min"), ("Brienz", "2 h 50 min"), ("Uferweg", "")]),

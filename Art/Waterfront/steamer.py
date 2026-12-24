@@ -2,7 +2,6 @@
 
 import numpy as np
 
-from fittings import arc
 from hulls import Hull, curve
 from lettering import spot
 from mesh import shift, spin, unit
@@ -154,17 +153,15 @@ def main_deck(m):
         x = deck_edge(z)
         strip = np.stack([np.stack([sign * np.maximum(x + d, 0), floor_rail(z), z], 1) for d in (-0.09, 0.045)])
         m.grid("Deck", strip, (0.8, 0.45, 0.25), flip=sign < 0)
-        for z, name, wide, high in ((WHEEL, "ship", 6.4, 0.80), (-23.6, "scroll", 3.4, 0.62)):
-            p, q = deck_edge(z - wide / 2), deck_edge(z + wide / 2)
-            turn = np.degrees(np.arctan2(q - p, wide))
-            x = deck_edge(np.linspace(z - wide / 2, z + wide / 2, 20)).max() + 0.02 if name == "ship" else deck_edge(z) + 0.05
-            with m.at(shift(sign * x, deck_level(z) + 0.53, z), spin(sign * (90 - turn))):
-                if name == "ship" and not m.far:
-                    m.box("Paint", 0, 0, -.046, wide + .033, high + .033, .089, WHITE, .009)
-                    for x0 in (-3.11, 3.11):
-                        for y0 in (-.334, .334):
-                            m.bolt(x0, y0, .001, .014, "z", "SteelZinc")
-                m.sign(spot(name), 0, 0, 0, wide, high, (0.96, 0.95, 0.93))
+        # The nameboard spans the widest section of the paddle box.
+        x = deck_edge(np.linspace(WHEEL - 3.2, WHEEL + 3.2, 20)).max() + .02
+        with m.at(shift(sign * x, deck_level(WHEEL) + .53, WHEEL), spin(sign * 90)):
+            if not m.far:
+                m.box("Paint", 0, 0, -.046, 6.433, .833, .089, WHITE, .009)
+                for x0 in (-3.11, 3.11):
+                    for y0 in (-.334, .334):
+                        m.bolt(x0, y0, .001, .014, "z", "SteelZinc")
+            m.sign(spot("ship"), 0, 0, 0, 6.4, .8, (.96, .95, .93))
     with m.at(shift(0, deck_level(27) + 0.5, 27.86)):
         m.plate("Paint", [(-0.3, 0.32), (-0.3, -0.05), (0, -0.38), (0.3, -0.05), (0.3, 0.32)], 0.04, (0.55, 0.02, 0.02))
         m.box("Paint", 0, 0.03, 0.022, 0.32, 0.1, 0.01, WHITE)
@@ -320,14 +317,16 @@ def lotschberg(m):
             m.tube("Paint", [[x, deck_level(zz), zz], [x, np.interp(zz, [-23.2, -15], [4.5, 4.8]), zz]], 0.03, 7, WHITE)
     for zz in np.arange(-21, -11, 1.6):
         bench_row(m, zz, float(deck_edge(zz)) - 1.1, float(deck_level(zz)) + 0.06)
-    # Jack staff, ensign staff, bitts and anchor chain hawse.
+    # Jack staff, ensign staff and bitts.
     m.tube("Paint", [[0, 3.0, -27.4], [0, 6.6, -27.5]], [0.04, 0.02], 8, WHITE)
     m.tube("Paint", [[0, 2.2, 26.9], [0, 7.4, 29.6]], [0.06, 0.03], 10, WHITE)
     flag(m, (0, 7.2, 29.5), 2.6)
     for zz in (-25, 25):
         for x in (-0.4, 0.4):
             m.lathe_at("Paint", (x, float(deck_level(zz)), zz), [(0.10, 0), (0.09, 0.5), (0.13, 0.52), (0.13, 0.6), (0, 0.62)], 14, DARK)
+    t = np.linspace(0, 1, 13 if m.far else 41)
+    z = np.linspace(*steamer_fittings.BOW_LEADS, len(t))
+    sag = 4 * t * (1 - t)
     for sign in (-1, 1):
-        p = [[sign * (float(deck_edge(z)) + 0.06), y, z] for z, y in zip(np.linspace(-26.2, -21, 13), 3.6 - 1.7 * np.sin(np.linspace(0, np.pi, 13)))]
-        m.tube("Paint", p, 0.028, 6, DARK)
-    m.tube("Paint", arc(0, 3.4, -27.7, 0.09, 0, 360, 13, "xy"), 0.02, 6, DARK, closed=True)
+        p = np.stack([sign * (deck_edge(z) + .018 + .086 * sag), deck_level(z) + .61 - .89 * sag, z], 1)
+        m.tube("Paint", p, .028, 8, DARK)
