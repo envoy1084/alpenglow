@@ -152,12 +152,12 @@ def wall():
 def concrete():
     color, surface = photo("concrete_wall_008")
     stain = noise(color.shape[:2], 120, 41)[..., None]
-    save("Shore_Concrete", (grey(color, 0.6, 0.86) * (0.78 + 0.3 * stain))[::2, ::2], surface[::2, ::2])
+    save("Shore_Concrete", grey(color, 0.6, 0.86) * (0.78 + 0.3 * stain), surface)
 
 
 def tiles():
     """Eight by eight clay tiles, each with its own fire, dust and lichen."""
-    size, rng = 1024, np.random.default_rng(3)
+    size, rng = 2048, np.random.default_rng(3)
     grain, broad = noise((size, size), 3, 51), noise((size, size), 26, 52)
     clay = np.array([[0.30, 0.19, 0.145], [0.34, 0.215, 0.155], [0.245, 0.175, 0.145], [0.28, 0.21, 0.175],
                      [0.39, 0.24, 0.165]])
@@ -210,7 +210,7 @@ def rust():
     color, surface = photo("rusty_metal_02")
     stain = np.clip((color[..., 0] - color[..., 2]) * 1.6, 0, 1)[..., None]
     dark = np.array([0.13, 0.095, 0.075]) * (0.7 + 0.7 * color[..., 1:2])
-    save("Shore_Rust", (dark + (color * [0.42, 0.36, 0.4] - dark) * stain)[::2, ::2], surface[::2, ::2])
+    save("Shore_Rust", dark + (color * [0.42, 0.36, 0.4] - dark) * stain, surface)
 
 
 def canvas():
@@ -218,7 +218,7 @@ def canvas():
     tone = color @ [0.3, 0.59, 0.11]
     fold = noise(tone.shape, 130, 81)
     level = tone / tone.mean() * 0.72 * (0.86 + 0.24 * fold)
-    save("Shore_Canvas", np.repeat(level[::2, ::2, None], 3, 2), surface[::2, ::2])
+    save("Shore_Canvas", np.repeat(level[..., None], 3, 2), surface)
 
 
 def rope():

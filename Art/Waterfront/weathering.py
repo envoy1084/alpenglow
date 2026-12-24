@@ -61,7 +61,8 @@ class Wear:
         lengths = np.linalg.norm(sides, axis=1)
         if lengths.min() < 0.055 or lengths.max() < 0.28:
             return
-        pitch = np.where(lengths > 0.24, 0.016, 0.007)
+        # The deck is often viewed from a few centimetres above its edge.
+        pitch = np.where(lengths > 0.24, 0.011, 0.0055) if skin == "Deck" else np.where(lengths > 0.24, 0.016, 0.007)
         rows, cols = np.ceil(lengths / pitch).astype(int) + 1
         along = np.linspace(0, 1, rows)[:, None, None]
         across = np.linspace(0, 1, cols)[None, :, None]
@@ -85,7 +86,11 @@ class Wear:
         tex = np.stack([map_coordinates(channel, (v, u), order=1) for channel in uv.transpose(2, 0, 1)], 2)
         depth -= sample(tex, "Wall")
         surface = np.stack([map_coordinates(x, (v, u), order=1), map_coordinates(y, (v, u), order=1), depth], 2)
-        self.patch(place, np.array([0, 0, -1]), "Wall", surface, tex, (1, 1, 1))
+        # A quay can run for 41 m. Keep the same seam positions but stream just the facing bays.
+        for j in range(0, len(surface) - 1, 230):
+            for i in range(0, surface.shape[1] - 1, 260):
+                bay = np.s_[j : j + 231, i : i + 261]
+                self.patch(place, np.array([0, 0, -1]), "Wall", surface[bay], tex[bay], (1, 1, 1))
 
     def save(self, path):
         panels = []
