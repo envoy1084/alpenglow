@@ -162,7 +162,7 @@ final class Renderer {
         if let last, !resized, last.shot == eye.shot, scene.time - last.time < 0.2 {
             frame.previous = last.matrix * translation(eye.position - last.eye)
             frame.forward.w = 1
-            let shutter: Float = eye.naked ? 1.0 / 1400 : 1.0 / 320
+            let shutter: Float = eye.naked ? 1.0 / 1400 : 1.0 / 640
             frame.jitter.z = scene.time > last.time ? min(1, shutter / (scene.time - last.time)) : 0
         }
         last = (matrix, eye.position, eye.shot, scene.time)
