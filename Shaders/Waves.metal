@@ -38,8 +38,9 @@ inline float2 rippleSeed(uint2 at, uint n, float width, float low, float high, f
         return 0.;
     float level_ = (.0001 + .00512 * speed * smoothstep(.2, 2.6, speed)) / 4.3;
     float c = dot(k / m, wind);
-    // Longer ripples run with the wind, short ones every way.
-    float fan = smoothstep(3., 5.5, log(m)), ahead = saturate(c * .5 + .5);
+    // Longer ripples run with the wind, short ones every way. A light air has no firm way of its own, and
+    // crossed ripples keep the lake from falling into even rows.
+    float fan = smoothstep(mix(1.2, 3., smoothstep(2., 5., speed)), 5.5, log(m)), ahead = saturate(c * .5 + .5);
     float spread = mix(pow(ahead, 7.) / 1.32, (.25 + ahead * ahead) / 3.93, fan);
     // Most of the slope a light air raises sits in wavelets a hand long. A breeze makes them as long as an arm.
     // Capillary waves die out below a few millimetres.

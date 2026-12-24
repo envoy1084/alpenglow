@@ -355,7 +355,9 @@ fragment Shaded paintWater(float4 pixel [[position]], WaterPlace in, constant Fr
             sunken = behind.sample(smooth_, land.xy, level(0)).rgb;
     }
     float depth = path * max(.3, -dive.y);
-    float3 pass = exp(-waterLoss * min(path, 60.));
+    // Flour spreads the light on its way up, so outlines go sooner than colour: a metre down the bed is a
+    // shade.
+    float3 pass = exp(-waterLoss * min(path, 60.) * (1. + 1.6 * depth * depth));
     // Light enters the side of a wave that faces the sun and leaves from the side that faces the eye.
     float through = saturate(.5 + world.y * 2.5) * pow(saturate(dot(-toEye.xz, f.sun.xz) * .5 + .5), 2.);
     float sideways = saturate(dot(n.xz, toEye.xz) * 2.2 + .15);
@@ -365,7 +367,7 @@ fragment Shaded paintWater(float4 pixel [[position]], WaterPlace in, constant Fr
         float sun = beams(offset, toEye, n, min(path, 9.), range, pixel.xy, f, shadow, caustics);
         inside = mix(day, f.sunlight.rgb * saturate(f.sun.y) * far.x * (.2 + .8 * sun) + overcast, close);
     }
-    float3 body = waterGlow / pi * inside * (1. - pass * exp(-waterLoss * depth * .8));
+    float3 body = waterGlow * flour(at, f) / pi * inside * (1. - pass * exp(-waterLoss * depth * .8));
     body *= .94 + .12 * sideways + .4 * through * sideways;
     // Air beaten into the water makes it milky before it turns white.
     body += day / pi * float3(.05, .12, .12) * smoothstep(0., .7, max(foam, broken * .42));
