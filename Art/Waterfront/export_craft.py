@@ -59,6 +59,7 @@ def skin(material):
 
 
 def main(job):
+    from chandlery import row_fittings
     from mesh import write_model
 
     for model, scene, keep, near, far in JOBS[job]:
@@ -78,6 +79,8 @@ def main(job):
                         unique, inverse = np.unique(table[faces[slot == index].reshape(-1)].view("V24"), return_inverse=True)
                         groups.setdefault(("", (0.0, 0.0, 0.0), name, tuple(tint)), []).append(
                             (unique, inverse.reshape(-1, 3)))
+            if job == "boats" and not suffix:
+                row_fittings(model, groups)
             print("MODEL", model + suffix, *write_model(MODELS / f"{model}{suffix}.model", groups), flush=True)
 
 

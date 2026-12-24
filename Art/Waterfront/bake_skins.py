@@ -85,6 +85,22 @@ def deck():
     save("Shore_Deck", *boards(DECK))
 
 
+def varnish():
+    """Mahogany planks under clear varnish. The grain survives under the levelled surface."""
+    color, surface = boards(DECK)
+    tone = np.mean(color, axis=2, keepdims=True)
+    grain = np.clip(tone * 1.28, .14, .93)
+    surface[..., :2] = .5 + (surface[..., :2] - .5) * .17
+    surface[..., 2] = .15 + .10 * surface[..., 2]
+    save("Shore_Varnish", grain * [.82, .56, .37], surface)
+
+
+def chrome():
+    grain = noise((512, 512), 9, 71)
+    level = .83 + .10 * grain
+    save("Shore_Chrome", level[..., None] * [.98, .99, 1], flat(grain, .03, .10 + .09 * grain))
+
+
 def siding():
     save("Shore_Siding", *boards(SIDING))
 
@@ -256,7 +272,7 @@ def window():
     save("Shore_Window", (0.02 + 0.03 * dirt)[..., None] * [0.9, 1, 1], flat(dirt * 3, 0.3, 0.07 + 0.08 * dirt))
 
 
-BAKES = dict(Deck=deck, Siding=siding, Timber=timber, Pile=pile, Wall=wall, Concrete=concrete, Tile=tiles,
+BAKES = dict(Varnish=varnish, Chrome=chrome, Deck=deck, Siding=siding, Timber=timber, Pile=pile, Wall=wall, Concrete=concrete, Tile=tiles,
              Paint=paint, SteelZinc=zinc, Rust=rust, Canvas=canvas, Rope=rope, Bark=bark, Ends=ends, Window=window,
              Signs=lambda: save("Shore_Signs", *signs(flat)))
 

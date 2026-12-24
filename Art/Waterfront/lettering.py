@@ -1,8 +1,6 @@
 """Everything along the shore with words or a flag on it, painted on one sheet. The texts are this game's own."""
 
 import numpy as np
-from PIL import Image, ImageDraw, ImageFont
-from scipy.ndimage import zoom
 
 SIZE = 2048
 YELLOW, BLACK, WHITE, BLUE, RED = (238, 176, 6), (22, 22, 24), (236, 236, 230), (18, 58, 120), (196, 22, 26)
@@ -21,7 +19,15 @@ SHEET = {
 }
 
 
+NAMES = ("Linde", "Moos", "Fluh", "Elva", "Silber", "Flosse")
+for i, name in enumerate(NAMES):
+    SHEET[name] = (730 + (i % 2) * 606, 1520 + (i // 2) * 170, 588, 136)
+
+
+# Blender needs the sheet coordinates but has no image processing packages.
 def font(size, bold=False):
+    from PIL import ImageFont
+
     return ImageFont.truetype("/System/Library/Fonts/HelveticaNeue.ttc", size, index=1 if bold else 0)
 
 
@@ -32,6 +38,8 @@ def spot(name):
 
 
 def plate(name, ground):
+    from PIL import Image, ImageDraw
+
     x, y, w, h = SHEET[name]
     image = Image.new("RGB", (w, h), ground)
     return image, ImageDraw.Draw(image)
@@ -130,6 +138,9 @@ def private(name, lines):
 
 
 def signs(flat):
+    from PIL import Image
+    from scipy.ndimage import zoom
+
     sheet = Image.new("RGB", (SIZE, SIZE), (150, 150, 146))
     ship, pen = plate("ship", ENAMEL)
     pen.text((512, 64), "·  LÖTSCHBERG  ·", (150, 28, 24), font(104, True), "mm")
@@ -157,6 +168,11 @@ def signs(flat):
         "private": private("private", ["Privatsteg", "Kein Zutritt"]),
         "bathing": private("bathing", ["Badeplatz", "Auf eigene Gefahr"]),
     }
+    for name in NAMES:
+        board, pen = plate(name, (23, 45, 58))
+        pen.rounded_rectangle((7, 7, 580, 128), radius=12, outline=GOLD, width=5)
+        pen.text((294, 65), name.upper(), (247, 225, 151), font(82, True), "mm")
+        pages[name] = board
     for name, image in pages.items():
         sheet.paste(image, SHEET[name][:2])
     color = np.asarray(sheet, np.float32) / 255

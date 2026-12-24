@@ -55,6 +55,14 @@ class Hull:
             if within is not None:
                 self.side(m, skin, within, sign=sign, out=-0.012, inside=True)
 
+    def stem(self, m, skin, tint):
+        """Close the raked bow across its full width, including the inside face."""
+        edge = self.point(-1, np.linspace(0, 1, 6 if m.far else 25))
+        across = np.stack([edge * [d, 1, 1] for d in (-1, 1)])
+        m.grid(skin, across, tint, flip=True)
+        m.grid(skin, across + [0, 0, .019], tint)
+        m.tube(skin, across[:, -1], .023, 9, tint)
+
     def transom(self, m, skin, tint, thick=0.03):
         t = np.linspace(0, 1, 9)
         half = self.point(1.0, t)
@@ -87,7 +95,7 @@ class Hull:
         edge = self.point(s, np.full(n, t))
         across = np.linspace(-1, 1, 3 if m.far else 9)[:, None]
         points = np.stack(np.broadcast_arrays(edge[:, 0] * across, edge[:, 1] + camber * (1 - across**2), edge[:, 2]), 2)
-        m.grid(skin, points, tint, scale=scale, uv=np.stack([points[..., 2] / 2, points[..., 0] / 2 + 0.5], 2) if skin in ("Deck", "Siding") else None)
+        m.grid(skin, points, tint, scale=scale, flip=True, uv=np.stack([points[..., 2] / 2, points[..., 0] / 2 + 0.5], 2) if skin in ("Deck", "Siding", "Varnish") else None)
 
 
 def curve(*pairs):
