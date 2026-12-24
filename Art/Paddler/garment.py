@@ -77,6 +77,13 @@ class Hems:
         n = normal[self.rim]
         inward = np.cross(n, unit(ahead + 1e-12))
         rings = [place[self.rim] + inward * a - n * b for a, b in self.ROWS]
+        # Where the cloth curls, straight in from the edge can be out through its face.
+        tree = cKDTree(place)
+        for k in (2, 3):
+            for _ in range(2):
+                _, near = tree.query(rings[k])
+                over = ((rings[k] - place[near]) * normal[near]).sum(1) + self.ROWS[k, 1] * 0.8
+                rings[k] = rings[k] - normal[near] * np.maximum(over, 0)[:, None]
         return np.vstack([place, *rings])
 
 

@@ -82,6 +82,8 @@ def paint(figure, column, nails):
     share = step(0.60, 0.54, along)
     veins = np.exp(-(((branching + (running - branching) * share) / 0.07) ** 2)) * (1 - nail)
     veins *= 1 - share * (1 - 0.8 * step(0.20, 0.36, along))
+    # None shows on the fingers.
+    veins *= 1 - 0.92 * step(0.850, 0.825, q[..., 1])
     color = MEAN * 1.02 * tint(blood * (1 - 0.6 * nail), pigment * (1 - 0.6 * nail))
     color *= 1 - veins[..., None] * np.array([0.120, 0.045, 0.005])
 

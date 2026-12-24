@@ -69,7 +69,10 @@ def build(coaming, trunk):
         share.append(1.0)
     place = np.array(rings)
     length = np.cumsum(np.r_[0, np.linalg.norm(np.diff(place, axis=0), axis=2).mean(1)])
+    # The sheet lies flat from the waist outwards, so its cloth does not stretch where it drops over the rim.
     flat = np.stack([place[..., 0], place[..., 2]], -1)
+    for k in range(len(edge) + span - 2, -1, -1):
+        flat[k] = flat[k + 1] + out[:, [0, 2]] * np.linalg.norm(place[k + 1] - place[k], axis=1, keepdims=True)
     flat[len(edge) + span :] = np.stack(
         [np.broadcast_to(turn * 0.16, (22, AROUND)), np.broadcast_to(length[len(edge) + span :, None], (22, AROUND))], -1
     )
