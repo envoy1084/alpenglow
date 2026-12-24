@@ -67,6 +67,70 @@ def shell(line, half, foot, tuck, crown, count):
     return rings[:, ::-1]
 
 
+def cabin(spot, body, half, paint):
+    """The window seals, pillars and roof share the same edges. A side window is wound down."""
+    (back, sill), (rear, tail), (peak, high), (front, brow), (nose, belt) = body["cabin"]
+    van = high > 1.75
+    shoulder, roof = half * 0.915, half * (0.873 if van else 0.784)
+    sill -= 0.042
+    belt -= 0.042
+    glass, trim = "Built_Gloss", "Built_Paint"
+    top = PchipInterpolator([rear, peak, front], [tail, high, brow])
+    for end, a, b, low, upper in ((-1, back, rear, sill, tail), (1, nose, front, belt, brow)):
+        def screen(u, v):
+            x = u * (shoulder + v * (roof - shoulder))
+            bow = 1 - u * u
+            return [x, low + v * (upper - low) + 0.045 * bow * v, -a + v * (a - b) - end * 0.08 * bow]
+        across = np.linspace(-1, 1, 13)
+        spot.loft(glass, [[screen(u, v) for u in across] for v in np.linspace(0, 1, 6)], tint=GLASS)
+        for v in (0.045, 0.98):
+            spot.tube(trim, [screen(u, v) for u in across], 0.019, 7, tint=RUBBER)
+        if end > 0:
+            for shift in (-0.95, -0.08):
+                p = np.array([screen(shift + u, 0.135 + 0.035 * u) for u in np.linspace(0, 0.79, 7)])
+                spot.tube(trim, p - [0, 0, 0.019], 0.012, 6, tint=RUBBER)
+                spot.tube(trim, [screen(shift + 0.72, 0.03), p[3] - [0, 0, 0.023]], 0.013, 6, tint=RUBBER)
+    across = np.linspace(-1, 1, 15)
+    stations = np.linspace(rear - 0.081, front + 0.081, 22)
+    spot.loft(glass, [[(u * roof, t + 0.046 * (1 - u * u), -a) for u in across]
+                      for a, t in zip(stations, top(stations))], tint=paint)
+    # Each line joins a point on the belt to the corresponding one on the roof.
+    limits = [(back, rear), (back + 0.21, rear + 0.16)]
+    if van or body["long"] > 4.6:
+        limits.append((-1.35, -1.32))
+    limits.extend([(-0.29, -0.35), (nose, front)])
+    for side in (-1, 1):
+        def edge(mark, v):
+            a, b = mark
+            low = sill + (belt - sill) * (a - back) / (nose - back)
+            return [side * (shoulder + v * (roof - shoulder)), low + v * (top(b) - low), -a + v * (a - b)]
+        for i, (p, q) in enumerate(zip(limits, limits[1:])):
+            open_ = side < 0 and q == limits[-1]
+            cuts = np.linspace(p, q, 6)
+            spot.loft(glass, [[edge(mark, v) for mark in cuts] for v in (0, 0.27 if open_ else 1)],
+                      tint=GLASS if i else paint)
+            for v, size, tone in ((0, 0.051, paint), (0.066, 0.018, RUBBER), (0.953, 0.019, RUBBER), (1, 0.052, paint)):
+                spot.tube(trim if tone is RUBBER else glass, [edge(mark, v) for mark in cuts], size, 9, tint=tone)
+        for k, mark in enumerate(limits):
+            size = 0.058 if k in (0, len(limits) - 1) else 0.052 if mark == limits[-2] else 0.031
+            tone = RUBBER if k == 2 and len(limits) == 5 else paint
+            spot.tube(glass, [edge(mark, v) for v in (0, 1)], size, 10, tint=tone)
+        for z in ((0.08, 1.04, 1.89) if van else (0.08, 1.04)):
+            x, y = side * 0.46, sill + (0.41 if van else 0.23)
+            spot.box(trim, (x - 0.25, sill - 0.05, z), (x + 0.25, y, z + 0.126), tint=(0.052, 0.049, 0.045))
+            for dx in (-0.065, 0.065):
+                spot.tube("Built_Metal", [[x + dx, h, z + 0.054] for h in (y, y + 0.081)], 0.008, 6, tint=ALLOY)
+            spot.box(trim, (x - 0.139, y + 0.053, z - 0.008), (x + 0.139, y + 0.208, z + 0.134), tint=RUBBER)
+    wheel = np.array([[-0.42 + np.cos(t) * 0.176, sill + 0.107 + np.sin(t) * 0.131, -front - 0.146 + np.sin(t) * 0.096]
+                      for t in np.linspace(0, 2 * np.pi, 22)])
+    spot.tube(trim, wheel, 0.018, tint=RUBBER)
+    hub = np.mean(wheel[:-1], axis=0)
+    for spoke in (0, 10, 16):
+        spot.tube(trim, [wheel[spoke], hub], 0.022, tint=RUBBER)
+    spot.tube(trim, [hub, hub - [0, 0.136, 0.195]], 0.058, tint=RUBBER)
+    spot.box(trim, (-0.66, belt - 0.072, -nose + 0.12), (0.66, belt + 0.118, -front - 0.14), tint=RUBBER)
+
+
 def car(spot, kind="hatch", paint=None):
     body = BODIES[kind]
     paint = PAINTS[spot.random.integers(len(PAINTS))] if paint is None else paint
@@ -78,13 +142,12 @@ def car(spot, kind="hatch", paint=None):
         right = right[::-1]
         ends = np.stack([left[:-1], right[:-1], right[1:], left[1:]], 1)
         spot.quads("Built_Gloss", ends[:, ::turn], tint=paint)
-    cabin = shell(body["cabin"], half * 0.93, body["cabin"][0][1] - 0.06, 0.8, 0.03, count)
-    spot.loft("Built_Gloss", cabin, tint=GLASS)
-    # The painted roof, folded a little down the sides.
-    ahead, w = np.linspace(body["cabin"][1][0] - 0.06, body["cabin"][3][0] + 0.04, count), half * 0.93
-    tops = PchipInterpolator(*np.array(body["cabin"]).T)(ahead)
-    edge = [(w * 0.845, -0.1), (w * 0.83, -0.05), (w * 0.8, 0.0), (w * 0.72, 0.022), (w * 0.4, 0.035)]
-    spot.loft("Built_Gloss", [[(x, t + y, -a) for x, y in edge] + [(-x, t + y, -a) for x, y in edge[::-1]] for a, t in zip(ahead, tops)], tint=paint)
+    if spot.near:
+        cabin(spot, body, half, paint)
+    else:
+        top = shell(body["cabin"], half * 0.93, body["cabin"][0][1] - 0.06, 0.8, 0.03, count)
+        spot.loft("Built_Gloss", top, tint=GLASS)
+        spot.loft("Built_Gloss", top[1:-1, 3:-3] + [0, 0.024, 0], tint=paint)
     axle = body["long"] / 2 - 0.82
     for z in (-axle, axle):
         for s in (-1, 1):
@@ -117,16 +180,18 @@ def car(spot, kind="hatch", paint=None):
     for y in np.linspace(0.337, 0.54, 6):
         spot.box("Built_Metal", (-half * 0.608, y, -long - 0.009), (half * 0.608, y + 0.012, -long + 0.03), tint=(0.23, 0.23, 0.26))
     for s in (-1, 1):
-        # Pillars, lamps, mirrors.
-        rear, front = body["cabin"][:2], body["cabin"][:2:-1]
-        for (a0, low), (a1, high), r in ((*rear, 0.075), (*front, 0.05), ((-0.3, front[0][1]), (-0.36, 1.45 * body["cabin"][2][1] / 1.5), 0.045)):
-            spot.tube("Built_Gloss", [[s * half * 0.9, low - 0.02, -a0], [s * half * 0.775, high - 0.05, -a1]], r, 6, tint=paint)
+        # Lamps and mirrors.
         spot.box("Built_Gloss", (s * half * 0.5, 0.62, -long + 0.06), (s * half * 0.88, 0.76, -long + 0.35), tint=LAMP)
         spot.box("Built_Gloss", (s * half * 0.62, 0.76, long - 0.25), (s * half * 0.9, 0.95, long - 0.02), tint=(0.35, 0.01, 0.01))
-        spot.tube("Built_Gloss", [[s * half * 0.85, 0.953, -0.71], [s * (half + 0.122), 1.016, -0.677]], 0.032, tint=RUBBER)
-        spot.tube("Built_Gloss", [[s * x, 1.039, -0.637] for x in (half + 0.021, half + 0.116, half + 0.195)],
+        x, y, z = half, body["cabin"][-1][1] + 0.075, 0.32 - body["cabin"][-1][0]
+        spot.tube("Built_Gloss", [[s * x * 0.85, y - 0.102, z - 0.08], [s * (x + 0.122), y - 0.03, z]], 0.032, tint=RUBBER)
+        spot.tube("Built_Gloss", [[s * (x + offset), y, z] for offset in (0.021, 0.116, 0.195)],
                   [0.044, 0.078, 0.055], 12, tint=paint)
-        spot.box("Built_Gloss", (s * (half + 0.046), 0.994, -0.58), (s * (half + 0.183), 1.082, -0.567), tint=ALLOY)
+        spot.box("Built_Gloss", (s * (x + 0.046), y - 0.045, z + 0.057), (s * (x + 0.183), y + 0.043, z + 0.07), tint=ALLOY)
+        if kind == "van":
+            spot.box("Built_Paint", (s * x * 0.947, 0.302, -1.28), (s * x, 0.476, 1.28), tint=(0.06, 0.065, 0.072))
+            spot.tube("Built_Paint", [[s * x, 0.92, d] for d in (0.394, 1.838)], 0.029, 7, tint=RUBBER)
+            spot.box("Built_Paint", (s * 0.156, 0.28, -long - 0.012), (s * 0.851, 0.592, -long + 0.137), tint=RUBBER)
     for z in (-long - 0.012, long + 0.012):
         spot.box("Built_Paint", (-0.26, 0.42, z - 0.01), (0.26, 0.53, z + 0.01), tint=(1, 1, 1))
 
