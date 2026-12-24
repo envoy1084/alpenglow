@@ -6,6 +6,7 @@ The origin is the middle of the body. The legs hang down as they stand.
 import numpy as np
 
 import birds as part
+import wagtails
 from birds import B
 from patterns import cloud, mix, ramp, rgb
 from plumage import WHITE, blank, contour, crest, down, painter, plume
@@ -81,9 +82,11 @@ def finch():
 
 def wagtail():
     grey, coal = rgb("8D9298"), BLACK * 1.3
-    spec = perching(.088, seed=33, tail=dict(length=.078, width=.010, outer=True, spread=.07), wing=dict(above=rgb("4A4B4D"), span=.110), eye=scale((.530, .492, .033), .088))
+    spec = perching(.088, seed=33, close=wagtails.profile, tail=dict(length=.078, width=.010, outer=True, spread=.07), wing=dict(above=rgb("4A4B4D"), span=.110), eye=scale((.530, .492, .033), .088))
 
     def color(t, silk, m):
+        if "contour" in spec:
+            return wagtails.colour(t, silk, m)
         c = mix(grey, WHITE, ramp(1.1, 1.5, m["turn"]))
         bib = ramp(.012, .022, m["f"]) * ramp(1.5, 1.9, m["turn"]) * ramp(1.05, .9, m["head"])
         c = mix(c, coal, bib)
