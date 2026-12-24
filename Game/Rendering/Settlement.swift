@@ -55,8 +55,7 @@ final class Settlement {
     init(_ models: ModelRenderer, assets: URL) throws {
         shelf = ModelShelf(models)
         let folder = assets.appendingPathComponent("Structures")
-        let lists =
-            (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
+        let lists = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
         var loaded: [String: Model] = [:]
         func model(_ name: String) throws -> Model {
             if let known = loaded[name] { return known }
