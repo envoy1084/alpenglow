@@ -359,9 +359,14 @@ final class Renderer {
             encoder, objects, sky: sky, shadows: shadows, ridges: terrain.ridges, view: frame.clip,
             far: mirror)
         person.draw(encoder, sky: sky, shadows: shadows, ridges: terrain.ridges, mirror: mirror)
-        if mirror { terrain.draw(encoder, frame, sky: sky, shadows: shadows, mirror: true) }
+        if mirror {
+            terrain.draw(
+                encoder, frame, sky: sky, shadows: shadows, mirror: true, pixel: frame.up.w / quality.mirrorShare)
+        }
         forest.draw(encoder, frame, sky: sky, shadows: shadows, ridges: terrain.ridges, mirror: mirror)
-        if !mirror { terrain.draw(encoder, frame, sky: sky, shadows: shadows, mirror: false) }
+        if !mirror {
+            terrain.draw(encoder, frame, sky: sky, shadows: shadows, mirror: false, pixel: frame.up.w)
+        }
         scatter.draw(encoder, mirror ? .near : .seen, terrain: terrain, sky: sky, shadows: shadows)
         streams.draw(encoder, sky: sky, shadows: shadows, ridges: terrain.ridges)
         wildlife.draw(encoder, sky: sky, shadows: shadows, ridges: terrain.ridges, mirror: mirror)

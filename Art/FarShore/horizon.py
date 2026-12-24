@@ -3,8 +3,9 @@
 Run Art/Lake/fetch.py first. Writes to Assets/Horizon. Heights come from swissALTIRegio, colour from the map
 tiles of SWISSIMAGE. Both are 10 m to a texel and are kept in the survey cache.
 
-Mountains.mesh: "AMTN", count of vertices, count of blocks, then a block as X, Z of its middle, reach, lowest and highest
-    height, first and last triangle, then vertices as three Float32, then triangles as three UInt32.
+Mountains.mesh: "AMT2", count of vertices, count of blocks, count of triangles, how far each level strays, then a block
+    as its lowest and highest X, Y and Z and the first and last triangle of each level, then vertices as three Float32,
+    then triangles as three UInt32. The levels share the vertices.
 """
 
 import concurrent.futures
@@ -35,8 +36,9 @@ EYES = [(-7000, 3700), (-6200, 2700), (-4800, 2100), (-3300, 1700), (-2600, 200)
         (1500, -900), (2600, -3000), (3400, -1500), (4600, -3600), (5600, -3200), (6900, -3300)]  # fmt: skip
 # A camera above the boat, and what may stand on the ground.
 EYE_HEIGHT, TREES = 60, 28
-# Radians by which the mesh may stray from the survey: half a pixel of an ordinary view.
-STRAY = 0.00022
+# Radians by which each level of the mesh may stray from the survey: for a long lens, half a pixel of an ordinary view
+# while paddling, and a pixel of what the lake mirrors.
+STRAY = (0.00022, 0.00043, 0.001)
 BLOCK = 32
 
 
@@ -123,31 +125,40 @@ def mesh(ground):
     away = np.full(ground.shape, 1e9, np.float32)
     for east, south in EYES:
         away = np.minimum(away, np.hypot(x - east, z - south))
-    # The ground within six kilometres of the eye is drawn finer by other means.
-    allowed = np.maximum(away, 6000) * STRAY + 0.5 * hidden(ground)
+    below = hidden(ground)
     # The survey holds the lake as a plate at its own level, where it would fight with the water.
     ground = np.where((np.abs(ground) < 0.4) & (away < 4000), -60, ground)
-    faces = triangles(saturated(ground, allowed) > 1).reshape(-1, 3, 2)
-    centre = faces.mean(1) * BLOCK / (SIZE + 1)
-    block = centre[:, 0].astype(int) * BLOCK + centre[:, 1].astype(int)
-    order = np.argsort(block, kind="stable")
-    faces, block = faces[order], block[order]
-    spots, index = np.unique(faces.reshape(-1, 2) @ [SIZE + 1, 1], return_inverse=True)
+    faces, blocks = [], []
+    for stray in STRAY:
+        # The ground within six kilometres of the eye is drawn finer by other means.
+        allowed = np.maximum(away, 6000) * stray + 0.5 * below
+        level = triangles(saturated(ground, allowed) > 1).reshape(-1, 3, 2)
+        centre = level.mean(1) * BLOCK / (SIZE + 1)
+        block = centre[:, 0].astype(int) * BLOCK + centre[:, 1].astype(int)
+        order = np.argsort(block, kind="stable")
+        faces.append(level[order])
+        blocks.append(block[order])
+    # A coarse triangle can be larger than a block, so a block may have none on one level.
+    starts = [np.searchsorted(block, np.arange(BLOCK * BLOCK + 1)) for block in blocks]
+    before = np.cumsum([0, *map(len, faces)])
+    spots, index = np.unique(np.concatenate(faces).reshape(-1, 2) @ [SIZE + 1, 1], return_inverse=True)
     j, i = np.divmod(spots, SIZE + 1)
     points = np.stack([(i - SIZE / 2) * SPACING, ground[j, i], (j - SIZE / 2) * SPACING], 1).astype("<f4")
     index = index.reshape(-1, 3)
-    starts = np.flatnonzero(np.diff(block, prepend=-1))
-    blocks = b""
-    for first, last in zip(starts, [*starts[1:], len(block)]):
-        own = points[np.unique(index[first:last])]
-        low, high = own.min(0), own.max(0)
-        middle = (low + high) / 2
-        reach = np.hypot(high[0] - low[0], high[2] - low[2]) / 2
-        blocks += struct.pack("<5f2I", middle[0], middle[2], reach, low[1], high[1], first, last)
+    table = b""
+    count = 0
+    for block in range(BLOCK * BLOCK):
+        ranges = [(base + start[block], base + start[block + 1]) for base, start in zip(before, starts)]
+        if all(first == last for first, last in ranges):
+            continue
+        own = points[np.unique(np.concatenate([index[first:last] for first, last in ranges]))]
+        table += struct.pack(f"<6f{2 * len(STRAY)}I", *own.min(0), *own.max(0), *np.ravel(ranges))
+        count += 1
     with (OUT / "Mountains.mesh").open("wb") as sink:
-        sink.write(struct.pack("<4s3I", b"AMTN", len(points), len(starts), len(index)))
-        sink.write(blocks + points.tobytes() + index.astype("<u4").tobytes())
-    print("Mountains.mesh", len(points), "vertices", len(index), "triangles", len(starts), "blocks", flush=True)
+        sink.write(struct.pack(f"<4s3I{len(STRAY)}f", b"AMT2", len(points), count, len(index), *STRAY))
+        sink.write(table + points.tobytes() + index.astype("<u4").tobytes())
+    print("Mountains.mesh", len(points), "vertices", [len(level) for level in faces], "triangles", count, "blocks",
+          flush=True)  # fmt: skip
 
 
 def normals(ground):
