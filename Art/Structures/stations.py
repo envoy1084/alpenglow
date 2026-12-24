@@ -231,6 +231,7 @@ class Landing(Station):
                 u, y = p[0] + (q[0] - p[0]) * s, p[1] + (q[1] - p[1]) * s
                 wall.box("Built_Beam", (u - 0.035, u + 0.035), (y + 0.12, y + 0.92), (-0.085, -0.055), tint=style.trim)
             if self.fine and k % 2 == 0:
-                joinery.flower_box(wall, (p[0] + 0.3, q[0] - 0.3), (p[1] + q[1]) / 2 + 0.62, 0.0, style)
+                joinery.flower_box(wall, (p[0] + 0.3, q[0] - 0.3), (p[1] + q[1]) / 2 + 0.62, 0.0, style,
+                                   detail=wall.detail)
         cap = shapely.LineString(list(zip(us, rail_at))).buffer(0.09, cap_style="flat").intersection(shapely.box(a, -9, b, 99))
         mesh.prism("Built_Limestone", cap, wall.at(0, 0, -0.35), wall.u, UP, 0.42, tint=(1.3, 1.3, 1.3), grime=0.5, moss=0.4)

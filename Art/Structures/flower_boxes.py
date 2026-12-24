@@ -9,7 +9,18 @@ from surveyed import UP
 PETALS = [swatch(k) for k in ("D51522", "E43353", "AB0820", "C51115", "E84275", "FFE7D7")]
 
 
-def rosettes(mesh, centres, normals, radii, colour, lobes, bend):
+def layers(mesh, detail, count):
+    # Long galleries can stretch well beyond the close-up range. Keep a few flowers
+    # on every stem and let the nearest wall panels carry the rest of the bunch.
+    if detail is None:
+        yield mesh, slice(None)
+        return
+    main = np.arange(count) % 3 == 0
+    yield mesh, main
+    yield detail, ~main
+
+
+def rosettes(mesh, detail, centres, normals, radii, colour, lobes, bend):
     """Fold a scalloped rim around the heart of a leaf or bloom."""
     n = unit(normals)
     u = unit(np.cross(n, mesh.random.normal(size=n.shape)))
@@ -23,21 +34,25 @@ def rosettes(mesh, centres, normals, radii, colour, lobes, bend):
     normals = np.concatenate([n[:, None], unit(n[:, None] - rim * bend)], 1)
     k = np.arange(sides)
     fan = np.stack([0 * k, 1 + k, 1 + (k + 1) % sides], 1)
-    faces = fan + (sides + 1) * np.arange(len(centres))[:, None, None]
     tint = np.repeat(colour[:, None], sides + 1, 1)
     tint[:, 0] *= 0.56
     uv = np.vstack([[0.5, 0.5], np.stack([0.5 + 0.5 * np.cos(angle), 0.5 + 0.5 * np.sin(angle)], 1)])
-    mesh.add("Built_Leaf", points.reshape(-1, 3), normals.reshape(-1, 3), np.tile(uv, (len(points), 1)),
-             faces.reshape(-1, 3), tint=tint.reshape(-1, 3))
+    for layer, take in layers(mesh, detail, len(points)):
+        n = len(points[take])
+        faces = fan + (sides + 1) * np.arange(n)[:, None, None]
+        layer.add("Built_Leaf", points[take].reshape(-1, 3), normals[take].reshape(-1, 3), np.tile(uv, (n, 1)),
+                  faces.reshape(-1, 3), tint=tint[take].reshape(-1, 3), seed=0 if layer is detail else None)
 
 
-def stalks(mesh, bases, tips, radius):
+def stalks(mesh, detail, bases, tips, radius):
     side = unit(np.cross(tips - bases, UP)) * radius
-    mesh.quads("Built_Leaf", np.stack([bases - side, bases + side, tips + side, tips - side], 1),
-               np.tile([[0, 0], [0.01, 0], [0.01, 0.1], [0, 0.1]], (len(tips), 1, 1)), tint=swatch("4C5B19"))
+    corners = np.stack([bases - side, bases + side, tips + side, tips - side], 1)
+    uv = np.tile([[0, 0], [0.01, 0], [0.01, 0.1], [0, 0.1]], (len(tips), 1, 1))
+    for layer, take in layers(mesh, detail, len(tips)):
+        layer.quads("Built_Leaf", corners[take], uv[take], tint=swatch("4C5B19"), seed=0 if layer is detail else None)
 
 
-def geraniums(mesh, origin, along, out, length):
+def geraniums(mesh, detail, origin, along, out, length):
     rng = mesh.random
     bunches = max(2, round(length * 6))
     x = (np.arange(bunches) + rng.uniform(0.15, 0.85, bunches)) * length / bunches
@@ -57,20 +72,20 @@ def geraniums(mesh, origin, along, out, length):
         heads.extend([head, tip, branch])
     stems = np.array(leaves)
     leaves = stems + rng.normal(0, 0.03, (len(leaves), 3))
-    stalks(mesh, stems, leaves, 0.002)
+    stalks(mesh, detail, stems, leaves, 0.002)
     normals = rng.normal(size=leaves.shape) + out * 0.95 + UP
     tones = rng.uniform(0.28, 1.06, (len(leaves), 1)) * np.array(swatch("53722D"))
-    rosettes(mesh, leaves, normals, rng.uniform(0.038, 0.082, len(leaves)), tones, 6, -0.32)
+    rosettes(mesh, detail, leaves, normals, rng.uniform(0.038, 0.082, len(leaves)), tones, 6, -0.32)
     # The small five-petalled florets turn outwards in a dome.
     heads = np.repeat(heads, 8, axis=0)
     normals = unit(rng.normal(size=heads.shape) + out * 0.85 + UP * 0.7)
     colour = np.array(PETALS[rng.integers(len(PETALS))])
     tones = colour * rng.uniform(0.55, 1.48, (len(heads), 1))
-    stalks(mesh, heads, heads + normals * 0.034, 0.0015)
-    rosettes(mesh, heads + normals * 0.034, normals, rng.uniform(0.021, 0.035, len(heads)), tones, 5, 0.37)
+    stalks(mesh, detail, heads, heads + normals * 0.034, 0.0015)
+    rosettes(mesh, detail, heads + normals * 0.034, normals, rng.uniform(0.021, 0.035, len(heads)), tones, 5, 0.37)
 
 
-def flower_box(wall, u, v, d, style):
+def flower_box(wall, u, v, d, style, *, detail=None):
     wall.box("Built_Beam", u, (v, v + 0.17), (d, d + 0.19), "", tint=style.trim, grime=0.45)
     a, b = u
     if not wall.fine:
@@ -83,5 +98,5 @@ def flower_box(wall, u, v, d, style):
         wall.box("Built_Metal", (x - 0.014, x + 0.014), (v - 0.02, v), (d - 0.09, d + 0.19), "", tint=(0.1, 0.09, 0.08))
     # Planting density must not move the next opening or change its shutters.
     plants = Mesh(int(wall.mesh.random.integers(1 << 30)))
-    geraniums(plants, wall.at(a, v + 0.16, d + 0.07), wall.u, wall.n, b - a)
+    geraniums(plants, detail, wall.at(a, v + 0.16, d + 0.07), wall.u, wall.n, b - a)
     wall.mesh.join(plants)
