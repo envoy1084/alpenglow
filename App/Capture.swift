@@ -151,6 +151,9 @@ enum Capture {
             ?? Renderer(
                 device, resources: resources, lake: lake, farShore: scene.farShore, output: .bgra8Unorm)
         self.renderer = renderer
+        var quality = renderer.quality
+        quality.isMotionSmoothed = Capture.isSmooth
+        try renderer.adopt(quality)
         renderer.governor.fixed = value("scale").flatMap(Float.init) ?? 0.5
         let spec = MTLTextureDescriptor.texture2DDescriptor(
             pixelFormat: .bgra8Unorm, width: size[0], height: size[1], mipmapped: false)

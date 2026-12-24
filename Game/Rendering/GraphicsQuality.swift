@@ -14,4 +14,7 @@ struct GraphicsQuality: Codable, Equatable {
     var shadowTexels = 2048
     /// Frames from one drawing of the shade on the bank to the next.
     var bankShadowInterval = 2
+    /// Makes the picture halfway between two frames too, for about 7 ms a frame on an M3 Pro. Only captures show it so
+    /// far: the window needs a display link that paces two pictures a frame, and a frame cheap enough to keep 30 a second.
+    var isMotionSmoothed = false
 }

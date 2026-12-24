@@ -190,7 +190,8 @@ final class Renderer {
     }
 
     /// `dt` moves the water and `elapsed` the light meter, which keeps running while the world stands still.
-    /// `middle` also gets the picture halfway from the last frame to this one, if this Mac can make it.
+    /// `middle` also gets the picture halfway from the last frame to this one, if the quality asks for it and this Mac
+    /// can make it.
     func draw(
         _ scene: Scene, dt: Float, elapsed: Float? = nil, output: MTLTexture, drawable: CAMetalDrawable? = nil,
         whole: Bool = false, middle: MTLTexture? = nil
@@ -319,7 +320,7 @@ final class Renderer {
                 command, frame, swarms: scene.wildlife.swarms, over: resolved, depth: depth, sky: sky,
                 shadows: shadows, ridges: terrain.ridges)
             var between: MTLTexture?
-            if middle != nil, let smoother, let scaler = temporal.scaler {
+            if quality.isMotionSmoothed, middle != nil, let smoother, let scaler = temporal.scaler {
                 let halfway = try smoother.middle(
                     command, of: resolved, scaler, eye: scene.eye, passed: dt, isCut: frame.forward.w == 0)
                 // Rain is too fast to follow from one frame to the next, so it falls anew at its own moment.
