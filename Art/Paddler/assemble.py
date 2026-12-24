@@ -125,14 +125,34 @@ def settled(values, piece, rounds):
     return whole[spot]
 
 
+# Parts the chase camera sees in full.
+WHOLE = ("Webbing", "Peak", "Reflector", "Shirt", "Arms", "Cap")
+
+
+def sparser(piece, table, every=8, wider=6.0):
+    """Hair seen from a few metres: fewer and broader cards. A hair has three pairs of points, side by side."""
+    keep = np.arange(len(table)).reshape(-1, 3, 2)[::every]
+    place = piece.place[keep]
+    middle = place.mean(2, keepdims=True)
+    selected = table[keep.ravel()].copy()
+    selected["place"] = (middle + (place - middle) * wider).reshape(-1, 3)
+    one = np.array([[0, 1, 3], [0, 3, 2], [2, 3, 5], [2, 5, 4]])
+    triangles = (one[None] + 6 * np.arange(len(keep))[:, None, None]).reshape(-1, 3)
+    return selected, triangles, keep.ravel()
+
+
 def reduced(look, piece, table, level):
     if level == 0:
         return table, piece.triangles, np.arange(len(table))
+    if look == "Hair" and level == 1:
+        return sparser(piece, table)
     if look in ("Beard", "Down", "Tear", "Teeth", "Gums", "Brows", "Lashes", "Hair", "Shoe", "Trousers"):
         return None
     if level == 2 and look in ("Frame", "Piping", "Steel", "Plastic", "Zip", "Loop", "Reflector"):
         return None
     share = (0.19, 0.029)[level - 1]
+    if level == 1 and look in ("Neoprene", "Vest", "VestSide", "Face"):
+        share = 0.45
     if look in ("Cap", "Peak", "Eye", "Lens", "Frame"):
         share = max(share, 0.11)
     place, triangles = fast_simplification.simplify(
@@ -196,8 +216,8 @@ def main(folder):
             light = settled(np.maximum(light, 0.62 * piece.tags["grip"][:, 0]), piece, 3)
         table = pack(piece, light, piece.tags.get("thin", 0))
         for level in range(3):
-            # Reuse the finer indices where chords would cut through the shaft, cap or foam.
-            if (look == "Hands" and level == 2) or (level == 1 and look in ("Webbing", "Peak", "Reflector")):
+            # Reuse the finer indices where chords would cut through the shaft, cap or foam, or let skin through a sleeve.
+            if (look == "Hands" and level == 2) or (level == 1 and look in WHOLE):
                 parts.append(dict(parts[-1], level=level))
                 continue
             mesh = reduced(look, piece, table, level)
