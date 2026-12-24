@@ -50,7 +50,10 @@ final class PersonRenderer {
 
     /// Mirrors `Folds` in Shaders/Person.metal.
     private struct Folds {
-        var near: (V4, V4, V4, V4, V4, V4, V4, V4) = (.zero, .zero, .zero, .zero, .zero, .zero, .zero, .zero)
+        var near: (V4, V4, V4, V4, V4, V4, V4, V4, V4, V4, V4, V4) = (
+            .zero, .zero, .zero, .zero, .zero, .zero,
+            .zero, .zero, .zero, .zero, .zero, .zero
+        )
         /// Vertices that have folds, and the farthest that one moves in metres.
         var start, count: UInt32
         var reach: Float
@@ -67,6 +70,7 @@ final class PersonRenderer {
 
     private static let head: Set = [
         "Face", "Scalp", "Cap", "Peak", "Hair", "Brows", "Lashes", "Eye", "Teeth", "Gums", "Beard", "Tear",
+        "Lens", "Frame",
     ]
     /// Seen from inside, the head would fill the view.
     private static let headRoom: Float = 0.30
@@ -82,7 +86,7 @@ final class PersonRenderer {
     private var now: [Joint] = []
     private var before: [Joint] = []
     private var inside = false
-    /// Colours of shirt, vest and cap, and whether the spray deck is on.
+    /// Colours of shirt, vest and cap, and whether the sunglasses and the spray deck are on.
     var clothes = Outfit()
     /// How wet all of them is, and the clock that moves the water.
     private var water = SIMD2<Float>.zero
@@ -239,6 +243,9 @@ final class PersonRenderer {
         case "Brows": return plain(.hair, 0x46362A, 0.5, "Hair")
         case "Lashes": return plain(.hair, 0x1E1712, 0.5, "Hair")
         case "Eye": return plain(.eye, 0xFFFFFF, 0.08, "Jersey")
+        // A mirror coating over dark glass.
+        case "Lens": return plain(.steel, 0x5E5648, 0.055, "Jersey")
+        case "Frame": return plain(.hard, 0x15171A, 0.36, "Jersey")
         case "Steel": return plain(.steel, 0xB8BABD, 0.32, "Jersey")
         case "Teeth": return plain(.hard, 0x8C7865, 0.45, "Jersey")
         default: return plain(.hard, 0x1C1E21, name == "Rubber" ? 0.5 : 0.42, "Jersey")
@@ -313,6 +320,7 @@ final class PersonRenderer {
         for part in parts where part.level == detail && (headless || part.name != Self.floor) {
             if headless, Self.head.contains(part.name) { continue }
             guard part.name != "Neoprene" || clothes.sprayDeck else { continue }
+            guard clothes.sunglasses || !(part.name == "Lens" || part.name == "Frame") else { continue }
             encoder.set(dressed(part.look, as: part.name), at: 2)
             encoder.set(UInt32(part.name == "Shirt" ? 1 : 0), at: 15)
             encoder.setFragmentTexture(part.color, index: 0)

@@ -14,7 +14,7 @@ from skeleton import step
 from stroke_poses import SEATED, recorded, skeleton_in
 
 # Shapes, `PoseKeys.count` in the game. How wide a key reaches among the directions of the two arm bones.
-COUNT, WIDTH = 16, 0.36
+COUNT, WIDTH = 24, 0.33
 # Within this distance of the middle both arms count.
 MIDDLE = 0.06
 

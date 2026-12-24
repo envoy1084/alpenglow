@@ -130,10 +130,10 @@ def reduced(look, piece, table, level):
         return table, piece.triangles, np.arange(len(table))
     if look in ("Beard", "Down", "Tear", "Teeth", "Gums", "Brows", "Lashes", "Hair", "Shoe", "Trousers"):
         return None
-    if level == 2 and look in ("Piping", "Steel", "Plastic", "Zip", "Loop", "Reflector"):
+    if level == 2 and look in ("Frame", "Piping", "Steel", "Plastic", "Zip", "Loop", "Reflector"):
         return None
     share = (0.19, 0.029)[level - 1]
-    if look in ("Cap", "Peak", "Eye"):
+    if look in ("Cap", "Peak", "Eye", "Lens", "Frame"):
         share = max(share, 0.11)
     place, triangles = fast_simplification.simplify(
         piece.place.astype(np.float32), piece.triangles.astype(np.int32), target_reduction=1 - share, agg=6

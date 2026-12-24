@@ -40,6 +40,7 @@ struct Outfit: Codable, Equatable {
     var shirt = Paint.asMade
     var vest = Paint.asMade
     var cap = Paint.asMade
+    var sunglasses = true
     var sprayDeck = true
     /// Kilograms packed into the front hatch, the day hatch behind the seat and the rear hatch.
     var front: Float = 0
@@ -96,7 +97,7 @@ struct Outfit: Codable, Equatable {
             Outfit(
                 gear: [.lantern, .fishingRod, .dryBag, .bottle, .bilgePump, .deckLines, .flag], hull: .sand,
                 deck: .lake, accent: .sand, pattern: .bow, paddleLength: 2.3, shirt: .forest, vest: .amber,
-                cap: .forest, sprayDeck: false)
+                cap: .forest, sunglasses: false, sprayDeck: false)
         ),
     ]
 }
@@ -165,6 +166,7 @@ extension Outfit {
         read(.shirt, &shirt)
         read(.vest, &vest)
         read(.cap, &cap)
+        read(.sunglasses, &sunglasses)
         read(.sprayDeck, &sprayDeck)
         read(.front, &front)
         read(.day, &day)

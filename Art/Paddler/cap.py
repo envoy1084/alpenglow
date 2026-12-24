@@ -5,6 +5,7 @@ from hands import unit
 from scipy.ndimage import gaussian_filter
 from scipy.spatial import cKDTree
 from shapes import Piece, block, grid, join, noise, ribbon
+from skeleton import step
 
 CROWN = np.array([0, 0.815, 0.055])
 AROUND = 160
@@ -32,6 +33,14 @@ class Skull:
         return (self.r[near] * w).sum(-1) / w.sum(-1)
 
 
+def dome(direction, radius):
+    """The smoothest surface near these radii: a polynomial of the direction, even from left to right."""
+    x, y, z = np.moveaxis(direction, -1, 0)
+    terms = np.stack([x ** (2 * a) * y**b * z**c for a in range(3) for b in range(4) for c in range(4) if 2 * a + b + c < 4], -1)
+    share = np.linalg.lstsq(terms.reshape(-1, terms.shape[-1]), radius.ravel(), rcond=None)[0]
+    return terms @ share
+
+
 def cap(skull):
     turn = np.arange(AROUND) / AROUND * 2 * np.pi - np.pi
     flat = np.stack([np.sin(turn), np.zeros(AROUND), -np.cos(turn)], 1)
@@ -45,8 +54,9 @@ def cap(skull):
     d = flat * np.cos(rise)[..., None] + np.array([0, 1, 0]) * np.sin(rise)[..., None]
     r = skull.radius(d.reshape(-1, 3)).reshape(rows, AROUND)
     r = gaussian_filter(r, (2, 3), mode=("nearest", "wrap"))
-    r[-3:] = r[-3:].mean()
     v = np.linspace(0, 1, rows)[:, None]
+    # Six sewn panels make a dome, whatever bumps and crown the skull has.
+    r += (dome(d, r) - r) * step(0.05, 0.45, v)
     front = np.exp(-((turn / 0.95) ** 2))
     # Room for hair, a stiff front that stands up, and cloth that caves in between the seams.
     lift = (
@@ -54,7 +64,7 @@ def cap(skull):
     )
     panel = (turn / (np.pi / 3)) % 1
     gap = np.abs(panel - np.round(panel)) * (np.pi / 3) * np.cos(rise) * r
-    lift -= 0.0016 * np.exp(-((gap / 0.003) ** 2)) * (v < 0.97)
+    lift -= 0.0016 * np.exp(-((gap / 0.003) ** 2)) * step(1, 0.86, v)
     lift += 0.0022 * noise((d * 3).reshape(-1, 3), 0.55, 4).reshape(rows, AROUND) * np.sin(np.pi * v)
     place = CROWN + d * (r + lift)[..., None]
     seam = np.minimum(gap, np.abs(v - 0.0) * 0.12 - 0.030 + 0.03)
