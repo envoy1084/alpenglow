@@ -9,7 +9,7 @@ struct Plant {
     float height;
     uchar kind, heading, hue, light;
     uchar closed, wide;
-    uchar2 spare;
+    uchar bank, spare; // 1 on distant infill, 2 on its close replacement
 };
 
 struct TreeVertex {

@@ -37,6 +37,7 @@ def under_leaves(plants, size, spacing, centre):
 
 def main():
     plants = np.fromfile(OUT / "Plants.bin", RECORD)
+    plants = plants[plants["kind"] < len(KIND)]
     for name, spacing, centre in [("Cover.png", 2.0, (0.0, 0.0)), ("FallsCover.png", 1.0, (3650.0, -2050.0))]:
         file = bake.OUT / name
         cover = np.array(Image.open(file).convert("RGB"))

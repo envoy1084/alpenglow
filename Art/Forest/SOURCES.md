@@ -20,3 +20,7 @@ Run `make forest` from the repository root to fetch and cache the 2K Poly Haven 
 The height in each mesh header runs from the trunk foot to the highest tip. The separate lower bound includes branches hanging below the foot. The renderer frames the pictures with the finest mesh and tests visibility against the bounds of all four meshes. Rebuild the whole set together when the header changes.
 
 After the lake and buildings are in place, run `Art/Forest/plant.py`, `Art/Forest/shade.py`, then `Art/Shore/scatter.py`. Start with the cover maps written by the lake bake. Shading adds to the red channel.
+
+Run `make bank` after planting. It needs the existing bark cache from `Art/Forest/scans.py`. It reads the half-metre shore and tree surveys. It replaces the previous close records in `Plants.bin` and writes four levels each for BankAlder, BankBeech, BankAsh and BankHazel. These original forms reuse the bark and twig maps above.
+
+Byte 22 of each record is zero on shared trees, one on infill seen only at distance and two on close bank trees. The last two groups crossfade at 40 to 60 m. Cameras and wildlife use the close forms. The distant pictures and cover maps still use the original stand.

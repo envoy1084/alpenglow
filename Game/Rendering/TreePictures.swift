@@ -28,7 +28,7 @@ struct TreePictures {
                 pixelFormat: format, width: width * scale, height: height * scale, mipmapped: true)
             spec.mipmapLevelCount = fine ? Self.levels + Self.finer.trailingZeroBitCount : Self.levels
             spec.textureType = fine ? .type2D : .type2DArray
-            spec.arrayLength = fine ? 1 : meshes.kinds.count
+            spec.arrayLength = fine ? 1 : Forest.pictured.count
             spec.usage = fine ? [.renderTarget, .shaderRead] : .shaderRead
             spec.storageMode = .private
             // The atlas competes with the landscape for unified memory.
@@ -50,7 +50,7 @@ struct TreePictures {
             $0.colorAttachments[2].pixelFormat = .rgba8Unorm
         }
         let test = try device.depthTest(write: true)
-        for (index, kind) in meshes.kinds.enumerated() {
+        for (index, kind) in meshes.kinds.prefix(Forest.pictured.count).enumerated() {
             guard let command = queue.makeCommandBuffer() else { throw MetalFailure.encoding("tree pictures") }
             // Zero coverage contributes no pigment, normal, thickness or light to a mip.
             let mean = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 0)

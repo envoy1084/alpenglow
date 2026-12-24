@@ -162,7 +162,7 @@ class Mesh:
         self.areas.append(length * width * 0.5)
         self.add(place, normal, uv, np.tile([0, layer, 1.0, hue], (len(place), 1)), faces)
 
-    def twig(self, root, way, flat, scale, layer, droop, fold, hue):
+    def twig(self, root, way, flat, scale, layer, droop, fold, hue, variant=None):
         """A single twig as two wings that fold along the stem and sink towards the tip."""
         span, left, right, coverage = TWIG[layer]
         span *= scale
@@ -181,7 +181,8 @@ class Mesh:
         faces = [[c * 2 + a, c * 2 + b, c * 2 + d] for c in range(2) for a, b, d in ((0, 2, 1), (2, 3, 1))]
         normal = np.concatenate(normal)
         self.middles.append(stem.mean(0))
-        variant = 1 + (self.count // 6) % 2
+        if variant is None:
+            variant = 1 + (self.count // 6) % 2
         self.areas.append(span * span * coverage[variant - 1])
         self.add(np.concatenate(place), normal / np.linalg.norm(normal, axis=1, keepdims=True), np.concatenate(uv),
                  np.tile([0, layer + variant * CLOSE, 1.0, hue], (6, 1)), faces)
