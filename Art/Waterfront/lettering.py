@@ -6,7 +6,7 @@ from scipy.ndimage import zoom
 
 SIZE = 2048
 YELLOW, BLACK, WHITE, BLUE, RED = (238, 176, 6), (22, 22, 24), (236, 236, 230), (18, 58, 120), (196, 22, 26)
-SAGE, GOLD = (132, 158, 140), (186, 146, 60)
+ENAMEL, GOLD = (214, 213, 208), (186, 146, 60)
 # Left, top, width, height in pixels.
 SHEET = {
     "iseltwald": (0, 0, 1024, 192), "giessbach": (1024, 0, 1024, 192),
@@ -96,7 +96,7 @@ def gauge():
 
 def scroll():
     """Gilt leaves at the bow."""
-    image, pen = plate("scroll", SAGE)
+    image, pen = plate("scroll", ENAMEL)
     for i in range(9):
         x, r = 60 + i * 104, 52 - i * 3.6
         for t in np.linspace(0, 1, 26):
@@ -131,7 +131,7 @@ def private(name, lines):
 
 def signs(flat):
     sheet = Image.new("RGB", (SIZE, SIZE), (150, 150, 146))
-    ship, pen = plate("ship", SAGE)
+    ship, pen = plate("ship", ENAMEL)
     pen.text((512, 64), "·  LÖTSCHBERG  ·", (150, 28, 24), font(104, True), "mm")
     place, pen = plate("place", WHITE)
     pen.text((210, 48), "Iseltwald", BLACK, font(50, True), "mm")

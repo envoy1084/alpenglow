@@ -4,7 +4,7 @@ import numpy as np
 
 from mesh import shift, spin, unit
 
-WHITE, GREEN = (0.92, 0.93, 0.90), (0.42, 0.50, 0.41)
+WHITE = (0.95, 0.94, 0.91)
 BRASS, OAK = (0.74, 0.45, 0.17), (0.94, 0.56, 0.39)
 DARK, RED = (0.05, 0.055, 0.06), (0.33, 0.03, 0.025)
 
@@ -39,7 +39,8 @@ def plating(m, hull, sign):
     def surface(z, r, depth):
         s = np.asarray(z) / (hull.length / 2)
         low, top = hull.keel(s), hull.sheer(s)
-        y = 0.173 + (top - 0.207) * r
+        base = np.maximum(0.173, low + 0.018)
+        y = base + (top - base - 0.034) * r
         t = 2 / np.pi * np.arccos(np.clip((top - y) / (top - low), 0, 1) ** (1 / (2 - hull.full)))
         points = hull.point(s, t)
         points[..., 0] = (points[..., 0] + depth) * sign
@@ -52,7 +53,7 @@ def plating(m, hull, sign):
         base = surface(z, r, depth)
         across = surface(z + 0.015, r, depth) - base
         upward = surface(z, r + 0.006, depth) - base
-        rivets(m, base[visible], unit(np.cross(upward, across))[visible] * sign, GREEN, 0.0145)
+        rivets(m, base[visible], unit(np.cross(upward, across))[visible] * sign, WHITE, 0.0145)
 
     for k in range(3):
         edges = np.arange(-26.95 + k * 0.92, 26.69, 3.39)
@@ -61,7 +62,7 @@ def plating(m, hull, sign):
             z = np.linspace(a + 0.002, b - 0.002, max(4, round((b - a) / 0.21)))
             r = (k + np.array([0, 0.03, 0.12, 0.4, 0.7, 0.96, 1])[:, None]) / 3
             depth = np.array([0.006, 0.016, 0.013, 0.012, 0.01, 0.009, 0.005])[:, None]
-            m.grid("Paint", surface(z, r, depth), GREEN, flip=sign < 0)
+            m.grid("Paint", surface(z, r, depth), WHITE, flip=sign < 0)
             if b - a > 0.3:
                 row(np.full(7, a + 0.038), (k + np.linspace(0.16, 0.86, 7)) / 3, 0.012)
         z = np.arange(-26.89, 26.63, 0.083)
@@ -149,7 +150,7 @@ def wale(m, edge, sheer):
         n = unit(np.stack([s * np.ones_like(z), z * 0, -np.gradient(x, z)], 1))
         for y in (0.075, 1.041):
             p = np.stack([s * (x + 0.003), sheer(z) + y, z], 1)
-            rivets(m, p, n, (0.25, 0.33, 0.24), 0.016)
+            rivets(m, p, n, WHITE, 0.016)
         for place in (-25.6, -24.86, -19.4, 17.23, 24.2, 24.96):
             slope = (edge(place + 0.1) - edge(place - 0.1)) / 0.2
             with m.at(shift(s * (edge(place) + 0.014), sheer(place) + 0.61, place),

@@ -9,12 +9,12 @@ from mesh import shift, spin
 import steamer_fittings
 from steamer_rig import awning_frames, boat_in_davits, bench_row, flag, funnel, lifebuoy, mast, paddle_wheel, railing
 
-SAGE, LEAF, WHITE = (0.42, 0.50, 0.41), (0.13, 0.20, 0.13), (0.92, 0.93, 0.90)
-BULWARK, RED, DARK, CREAM = (0.25, 0.33, 0.24), (0.33, 0.03, 0.025), (0.05, 0.055, 0.06), (0.86, 0.82, 0.70)
+STRIPE, WHITE = (0.027, 0.048, 0.066), (0.95, 0.94, 0.91)
+RED, DARK, CREAM = (0.33, 0.03, 0.025), (0.05, 0.055, 0.06), (0.86, 0.82, 0.70)
 UPPER, WHEEL = 4.75, 1.0
 
-deck_edge = curve((-27.9, 0.06), (-26, 0.85), (-22, 2.25), (-17, 3.45), (-11, 4.35), (-7, 5.6), (-4, 6.35), (6, 6.4), (10, 5.5),
-                  (15, 4.5), (20, 3.85), (24, 3.1), (26.5, 2.0), (27.5, 1.1), (27.8, 0.05))
+deck_edge = curve((-27.9, 0), (-26, 0.85), (-22, 2.25), (-17, 3.45), (-11, 4.35), (-7, 5.6), (-4, 6.35), (6, 6.4), (10, 5.5),
+                  (15, 4.5), (20, 3.85), (24, 3.1), (26.5, 2.0), (27.5, 1.1), (27.8, 0))
 deck_level = curve((-28, 3.05), (-22, 2.35), (-14, 1.85), (0, 1.62), (14, 1.72), (28, 2.15))
 upper_edge = curve((-15.6, 1.6), (-15.2, 2.7), (-13.5, 3.5), (-9, 4.3), (-6, 5.7), (-4, 6.1), (6, 6.1), (9, 5.1), (14, 4.3), (20, 3.6),
                    (22.5, 2.7), (23.6, 1.2), (23.8, 0.05))
@@ -32,7 +32,7 @@ def band(m, skin, tint, edge, low, high, a, b, out=0.0, n=90, inside=False, rows
 
 
 def floor(m, skin, tint, edge, level, a, b, out=0.0, n=70, up=True):
-    z = np.linspace(a, b, 24 if m.far else n)
+    z = np.linspace(a, b, n // 3 if m.far else n)
     across = np.linspace(-1, 1, 7)[:, None]
     y = level(z) if callable(level) else np.full_like(z, level)
     points = np.stack(np.broadcast_arrays(np.maximum(edge(z) + out, 0) * across, y + 0.05 * (1 - across**2), z), 2)
@@ -84,16 +84,22 @@ def close_fittings(m):
 
 def hull(m):
     h = lines()
-    h.shell(m, "Paint", SAGE, rows=5 if m.far else 38, columns=24 if m.far else 230)
-    # Below the boot top she is red.
+    # Join the bottom paint and topsides at one row of vertices. Two overlapping shells
+    # used to pierce each other at the stern where the keel rises through the water.
+    s = np.linspace(-1, 1, 40 if m.far else 320)
+    top, low = h.sheer(s), h.keel(s)
+    waterline = np.clip((top - 0.16) / (top - low), 0, 1)
+    split = 2 / np.pi * np.arccos(waterline ** (1 / (2 - h.full)))
+    for tint, start, end in ((RED, np.zeros_like(s), split), (WHITE, split, np.ones_like(s))):
+        grid = h.point(s, np.linspace(start, end, 6 if m.far else 29))
+        for sign in (-1, 1):
+            m.grid("Paint", grid * [sign, 1, 1], tint, flip=sign < 0)
+        for i in (0, -1):
+            half = grid[:, i]
+            if half[-1, 1] > half[0, 1]:
+                m.grid("Paint", np.stack([half * [-1, 1, 1], half], 1), tint, flip=i == -1)
+    t = np.linspace(0, 1, 80)
     for sign in (-1, 1):
-        s = np.linspace(-1, 1, 24 if m.far else 110)
-        t = np.linspace(0, 1, 40)
-        level = h.point(s[:, None], t[None])[..., 1]
-        top = np.array([np.interp(0.16, row, t) for row in level])
-        grid = h.point(np.broadcast_to(s, (6, len(s))), np.linspace(0, 1, 6)[:, None] * top)
-        grid[..., 0] = (grid[..., 0] + 0.012) * sign
-        m.grid("Paint", grid, RED, flip=sign < 0)
         for z in [*np.arange(-23, -5, 1.55), *np.arange(8.5, 21, 1.55)]:
             y = deck_level(z) - 0.62
             place = np.interp(y, h.point(z / 27.3, t)[:, 1], t)
@@ -107,11 +113,11 @@ def hull(m):
 
 def main_deck(m):
     top = lambda z: deck_level(z) + 1.12  # noqa: E731
-    floor(m, "Deck", (0.8, 0.8, 0.8), deck_edge, lambda z: deck_level(z) + 0.03, -27.6, 27.6)
-    floor(m, "Paint", SAGE, deck_edge, lambda z: deck_level(z) - 0.10, -27.6, 27.6, up=False)
-    band(m, "Paint", BULWARK, deck_edge, lambda z: deck_level(z) - 0.10, top, -27.9, 27.8, n=160)
+    floor(m, "Deck", (0.8, 0.8, 0.8), deck_edge, lambda z: deck_level(z) + 0.03, -27.9, 27.8, n=160)
+    floor(m, "Paint", WHITE, deck_edge, lambda z: deck_level(z) - 0.10, -27.9, 27.8, n=160, up=False)
+    band(m, "Paint", WHITE, deck_edge, lambda z: deck_level(z) - 0.10, top, -27.9, 27.8, n=160)
     band(m, "Paint", WHITE, deck_edge, deck_level, top, -27.7, 27.6, -0.06, 120, inside=True)
-    band(m, "Paint", LEAF, deck_edge, lambda z: deck_level(z) - 0.16, lambda z: deck_level(z) + 0.02, -27.9, 27.8, 0.05, 160)
+    band(m, "Paint", STRIPE, deck_edge, lambda z: deck_level(z) - 0.10, lambda z: deck_level(z) + 0.045, -27.9, 27.8, 0.014, 160)
     band(m, "Deck", (0.8, 0.45, 0.25), deck_edge, lambda z: top(z) - 0.01, lambda z: top(z) + 0.05, -27.9, 27.8, 0.04, 160)
     floor_rail = lambda z: top(z) + 0.05  # noqa: E731
     for sign in (-1, 1):
@@ -134,7 +140,7 @@ def main_deck(m):
 def houses(m):
     # Aft saloon and fore companion on the main deck, dim behind their glass.
     low = 1.65
-    house(m, 3.0, 8.2, 20.5, low, UPPER - 0.15, SAGE)
+    house(m, 3.0, 8.2, 20.5, low, UPPER - 0.15, WHITE)
     house(m, 3.1, -9.5, -5.2, low, UPPER - 0.15, WHITE)
     for sign in (-1, 1):
         windows(m, sign * 3.0, 8.6, 20.1, 3.55, 1.15, 9, sign)
@@ -172,8 +178,8 @@ def houses(m):
 def upper_deck(m):
     floor(m, "Deck", (0.85, 0.85, 0.85), upper_edge, UPPER + 0.02, -15.55, 23.7)
     floor(m, "Paint", WHITE, upper_edge, UPPER - 0.12, -15.55, 23.7, up=False)
-    band(m, "Paint", SAGE, upper_edge, UPPER - 0.2, UPPER + 0.14, -15.6, 23.8, 0.02, 120)
-    band(m, "Paint", LEAF, upper_edge, UPPER + 0.12, UPPER + 0.18, -15.6, 23.8, 0.05, 120)
+    band(m, "Paint", WHITE, upper_edge, UPPER - 0.2, UPPER + 0.14, -15.6, 23.8, 0.02, 120)
+    band(m, "Paint", STRIPE, upper_edge, UPPER + 0.12, UPPER + 0.18, -15.6, 23.8, 0.05, 120)
     railing(m, upper_edge, UPPER + 0.16, -15.5, 23.6)
     for sign in (-1, 1):
         for z in np.arange(-14, 23, 2.6):
@@ -183,7 +189,7 @@ def upper_deck(m):
         for z in (9.2, 11.4, 13.6, -11.5):
             lifebuoy(m, sign * (float(upper_edge(z)) + 0.10), UPPER + 0.68, z, sign)
     # Aft saloon on the upper deck, its dark ribbed roof and the canvas beyond.
-    house(m, 2.7, 7.6, 16.4, UPPER, 7.15, SAGE)
+    house(m, 2.7, 7.6, 16.4, UPPER, 7.15, WHITE)
     for sign in (-1, 1):
         windows(m, sign * 2.7, 7.9, 16.1, 6.15, 1.2, 7, sign)
     cover = curve((4.8, 3.9), (16.5, 3.75), (20, 3.5), (23.4, 2.7))
@@ -196,7 +202,7 @@ def upper_deck(m):
         m.grid("Paint", points - [0, 0.05, 0], WHITE, flip=True)
         for sign in (-1, 1):
             valance = np.stack([np.stack([sign * cover(z), np.full_like(z, y), z], 1) for y in (7.10, 7.33)])
-            m.grid(skin, valance, tint if skin == "Canvas" else SAGE, flip=sign < 0)
+            m.grid(skin, valance, tint if skin == "Canvas" else WHITE, flip=sign < 0)
         if skin == "Paint" and not m.far:
             for zz in np.arange(a + 0.4, b, 0.62):
                 x = np.linspace(-3.75, 3.75, 15)
