@@ -19,7 +19,7 @@ final class ModelRenderer {
 
     /// One object in the world with its place now and a frame ago.
     struct Placed {
-        let model: Model
+        var model: Model
         let far: Model
         var now: Matrix
         var before: Matrix
@@ -37,6 +37,20 @@ final class ModelRenderer {
         var relief = false
         /// The close mesh covers this fraction of pixels. Its partner takes the complement.
         var coverage: Float = 1
+
+        static func closeCoverage(_ gap: Float) -> Float {
+            let fraction = min(1, max(0, (30 - gap) / 6))
+            return fraction * fraction * (3 - 2 * fraction)
+        }
+
+        /// Both shells need identical motion and the same pixel sample, including moving wheel parts.
+        mutating func blend(with other: Model, gap: Float) -> Self {
+            coverage = Self.closeCoverage(gap)
+            var partner = self
+            partner.model = other
+            partner.coverage = -coverage
+            return partner
+        }
     }
 
     private let paint, paintBuilt, cast: MTLRenderPipelineState

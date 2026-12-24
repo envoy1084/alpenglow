@@ -71,9 +71,11 @@ final class Fleet {
                     model = mid
                 }
             }
+            var partner: Model?
             if gap < 42, sides.sees(middle - eye, reach: far.reach + 4 + range * 0.35) {
                 wanted.insert(item.pair.name)
                 if let near = try shelf.model(item.pair.name, waiting: jumped && gap < 30), gap < 30 {
+                    if gap > 24 { partner = model }
                     model = near
                 }
             }
@@ -84,6 +86,7 @@ final class Fleet {
                 placed.moves["Wheel"] = spun
                 placed.movesBefore["Wheel"] = before.wheel
             }
+            if let partner { result.append(placed.blend(with: partner, gap: gap)) }
             result.append(placed)
         }
         // The rivet rows, deck seams and wheelhouse fittings do not affect the steamer's silhouette.
@@ -97,7 +100,8 @@ final class Fleet {
                     .init(
                         model: detail, far: steamer.far, now: shift * course,
                         before: shift * before.places[items.count - 1], moves: ["Wheel": spun],
-                        movesBefore: ["Wheel": before.wheel], wetLine: 0.25, relief: true))
+                        movesBefore: ["Wheel": before.wheel], wetLine: 0.25, relief: true,
+                        coverage: ModelRenderer.Placed.closeCoverage(away)))
             }
         }
         shelf.turn(keeping: wanted)

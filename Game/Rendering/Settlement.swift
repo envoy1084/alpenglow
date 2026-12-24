@@ -116,12 +116,7 @@ final class Settlement {
                     before: now, lamp: lamp, wetLine: shown.wetLine)
                 // The two shells have different baked shade. Exchange their coverage over the last six metres.
                 if near != nil, shown.closeUp == 30, gap > 24 {
-                    let fraction = (30 - gap) / 6
-                    placed.coverage = fraction * fraction * (3 - 2 * fraction)
-                    result.append(
-                        .init(
-                            model: medium ?? shown.far, far: shown.far, now: now, before: now, lamp: lamp,
-                            wetLine: shown.wetLine, coverage: -placed.coverage))
+                    result.append(placed.blend(with: medium ?? shown.far, gap: gap))
                 }
                 result.append(placed)
                 guard let near, !near.panels.isEmpty else { continue }
