@@ -38,10 +38,10 @@ class Station(House):
             wall.box(BEAM, (x - 0.094, x + 0.094), (floor - 0.42, high), (-0.22, 0.16), "", tint=STAIN)
             wall.box("Built_Limestone", (x - 0.14, x + 0.14), (floor - 0.52, floor + 0.48), (-0.23, 0.2), "", tint=(1.2, 1.2, 1.2))
             joinery.rail(wall, BEAM, STAIN, (x, high - 0.85), (x - s * 0.74, high), 0.129, (-0.12, 0.06))
-            if self.near:
+            if self.fine:
                 for dy in (-0.89, -0.66):
                     wall.mesh.tube(STEEL, [wall.at(x, high + dy, z) for z in (0.15, 0.184)], 0.031, 8, tint=IRON)
-        if self.near:
+        if self.fine:
             sign = copy(wall)
             sign.origin = wall.at(centre, high, 0.87)
             for u in (-0.73, 0.73):
@@ -61,7 +61,7 @@ class Station(House):
         span = np.linalg.norm(p[-1] - p[0])
         mesh.box("Built_Ashlar", p[0], slope, (0, -1.44, -2.19), (span, -0.216, 2.19), tint=(1.2, 1.1, 1.0))
         for s in (-1, 1):
-            if not self.near:
+            if not self.fine:
                 mesh.box("Built_GreyBoard", p[0], slope, (0, 0.01, s * 1.16), (span, 0.49, s * 2.31), tint=STAIN)
                 continue
             for a, b in zip(p, p[1:]):
@@ -82,7 +82,7 @@ class Station(House):
         sign = 1 if self.upper else -1
         partition = end + sign * 0.98 * level
         mesh.box("Built_Board", partition, upright, (-0.04, -0.48, -2.53), (0.04, 3.38, 2.53), tint=(1.2, 0.95, 0.74))
-        if self.near:
+        if self.fine:
             self.ticket_window(partition, upright, sign)
             for a in p[1::6]:
                 mesh.box(BEAM, a, upright, (-0.09, 3.24, -2.29), (0.09, 3.4, 2.29), tint=STAIN)
@@ -191,11 +191,11 @@ class Landing(Station):
             return
         rail_at = tops - 2.45
         solid = shapely.Polygon([(us[0] - 0.15, foot - 1), (us[-1] + 0.15, foot - 1), *zip(us[::-1] + 0.0, rail_at[::-1])]).buffer(0)
-        mesh.sheet("Built_Ashlar", solid, wall.at(0, 0), wall.u, UP, 1.3 if self.near else 6, tint=style.lower[1], grime=0.6, moss=0.4)
+        mesh.sheet("Built_Ashlar", solid, wall.at(0, 0), wall.u, UP, 1.3 if self.fine else 6, tint=style.lower[1], grime=0.6, moss=0.4)
         relief.surface(wall, solid, wall.at(0, 0), wall.u, UP, "Built_Ashlar", tint=style.lower[1], grime=0.6, moss=0.4)
         for u, y, t in zip(us, rail_at, tops):
             wall.box("Built_Beam", (u - 0.07, u + 0.07), (y, t), (-0.14, 0), "", tint=style.trim)
-            if self.near:
+            if self.fine:
                 for s in (-1, 1):
                     joinery.rail(wall, "Built_Beam", style.trim, (u, t - 0.75), (u + s * 0.6, t - 0.12), 0.09, (-0.11, -0.03))
         for k in range(len(us) - 1):
@@ -204,10 +204,10 @@ class Landing(Station):
             joinery.rail(wall, "Built_GreyBoard", (1.4, 1.3, 1.2), p, q, 0.14, (-1.88, -0.12))
             for up, wide in ((0.95, 0.09), (0.12, 0.07), (2.25, 0.16)):
                 joinery.rail(wall, "Built_Beam", style.trim, (p[0], p[1] + up), (q[0], q[1] + up), wide, (-0.11, -0.03))
-            for s in np.linspace(0, 1, 14)[1:-1] if self.near else ():
+            for s in np.linspace(0, 1, 14)[1:-1] if self.fine else ():
                 u, y = p[0] + (q[0] - p[0]) * s, p[1] + (q[1] - p[1]) * s
                 wall.box("Built_Beam", (u - 0.035, u + 0.035), (y + 0.12, y + 0.92), (-0.085, -0.055), tint=style.trim)
-            if self.near and k % 2 == 0:
+            if self.fine and k % 2 == 0:
                 joinery.flower_box(wall, (p[0] + 0.3, q[0] - 0.3), (p[1] + q[1]) / 2 + 0.62, 0.0, style)
         cap = shapely.LineString(list(zip(us, rail_at))).buffer(0.09, cap_style="flat").intersection(shapely.box(a, -9, b, 99))
         mesh.prism("Built_Limestone", cap, wall.at(0, 0, -0.35), wall.u, UP, 0.42, tint=(1.3, 1.3, 1.3), grime=0.5, moss=0.4)

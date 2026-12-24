@@ -3,6 +3,7 @@
 import numpy as np
 
 import ornament
+import relief
 from cable_car import Car
 from mesh import Mesh, unit
 from railway import END, START, IRON, ZINC, apart, frame, rails, ties, track
@@ -11,9 +12,9 @@ from surveyed import UP
 OLD_WOOD = (0.75, 0.68, 0.6)
 
 
-def funicular(ground, near, pieces=8):
+def funicular(ground, near, pieces=8, only=None):
     """The line in pieces, with a maintenance walk outside the passing loop."""
-    for piece in range(pieces):
+    for piece in range(pieces) if only is None else (only,):
         lo, hi = piece / pieces, (piece + 1) / pieces
         middle = track((lo + hi) / 2)
         mesh = Mesh(400 + piece)
@@ -83,10 +84,10 @@ def pier(mesh, p, axes, wide, foot):
     mesh.box("Built_Limestone", np.array([p[0], 0, p[2]]), upright, (-0.95, top, -wide - 0.15), (0.95, top + 0.3, wide + 0.15), tint=(1.1, 1.1, 1.1), grime=0.6, moss=0.4)
 
 
-def cars(ground, near):
+def cars():
     """Both cars just before they reach the passing loop."""
     for number, t in ((1, 0.36), (2, 0.64)):
-        yield Car(number, frame(t), near).build(), track(t)
+        yield Car(number, frame(t)), track(t)
 
 
 def footbridge(ground, near):
@@ -118,7 +119,7 @@ def footbridge(ground, near):
     yield mesh, middle
 
 
-def road_wall(ground, near, pieces=3):
+def road_wall(ground, near, pieces=3, only=None):
     """East of the village quay the lakeside road stands on a stone wall in the water, with a coping and an iron rail."""
     xs = np.arange(-446.0, -318.0, 3.0)
     zs = []
@@ -135,7 +136,8 @@ def road_wall(ground, near, pieces=3):
     back = line - out * 1.6
     tops = np.convolve(np.pad(ground.height(back[:, 0], back[:, 2]), 2, mode="edge"), kernel, "valid") + 0.12
     share = np.linspace(0, len(line) - 1, pieces + 1).astype(int)
-    for lo, hi in zip(share[:-1], share[1:]):
+    for piece in range(pieces) if only is None else (only,):
+        lo, hi = share[piece : piece + 2]
         middle = line[(lo + hi) // 2]
         mesh = Mesh(60 + lo)
         run = 0.0
@@ -148,7 +150,10 @@ def road_wall(ground, near, pieces=3):
             normal = np.cross(corners[1] - corners[0], corners[3] - corners[0])
             if normal @ out[k] < 0:
                 corners, uv = corners[::-1], uv[::-1]
-            mesh.quads("Built_Ashlar", [corners], [uv], tint=(1.25, 1.27, 1.3), grime=0.8, moss=0.5)
+            look = dict(tint=(1.25, 1.27, 1.3), grime=0.8, moss=0.5)
+            mesh.quads("Built_Ashlar", [corners], [uv], **look)
+            if near:
+                relief.revetment(mesh, corners, uv, look)
             way = unit(q - p + (tops[k + 1] - tops[k]) * UP)
             axes = np.stack([way, unit(np.cross(np.cross(way, UP), way)), unit(np.cross(way, UP))])
             s = 1 if axes[2] @ out[k] > 0 else -1
@@ -156,5 +161,5 @@ def road_wall(ground, near, pieces=3):
                 mesh.box("Built_Limestone", p + tops[k] * UP, axes, (x + 0.006, -0.02, -0.55 * s), (x + long / 2 - 0.006, 0.2, 0.09 * s), tint=(1.15, 1.15, 1.15), moss=0.45, grime=0.5)
             run += long
         rail = line[lo : hi + 1] - middle + (tops[lo : hi + 1, None] + 0.18) * UP - out[lo : hi + 1] * 0.2
-        ornament.railing(mesh, rail, 0.95, 0.14 if near else 9, near=False, tint=(0.09, 0.12, 0.1))
+        ornament.railing(mesh, rail, 0.95, 0.14, near=near, tint=(0.09, 0.12, 0.1))
         yield mesh, middle

@@ -7,6 +7,7 @@ import json
 import shutil
 import sys
 from collections import defaultdict
+from copy import copy
 from dataclasses import replace
 from multiprocessing import Pool
 from pathlib import Path
@@ -19,6 +20,7 @@ import boathouses
 import landmarks
 import surveyed
 import works
+from access import CLOSE, MIDDLE, Water
 from house import House, style_of
 from massing import Massing, Speck
 from mesh import Mesh
@@ -27,8 +29,7 @@ ROOT = Path(__file__).resolve().parents[2]
 MODELS = ROOT / "Assets/Models"
 SKIPPED = {"Gebaeude unsichtbar", "Unterirdisches Gebaeude", "Mauer gross", "Bruecke gedeckt"}
 PLAIN = {"Lagertank", "Treibhaus", "Hochkamin", "Sakraler Turm", "Turm"}
-# Metres from the water: laid tiles, full joinery, a detailed far model, any model at all.
-TILED, JOINED, DETAILED, SEEN = 55, 200, 60, 700
+SEEN = 700
 CELL = 200
 # Middle of the lake from end to end, as in Art/FarShore/houses.py.
 LAKE_AXIS = (-7600, 2700), (6200, -3500)
@@ -58,36 +59,67 @@ def shaded(house):
     return mesh
 
 
-def build_landmarks(found, ground):
+def levels(name, kind, building, ground, style, away):
+    """Only the models that can be seen from the water. A middle model retains the reveals and balcony profile."""
+    if away < CLOSE:
+        save(shaded(kind(building, ground, style, True)), name)
+    if away < MIDDLE:
+        modest = replace(style, roof=copy(style.roof))
+        modest.roof.fine = False
+        save(shaded(kind(building, ground, modest, True)), name + "Mid")
+    # The same light shell stands alone, then joins the other roofs in its hamlet.
+    if kind is House:
+        far = Massing(building, ground, style, False).build()
+    else:
+        far = shaded(kind(building, ground, style, False))
+    save(far, name + "Far")
+    return far, place(name, building.centre, farOnly=bool(away >= CLOSE), medium=bool(away < MIDDLE))
+
+
+def build_landmarks(found, ground, water):
     places = []
     for number, name, kind in landmarks.LANDMARKS:
-        for near in (True, False):
-            save(shaded(kind(found[number], ground, kind.dress, near)), name if near else name + "Far")
-        places.append(place(name, found[number].centre))
+        building = found[number]
+        _, row = levels(name, kind, building, ground, kind.dress, water.building(building, ground))
+        places.append(row)
     publish("Landmarks", places)
 
 
-def build_boathouses(found, ground):
+def build_boathouses(found, ground, water):
     places = []
     (ROOT / "Assets/Solids").mkdir(exist_ok=True)
     for number in boathouses.NUMBERS:
         name = f"Boathouse{number}"
-        for near in (True, False):
-            save(shaded(boathouses.Boathouse(found[number], ground, boathouses.Boathouse.dress, near)), name if near else name + "Far")
-        (ROOT / f"Assets/Solids/{name}.json").write_text(json.dumps(boathouses.solids(found[number])))
-        places.append(place(name, found[number].centre))
+        building = found[number]
+        _, row = levels(name, boathouses.Boathouse, building, ground, boathouses.Boathouse.dress, water.building(building, ground))
+        (ROOT / f"Assets/Solids/{name}.json").write_text(json.dumps(boathouses.solids(building)))
+        places.append(row)
     publish("Boathouses", places)
     thin_far_shore(set(), np.array([found[k].centre[[0, 2]] for k in boathouses.NUMBERS]))
 
 
-def build_works(ground):
+def build_works(ground, water):
     places = []
-    for name, make in (("Funicular", works.funicular), ("RoadWall", works.road_wall), ("GiessbachBridge", works.footbridge),
-                       ("FunicularCar", works.cars)):
-        for k, ((near, at), (far, _)) in enumerate(zip(make(ground, True), make(ground, False))):
-            save(near, f"{name}{k + 1}")
-            save(far, f"{name}{k + 1}Far")
-            places.append(place(f"{name}{k + 1}", at))
+    for name, make in (("Funicular", works.funicular), ("RoadWall", works.road_wall)):
+        for k, (far, at) in enumerate(make(ground, False)):
+            model = f"{name}{k + 1}"
+            away = water.mesh(far, at)
+            if away < CLOSE:
+                near, _ = next(make(ground, True, only=k))
+                save(near, model)
+            save(far, model + "Far")
+            places.append(place(model, at, farOnly=bool(away >= CLOSE)))
+    for k, (car, at) in enumerate(works.cars(), 1):
+        model = f"FunicularCar{k}"
+        far = car.outline()
+        medium = bool(water.mesh(far, at) < MIDDLE)
+        if medium:
+            save(car.build(), model + "Mid")
+        save(far, model + "Far")
+        places.append(place(model, at, farOnly=True, medium=medium))
+    bridge, at = next(works.footbridge(ground, False))
+    save(bridge, "GiessbachBridge1Far")
+    places.append(place("GiessbachBridge1", at, farOnly=True))
     publish("Works", places)
 
 
@@ -114,23 +146,17 @@ def start():
 
 
 def ordinary(building, water):
-    """One house at the detail its distance from the water deserves. Returns its far mesh, whether it has models of its own, and a mesh for kilometres away."""
+    """A row for streaming, plus the same house in two village-wide meshes."""
     ground = GROUND
     spots = np.concatenate([r.at(np.array(r.shape.representative_point().coords)) for r in building.roofs]) + building.centre
     style = style_of(building, np.median(ground.colour(spots[:, 0], spots[:, 2]).reshape(-1, 3), 0))
     if building.kind in PLAIN:
         style = replace(style, windows=False, balconies=False, chimneys=0, lower=("Built_Plaster", (1.3, 1.3, 1.3)), lower_floors=9)
     speck = Speck(building, ground, style, False).build()
-    home = max(abs(building.centre[0]), abs(building.centre[2])) < 1024
-    if not building.walls or building.kind in PLAIN or water > (JOINED if home else DETAILED):
-        return building, Massing(building, ground, style, False).build(), False, speck
-    if home:
-        style.roof.fine = water < TILED
-        save(shaded(House(building, ground, style, True)), f"House{building.number}")
-    far = shaded(House(building, ground, style, False))
-    if home:
-        save(far, f"House{building.number}Far")
-    return building, far, home, speck
+    if not building.walls or building.kind in PLAIN or water >= MIDDLE:
+        return building, Massing(building, ground, style, False).build(), None, speck
+    far, row = levels(f"House{building.number}", House, building, ground, style, water)
+    return building, far, row, speck
 
 
 def across(x, z):
@@ -149,7 +175,7 @@ def thin_far_shore(cells, stands):
     print("Houses.bin", len(records), "to", kept.sum())
 
 
-def build_villages(found, ground):
+def build_villages(found, ground, lake):
     for old in [*MODELS.glob("House[0-9]*.model"), *MODELS.glob("Hamlet*.model")]:
         old.unlink()
     known = {number for number, _, _ in landmarks.LANDMARKS}
@@ -163,7 +189,7 @@ def build_villages(found, ground):
         if away < 30 and afloat(building, ground):
             unbuilt.append((building.number, round(x), round(z)))
         elif away < SEEN:
-            jobs.append((building, away))
+            jobs.append((building, lake.building(building, ground)))
     print("left out, over the water:", unbuilt)
     with Pool(initializer=start) as pool:
         built = pool.starmap(ordinary, jobs, chunksize=4)
@@ -178,7 +204,7 @@ def build_villages(found, ground):
             specks.join(speck, building.centre - middle)
             for target in (whole,) if own else (whole, rest):
                 target.join(mesh, building.centre - middle)
-        members = [place(f"House{b.number}", b.centre) for b, _, own, _ in houses if own]
+        members = [row for _, _, row, _ in houses if row]
         if members and rest.blocks:
             save(rest, f"Hamlet{k}RestFar")
             members.append(place(f"Hamlet{k}Rest", middle, farOnly=True))
@@ -197,14 +223,15 @@ def main():
     wanted = sys.argv[1:] or ["landmarks", "boathouses", "works", "villages"]
     MODELS.mkdir(parents=True, exist_ok=True)
     found, ground = surveyed.load(), surveyed.Ground()
+    water = Water(ground)
     if "landmarks" in wanted:
-        build_landmarks(found, ground)
+        build_landmarks(found, ground, water)
     if "boathouses" in wanted:
-        build_boathouses(found, ground)
+        build_boathouses(found, ground, water)
     if "works" in wanted:
-        build_works(ground)
+        build_works(ground, water)
     if "villages" in wanted:
-        build_villages(found, ground)
+        build_villages(found, ground, water)
 
 
 if __name__ == "__main__":

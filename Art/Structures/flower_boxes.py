@@ -72,7 +72,7 @@ def geraniums(mesh, origin, along, out, length):
 def flower_box(wall, u, v, d, style):
     wall.box("Built_Beam", u, (v, v + 0.17), (d, d + 0.19), "", tint=style.trim, grime=0.45)
     a, b = u
-    if not wall.near:
+    if not wall.fine:
         wall.box("Built_Leaf", u, (v + 0.09, v + 0.35), (d + 0.02, d + 0.26), "", tint=swatch("475625"))
         wall.face("Built_Leaf", u, (v + 0.27, v + 0.33), d + 0.265, tint=swatch("AA242D"))
         return

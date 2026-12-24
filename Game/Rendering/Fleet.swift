@@ -56,14 +56,16 @@ final class Fleet {
             let middle = simd_make_float3(item.place * V4(far.middle, 1))
             let range = length(middle - eye)
             guard far.reach / max(range, 1) > 0.0012 else { continue }
-            let close = far.reach * 14 + 12
+            let relative = simd_make_float3((translation(-eye) * item.place).inverse.columns.3)
+            let gap = far.distanceToBox(relative)
+            let close: Float = index == items.count - 1 ? 150 : 30
             var model: Model?
-            if range < close * 1.35 {
+            if gap < close * 1.35 {
                 wanted.insert(item.pair.name)
-                model = try shelf.model(item.pair.name, waiting: jumped && range < close)
+                model = try shelf.model(item.pair.name, waiting: jumped && gap < close)
             }
             var placed = ModelRenderer.Placed(
-                model: range < close ? model ?? far : far, far: far,
+                model: gap < close ? model ?? far : far, far: far,
                 now: shift * item.place, before: shift * before.places[index], wetLine: item.wet)
             if index == items.count - 1 {
                 placed.moves["Wheel"] = spun
@@ -74,10 +76,10 @@ final class Fleet {
         // The rivet rows, deck seams and wheelhouse fittings do not affect the steamer's silhouette.
         let aboard = simd_make_float3((shift * course).inverse.columns.3)
         let away = length(aboard - simd_clamp(aboard, [-6, 0, -28], [6, 9, 28]))
-        if away < 58 {
+        if away < 42 {
             let name = "LotschbergDetail"
             wanted.insert(name)
-            if let detail = try shelf.model(name, waiting: jumped && away < 37), away < 37 {
+            if let detail = try shelf.model(name, waiting: jumped && away < 30), away < 30 {
                 result.append(
                     .init(
                         model: detail, far: steamer.far, now: shift * course,

@@ -23,7 +23,7 @@ def strand_dormer(house, piece):
     height = y + 1.86 + 1.56 * (1 - turn**2)
     top = np.stack([u + half * turn, height], 1)
     plane.shape = shapely.Polygon([(u - half, y - 0.62), (u + half, y - 0.62), *top])
-    wall = joinery.Wall(house.mesh, plane, house.near)
+    wall = joinery.Wall(house.mesh, plane, house.fine)
     style = replace(house.style, casing=swatch("684A35"), casing_wide=0.07, panes=2)
     for x in (-2.33, -0.81, 0.81, 2.33):
         joinery.window(wall, u + x - 0.52, y + 0.08, 1.04, 1.38, style)
@@ -101,11 +101,11 @@ def gallery(wall, colour):
             wall.box(skin, (left, right), (y + high, y + high + 0.15), (0, deep + 0.09), tint=colour, grime=0.25)
             for x in (np.linspace(left + 0.12, right - 0.12, int(run.length / 2.4) + 1) if full else (left + 0.12, right - 0.12)):
                 wall.box(skin, (x - 0.073, x + 0.073), (y, y + high), (deep - 0.15, deep), "", tint=colour)
-                if wall.near:
+                if wall.fine:
                     for sign in (-1, 1):
                         if left < x + sign * 0.55 < right:
                             joinery.rail(wall, skin, colour, (x, y + high - 0.63), (x + sign * 0.55, y + high),
                                          0.09, (deep - 0.11, deep - 0.02))
             if full:
                 wall.box("Built_Limestone", (left, right), (y - 0.6, y), (0, deep + 0.11), tint=(1.2, 1.2, 1.15))
-                ornament.railing(wall.mesh, [wall.at(left, y, deep), wall.at(right, y, deep)], near=wall.near)
+                ornament.railing(wall.mesh, [wall.at(left, y, deep), wall.at(right, y, deep)], near=wall.fine)

@@ -77,14 +77,6 @@ def built(reach, named=""):
     return np.concatenate(parts)
 
 
-def station(plants):
-    """Overhanging branches from the ravine reach inside the upper boarding hall."""
-    x, _, z = plants["place"].T
-    along = np.maximum(0, np.abs(x - 3674) - 7)
-    across = z + 1992.5 + (x - 3363) * (46.8 / 305)
-    return plants[np.hypot(along, across) > 3.5 + 0.34 * plants["height"]]
-
-
 def structures(plants, wide, reach):
     points = built(reach)
     gap = cKDTree(points[:, [0, 2]]).query(plants["place"][:, [0, 2]], distance_upper_bound=12)[0]
@@ -93,7 +85,7 @@ def structures(plants, wide, reach):
     line = cKDTree(built(reach, "Funicular")[:, [0, 2]])
     keep &= line.query(plants["place"][:, [0, 2]], distance_upper_bound=12)[0] > STRIP + radii(plants, wide) * 0.6
     print("built over", int((~keep).sum()), flush=True)
-    return station(plants[keep])
+    return plants[keep]
 
 
 def shows(foot, eye, goal):

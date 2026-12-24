@@ -15,8 +15,10 @@ final class Settlement {
         var wetLine: Float?
         /// What this one model stands for from afar, such as the houses of a hamlet.
         var members: [Place]?
-        /// It never comes near enough to the water to need more than its distant version.
+        /// The kayak cannot approach within 30 metres, so omit the finest mesh.
         var farOnly: Bool?
+        /// A second mesh with window reveals, balconies and small maps.
+        var medium: Bool?
         /// Degrees its front is raised.
         var pitch: Float?
     }
@@ -24,6 +26,7 @@ final class Settlement {
     private struct Standing {
         /// Name of its close-up model. Missing for hamlets and for what is only seen from afar.
         let near: String?
+        let medium: String?
         let far: Model
         let place: Matrix
         let middle: V3
@@ -31,14 +34,8 @@ final class Settlement {
         let members: [Standing]
 
         var reach: Float { far.reach }
-        /// Its close-up model shows within this distance of its middle.
-        var closeUp: Float {
-            // A whole street block can be 70 m across. Its detail is still the size of a door handle.
-            let projected = reach * 14 + 12
-            guard far.dressing != nil, reach <= 70 else { return projected }
-            let detail: Float = near?.hasPrefix("House") == true ? 37 : 61
-            return min(projected, reach + detail)
-        }
+        /// A hamlet without members is itself a low-cost silhouette.
+        var closeUp: Float { near?.hasPrefix("Hamlet") == true ? reach * 14 + 12 : 30 }
     }
 
     /// A hamlet breaks up into its houses when the eye comes this near to its edge.
@@ -71,7 +68,8 @@ final class Settlement {
                 * rotation(-place.heading * .pi / 180, [0, 1, 0])
                 * rotation((place.pitch ?? 0) * .pi / 180, [1, 0, 0])
             return Standing(
-                near: place.members == nil && place.farOnly != true ? place.model : nil, far: far,
+                near: place.members == nil && place.farOnly != true ? place.model : nil,
+                medium: place.medium == true ? place.model + "Mid" : nil, far: far,
                 place: matrix,
                 middle: simd_make_float3(matrix * V4(far.middle, 1)), wetLine: place.wetLine ?? -10,
                 members: try (place.members ?? []).map(stand))
@@ -93,20 +91,23 @@ final class Settlement {
             for shown in close && !item.members.isEmpty ? item.members : [item] {
                 let range = distance(shown.middle, eye)
                 guard shown.reach / max(range, 1) > 0.0012 else { continue }
-                var near: Model?
-                if let name = shown.near, range < shown.closeUp * Self.behind {
-                    wanted.insert(name)
-                    if range < shown.closeUp * Self.ahead {
-                        near = try shelf.model(name, waiting: jumped && range < shown.closeUp)
-                    }
-                }
                 let now = translation(-eye) * shown.place
+                let localEye = -simd_make_float3(now.transpose * V4(simd_make_float3(now.columns.3), 0))
+                let gap = shown.far.distanceToBox(localEye)
+                func fetch(_ name: String?, within limit: Float, distant: Bool = false) throws -> Model? {
+                    guard let name, gap < limit * Self.behind else { return nil }
+                    wanted.insert(name)
+                    guard gap < limit * Self.ahead else { return nil }
+                    let model = try shelf.model(name, waiting: jumped && gap < limit, distant: distant)
+                    return gap < limit ? model : nil
+                }
+                let near = try fetch(shown.near, within: shown.closeUp)
+                let medium = try fetch(shown.medium, within: 150, distant: true)
                 result.append(
                     ModelRenderer.Placed(
-                        model: range < shown.closeUp ? near ?? shown.far : shown.far, far: shown.far, now: now,
+                        model: near ?? medium ?? shown.far, far: shown.far, now: now,
                         before: now, lamp: lamp, wetLine: shown.wetLine))
-                guard let near, !near.panels.isEmpty, range < shown.closeUp else { continue }
-                let localEye = simd_make_float3(now.inverse.columns.3)
+                guard let near, !near.panels.isEmpty else { continue }
                 for panel in near.panels {
                     let gap = panel.distanceToFace(localEye)
                     guard gap < 17 else { continue }
@@ -114,7 +115,9 @@ final class Settlement {
                     guard gap < 14, let model = try shelf.model(panel.name, waiting: jumped && gap < 11),
                         gap < 11
                     else { continue }
-                    result.append(.init(model: model, far: model, now: now, before: now, relief: true))
+                    result.append(
+                        .init(
+                            model: model, far: model, now: now, before: now, wetLine: shown.wetLine, relief: true))
                 }
             }
         }

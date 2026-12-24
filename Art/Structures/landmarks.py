@@ -41,7 +41,7 @@ class Villa(House):
                 if self.ground(p[0], p[2]) > sill - 0.1:
                     continue
                 joinery.window(wall, u, sill, w, h, self.style, arch)
-                if isinstance(self, Seeburg) and self.near and sill > 10:
+                if isinstance(self, Seeburg) and self.fine and sill > 10:
                     facades.stucco(wall, u, sill, w, h, arch, STONE)
                 if self.style.shutter and not arch:
                     joinery.shutters(wall, u, sill, w, h, self.style)
@@ -74,8 +74,8 @@ class Seeburg(Villa):
             shape = shapely.Polygon([(0, -0.22), (0.85, -0.22), (0.8, -0.38), (0.45, -0.52), (0.28, -0.85), (0, -1.0)])
             self.mesh.prism("Built_Plaster", shape, wall.at(x + 0.2, sill), wall.n, UP, 0.2, tint=STONE, grime=0.5)
         ring = [wall.at(a + 0.05, sill, 0), wall.at(a + 0.05, sill, 0.95), wall.at(b - 0.05, sill, 0.95), wall.at(b - 0.05, sill, 0)]
-        ornament.railing(self.mesh, ring, 0.95, 0.16, near=self.near)
-        if self.near:
+        ornament.railing(self.mesh, ring, 0.95, 0.16, near=self.fine)
+        if self.fine:
             facades.ironwork(self.mesh, wall, a + 0.05, b - 0.05, sill)
 
     def surfaces(self, wall, lower_top, a, b, foot, top):
@@ -88,7 +88,7 @@ class Seeburg(Villa):
             if y < top - 1:
                 wall.box("Built_Plaster", (a - 0.05, b + 0.05), (y, y + high), (0, 0.09), tint=STONE, grime=0.5)
         # Rusticated corners.
-        for k, y in enumerate(np.arange(10.4, top - 1.2, 0.42) if self.near and b - a > 4 else ()):
+        for k, y in enumerate(np.arange(10.4, top - 1.2, 0.42) if self.fine and b - a > 4 else ()):
             long = 0.62 if k % 2 else 0.42
             for u in ((a - 0.03, a + long), (b - long, b + 0.03)):
                 wall.box("Built_Plaster", u, (y, y + 0.39), (0, 0.045), tint=STONE, grime=0.4)
@@ -102,7 +102,7 @@ class Seeburg(Villa):
                 ornament.dormers(self, piece, 4.6, 3.0, 0.6, 0.55, slope, self.style.roof, 3.2)
             elif piece.n[1] > 0.99 and piece.shape.area > 60:
                 ring = np.array(piece.shape.buffer(-0.2).exterior.coords)
-                ornament.railing(self.mesh, piece.at(ring), 0.95, 0.16, near=self.near)
+                ornament.railing(self.mesh, piece.at(ring), 0.95, 0.16, near=self.fine)
                 self.crown(piece)
         return self.mesh
 
@@ -201,7 +201,7 @@ class Strand(Villa):
         if not self.sign:
             return self.mesh
         # Gold letters on the gable towards the landing stage, white ones on a dark dormer towards the open lake.
-        wall = joinery.Wall(self.mesh, max(self.building.walls, key=lambda p: p.shape.area * (p.n[0] < -0.9)), self.near)
+        wall = joinery.Wall(self.mesh, max(self.building.walls, key=lambda p: p.shape.area * (p.n[0] < -0.9)), self.fine)
         a, _, b, _ = wall.shape.bounds
         ornament.lettering(self.mesh, wall, self.sign, (a + b) / 2, self.level + 6.1, 0.5, swatch("9A6510"))
         slope = max(self.building.roofs, key=lambda p: p.shape.area * (p.n[2] < -0.5))
@@ -300,11 +300,11 @@ class Barn(House):
                 ornament.weighted_roof(self, piece)
         side = max(self.building.walls, key=lambda p: (p is not self.gables()) * (p.shape.bounds[2] - p.shape.bounds[0]), default=None)
         if side is not None:
-            wall = joinery.Wall(self.mesh, side, self.near)
+            wall = joinery.Wall(self.mesh, side, self.fine)
             a, _, b, _ = wall.shape.bounds
             ends = [wall.at(u, 0, 0.3) for u in (a + 0.4, b - 0.4)]
             y = max(float(self.ground(p[0], p[2])) for p in ends)
-            ornament.firewood(self.mesh, wall.at(a + 0.4, y - 0.02, 0.05), wall.u, wall.n, min(5.0, b - a - 0.8), 1.25, self.near)
+            ornament.firewood(self.mesh, wall.at(a + 0.4, y - 0.02, 0.05), wall.u, wall.n, min(5.0, b - a - 0.8), 1.25, self.fine)
         return self.mesh
 
 

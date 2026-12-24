@@ -183,9 +183,10 @@ def roof(mesh, building, piece, look, near, foot, ground):
     if flat:
         mesh.prism("Built_Limestone", piece.shape, piece.origin - piece.n * 0.2, piece.u, piece.v, 0.22, 1.6, moss=0.3)
         return
-    if near and look.fine and look.skin == "Built_Clay":
+    near = near and look.fine
+    if near and look.skin == "Built_Clay":
         clay_tiles(mesh, piece, look)
-    elif near and look.fine:
+    elif near:
         courses(mesh, piece, look)
     else:
         if look.skin == "Built_Clay":

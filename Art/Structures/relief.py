@@ -115,3 +115,26 @@ def sash_bead(wall, sash, back, tint):
         uv = np.zeros((len(run), 4, 2))
         uv[:, 1:3, 0], uv[:, 2:, 1] = run[:, None], 0.012
         wall.detail.quads("Built_Paint", corners, uv, tint=tint, seed=0.25)
+
+
+def revetment(mesh, corners, uv, look):
+    """A bay of the sloping road wall, retaining its continuous texture across piers."""
+    a, b, c, d = corners
+    normal = unit(np.cross(b - a, d - a))
+    rows = int(np.ceil(max(np.linalg.norm(a - d), np.linalg.norm(b - c)) / 0.021)) + 1
+    cols = int(np.ceil(np.linalg.norm(a - b) / 0.021)) + 1
+    x, y = np.meshgrid(np.linspace(0, 1, cols), np.linspace(0, 1, rows))
+    weights = np.stack([1 - np.maximum(x, y), np.maximum(x - y, 0), np.minimum(x, y), np.maximum(y - x, 0)], -1)
+    tex = weights @ uv
+    scan = heights("Built_Ashlar")
+    h = map_coordinates(scan, np.moveaxis(tex[..., ::-1] * [-len(scan), len(scan)] - 0.5, -1, 0),
+                        order=1, mode="grid-wrap")
+    h[:, [0, -1]] = 0.0005
+    points = weights @ corners + h[..., None] * normal
+    n = unit(np.cross(np.gradient(points, axis=1), np.gradient(points, axis=0)))
+    start = np.arange(rows * cols).reshape(rows, cols)[:-1, :-1, None]
+    faces = start + [0, 1, cols + 1, 0, cols + 1, cols]
+    tile = Mesh()
+    tile.add("Built_Ashlar", points.reshape(-1, 3), n.reshape(-1, 3), tex.reshape(-1, 2), faces.reshape(-1, 3),
+             seed=h.ravel() / 0.05, **look)
+    mesh.details.append((normal, tile))

@@ -111,6 +111,7 @@ def spread(width, pitch, item, pairs):
 class House:
     def __init__(self, building, ground, style, near):
         self.building, self.style, self.near = building, style, near
+        self.fine = near and style.roof.fine
         self.mesh = Mesh(building.number)
         x, _, z = building.centre
         self.ground = lambda u, v: ground.height(u + x, v + z)
@@ -123,7 +124,8 @@ class House:
         gables = self.gables()
         for plane in self.building.walls:
             wall = Wall(self.mesh, plane, self.near)
-            if self.near and self.style.roof.fine and wall.shape.area > 0.8:
+            wall.fine = self.fine
+            if self.fine and wall.shape.area > 0.8:
                 wall.detail = Mesh(self.building.number)
             self.furnish(wall, plane is gables)
             if wall.detail is not None:
@@ -226,7 +228,7 @@ class House:
         whole = shape
         for hole in wall.holes:
             shape = shape.difference(hole)
-        spacing = 0.55 if self.near else 6
+        spacing = 0.55 if self.fine else 6
         base_top = self.level + style.base_high
         zones = [(style.base, foot - 1, base_top, 0.05 if self.near else 0.02), (style.lower, base_top, lower_top, 0.0),
                  (style.upper, lower_top, top + 1, 0.0)]
@@ -244,7 +246,7 @@ class House:
             self.ledge(wall, whole, base_top, "Built_Limestone", (0.85, 0.85, 0.85), 0.05, 0.075)
         if style.upper[0] != style.lower[0] and lower_top < top - 0.4:
             self.ledge(wall, whole, lower_top, "Built_Beam", style.trim, 0.2, 0.07)
-        if self.near and style.upper[0] == "Built_Log" and top > lower_top + 1:
+        if self.fine and style.upper[0] == "Built_Log" and top > lower_top + 1:
             cladding.log_ends(wall, whole.intersection(shapely.box(a, lower_top, b, top)), lower_top, style.trim)
         for k in range(1, 9) if style.belts else ():
             self.ledge(wall, whole, self.level + 0.25 + style.storey * k, "Built_Paint", style.belts, 0.26, 0.045)
@@ -284,12 +286,12 @@ class House:
         mesh = self.mesh
         mesh.box("Built_Plaster", p, axes, (-0.32, -0.7, -0.3), (0.32, high, 0.3), "-v", tint=(1.2, 1.15, 1.05), grime=0.8, moss=0.1)
         mesh.box("Built_Limestone", p, axes, (-0.42, high, -0.4), (0.42, high + 0.08, 0.4), tint=(0.8, 0.8, 0.8), moss=0.3)
-        if self.near:
+        if self.fine:
             # The apron follows the pitched tiles, with upstands against the masonry.
             pitch = np.stack([piece.u, piece.v, piece.n])
             run = 0.44 / piece.n[1]
-            for wide, reach, high in ((0.46, run, 0.066), (0.355, 0.34 / piece.n[1], 0.21)):
-                mesh.box("Built_Metal", p, pitch, (-wide, -reach, -0.015), (wide, reach, high), "-w", tint=(0.26, 0.18, 0.14))
+            for wide, reach, rise in ((0.46, run, 0.066), (0.355, 0.34 / piece.n[1], 0.21)):
+                mesh.box("Built_Metal", p, pitch, (-wide, -reach, -0.015), (wide, reach, rise), "-w", tint=(0.26, 0.18, 0.14))
             for x in (-0.3, 0.22):
                 for z in (-0.28, 0.2):
                     mesh.box("Built_Limestone", p, axes, (x, high + 0.08, z), (x + 0.08, high + 0.3, z + 0.08), tint=(0.7, 0.7, 0.7))

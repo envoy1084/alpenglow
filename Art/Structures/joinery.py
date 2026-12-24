@@ -24,6 +24,7 @@ class Wall:
         self.axes = np.stack([self.u, UP, self.n])
         self.shape = shapely.transform(plane.shape, lambda p: np.stack([(plane.at(p) - self.origin) @ self.u, plane.at(p)[:, 1]], 1)).buffer(0)
         self.holes = []
+        self.fine = near
         self.detail = None
 
     def at(self, u, v, d=0.0):
@@ -86,6 +87,13 @@ def window(wall, u, v, w, h, style, arch=False):
     # Fixed frame, then two sashes with their own rebate, then glazing bars.
     border = opening.difference(opening.buffer(-0.055, join_style="mitre"))
     wall.mesh.prism(paint, border, wall.at(0, 0, back), wall.u, UP, 0.075, back=False, tint=frame)
+    if not wall.fine:
+        wall.box(paint, (u + w / 2 - 0.036, u + w / 2 + 0.036), (v, v + h), (back, back + 0.054), tint=frame)
+        wall.box(style.sill[0], (u - 0.104, u + w + 0.104), (v - 0.07, v), (-deep, 0.116), tint=style.sill[1])
+        if casing:
+            surround = opening.buffer(style.casing_wide, join_style="mitre").difference(opening)
+            wall.mesh.sheet(paint, surround, wall.at(0, 0, 0.02), wall.u, UP, 0, tint=casing)
+        return
     inner = opening.buffer(-0.055, join_style="mitre")
     sashes = [inner] if w < 0.62 else [inner.intersection(shapely.box(u, v, u + w / 2 - 0.004, v + h + 1)),
                                        inner.intersection(shapely.box(u + w / 2 + 0.004, v, u + w, v + h + 1))]
@@ -131,7 +139,7 @@ def shutters(wall, u, v, w, h, style):
         a = u - 0.07 - leaf if side < 0 else u + w + 0.07
         if not wall.shape.contains(shapely.box(a - 0.04, v, a + leaf + 0.04, v + h)):
             continue
-        if not wall.near:
+        if not wall.fine:
             wall.box("Built_Paint", (a, a + leaf), (v, v + h), (0.0, 0.05), "-w-v", tint=tint, grime=0.2)
             continue
         d = (0.03, 0.068)
@@ -171,7 +179,7 @@ def shutters(wall, u, v, w, h, style):
 
 def door(wall, u, v, w, h, style, wide_leaf=False):
     skin, tint = style.door
-    if not wall.near:
+    if not wall.fine:
         wall.face(skin, (u, u + w), (v, v + h), 0.03, [[0, 0], [w / 2, 0], [w / 2, h / 2], [0, h / 2]], tint=tint, grime=0.4)
         return
     wall.holes.append(shapely.box(u, v, u + w, v + h))
@@ -235,7 +243,7 @@ def balcony(wall, u, v, deep, style, flowers=True, ends=True):
     a, b = u
     high = 0.98
     wall.box(wood, u, (v - 0.09, v), (0, deep + 0.05), tint=stain, grime=0.3)
-    if not wall.near:
+    if not wall.fine:
         for low, top in ((v + 0.06, v + high),):
             wall.box(wood, u, (low, top), (deep - 0.03, deep), "", tint=stain, grime=0.3)
         for x in u if ends else ():
