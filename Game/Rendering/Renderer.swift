@@ -189,9 +189,10 @@ final class Renderer {
         frame.night = V4(weather.night, weather.hour * .pi / 12, scene.airPath.x, scene.airPath.y)
         frame.day = V4(weather.sun, elapsed)
         frame.high = V4(weather.sunlight(above: 3) / simd_max(low, V3(repeating: 1e-6)), 1)
+        frame.veil = V4(weather.valleyHaze, 0, weather.closed, weather.cloudBase)
         let wind = weather.windDirection
         frame.wind = V4(wind.x, wind.y, weather.windSpeed, 4000 + scene.time * 3)
-        frame.air = V4(weather.haze, weather.clouds, 0, weather.rain)
+        frame.air = V4(weather.dust, weather.clouds, 0, weather.rain)
         frame.wake = V4(scene.kayak.position.x, scene.kayak.position.z, WakeField.width, dt)
         let wash = scene.steamer.wash
         frame.steamer = V4(wash.stem.x, wash.stem.y, wash.ahead.x, wash.ahead.y)

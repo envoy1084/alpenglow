@@ -44,7 +44,7 @@ inline float3 behindClouds(float3 color, float3 offset, texture2d<float> older, 
                            constant Frame &f) {
     float range = length(offset);
     float3 d = offset / range;
-    float share = smoothstep(.9, 1.4, range * .001 * d.y / (cloudBase - lakeHeight));
+    float share = smoothstep(.9, 1.4, range * .001 * d.y / (f.veil.w - lakeHeight));
     if (share <= 0.)
         return color;
     float4 cloud = cloudAt(d, older, newer, f);

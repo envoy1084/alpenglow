@@ -159,6 +159,12 @@ enum Trials {
         check("a short frame does not throw the boat", tossed * 100, 0...12, "cm")
         let traffic = try calm().farShore.traffic
         check("trains neither jump nor speed", topSpeed(of: traffic), 15...21, "m/s")
+        // Ten air masses, 5.2 degrees up. NASA TM-82021, table 4, turbidity .02 to .04, as a screen shows it.
+        var evening = Weather(.clear, hour: 20)
+        while evening.sun.y > sin(5.2 * .pi / 180) { evening.hour += 0.005 }
+        let gold = evening.sunlight / Weather.sunPower
+        check("the low sun is as red as measured", gold.x / gold.y, 1.62...1.87, "red over green")
+        check("and has lost as much of its blue", gold.z / gold.y, 0.23...0.30, "blue over green")
     }
 
     /// Righting torque of the hull with a stiff 106 kg crew, against the Seaward Chilco measured in
