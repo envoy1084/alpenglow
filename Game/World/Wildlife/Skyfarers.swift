@@ -5,6 +5,8 @@ import simd
 /// Birds that live on the wing: kites and choughs turn in rising air, gulls patrol, swallows skim for flies.
 final class Skyfarers: Band {
     enum Way { case soar, patrol, skim }
+    // On the wooded slopes the survey is bare ground. A thermal must clear the firs as well.
+    private static let canopy: Float = 42
 
     private struct Bird {
         let id = Tag.next()
@@ -76,7 +78,8 @@ final class Skyfarers: Band {
             case .skim: skim(i, dt, around)
             }
             let p = birds[i].flight.place
-            let floor = max(around.lake.height(p.x, p.z) + (way == .soar ? 12 : 1.2), way == .skim ? 0.12 : 1.5)
+            let floor = max(
+                around.lake.height(p.x, p.z) + (way == .soar ? Self.canopy : 1.2), way == .skim ? 0.12 : 1.5)
             birds[i].flight.place.y = max(p.y, floor)
         }
     }
@@ -87,7 +90,8 @@ final class Skyfarers: Band {
         let high = bird.flight.place.y - home.y
         let core = home + V3(around.wind.x, 0, around.wind.y) * high * 0.12
         let a = atan2(bird.flight.place.z - core.z, bird.flight.place.x - core.x) + bird.spin * 0.9
-        let goal = core + V3(cos(a) * bird.radius, high, sin(a) * bird.radius)
+        var goal = core + V3(cos(a) * bird.radius, high, sin(a) * bird.radius)
+        goal.y = max(goal.y, around.lake.height(goal.x, goal.z) + Self.canopy)
         birds[i].flight.fly(dt, to: goal, wings, seed: &seed)
         if high > ceiling { birds[i].rising = false }
         if high < ceiling * 0.35 { birds[i].rising = true }

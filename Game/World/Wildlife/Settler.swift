@@ -249,7 +249,7 @@ struct Settler {
             if tops.count > 1 {
                 bands.append(
                     BankBird(
-                        .finch, model: "Finch", .sing, .finch, stand: 0.055, wary: 4, perches: Array(tops),
+                        .finch, model: "Finch", .sing, .finch, stand: 0.0487, wary: 4, perches: Array(tops),
                         range: 60, seed: seed))
             }
         }

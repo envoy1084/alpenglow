@@ -64,7 +64,7 @@ def perching(k, **more):
 def finch():
     """Chaffinch, a singing male."""
     pink, slate, brown = rgb("B9735A"), rgb("6E7F8E"), rgb("7A5038")
-    spec = perching(.092, seed=31, wing=dict(above=rgb("2B2724"), paint=lambda c, r, a, top: mix(c, WHITE, np.maximum(ramp(.80, .86, a) * ramp(.40, .35, r), np.exp(-((a - .35) / .06) ** 2)) * top)))
+    spec = perching(.079, seed=31, wing=dict(above=rgb("2B2724"), paint=lambda c, r, a, top: mix(c, WHITE, np.maximum(ramp(.80, .86, a) * ramp(.40, .35, r), np.exp(-((a - .35) / .06) ** 2)) * top)))
 
     def color(t, silk, m):
         c = mix(mix(brown, rgb("6E7A4A"), ramp(-.01, -.035, m["f"])), pink, ramp(1.0, 1.5, m["turn"]))
@@ -81,7 +81,7 @@ def finch():
 
 def wagtail():
     grey, coal = rgb("8D9298"), BLACK * 1.3
-    spec = perching(.088, seed=33, tail=dict(length=.088, width=.010, outer=True, spread=.07), wing=dict(above=rgb("4A4B4D"), span=.125), eye=scale((.530, .492, .033), .088))
+    spec = perching(.088, seed=33, tail=dict(length=.078, width=.010, outer=True, spread=.07), wing=dict(above=rgb("4A4B4D"), span=.110), eye=scale((.530, .492, .033), .088))
 
     def color(t, silk, m):
         c = mix(grey, WHITE, ramp(1.1, 1.5, m["turn"]))
@@ -100,8 +100,8 @@ def wagtail():
 def swallow():
     blue, rust = rgb("141C36"), rgb("6E2B1A")
     spec = perching(.080, seed=35,
-                    tail=dict(length=.075, width=.012, spread=.24, fork=1.05, outer=False, count=12, base=.008),
-                    wing=dict(span=.150, chord=.048, bend=.020, narrow=.21, sweep=1.42, curl=.02, tip=[(0, .24), (.5, .42), (1, .60)], above=rgb("141B30"), below=(.36, .30, .25)),
+                    tail=dict(length=.057, width=.012, spread=.24, fork=1.05, outer=False, count=12, base=.008),
+                    wing=dict(span=.121, chord=.045, bend=.019, narrow=.21, sweep=1.42, curl=.02, tip=[(0, .24), (.5, .42), (1, .60)], above=rgb("141B30"), below=(.36, .30, .25)),
                     bill=dict(length=.011), leg=dict(toe=.010))
 
     def color(t, silk, m):
