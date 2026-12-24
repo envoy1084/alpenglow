@@ -18,7 +18,7 @@ final class PersonRenderer {
 
     private enum Kind: Float {
         case skin = 0
-        case cloth, hard, hair, eye, steel, sheet
+        case cloth, hard, hair, eye, steel, sheet, knit
     }
 
     /// The two quaternions encode one rigid transform. Even with helpers the palette fits in setVertexBytes.
@@ -48,6 +48,18 @@ final class PersonRenderer {
         }
     }
 
+    /// Mirrors `Folds` in Shaders/Person.metal.
+    private struct Folds {
+        var near: (V4, V4, V4, V4) = (.zero, .zero, .zero, .zero)
+        /// Vertices that have folds, and the farthest that one moves in metres.
+        var start, count: UInt32
+        var reach: Float
+
+        mutating func set(_ values: [Float]) {
+            withUnsafeMutableBytes(of: &near) { slot in values.withUnsafeBytes { slot.copyMemory(from: $0) } }
+        }
+    }
+
     private struct Part: Decodable {
         let look: String
         let start, count, level: Int
@@ -58,6 +70,8 @@ final class PersonRenderer {
     ]
     /// Seen from inside, the head would fill the view.
     private static let headRoom: Float = 0.30
+    /// Closes the collar when there is no head in it.
+    private static let floor = "Floor"
 
     private let mesh: IndexedMesh
     private let parts:
@@ -73,8 +87,9 @@ final class PersonRenderer {
     private var last: [Matrix]?
     private let shapes: MTLBuffer
     private var expression, previousExpression: Expression
-    private var sleeve = V4.zero
-    private var previousSleeve = V4.zero
+    private let keys: PoseKeys
+    private let creases: Int
+    private var folds, previousFolds: Folds
 
     init(_ device: MTLDevice, _ library: MTLLibrary, assets: URL) throws {
         struct Shapes: Decodable {
@@ -82,7 +97,13 @@ final class PersonRenderer {
             let vertices: Int
             let reach: Float
         }
+        struct Poses: Decodable {
+            let start, vertices: Int
+            let reach: Float
+            let drivers: PoseKeys
+        }
         struct Head: Decodable {
+            let poses: Poses
             let vertices, indices: Int
             let parts: [Part]
             let shapes: Shapes
@@ -103,11 +124,17 @@ final class PersonRenderer {
         expression = Expression(
             globes: (globes[0], globes[1]), vertices: UInt32(head.shapes.vertices), reach: head.shapes.reach)
         previousExpression = expression
+        keys = head.poses.drivers
+        folds = Folds(
+            start: UInt32(head.poses.start), count: UInt32(head.poses.vertices), reach: head.poses.reach)
+        previousFolds = folds
+        let faces = head.shapes.vertices * head.shapes.names.count * 10
+        creases = faces
         shapes = try file.data.withUnsafeBytes { raw in
             let start = file.body + head.vertices * 48 + head.indices * 4
-            let length = head.shapes.vertices * head.shapes.names.count * 10
+            let length = faces + head.poses.vertices * PoseKeys.count * 10
             guard let buffer = device.makeBuffer(bytes: raw.baseAddress! + start, length: length) else {
-                throw BuildError.resource("There is no memory for the paddler's face.")
+                throw BuildError.resource("There is no memory for the paddler's shapes.")
             }
             buffer.label = "Paddler shapes"
             return buffer
@@ -121,7 +148,7 @@ final class PersonRenderer {
         pores = try map("Pores", color: false)
         diffusion = try map("Diffusion", color: false)
         var skins: [String: MTLTexture] = [:]
-        for name in ["Face", "Scalp", "Hands"] { skins[name] = try map(name, color: true) }
+        for name in ["Face", "Scalp", "Hands", "Arms"] { skins[name] = try map(name, color: true) }
         var maps: [String: MTLTexture] = [:]
         parts = try head.parts.map { part in
             let (look, name) = Self.look(part.look)
@@ -162,9 +189,12 @@ final class PersonRenderer {
             )
         }
         switch name {
-        case "Face", "Scalp", "Hands": return plain(.skin, 0xFFFFFF, 0.46, name)
-        case "Jacket":
-            return cloth(0xC85018, 0x914022, "Ripstop", repeats: 16, roughness: 0.77, fuzz: 0.08, weave: 0.36)
+        case "Face", "Scalp", "Hands", "Arms": return plain(.skin, 0xFFFFFF, 0.46, name)
+        case "Shirt":
+            var (look, map) = cloth(
+                0xA3A8A6, 0x8E9593, "Jersey", repeats: 24, roughness: 0.9, fuzz: 0.24, weave: 0.5, wet: 0.27)
+            look.color.w = Kind.knit.rawValue
+            return (look, map)
         case "Vest": return cloth(0x253F51, 0x1C3044, "Cordura", repeats: 16, roughness: 0.78)
         case "VestSide": return cloth(0x15232B, 0x15232B, "Cordura", repeats: 16, roughness: 0.8)
         case "Piping", "Webbing", "Zip": return cloth(0x1F2124, 0x1F2124, "Webbing", repeats: 40, roughness: 0.66)
@@ -177,11 +207,12 @@ final class PersonRenderer {
                 0x282B30, 0x282B30, "Jersey", repeats: 20, roughness: 0.82, fuzz: 0.22, wet: 0.21)
             look.color.w = Kind.sheet.rawValue
             return (look, map)
-        case "Cuff": return cloth(0x24272C, 0x24272C, "Jersey", repeats: 20, roughness: 0.8, fuzz: 0.2)
+        case floor: return cloth(0x4A4D4C, 0x4A4D4C, "Jersey", repeats: 20, roughness: 0.9, fuzz: 0.1)
         case "Cap": return cloth(0x4A595C, 0x4A595C, "Twill", repeats: 26, roughness: 0.88, fuzz: 0.16)
         case "Peak": return cloth(0x28393E, 0x28393E, "Twill", repeats: 26, roughness: 0.88, fuzz: 0.16)
         case "Tear": return plain(.hard, 0x9A7466, 0.22, "Jersey")
         case "Gums": return plain(.hard, 0x6E2A26, 0.3, "Jersey")
+        case "Down": return plain(.hair, 0x5A4532, 0.5, "Hair")
         case "Beard": return plain(.hair, 0x33281F, 0.6, "Hair")
         case "Hair": return plain(.hair, 0x3A2C22, 0.42, "Hair")
         case "Brows": return plain(.hair, 0x46362A, 0.5, "Hair")
@@ -198,9 +229,9 @@ final class PersonRenderer {
         let old = moved ? last ?? body.bones : body.bones
         now = body.bones.map { Joint(boat.now * $0) }
         before = old.map { Joint(boat.before * $0) }
-        let correction = body.sleeveCorrection
-        previousSleeve = moved && last != nil ? sleeve : correction
-        sleeve = correction
+        previousFolds = folds
+        folds.set(Side.allCases.flatMap { keys.shares($0, body) })
+        if !moved || last == nil { previousFolds = folds }
         previousExpression = expression
         expression.set(body.face.shapes)
         if !moved || last == nil { previousExpression = expression }
@@ -227,11 +258,12 @@ final class PersonRenderer {
         encoder.setCullMode(.none)
         encoder.setFragmentBuffer(sky.ambient, offset: 0, index: 3)
         bind(encoder, now, at: 5)
-        encoder.set(sleeve, at: 8)
+        encoder.set(folds, at: 8)
         bind(encoder, before, at: 6)
-        encoder.set(previousSleeve, at: 9)
+        encoder.set(previousFolds, at: 9)
         encoder.set(water, at: 7)
         encoder.setVertexBuffer(shapes, offset: 0, index: 10)
+        encoder.setVertexBuffer(shapes, offset: creases, index: 13)
         encoder.set(expression, at: 11)
         encoder.set(previousExpression, at: 12)
         for (index, texture) in [sky.sky, sky.air, ridges, shadows.map].enumerated() {
@@ -240,7 +272,9 @@ final class PersonRenderer {
         encoder.setFragmentTexture(pores, index: 6)
         encoder.setFragmentTexture(diffusion, index: 7)
         let detail = mirror ? max(1, level) : level
-        for part in parts where part.level == detail && (mirror || !inside || !Self.head.contains(part.name)) {
+        let headless = inside && !mirror
+        for part in parts where part.level == detail && (headless || part.name != Self.floor) {
+            if headless, Self.head.contains(part.name) { continue }
             encoder.set(part.look, at: 2)
             encoder.setFragmentTexture(part.color, index: 0)
             encoder.setFragmentTexture(part.weave, index: 1)
@@ -252,7 +286,8 @@ final class PersonRenderer {
         encoder.setRenderPipelineState(cast)
         encoder.setCullMode(.none)
         bind(encoder, now, at: 5)
-        encoder.set(sleeve, at: 8)
+        encoder.set(folds, at: 8)
+        encoder.setVertexBuffer(shapes, offset: creases, index: 13)
         for part in parts where part.level == max(1, level) { mesh.draw(encoder, triangles: part.triangles) }
     }
 }

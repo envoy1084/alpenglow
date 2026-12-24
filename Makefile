@@ -188,6 +188,8 @@ paddler:
 	$(BLENDER) $(BODY_MESHES) --python Art/Paddler/extract.py -- body $(PADDLER)
 	$(BLENDER) $(KAYAK_SOURCES)/assets/kayak/blender/Kayak.blend --python Art/Paddler/extract.py -- kayak $(PADDLER)
 	$(PYTHON) Art/Paddler/body.py $(PADDLER)
+	$(PYTHON) Art/Paddler/shirt.py $(PADDLER)
+	$(BLENDER) --python Art/Paddler/drape.py -- $(PADDLER)
 	$(PYTHON) Art/Paddler/assemble.py $(PADDLER)
 	$(PYTHON) Art/Paddler/cloth_maps.py
 	$(PYTHON) Art/Paddler/hand_maps.py $(PADDLER)

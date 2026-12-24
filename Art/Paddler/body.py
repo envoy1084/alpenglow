@@ -31,23 +31,24 @@ def seat(folder):
     sculpt = np.load(folder / "body2.npz")
     tile = tiles(sculpt["uv"])
     exposed = (tile[:, 0] == 2) & np.isin(tile[:, 1], [0, 2])
-    ids, quads = np.unique(sculpt["quads"][exposed], return_inverse=True)
+    points, quads = np.unique(sculpt["quads"][exposed], return_inverse=True)
     quads = quads.reshape(-1, 4)
-    rest, uv = sculpt["place"][ids], sculpt["uv"][exposed]
+    rest, uv = sculpt["place"][points], sculpt["uv"][exposed]
     tile = tile[exposed]
     balls = np.load(folder / "eyes.npz")
     eyes = np.stack([balls[k] - sk.REST_HEAD + sk.SKULL for k in "LR"])
     joints = sk.seated(eyes)
     place = rest.copy()
     weights = sk.weights(len(place))
-    nails = []
+    nails, held = [], []
     for side, column, sign in (("L", 2, -1), ("R", 0, 1)):
         mine = quads[(tile == [2, column]).all(1)]
         ids, inverse = np.unique(mine, return_inverse=True)
         mirror = np.array([-sign, 1, 1])
-        hand = Hand(rest[ids] * mirror, inverse.reshape(-1, 4), sk.REST_WRIST).solve()
+        hand = Hand(rest[ids] * mirror, inverse.reshape(-1, 4), sk.REST_WRIST).slender().solve()
         tendons(hand)
         rotation, grip = sk.fit_arm(joints, side, hand)
+        held.append(np.vstack([rotation, hand.centre * mirror, grip]))
 
         def bind(p, hand=hand, mirror=mirror, rotation=rotation, grip=grip):
             return ((p - hand.centre) * mirror) @ rotation.T + grip
@@ -68,16 +69,8 @@ def seat(folder):
             out = -hand.palm if finger.name != "thumb" else unit(np.cross(hand.across, ahead))
             out = unit(out - ahead * (out @ ahead))
             nails.append(np.array([last * 0.32 + tip * 0.68, ahead, out, second, last]) * mirror)
-        # Cut off the source forearm inside the gasket. Its flare would otherwise escape the cuff.
         wrist, elbow = joints[wrist_bone], joints[sk.arm(side, sk.ELBOW)]
-        along = unit(wrist - elbow)
-        distance = (place[ids] - wrist) @ along
-        # Compress the wrist under the seal. The gasket and wrist share the same cross sections.
-        radial = place[ids] - wrist - np.outer(distance, along)
-        reach = np.linalg.norm(radial, axis=1)
-        taper = step(0.025, -0.005, distance)
-        place[ids] -= radial * (taper * np.maximum(0, 1 - 0.028 / reach))[:, None]
-        place[ids] += np.outer(np.maximum(-0.022 - distance, 0), along)
+        distance = (place[ids] - wrist) @ unit(wrist - elbow)
         # A wrist can deviate while a closed fist stays square to the shaft. Blend that deviation
         # through the back of the hand, keeping the palm and the web of each finger in contact.
         radial = np.linalg.norm((place[ids] - grip)[:, 1:], axis=1)
@@ -94,6 +87,7 @@ def seat(folder):
         )
     np.savez(
         folder / "seated.npz",
+        ids=points,
         place=place,
         quads=quads,
         uv=uv,
@@ -102,6 +96,7 @@ def seat(folder):
         standing=rest,
         eyes=eyes,
         nails=nails,
+        held=held,
     )
 
 

@@ -49,7 +49,7 @@ struct Face {
 
         let out = max(0, -breath)
         let ease = 1 - exp(-dt * 6)
-        jaw += (effort * (0.10 + 0.10 * max(0, breath)) - jaw) * ease
+        jaw += (effort * (0.05 + 0.12 * max(0, breath)) - jaw) * ease
         blow += (max(0, effort - 0.35) * out - blow) * ease
         strain += (effort * max(0, breath) * 0.55 - strain) * ease
         squint += ((splashed ? 0.9 : 0.12 + 0.30 * effort) - squint) * ease
