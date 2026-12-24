@@ -18,7 +18,7 @@ struct Woods {
     private static let widest: Float = 10
 
     init(_ forest: Forest) {
-        let spreads = Forest.kinds.map { Self.spread[$0] }
+        let spreads = (Forest.pictured + Forest.bank.map(\.species)).map { Self.spread[$0] }
         var cells: [SIMD2<Int32>: [V4]] = [:]
         var low: [SIMD2<Int32>: [V4]] = [:]
         forest.plants.withUnsafeBytes { raw in

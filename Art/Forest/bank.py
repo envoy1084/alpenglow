@@ -13,6 +13,8 @@ from leaves import bank_blades
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "Shore"))
 from scatter import Heights  # noqa: E402
 
+INDIVIDUALS = ("", "B", "C", "D")
+
 
 def place():
     plants = np.fromfile(OUT / "Plants.bin", RECORD)
@@ -37,10 +39,10 @@ def place():
     plants["spare"][np.union1d(row, close), 0] = 1
 
     # The low beech reaches across the little inlet. Leave the pale stones beside the ash exposed.
-    # Each tuple gives X, Z, tree, height, and heading in degrees from +X towards -Z.
-    chosen = [(93.7, 217.65, "BankAsh", 7.8, 137), (100.05, 214.10, "BankBeech", 5.65, 105),
-              (103.44, 212.05, "BankHazel", 2.8, 146), (108.81, 207.96, "BankAlder", 6.9, 119),
-              (113.7, 206.21, "BankHazel", 3.05, 58), (118.47, 203.67, "BankBeech", 4.15, 154)]
+    # Each tuple gives X, Z, tree, height, heading in degrees from +X towards -Z and individual.
+    chosen = [(93.7, 217.65, "BankAsh", 7.8, 137, 0), (100.05, 214.10, "BankBeech", 5.65, 105, 0),
+              (103.44, 212.05, "BankHazel", 2.8, 146, 0), (108.81, 207.96, "BankAlder", 6.9, 119, 0),
+              (113.7, 206.21, "BankHazel", 3.05, 58, 3), (118.47, 203.67, "BankBeech", 4.15, 154, 2)]
     rng = np.random.default_rng(4167)
     for i in rng.permutation(row):
         if y[i] > 1.4 or plants["height"][i] < 2.1:
@@ -49,13 +51,14 @@ def place():
             continue
         name = rng.choice(list(FORMS))
         height = FORMS[name][2] * rng.uniform(.75, 1.16)
-        chosen.append((x[i], z[i], name, height, plants["heading"][i] * (360 / 255)))
+        variant = len(chosen) % len(INDIVIDUALS)
+        chosen.append((x[i], z[i], name, height, plants["heading"][i] * (360 / 255), variant))
     near = np.zeros(len(chosen), RECORD)
-    for i, (a, b, name, height, heading) in enumerate(chosen):
+    for i, (a, b, name, height, heading, variant) in enumerate(chosen):
         near["place"][i] = [a, 0, b]
         near["height"][i] = height
         near["heading"][i] = round(heading / 360 * 255) % 255
-        near["kind"][i] = len(KIND) + list(FORMS).index(name)
+        near["kind"][i] = len(KIND) + variant * len(FORMS) + list(FORMS).index(name)
     near["place"][:, 1] = shore.at(*near["place"][:, ::2].T) - .09
     near["closed"] = rng.integers(25, 104, len(near))
     near["light"] = rng.integers(130, 222, len(near))
@@ -70,9 +73,10 @@ def place():
 
 if __name__ == "__main__":
     bank_blades()
-    for name in FORMS:
-        crown = None
-        for level in range(4):
-            mesh, height = tree(name, level)
-            crown = mesh.finish(f"{name}{level}.tree", height, .61, crown)
+    for variant, suffix in enumerate(INDIVIDUALS):
+        for name in FORMS:
+            crown = None
+            for level in range(4):
+                mesh, height = tree(name, level, variant)
+                crown = mesh.finish(f"{name}{suffix}{level}.tree", height, .61, crown)
     place()

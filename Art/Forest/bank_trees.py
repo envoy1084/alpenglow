@@ -32,6 +32,37 @@ FORMS = {
 }
 
 
+def growth(leaders, layer, height, variant):
+    """The same species reaching light on a crowded bank, in a gap or after a stem broke."""
+    if variant == 0:
+        return leaders
+    paths = [np.array(path, float) for path in leaders]
+    if variant == 1:
+        # A tall competitor has shed the lower fork. The branches face the other way.
+        del paths[1]
+        for path in paths:
+            path[:, 0] *= .73
+            path[:, 2] *= -1.22
+    elif variant == 2:
+        # The leader bends sideways into a gap. Apply the same displacement at each
+        # socket on both paths, so the bases of the laterals still join the leader.
+        for path in paths:
+            x, y, z = path.T
+            z += .31 * y - .13 * x
+            x += .35 * y * (1. - y / height)
+            y += .17 * x
+    else:
+        # The main stem broke above the second fork. The lateral now leads.
+        if layer == HAZEL:
+            paths = paths[1:4]
+        else:
+            paths[0] = paths[0][:4]
+        paths[2][-1] += [.07 * height, .18 * height, -.09 * height]
+        for path in paths:
+            path[:, 2] = .18 * path[:, 0] - path[:, 2]
+    return paths
+
+
 def roots(mesh, rng, radius, bark, level):
     for angle in np.arange(7) * .898:
         way = np.array([np.cos(angle), 0, np.sin(angle)])
@@ -61,7 +92,8 @@ def dress(mesh, rng, stem, layer, hue, level):
             t = [.25, .55, .83][i // 2]
         aim = direction * .42 + side * (-1 if i % 2 else 1) + blades.normal(0, .32, 3)
         face = UP + blades.normal(0, .54, 3)
-        span = blades.uniform(.067, .114) * (1.09 if layer == HAZEL else 1.)
+        # Keep the exposed blades in scale on both the tallest and shortest stems.
+        span = blades.uniform(.073, .096) * (1.04 if layer == HAZEL else 1.)
         mesh.blade(stem[0] * (1 - t) + stem[1] * t, aim, face, span, layer, hue, (mesh.group + i) % 4)
     for i in range(7):
         j = i // 2 + 1
@@ -122,9 +154,10 @@ def bough(mesh, rng, base, way, radius, bark, layer, level, dead):
             dress(mesh, rng, stem, layer, hue, level)
 
 
-def tree(name, level):
+def tree(name, level, variant):
     layer, bark, height, leaders = FORMS[name]
-    rng = np.random.default_rng(602 + layer)
+    leaders = growth(leaders, layer, height, variant)
+    rng = np.random.default_rng(602 + layer + 103 * variant)
     mesh = Mesh(level == 0)
     radius = height * (.010 if layer == HAZEL else .017)
     roots(mesh, rng, radius, bark, level)

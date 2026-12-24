@@ -11,7 +11,11 @@ struct Forest {
         "SnagB", "LimeA", "LimeB", "LimeC", "LimeD", "WhitebeamA", "WhitebeamB", "WhitebeamC",
         "WhitebeamD", "YewA", "YewB", "YewC", "YewD",
     ]
-    static let kinds = pictured + ["BankAlder", "BankBeech", "BankAsh", "BankHazel"]
+    /// Art/Forest/bank.py stores four species for each growth habit. Only the meshes vary.
+    static let bank = ["", "B", "C", "D"].flatMap { suffix in
+        ["BankAlder", "BankBeech", "BankAsh", "BankHazel"].map { (mesh: $0 + suffix, species: $0) }
+    }
+    static let kinds = pictured + bank.map(\.mesh)
 
     static func conifer(_ name: String) -> Bool {
         name.hasPrefix("Spruce") || name.hasPrefix("Fir") || name.hasPrefix("Larch") || name.hasPrefix("Snag")

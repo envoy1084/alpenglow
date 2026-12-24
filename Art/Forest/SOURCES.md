@@ -21,6 +21,6 @@ The height in each mesh header runs from the trunk foot to the highest tip. The 
 
 After the lake and buildings are in place, run `Art/Forest/plant.py`, `Art/Forest/shade.py`, then `Art/Shore/scatter.py`. Start with the cover maps written by the lake bake. Shading adds to the red channel.
 
-Run `make bank` after planting. It fills any gaps in the bark cache with `Art/Forest/scans.py`. It reads the half-metre shore and tree surveys. It replaces the previous close records in `Plants.bin` and writes four levels each for BankAlder, BankBeech, BankAsh and BankHazel. These original forms reuse the bark and twig maps above.
+Run `make bank` after planting. It fills any gaps in the bark cache with `Art/Forest/scans.py`. It reads the half-metre shore and tree surveys. It replaces the previous close records in `Plants.bin` and writes four levels each for BankAlder, BankBeech, BankAsh and BankHazel. Each has four individuals. The unsuffixed one leans over the water. B has shed a low fork, C grows sideways into a gap and D has lost its leader. These original forms reuse the bark and twig maps above.
 
 Byte 22 of each record is zero on shared trees, one on infill seen only at distance and two on close bank trees. The last two groups crossfade at 40 to 60 m. Cameras and wildlife use the close forms. The distant pictures and cover maps still use the original stand.
