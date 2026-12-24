@@ -80,14 +80,15 @@ inline Sample bank(float3 world, float footprint, float3 n, float3 fine, Spot sp
         Sample chip = matter(rock, spot, .97, side * 3., colors, reliefs);
         crag.color *= clamp(luminance(chip.color) / .2, .45, 1.7);
         crag.relief.xy += chip.relief.xy * .7;
-        crag.color *= float3(.72, .675, .60) * mix(1., .52, shady);
+        crag.color *= float3(.97, .985, .965) * mix(1., .56, shady);
         // Water runs down in dark and chalky streaks. Moss sits on every ledge that holds soil.
         float along = side.x + grain * .6;
         float dark = smoothstep(.50, .72, brokenNoise(float2(along * .55, world.y * .14)));
         float chalk = smoothstep(.58, .78, brokenNoise(float2(along * .8 + 40., world.y * .21)));
         crag.color *= mix(1., .36, dark * .85);
-        crag.color = mix(crag.color, float3(.42, .40, .35), chalk * .35);
-        crag.color *= mix(float3(1.), float3(1.02, .97, .86), brokenNoise(side * .09 + 3.));
+        crag.color = mix(crag.color, float3(.42, .42, .395), chalk * .35);
+        // Iron stains a few walls ochre, the rest lean to blue.
+        crag.color *= mix(float3(.93, .99, 1.05), float3(1.05, 1., .90), brokenNoise(side * .09 + 3.));
         float grown = smoothstep(.52, .75, brokenNoise(side * .4 + 17.)) * .55;
         if (grown > 0.)
             crag = blend(crag, matter(lichen, spot, 1.6, side, colors, reliefs), grown);

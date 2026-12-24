@@ -29,10 +29,22 @@ def read(folder, name, mode):
     return np.asarray(Image.open(file).convert(mode).resize((SIZE, SIZE), Image.LANCZOS))
 
 
-def tone(image, keep, brightness):
+# Joints of the limestone here are this much darker than its faces, between the 5th and the 95th percentile.
+SPREAD = 6.0
+STONE = {2, 3, 4, 7}
+
+
+def tone(image, keep, brightness, stone):
     linear = (image / 255.0) ** 2.2
     luma = linear @ np.array([0.2126, 0.7152, 0.0722])
-    grey = luma[..., None] * np.array([1.03, 1.0, 0.925])
+    # Weathered limestone is grey. Soil and litter lean to brown.
+    hue = np.array([1.0, 1.0, 0.965] if stone else [1.03, 1.0, 0.925])
+    if stone:
+        low, high = np.percentile(luma, [5, 95])
+        power = max(1.0, np.log(SPREAD) / np.log(high / max(low, 1e-4)))
+        spread = (luma / luma.mean()) ** (power - 1)
+        linear, luma = linear * spread[..., None], luma * spread
+    grey = luma[..., None] * hue
     toned = (grey + (linear - grey) * keep) * brightness / luma.mean()
     return np.round(np.clip(toned, 0, 1) ** (1 / 2.2) * 255).astype(np.uint8)
 
@@ -40,8 +52,8 @@ def tone(image, keep, brightness):
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     colors, reliefs = [], []
-    for folder, keep, brightness in LAYERS:
-        colors.append(tone(read(folder, "Diffuse", "RGB"), keep, brightness))
+    for index, (folder, keep, brightness) in enumerate(LAYERS):
+        colors.append(tone(read(folder, "Diffuse", "RGB"), keep, brightness, index in STONE))
         normal = read(folder, "nor_gl", "RGB")
         height = np.asarray(Image.open(LIBRARY / folder / "Displacement.jpg").convert("L").resize((SIZE, SIZE)), float)
         low, high = np.percentile(height, [1, 99])

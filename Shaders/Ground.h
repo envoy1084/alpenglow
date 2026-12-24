@@ -139,14 +139,6 @@ inline Sample blend(Sample a, Sample b, float share) {
     return a;
 }
 
-// A narrow olive film grows where the lake washes the stone. Preserve the grain under it.
-inline float3 washTint(float line, float grain, float relief) {
-    float edge = line + .09 * (grain - .5) + .07 * (relief - .5);
-    float algae = smoothstep(-.38, -.06, edge) * smoothstep(.19, .035, edge);
-    float stain = smoothstep(.43, .11, edge) * smoothstep(-.15, .02, edge);
-    return mix(float3(1.), float3(.44, .56, .28) * (.72 + grain * .55), algae) * (1. - stain * .38);
-}
-
 // Steep only over a few metres: a bank of soil, not a cliff.
 inline float lowBank(float2 at, constant Survey &s, Land land) {
     return smoothstep(.17, .10, 1. - groundNormal(at, 7., s, land).y);

@@ -2,7 +2,7 @@
 #include "Near.h"
 #include "Normals.h"
 #include "Fronds.h"
-#include "Water.h"
+#include "Waterline.h"
 
 // Mirrors `ModelVertex` in Models.metal: the baked model format.
 struct ScanVertex {
@@ -197,24 +197,25 @@ fragment Shaded paintStone(PlantIn in [[stage_in]], constant Frame &f [[buffer(0
     s.albedo *= mix(1., .5, mist * float(isStone));
     float spots = smoothstep(.71, .76, patch) * dryish * (1. - moss) * float(isStone);
     s.albedo = mix(s.albedo, float3(.30, .30, .22), spots * .4);
-    float wash = line < .5 && line > -.2 && range < 40. ? swashFilm(world.xz, line, f) : 0.;
-    float wet = max(max(smoothstep(.21 + grain * .10, .04, world.y), wash),
-                    max(here.y, f.air.w * mix(1., .5, here.x)) * .95);
-    s.albedo *= washTint(line, grain, map.w - .35) * mix(1., .41, wet * smoothstep(-.65, -.04, world.y));
+    Foot foot = waterline(world.xz, world.y, grain, map.w - .35, f);
+    foot.wet = max(foot.wet, max(here.y, f.air.w * mix(1., .5, here.x)) * .95);
+    s.albedo = stained(s.albedo, foot, isStone ? .6 : .5, world.y);
+    float wet = foot.wet;
     s.roughness = mix(s.roughness, .32, wet * .73);
     s.coat = wet * smoothstep(-.01, .02, world.y) * saturate(.32 + n.y * .3);
     s.roughness = mix(s.roughness, .95, moss);
     // Soil, leaves and gravel gather against the foot of everything that lies on the bank.
-    float foot =
+    float buried =
         smoothstep(.05, .0, lift - (brokenNoise(side * 7.) - .42) * .22) * smoothstep(2.5, .6, abs(lift) * 20.);
     int layer = world.y < .9 ? int(shingle) : here.x > .2 ? int(litter) : int(soil);
     float3 dirt = colors.sample(tiled, side / (layer == shingle ? .9 : 1.9), layer).rgb * mix(1., .5, wet);
     if (range < 60.)
-        s.albedo = mix(s.albedo, dirt, foot * .42);
+        s.albedo = mix(s.albedo, dirt, buried * .42);
     s.normal = n;
     float roof = overhung(world.xz, survey, cover, fallsCover);
     // Light under leaves has lost its blue.
-    s.albedo *= mix(float3(1.), float3(1.10, 1.08, .78), roof * (1. - .6 * lakeside(world.y)));
+    if (!isStone)
+        s.albedo *= mix(float3(1.), float3(1.10, 1.08, .78), roof * (1. - .6 * lakeside(world.y)));
     float corner = mix(.39, 1., smoothstep(-.03, .22, lift));
     s.open *= corner * mix(1., mix(.25, .62, lakeside(world.y)), roof);
     float2 far = farShadow(world, ridges);

@@ -5,7 +5,7 @@
 #include "Sight.h"
 #include "Slopes.h"
 #include "Bank.h"
-#include "Water.h"
+#include "Waterline.h"
 
 struct GroundPoint {
     float4 clip [[position]];
@@ -265,21 +265,22 @@ fragment Shaded paintGround(Screen screen [[stage_in]], GroundPlace in, constant
         Sample ground = bank(world, footprint, broad, n, face_, seen, on, colors, reliefs);
         // Stones darken and shine where the lake or a stream keeps them wet. Algae cover the bed below.
         float line = world.y + (grain - .5) * .12 + (ground.relief.z - .5) * .07;
-        // The wash climbs with the wind and leaves stones wet, then damp.
-        float reach = .05 + .03 * f.wind.z;
-        float damp = max(.55 * smoothstep(reach + .06, reach - .03, line), smoothstep(.03, -.01, line));
-        float wet = max(max(damp, line < .6 && range < 160. ? swashFilm(at, line, f) : 0.),
-                        max(on.wet, f.air.w * mix(1., .6, on.wood)) * .9);
-        ground.color *= mix(1., .42, wet * smoothstep(-.7, -.05, line));
-        ground.color *= washTint(line, grain, ground.relief.z);
+        // Rock and stones, as against soil, litter and turf.
+        float stone = saturate(max(on.cliff * (1. - on.earth), on.beach));
+        Foot foot = waterline(at, world.y, grain, ground.relief.z, f);
+        foot.wet = max(foot.wet, max(on.wet, f.air.w * mix(1., .6, on.wood)) * .9);
+        ground.color = stained(ground.color, foot, mix(.42, .6, stone), line);
+        float wet = foot.wet;
         // Deeper down, fine lake chalk settles between the stones.
         float silt = smoothstep(-1.5, -6., world.y + (grain - .5) * 3.) * (1. - on.cliff);
         ground.color = mix(ground.color, float3(.17, .165, .125), silt * .75);
         ground.relief.xy *= 1. - silt * .7;
         ground.roughness = mix(ground.roughness, mix(.25, .5, on.wood), wet * step(0., world.y));
-        // Light under leaves has lost its blue.
-        ground.color *= mix(float3(1.), float3(1.12, 1.08, .70),
-                            max(max(roof * (1. - .6 * beside), leafage * upright), .8 * on.mist));
+        // Light under leaves has lost its blue. Bare stone shows it only in `leafLight`, or it would look like
+        // clay.
+        ground.color *=
+            mix(float3(1.), float3(1.12, 1.08, .70),
+                max(max(roof * (1. - .6 * beside), leafage * upright), .8 * on.mist) * (1. - stone));
         s.albedo = mix(s.albedo, ground.color, near);
         // Soil, litter, turf and moss swallow the light that bare stone or a film of water would mirror.
         float hard = saturate(max(max(on.cliff * (1. - on.earth), on.beach), wet));

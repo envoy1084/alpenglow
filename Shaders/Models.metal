@@ -2,6 +2,7 @@
 #include "Droplets.h"
 #include "Near.h"
 #include "Models.h"
+#include "Waterline.h"
 
 vertex ModelPoint placeModel(uint id [[vertex_id]], constant Frame &f [[buffer(0)]],
                              const device ModelVertex *points [[buffer(1)]],
@@ -125,6 +126,13 @@ fragment Shaded paintModel(ModelIn in [[stage_in]], bool front [[front_facing]],
     if (item.finish.x < 0. && world.y < .20) {
         float pooled = smoothstep(.38, .67, brokenNoise(in.uv * 7.)) * smoothstep(.20, .065, world.y);
         wet = max(wet, pooled * saturate(n.y));
+    }
+    // Piles, walls and steps that stand in the lake have the same foot as the stones beside them.
+    if (item.finish.y < -9.9 && world.y < 1. && world.y > -4.) {
+        Foot foot = waterline(world.xz, world.y, brokenNoise(in.uv * 23.), map.z, f);
+        s.albedo = stained(s.albedo, foot, .55, world.y);
+        s.roughness = mix(s.roughness, .3, foot.wet * step(0., world.y));
+        s.coat = max(s.coat, foot.wet * .4 * step(0., world.y));
     }
     // Wood and cloth drink water and darken. Gelcoat and paint only turn glossier.
     s.albedo *= mix(1., mix(.7, .985, smoothstep(.1, .3, s.coat)), wet);
