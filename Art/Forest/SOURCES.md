@@ -17,4 +17,6 @@ Run `make forest` from the repository root to fetch and cache the 2K Poly Haven 
 
 `leaves.py` builds two arrays of 45 textures at 2048 pixels square and a table of alpha thresholds. `grow.py` saves four meshes per tree, with wood first and the same branch order at every level. Each branch has a bounding sphere in tree coordinates. All four levels share shade sampled through the finest crown.
 
+The height in each mesh header runs from the trunk foot to the highest tip. The separate lower bound includes branches hanging below the foot. The renderer frames the pictures with the finest mesh and tests visibility against the bounds of all four meshes. Rebuild the whole set together when the header changes.
+
 After the lake and buildings are in place, run `Art/Forest/plant.py`, `Art/Forest/shade.py`, then `Art/Shore/scatter.py`. Start with the cover maps written by the lake bake. Shading adds to the red channel.

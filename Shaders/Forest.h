@@ -53,6 +53,8 @@ struct Kind {
     float height, radius;
     float conifer;
     uint start, count;
+    float bottom;      // lowest tip in the picture, relative to the trunk foot
+    float low, spread; // lowest and widest tips across all levels
 };
 
 // The picture is rebuilt at twice the size it is drawn, so maps are read one level finer than the pixels ask.
@@ -138,6 +140,12 @@ inline float seeOut(float4 view, float3 way) {
     return saturate(view.w + dot(view.xyz * 2. - 1., way) * 2.);
 }
 
+// Sky reaches an interior leaf through its own spray as well as through gaps
+// in the crown. The two tend to open together at the edge of a bough.
+inline float skyGap(float open) {
+    return .05 + .95 * open * (.46 + .54 * open);
+}
+
 // A texel of the distant shadow maps already spans a spray. One bilinear comparison
 // keeps those dark pockets between branches. Near meshes still use the wider filter.
 inline float spraySun(float3 offset, float3 n, constant Frame &f, depth2d_array<float> map) {
@@ -164,7 +172,7 @@ inline float3 lightFoliage(Foliage a, Plant p, Near nigh, float rise, float3 off
     float3 through = a.albedo * float3(.85, .90, .47) * a.leafy;
     float3 world = offset + f.eye.xyz;
     float2 far = farShadow(world, ridges);
-    float open = (.085 + .915 * a.open) * (1. - .70 * shut) * far.y * nigh.open;
+    float open = skyGap(a.open) * (1. - .70 * shut) * far.y * nigh.open;
     float lit = card ? spraySun(offset, n, f, shadow) : nearShadow(offset, n, pixel, f, shadow);
     float3 sun = far.x * nigh.sun * lit * heightLight(world.y, f) * f.sunlight.rgb;
     // Close by the shadow maps draw each leaf's shadow. Farther off a texel holds whole clumps, so what the
@@ -185,7 +193,7 @@ inline float3 lightFoliage(Foliage a, Plant p, Near nigh, float rise, float3 off
     float3 average = sh[0].rgb * .282095;
     float3 sky = card ? max(average + .488603 * (sh[1].rgb * n.y + sh[2].rgb * n.z + sh[3].rgb * n.x), 0.)
                       : skylight(n, sh);
-    float3 fill = mix(luminance(sky) * float3(.98, 1.05, .80), sky, saturate(open * 1.9));
+    float3 fill = mix(luminance(sky) * float3(.94, 1.04, .94), sky, saturate(open * 1.9));
     // A thin leaf also passes on what falls on its other side.
     c = c * sun + open * (fill * a.albedo * 1.15 +
                           luminance(card ? max(2. * average - sky, 0.) : skylight(-n, sh)) * through * .7);

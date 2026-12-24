@@ -17,8 +17,8 @@ vertex SitterPoint sit(uint id [[vertex_id]], const device TreeVertex *points [[
                        constant Kind &k [[buffer(2)]], constant int2 &view [[buffer(3)]]) {
     TreeVertex v = points[id];
     Pose p = pose(view.x, view.y, k);
-    float3 q = float3(v.place) - float3(0., k.height * .5, 0.);
-    float deep = length(float2(k.radius, k.height * .5));
+    float3 q = float3(v.place) - cardCentre(k);
+    float deep = length(float2(k.radius, halfHeight(k)));
     SitterPoint out;
     float z = dot(q, p.toEye);
     out.clip = float4(dot(q, p.right) / p.half_.x, dot(q, p.up) / p.half_.y, z / deep * .49 + .5, 1.);
@@ -91,7 +91,7 @@ vertex CardPoint placeCard(uint id [[vertex_id]], uint instance [[instance_id]],
     Plant p = plants[one.plant];
     Kind k = kinds[p.kind];
     Stance t = stand(p, k, f);
-    float3 middle = float3(0., k.height * .5, 0.);
+    float3 middle = cardCentre(k);
     Card c = card(id, t.in(-t.offset) / t.scale.xyx - middle, k);
     CardPoint out;
     out.local = c.local;
@@ -125,7 +125,7 @@ inline Look lookAt(int turn, int tilt, float3 local, float3 toEye, uint kind, Ki
     turn = turn % count;
     float2 cell = float2(tilt == 3 ? turn + count : turn, min(tilt, 2));
     Pose p = pose(turn, tilt, k);
-    float deep = length(float2(k.radius, k.height * .5)), slant = max(.3, dot(toEye, p.toEye));
+    float deep = length(float2(k.radius, halfHeight(k))), slant = max(.3, dot(toEye, p.toEye));
     float2 tile = 1. / float2(turns, tilts - 1);
     float2 inset = 4. / float2(colors.get_width(), colors.get_height());
     // Neighbouring pixels may look at different pictures, so only the card itself is compared between them.
@@ -157,6 +157,22 @@ inline Look lookAt(int turn, int tilt, float3 local, float3 toEye, uint kind, Ki
     out.dx = dx;
     out.dy = dy;
     return out;
+}
+
+// The card's own volume already shades the leaves. A filtered sample adds what the
+// neighbouring crowns cast on it. Reject samples straddling a large depth step.
+inline Near crownLight(float4 before, constant Frame &f, texture2d<float> light, texture2d<float> place) {
+    Near result = {float3(0.), 1., 1.};
+    if (f.forward.w == 0. || before.w <= 0. || before.w >= 900. || any(abs(before.xy) >= before.w))
+        return result;
+    float2 uv = before.xy / before.w * float2(.5, -.5) + .5;
+    float2 p = place.sample(smooth_, uv, level(0)).xy;
+    float4 ambient = light.sample(smooth_, uv, level(0));
+    float same = 1. - smoothstep(.01, .03, abs(p.y / before.w - 1.));
+    result.bounce = ambient.rgb * same;
+    result.open = mix(1., ambient.a, same);
+    result.sun = mix(1., p.x, same);
+    return result;
 }
 
 fragment Shaded paintCard(CardIn in [[stage_in]], constant Frame &f [[buffer(0)]],
@@ -195,13 +211,11 @@ fragment Shaded paintCard(CardIn in [[stage_in]], constant Frame &f [[buffer(0)]
     leaf.rough = .62;
     float3 q = in.local + in.toEye * a.depth;
     float3 offset = in.offset + t.out((q - in.local) * t.scale.xyx);
-    Near nigh = {float3(0.), 1., 1.};
-    if (f.air.z <= 0. && in.before.w < 900.)
-        nigh = nearTo(in.before, f, nearLight, nearPlace);
+    Near nigh = crownLight(in.before, f, nearLight, nearPlace);
     Shaded out;
-    out.color = float4(
-        lightFoliage(leaf, p, nigh, q.y / k.height + .5, offset, in.clip.xy, f, sh, air, ridges, shadow, true),
-        1.);
+    out.color = float4(lightFoliage(leaf, p, nigh, (q.y + cardCentre(k).y) / k.height, offset, in.clip.xy, f,
+                                    sh, air, ridges, shadow, true),
+                       1.);
     float4 before = in.before + f.previous * float4(offset - in.offset, 0.);
     out.motion = screenMotion(f.clip * float4(offset, 1.), before, f);
     return out;
@@ -226,7 +240,7 @@ vertex CardShade castCard(uint id [[vertex_id]], uint instance [[instance_id]], 
     Plant p = plants[seen[instance].plant];
     Kind k = kinds[p.kind];
     Stance t = stand(p, k, f);
-    float3 middle = float3(0., k.height * .5, 0.);
+    float3 middle = cardCentre(k);
     Card c = card(id, t.in(f.sun.xyz) / t.scale.xyx, k);
     CardShade out;
     out.clip = onShadow(t.offset + t.out((c.local + middle) * t.scale.xyx) - view.centre.xyz, view);

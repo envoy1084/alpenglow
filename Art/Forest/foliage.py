@@ -224,7 +224,8 @@ class Mesh:
             middle = (spots.min(0) + spots.max(0)) / 2
             reach = np.linalg.norm(spots - middle, axis=1).max()
             bounds.append([*(np.round(middle, 3).tolist()), round(float(reach) + 0.002, 3)])
-        head = json.dumps(dict(vertices=len(table), indices=faces.size, height=height, wood=wood,
+        head = json.dumps(dict(vertices=len(table), indices=faces.size, height=height, bottom=float(place[:, 1].min()),
+                               wood=wood,
                                clusters=counts[1:].tolist(), bounds=bounds,
                                radius=float(np.hypot(place[:, 0], place[:, 2]).max()))).encode()
         head += b" " * (-(8 + len(head)) % 16)

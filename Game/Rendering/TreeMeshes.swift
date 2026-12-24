@@ -11,6 +11,8 @@ struct TreeMeshes {
         var height, radius: Float
         var conifer: Float
         var start, count: UInt32
+        var bottom: Float  // Cards are made from level zero.
+        var low, spread: Float  // Culling must cover every level.
     }
 
     /// All four versions of the same branch, with a sphere enclosing even the coarsest sprays.
@@ -28,7 +30,7 @@ struct TreeMeshes {
         let vertices, indices, wood: Int
         let clusters: [Int]
         let bounds: [V4]
-        let height, radius: Float
+        let height, radius, bottom: Float
     }
 
     /// Mirrors `TreeVertex` in Shaders/Forest.h.
@@ -65,8 +67,13 @@ struct TreeMeshes {
                     kinds.append(
                         Kind(
                             height: head.height, radius: head.radius, conifer: Forest.conifer(name) ? 1 : 0,
-                            start: UInt32(startBranch), count: UInt32(head.clusters.count)))
+                            start: UInt32(startBranch), count: UInt32(head.clusters.count),
+                            bottom: head.bottom, low: head.bottom, spread: head.radius))
                     branches += head.bounds.map { Branch(bounds: $0) }
+                } else {
+                    let i = kinds.count - 1
+                    kinds[i].low = min(kinds[i].low, head.bottom)
+                    kinds[i].spread = max(kinds[i].spread, head.radius)
                 }
                 guard head.clusters.count == branches.count - startBranch, head.bounds.count == head.clusters.count
                 else { throw MetalFailure.invalidMesh(file) }
@@ -114,7 +121,7 @@ struct TreeMeshes {
     // The planting pass stores neighbours together. Every SIMD group can reject its whole patch
     // before reading individual plants. A group crossing a tile edge simply gets a wider sphere.
     private static func groves(_ forest: Forest, _ kinds: [Kind]) -> [V4] {
-        let slopes = kinds.map { $0.radius / $0.height * 1.26 }
+        let slopes = kinds.map { V3($0.spread * 1.26, -min(0, $0.low), $0.spread * 1.26) / $0.height }
         let batch = 32
         return forest.plants.withUnsafeBytes { bytes in
             Swift.stride(from: 0, to: forest.count, by: batch).map { first in
@@ -122,10 +129,10 @@ struct TreeMeshes {
                 for index in first..<min(first + batch, forest.count) {
                     let at = index * Forest.stride
                     let tree = bytes.loadUnaligned(fromByteOffset: at, as: V4.self)
-                    let radius = tree.w * slopes[Int(bytes[at + 16])]
+                    let extent = tree.w * slopes[Int(bytes[at + 16])]
                     let base = simd_make_float3(tree)
-                    low = min(low, base - V3(radius, 0, radius))
-                    high = max(high, base + V3(radius, tree.w, radius))
+                    low = min(low, base - extent)
+                    high = max(high, base + V3(extent.x, tree.w, extent.z))
                 }
                 return V4((low + high) * 0.5, distance(low, high) * 0.505 + 1)
             }

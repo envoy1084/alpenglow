@@ -41,7 +41,7 @@ vertex DistantPoint placeDistant(uint id [[vertex_id]], uint instance [[instance
     Plant plant = plants[one.plant];
     Kind k = kinds[plant.kind];
     Stance t = stand(plant, k, f);
-    float3 middle = float3(0., k.height * .5, 0.);
+    float3 middle = cardCentre(k);
     Card c = card(id, t.in(-t.offset) / t.scale.xyx - middle, k);
     int tilt = int(c.tilt + .5), count = tilt < 2 ? turns : turns / 2;
     int turn = int(c.turn * float(count) / turns + .5) % count;
@@ -54,7 +54,7 @@ vertex DistantPoint placeDistant(uint id [[vertex_id]], uint instance [[instance
     DistantPoint out;
     out.tile = cell * tile;
     out.uv = out.tile + .5 * tile + float2(dot(q, p.right), -dot(q, p.up)) * size;
-    float deep = length(float2(k.radius, k.height * .5));
+    float deep = length(float2(k.radius, halfHeight(k)));
     out.slide = float2(dot(c.toEye, p.right), -dot(c.toEye, p.up)) * size * deep / slant;
     float3 local = (c.local + middle) * t.scale.xyx;
     out.offset = t.offset + t.out(local);
@@ -111,7 +111,7 @@ fragment Shaded paintDistant(Distant in [[stage_in]], constant Frame &f [[buffer
     float3 result =
         f.sunlight.rgb * float3(in.sun) *
         (direct * lit * cover + albedo * float3(.064, .091, .055) * saturate(f.sun.y) * (.05 + .95 * open));
-    result += sky * ((.085 + .915 * open) * float(in.light.x * in.light.y)) *
+    result += sky * (skyGap(open) * float(in.light.x * in.light.y)) *
               (albedo * 1.15 + through * .7 + .023 * thickness);
     Shaded out;
     out.color = float4(throughAir(result / pi, in.offset, air), 1.);

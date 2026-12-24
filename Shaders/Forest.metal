@@ -39,15 +39,20 @@ kernel void findPlants(uint id [[thread_position_in_grid]], constant Frame &f [[
     Plant p = plants[id];
     Kind k = kinds[p.kind];
     Stance t = stand(p, k, f);
-    float reach = length(float2(k.radius * t.scale.x, p.height * .5)) + .3;
-    float3 middle = t.offset + float3(0., p.height * .5, 0.);
+    // The lower boughs can hang below the foot on a steep slope. The large sprays
+    // used at distance can also reach farther than the individual twigs.
+    float floor = min(0., k.low * t.scale.y);
+    float reach = length(float2(k.spread * t.scale.x, (p.height - floor) * .5)) + .2 + p.height * .016;
+    float3 middle = t.offset + float3(0., (p.height + floor) * .5, 0.);
     for (int i = 0; i < 4; ++i)
         if (dot(sight.planes[i].xyz, middle) + sight.planes[i].w < -reach)
             return;
     float along = dot(sight.depth.xyz, middle);
     if (along < sight.span.x - reach || along > sight.span.y + reach)
         return;
-    float away = max(length(middle) - reach * .5, .1) * sight.lens;
+    // Project the measured height. Changing detail must never move its own threshold.
+    float size = length(float2(k.radius * t.scale.x, p.height * .5)) + .3;
+    float away = max(length(t.offset + float3(0., p.height * .5, 0.)) - size * .5, .1) * sight.lens;
     if (p.height / away < sight.far.x)
         return;
     bool scene = sight.far.y == 0.;
