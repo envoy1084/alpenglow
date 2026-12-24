@@ -44,6 +44,26 @@ DeckWater deckWater(float3 at, float up, constant Item &item, float time) {
     return w;
 }
 
+// How much of the second colour a place on the boat has. `at` is in the boat's axes.
+float patternShare(float3 at, float edge, int pattern) {
+    float side = abs(at.x), end = abs(at.z);
+    // Half the width of the deck, from the lines of the hull.
+    float half_ = .325 * sqrt(max(0., 1. - pow(end / 2.15, 2.4)));
+    float d = -1.;
+    if (pattern == 1)
+        d = .032 - side;
+    else if (pattern == 2)
+        d = end - 1.48;
+    else if (pattern == 3) {
+        float v = at.z < 0. ? -at.z - 1.02 + side * 1.1 : at.z - 1.32 + side * 1.1;
+        d = max(min(v, .16 - v), min(v - .24, .30 - v));
+    } else if (pattern == 4)
+        d = min(side - half_ * .74, 1.70 - end); // The ends are too slim for an edge of their own.
+    else if (pattern == 5)
+        return smoothstep(-1.2, 1.5, at.z);
+    return smoothstep(-edge, edge, d);
+}
+
 fragment Shaded paintModel(ModelIn in [[stage_in]], bool front [[front_facing]],
                            constant Frame &f [[buffer(0)]], constant Item &item [[buffer(2)]],
                            device const float4 *sh [[buffer(3)]], texture2d<float> color [[texture(0)]],
@@ -53,36 +73,49 @@ fragment Shaded paintModel(ModelIn in [[stage_in]], bool front [[front_facing]],
                            texture2d<float> caustics [[texture(20)]],
                            texture2d<float> nearLight [[texture(21)]],
                            texture2d<float> nearPlace [[texture(22)]]) {
+    modelCoverage(item.glow.w, in.clip.xy, f);
     float4 map = surface.sample(tiled, in.uv);
     float3 n = normalize(in.normal), toEye = normalize(-in.offset);
     if (dot(n, toEye) < 0. && !front)
         n = -n;
     float3 world = in.offset + f.eye.xyz;
     Surface s;
-    s.albedo = color.sample(tiled, in.uv).rgb * item.tint.rgb;
+    s.albedo = color.sample(tiled, in.uv).rgb;
+    float3 aboard = (f.boat * float4(in.offset, 1.)).xyz;
+    if (item.paint.w > 0.) {
+        float share = patternShare(aboard, max(.0008, fwidth(aboard.x) + fwidth(aboard.z)), int(item.accent.w));
+        s.albedo = max3(s.albedo.r, s.albedo.g, s.albedo.b) * item.paint.w *
+                   mix(item.paint.rgb, item.accent.rgb, share);
+    } else
+        s.albedo *= item.tint.rgb;
     s.normal = mapNormal(n, in.offset, in.uv, (map.xy * 2. - 1.) * item.finish.w);
     s.roughness = clamp(map.z * item.finish.z, .05, 1.);
     s.metal = item.tint.w;
     s.open = map.w;
     s.leaf = 0.;
-    s.coat = item.finish.x;
+    bool enamel = item.finish.x == 4.;
+    s.coat = enamel ? .32 : saturate(abs(item.finish.x));
     // Splashed up to a ragged line above the water.
     float line = item.finish.y + (brokenNoise(in.uv * 37.) - .5) * .05;
     float wet = smoothstep(line + .03, line - .03, world.y);
     // Beads cling above the edge of the film.
     float beads = smoothstep(.70, .78, valueNoise(in.uv * 610.)) * smoothstep(line + .12, line, world.y);
     wet = max(wet, beads);
+    // Splash remains on the bottom boards between the ribs.
+    if (item.finish.x < 0. && world.y < .20) {
+        float pooled = smoothstep(.38, .67, brokenNoise(in.uv * 7.)) * smoothstep(.20, .065, world.y);
+        wet = max(wet, pooled * saturate(n.y));
+    }
     // Wood and cloth drink water and darken. Gelcoat and paint only turn glossier.
-    s.albedo *= mix(1., mix(.7, .985, smoothstep(.1, .3, item.finish.x)), wet);
+    s.albedo *= mix(1., mix(.7, .985, smoothstep(.1, .3, s.coat)), wet);
     s.roughness = mix(s.roughness, min(s.roughness, .12), wet);
     s.coat = max(s.coat, wet);
-    float3 aboard = (f.boat * float4(in.offset, 1.)).xyz;
     DeckWater deck = deckWater(aboard, (f.boat * float4(n, 0.)).y, item, f.eye.w);
     if (deck.damp > 0.) {
         float sheet = smoothstep(.0006, .003, deck.film),
               froth = smoothstep(.55, .8, valueNoise(aboard.xz * 160.));
-        s.albedo = mix(s.albedo * mix(1., mix(.72, .96, smoothstep(.1, .3, item.finish.x)), deck.damp),
-                       float3(.75), .55 * froth * smoothstep(.006, .016, deck.film));
+        s.albedo = mix(s.albedo * mix(1., mix(.72, .96, smoothstep(.1, .3, s.coat)), deck.damp), float3(.75),
+                       .55 * froth * smoothstep(.006, .016, deck.film));
         s.roughness = mix(mix(s.roughness, .16, deck.damp * .85), .04, sheet);
         s.coat = max(s.coat, max(deck.damp * .8, sheet));
         // `f.boat` only turns and moves, so its transpose turns back.
@@ -95,6 +128,17 @@ fragment Shaded paintModel(ModelIn in [[stage_in]], bool front [[front_facing]],
     s.open *= nigh.open;
     lit *= nigh.sun;
     float3 c = shade(s, toEye, lit * causticSun(world, range, f, caustics), f, sh, sky);
+    if (item.finish.x > 1. && !enamel) {
+        float3 r = reflect(-toEye, s.normal);
+        float edge = .075 + .925 * pow(1. - saturate(dot(s.normal, toEye)), 5.);
+        if (item.finish.x > 2.) {
+            float3 light = skylight(n, sh) * s.open + f.sunlight.rgb * lit * saturate(dot(n, f.sun.xyz));
+            float seed = fract(floor(in.uv.x) * .731);
+            float lamp = smoothstep(.05, -.09, f.day.y) * .017;
+            c = roomBehind(fract(in.uv), -toEye, n, seed, light, lamp);
+        }
+        c = mix(c, mirroredView(r, f, sh, sky), edge * s.open);
+    }
     c += s.albedo * (1. - s.metal) * nigh.bounce;
     c += s.albedo * (1. - s.metal) * rippleLight(world, s.normal, range, f, caustics) *
          farShadow(world, ridges).x;
@@ -102,8 +146,15 @@ fragment Shaded paintModel(ModelIn in [[stage_in]], bool front [[front_facing]],
         c *= exp(float3(.30, .115, .105) * world.y);
     float3 bounce = float3(.020, .092, .100) / pi *
                     (f.sunlight.rgb * saturate(f.sun.y) * .9 + skylight(float3(0., 1., 0.), sh));
-    c += s.albedo * (1. - s.metal) * bounce * exp(-max(0., world.y)) * saturate(.5 - .5 * n.y) * s.open +
-         s.albedo * item.glow.rgb;
+    bounce *= exp(-max(0., world.y));
+    if (enamel) {
+        // The sky probe already includes green ground below the horizon. Under the ship that
+        // hemisphere reflects sky and open water. Keep the ripple light and replace the ground.
+        float3 below = skylight(float3(0., -1., 0.), sh) / pi;
+        float3 reflected = .13 * skylight(float3(0., 1., 0.), sh) / pi + .25 * bounce;
+        bounce = reflected - below;
+    }
+    c += s.albedo * (1. - s.metal) * bounce * saturate(.5 - .5 * n.y) * s.open + s.albedo * item.glow.rgb;
     Shaded out;
     out.color = float4(throughAir(c, in.offset, air), 1.);
     out.motion = screenMotion(f.clip * float4(in.offset, 1.), in.before, f);

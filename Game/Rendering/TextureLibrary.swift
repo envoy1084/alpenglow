@@ -7,6 +7,11 @@ import MetalKit
 
 /// Reads baked maps from the bundle.
 struct TextureLibrary {
+    /// Halvings of every map before it is kept, from the settings. Set once, before anything is loaded.
+    nonisolated(unsafe) static var halvings = 0
+    /// Maps are not made smaller than this.
+    private static let least = 128
+
     let device: MTLDevice
     private let loader: MTKTextureLoader
 
@@ -28,7 +33,33 @@ struct TextureLibrary {
                 .textureUsage: MTLTextureUsage.shaderRead.rawValue,
             ])
         texture.label = url.lastPathComponent
-        return texture
+        return try halved(texture)
+    }
+
+    /// The same map without its finest levels, so that they take no memory.
+    private func halved(_ texture: MTLTexture) throws -> MTLTexture {
+        var skip = min(Self.halvings, texture.mipmapLevelCount - 1)
+        while skip > 0, min(texture.width, texture.height) >> skip < Self.least { skip -= 1 }
+        guard skip > 0, texture.textureType == .type2D else { return texture }
+        let spec = MTLTextureDescriptor.texture2DDescriptor(
+            pixelFormat: texture.pixelFormat, width: texture.width >> skip, height: texture.height >> skip,
+            mipmapped: true)
+        spec.mipmapLevelCount = texture.mipmapLevelCount - skip
+        spec.usage = .shaderRead
+        spec.storageMode = .private
+        guard let small = device.makeTexture(descriptor: spec) else { throw MetalFailure.allocation("small map") }
+        guard let command = device.makeCommandQueue()?.makeCommandBuffer(),
+            let encoder = command.makeBlitCommandEncoder()
+        else { throw MetalFailure.encoding("small map") }
+        encoder.copy(
+            from: texture, sourceSlice: 0, sourceLevel: skip, to: small, destinationSlice: 0,
+            destinationLevel: 0, sliceCount: 1, levelCount: spec.mipmapLevelCount)
+        encoder.endEncoding()
+        command.commit()
+        // Another queue draws with it, and queues do not wait for each other.
+        command.waitUntilCompleted()
+        small.label = texture.label
+        return small
     }
 
     /// Files `<name>.0.ktx`, `<name>.1.ktx` and so on become the layers of one array.

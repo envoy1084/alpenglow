@@ -1,5 +1,6 @@
 #include "Caustics.h"
 #include "Foam.h"
+#include "Flotsam.h"
 #include "Wash.h"
 #include "Water.h"
 #include "Whirl.h"
@@ -90,8 +91,9 @@ inline float3 mirrored(float3 offset, float3 ray, float reach, float blur, const
     // The picture ends somewhere. Open sky goes on above it, and so do the trees of a bank.
     float2 rim = max(-uv, uv - 1.), held = clamp(uv, .001, .999);
     float3 c = mirror.sample(smooth_, held, level(blur)).rgb;
-    float outside = depths.sample(smooth_, held) > 0. ? 0. : smoothstep(0., .12, rim.y);
-    return outside > 0. ? mix(c, sky.sample(around, skySpot(ray), level(1.)).rgb, outside) : c;
+    if (rim.y <= 0. || depths.sample(smooth_, held) > 0.)
+        return c;
+    return mix(c, sky.sample(around, skySpot(ray), level(1.)).rgb, smoothstep(0., .12, rim.y));
 }
 
 // The lake stays out of the hull. Below the waterline the sections are half ellipses.
@@ -218,9 +220,13 @@ fragment Shaded paintWater(WaterPoint in [[stage_in]], bool under [[front_facing
     float ground = groundHeight(at, range * f.up.w, survey, Land{basin, shore, falls});
     if (range < 160.) {
         Shoal swash = shoaling(at, ground, f);
-        // Only waves over a hand high break on the stones and leave froth.
-        float lip = smoothstep(.09, .0, abs(world.y - ground - .015));
-        foam = saturate(foam + swash.front * lip * .8 * smoothstep(.14, .4, swash.height));
+        // A wave breaks where its crest outruns the water in the shallows.
+        float deep = max(0., world.y - ground);
+        float breaker = smoothstep(.09, .24, swash.height) * smoothstep(.95, .32, deep / swash.height);
+        if (breaker * swash.front > .01) {
+            float gaps = smoothstep(.32, .63, brokenNoise(at * 3.6 + f.eye.w * .23));
+            foam = saturate(foam + breaker * swash.front * gaps * .82);
+        }
         slope *= mix(1., swash.gain, .7);
     }
     float4 shapeHere = shape.sample(tiled, at / swellSpan);
@@ -320,9 +326,13 @@ fragment Shaded paintWater(WaterPoint in [[stage_in]], bool under [[front_facing
     // Foam is matt, so the side of a wave that faces the sun is the brighter one.
     float turned = clamp(dot(n, f.sun.xyz) / max(f.sun.y, .25), .45, 1.35);
     c = foamed(c, foam, raft, range * f.up.w, day * mix(1., turned, .7 * lit), sunward);
+    if (range < 13. && ground > -1.35 && f.wind.z < 3.)
+        c = flotsam(c, at, day, ground, range, f);
     // The film of water thins to nothing where it meets stones and the hull.
     float straight = .05 / max(bed.sample(smooth_, uv), 1e-7) - dot(in.offset, normalize(f.forward.xyz));
-    c = mix(behind.sample(smooth_, uv, level(0)).rgb, c, saturate(straight * 40.));
+    float edge = smoothstep(-1., -.27, ground) * smoothstep(40., 26., range);
+    float film = saturate(straight / (.025 + edge * .13));
+    c = mix(behind.sample(smooth_, uv, level(0)).rgb, c, film);
     out.color = float4(throughAir(c, in.offset, air), 1.);
     return out;
 }

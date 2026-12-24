@@ -19,9 +19,10 @@ enum SoundCapture {
         let stage = try SoundStage(lake, assets: assets)
         stage.enclosed = number("inside") ?? 0
         if let solo = Capture.value("solo") {
+            func only(_ group: String) -> Float { solo == group ? 1 : 0 }
             stage.levels = Levels(
-                water: solo == "water" ? 1 : 0, nature: solo == "nature" ? 1 : 0, music: solo == "music" ? 1 : 0,
-                interface: solo == "interface" ? 1 : 0)
+                water: only("water"), paddle: only("paddle"), voice: only("voice"), wildlife: only("wildlife"),
+                nature: only("nature"), music: only("music"), interface: only("interface"))
         }
         if Capture.value("without") == "music" { stage.levels.music = 0 }
         if let boat = Capture.value("boat")?.split(separator: ",").compactMap({ Float($0) }), boat.count == 3 {

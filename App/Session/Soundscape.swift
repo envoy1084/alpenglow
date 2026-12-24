@@ -14,8 +14,10 @@ final class Soundscape {
 
     func start() throws { try stage.start() }
 
-    /// Follows the window: silent while another app is in front.
-    func setPaused(_ paused: Bool) throws { if paused { stage.pause() } else { try stage.resume() } }
+    /// Follows the window: silent while another app is in front, unless the player wants to go on listening.
+    func setPaused(_ paused: Bool) throws {
+        if paused { if volumes.silentInBackground { stage.pause() } } else { try stage.resume() }
+    }
 
     func touch(_ touch: SoundStage.Touch) { stage.touch(touch) }
     func discover(_ place: String) { stage.discover(place) }
@@ -26,8 +28,10 @@ final class Soundscape {
         stage.journey = progress
         // The boat keeps its speed while the world is held, so its water would go on rushing.
         stage.levels = Levels(
-            master: muted ? 0 : volumes.master, water: volumes.water * hush,
-            nature: volumes.nature * (0.3 + 0.7 * hush), music: volumes.music)
+            master: muted ? 0 : volumes.master, water: volumes.water * hush, paddle: volumes.paddle * hush,
+            voice: volumes.voice * hush, wildlife: volumes.wildlife * (0.3 + 0.7 * hush),
+            nature: volumes.nature * (0.3 + 0.7 * hush), music: volumes.music, interface: volumes.interface,
+            press: volumes.range.press, mono: volumes.mono)
         stage.update(scene, eye: scene.eye, dt: dt)
         scene.camera.beat = stage.score.bar.map { FilmCamera.Beat(bar: $0.length, left: $0.left) }
     }

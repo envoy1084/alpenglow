@@ -8,6 +8,7 @@ Made from noise and from places on the body. The left hand has the left half of 
 import sys
 from pathlib import Path
 
+import arm_hair
 import arms
 import numpy as np
 import shirt
@@ -21,6 +22,8 @@ from shapes import noise
 from skeleton import step
 
 SIDE = 4096
+# Lines across the back of a finger: how many each joint has, how far apart, and how far they reach from it.
+WRINKLES = ((5, 0.0021, 0.0100), (3, 0.0015, 0.0066))
 
 
 def paint(figure, column, nails):
@@ -43,7 +46,8 @@ def paint(figure, column, nails):
     # The elbow is rough and red.
     elbow = np.exp(-(((along - sk.UPPER_LENGTH) / 0.026) ** 2)) * step(0.1, 0.8, n[..., 2])
     blood += 0.22 * elbow * (1 + 0.5 * cloud(0.004, 8))
-    nail, rim, folds = np.zeros((low, low)), np.zeros((low, low)), np.zeros((low, low))
+    nail, rim, folds, wrinkles = (np.zeros((low, low)) for _ in range(4))
+    wander, broken = 0.0011 * cloud(0.0045, 31) + 0.0005 * cloud(0.0016, 32), cloud(0.0030, 33)
     for middle, ahead, out, second, last in nails:
         d = q - middle
         a, o = d @ ahead, d @ out
@@ -53,13 +57,21 @@ def paint(figure, column, nails):
         mine = facing * (np.linalg.norm(d, axis=-1) < 0.016)
         nail = np.maximum(nail, mine * step(1.06, 0.94, shape))
         rim = np.maximum(rim, mine * np.exp(-(((shape - 1.04) / 0.07) ** 2)))
-        for joint, size in ((second, 0.010), (last, 0.007)):
+        for (joint, size), (count, apart, reach) in zip(((second, 0.010), (last, 0.007)), WRINKLES):
             e = q - joint
             near = np.exp(-(((e @ ahead) / (size * 0.6)) ** 2)) * (np.linalg.norm(e, axis=-1) < size * 2.2)
             folds = np.maximum(folds, near * step(0.0, 0.5, n @ out))
+            # Loose skin over a joint lies in lines that bow round it. The middle ones are the deepest.
+            across = np.linalg.norm(e - (e @ ahead)[..., None] * ahead, axis=-1)
+            for k in range(count):
+                lie = k - (count - 1) / 2
+                middle_line = lie * apart * (1 + 14 * across * abs(lie) / count) + wander
+                line = np.exp(-(((e @ ahead - middle_line) / 0.00030) ** 2)) * step(-0.35, 0.30, n @ out)
+                line *= step(reach * 1.25, reach * 0.7, across) * (1 - 0.22 * abs(lie)) * step(-1.2, 0.1, broken)
+                wrinkles = np.maximum(wrinkles, line)
         blood += 0.18 * np.exp(-((np.linalg.norm(q - middle, axis=-1) / 0.012) ** 2))
     # Redder at knuckles and tips, with pale veins.
-    blood += folds * 0.30 + rim * 0.18
+    blood += folds * 0.42 + rim * 0.18
     pigment += folds * 0.16
     # Veins branch over the back of the hand and run long down the forearm.
     branching = cloud(0.017, 21) + 0.35 * cloud(0.008, 22)
@@ -69,10 +81,14 @@ def paint(figure, column, nails):
     veins = np.exp(-(((branching + (running - branching) * share) / 0.07) ** 2)) * (1 - nail)
     veins *= 1 - share * (1 - 0.8 * step(0.20, 0.36, along))
     color = MEAN * 1.02 * tint(blood * (1 - 0.6 * nail), pigment * (1 - 0.6 * nail))
-    color *= 1 - veins[..., None] * np.array([0.075, 0.030, 0.005])
+    color *= 1 - veins[..., None] * np.array([0.120, 0.045, 0.005])
 
     color = np.stack([enlarged(color[..., k]) for k in range(3)], -1)
-    nail, folds, fingers, raised = map(enlarged, (nail, folds, step(0.912, 0.840, q[..., 1]), veins * share))
+    fields = (nail, folds, wrinkles, step(0.912, 0.840, q[..., 1]), veins * share)
+    nail, folds, wrinkles, fingers, raised = map(enlarged, fields)
+    color *= 1 - wrinkles[..., None] * np.array([0.20, 0.34, 0.36])
+    hairs = arm_hair.painted(figure, q, n, along, rng)
+    color *= 1 - hairs[..., None] * np.array([0.52, 0.58, 0.64])
     freckle = step(2.0, 2.6, grain(rng, 4.0, SIDE)) * (1 - nail)
     color *= 1 - freckle[..., None] * np.array([0.16, 0.24, 0.30])
     pore = np.minimum(grain(rng, 1.7, SIDE) + 0.6, 0) * 0.55
@@ -80,7 +96,7 @@ def paint(figure, column, nails):
     height = pore + net + grain(rng, 7, SIDE) * 0.72
     creased = -np.abs(grain(rng, (1.3, 16), SIDE)) - np.abs(grain(rng, (16, 1.3), SIDE))
     height += 9 * gaussian_filter(raised, 7)
-    height = (height + folds * creased * 2.4) * (1 - 0.93 * nail)
+    height = (height + folds * creased * 2.4 - 8 * wrinkles) * (1 - 0.93 * nail)
     color *= (1 + 0.06 * np.clip(height / 1.5, -1.5, 1))[..., None]
     rough = 0.62 - 0.24 * nail + 0.035 * grain(rng, 24, SIDE)
     return color, slopes(height, 0.46), rough, np.clip(1 + 0.12 * np.minimum(height, 0), 0.6, 1), 0.07 + 0.48 * fingers

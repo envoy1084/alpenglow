@@ -23,7 +23,7 @@ BAKES := $(shell find Assets -type f ! -name 'Basin.png' ! -name '.DS_Store' 2>/
 # A fast build for daily work: only what changed is compiled, and the assets are linked instead of copied.
 DEV := $(OUT)/Dev.app/Contents
 
-.PHONY: dev app run engine format lint test check assets forest waterfront paddler people wildlife
+.PHONY: dev app run engine format lint test check assets forest waterfront pack-models paddler people wildlife
 dev: $(DEV)/MacOS/Alpenglow $(OUT)/Alpenglow.metallib
 	@mkdir -p $(DEV)/Resources
 	@cp App/Info.plist $(DEV)/
@@ -40,6 +40,8 @@ Alpenglow.app/Contents/_CodeSignature/CodeResources: $(OUT)/Alpenglow $(OUT)/Alp
 	cp $(OUT)/Alpenglow.metallib $(BUNDLE)/Resources/
 	cp -R App/Resources/ $(BUNDLE)/Resources/
 	cp -cR Assets $(BUNDLE)/Resources/
+	# Structures sample the source photograph during the bake. The renderer only loads Basin.ktx.
+	rm -f $(BUNDLE)/Resources/Assets/Lake/Basin.png
 	codesign --force --sign - $(STAGED)
 	if test -d Alpenglow.app; then \
 		xcrun swift -e 'import Darwin; if renamex_np("$(STAGED)", "Alpenglow.app", UInt32(RENAME_SWAP)) != 0 { perror("Alpenglow.app"); exit(1) }'; \
@@ -94,7 +96,7 @@ lint: $(ENGINE)/libEngine.a
 	$(SWIFT) -typecheck $(MODULES) $(GAME) $(APP)
 
 # All trials side by side, or a few: make test ONLY="kayak shore"
-TRIALS := input strokes keys tour cameras kayak world handling capsizes shore wildlife
+TRIALS := settings input strokes keys tour cameras kayak outfit world handling capsizes shore wildlife
 test: $(addprefix trial-,$(or $(ONLY),$(TRIALS)))
 trial-%: $(OUT)/Tests
 	@$(OUT)/Tests $*
@@ -144,8 +146,10 @@ assets:
 	$(PYTHON) Art/Materials/ground.py
 	$(BLENDER) --python Art/Shore/extract.py
 	$(PYTHON) Art/Shore/stock.py
+	$(PYTHON) Art/Shore/limestone.py
 	$(PYTHON) Art/Shore/herbs.py
 	$(PYTHON) Art/Shore/ferns.py
+	$(PYTHON) Art/Shore/margin.py
 	$(PYTHON) Art/Shore/masonry.py
 	$(PYTHON) Art/Shore/water.py
 	$(PYTHON) Art/Structures/skins.py
@@ -182,13 +186,18 @@ waterfront:
 	$(PYTHON) Art/Waterfront/bake_skins.py
 	$(PYTHON) Art/Models/skins.py $(KAYAK_SOURCES)/assets/boats/textures T_Boats_ 2048
 	$(PYTHON) Art/Models/skins.py $(KAYAK_SOURCES)/assets/gear/textures T_Gear_
-	$(BLENDER) $(KAYAK_SOURCES)/assets/boats/blender/RowingBoats.blend --python Art/Waterfront/export_craft.py -- boats
-	$(BLENDER) $(KAYAK_SOURCES)/assets/gear/blender/DeckStates.blend --python Art/Waterfront/export_craft.py -- gear
+	$(BLENDER) $(KAYAK_SOURCES)/assets/boats/blender/RowingBoats.blend --python Art/Waterfront/export_craft.py
+	$(BLENDER) $(KAYAK_SOURCES)/assets/gear/blender/DeckStates.blend --python Art/Gear/export.py
+	$(PYTHON) Art/Gear/build.py
 	$(PYTHON) Art/Waterfront/build.py
 	$(PYTHON) Art/Waterfront/place.py
 	$(PYTHON) Art/Forest/plant.py
 	$(PYTHON) Art/Forest/shade.py
 	$(PYTHON) Art/Shore/scatter.py
+	$(MAKE) pack-models
+
+pack-models:
+	$(PYTHON) Art/Structures/pack.py
 
 # The person in the kayak: body, clothes, then the maps.
 paddler:
@@ -197,7 +206,7 @@ paddler:
 	$(BLENDER) $(KAYAK_SOURCES)/assets/kayak/blender/Kayak.blend --python Art/Paddler/extract.py -- kayak $(PADDLER)
 	$(PYTHON) Art/Paddler/body.py $(PADDLER)
 	$(PYTHON) Art/Paddler/shirt.py $(PADDLER)
-	$(BLENDER) --python Art/Paddler/drape.py -- $(PADDLER)
+	for run in 0 1 2; do $(BLENDER) --python Art/Paddler/drape.py -- $(PADDLER) $$run || exit 1; done
 	$(PYTHON) Art/Paddler/assemble.py $(PADDLER)
 	$(PYTHON) Art/Paddler/cloth_maps.py
 	$(PYTHON) Art/Paddler/hand_maps.py $(PADDLER)

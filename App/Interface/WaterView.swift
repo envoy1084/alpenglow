@@ -6,7 +6,9 @@ struct WaterView: View {
     let interface: Interface
     @Environment(\.textScale) private var scale
 
-    var body: some View {
+    var body: some View { GeometryReader { screen(width: $0.size.width) } }
+
+    private func screen(width: Double) -> some View {
         ZStack {
             // Just enough shade at the edges for white on snow and cloud.
             VStack {
@@ -20,11 +22,17 @@ struct WaterView: View {
                     .opacity(interface.readoutsShown ? 1 : 0)
                 Spacer()
                 HStack(alignment: .bottom) {
-                    ReadoutView(readout: interface.readout, units: interface.settings.units)
-                        .opacity(interface.readoutsShown ? 1 : 0)
+                    VStack(alignment: .leading, spacing: 14 * scale) {
+                        // Quiet, and always there: who steers the blade needs to see it.
+                        if let blade = interface.readout.blade {
+                            BladeView(blade: blade, stroke: interface.readout.stroke)
+                        }
+                        ReadoutView(readout: interface.readout, units: interface.settings.ride.units)
+                            .opacity(interface.readoutsShown ? 1 : 0)
+                    }
                     Spacer()
                 }
-                .padding(.leading, 44 * scale).padding(.bottom, 34 * scale)
+                .padding(.horizontal, 44 * scale).padding(.bottom, 34 * scale)
             }
             VStack {
                 if let name = interface.name { NameView(name: name).transition(.opacity) }
@@ -33,10 +41,21 @@ struct WaterView: View {
             .padding(.top, 150 * scale)
             VStack(spacing: 20 * scale) {
                 Spacer()
-                if let caption = interface.caption { CaptionView(text: caption).transition(.opacity) }
-                HStack(spacing: 30 * scale) {
-                    ForEach(interface.hints) { HintView(hint: $0).transition(.opacity) }
+                if let caption = interface.caption {
+                    // The readouts stand beside it.
+                    CaptionView(text: caption, room: width - 400 * scale).transition(.opacity)
                 }
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 30 * scale) { hints(interface.hints) }.padding(.horizontal, 210 * scale)
+                    VStack(spacing: 10 * scale) {
+                        let half = (interface.hints.count + 1) / 2
+                        HStack(spacing: 26 * scale) { hints(Array(interface.hints.prefix(half))) }
+                        HStack(spacing: 26 * scale) { hints(Array(interface.hints.dropFirst(half))) }
+                    }
+                    // Beside the readouts instead of over them.
+                    .padding(.leading, 230 * scale)
+                }
+                .frame(maxWidth: width - 40 * scale)
             }
             .padding(.bottom, 46 * scale)
         }
@@ -44,6 +63,10 @@ struct WaterView: View {
         .animation(.easeInOut(duration: 1.1), value: interface.name)
         .animation(.easeInOut(duration: 0.5), value: interface.caption)
         .animation(.easeInOut(duration: 0.4), value: interface.hints)
+    }
+
+    private func hints(_ all: [Interface.Hint]) -> some View {
+        ForEach(all) { HintView(hint: $0).fixedSize().transition(.opacity) }
     }
 
     private func shade(from edge: UnitPoint) -> some View {
@@ -112,27 +135,41 @@ struct ReadoutView: View {
     @Environment(\.textScale) private var scale
 
     var body: some View {
-        let nautical = units == .nautical
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline, spacing: 7 * scale) {
-                Text(String(format: "%.1f", readout.speed * (nautical ? 1.94384 : 3.6)))
+                Text(String(format: "%.1f", readout.speed * units.speed.scale))
                     .font(Typeface.plain(46 * scale, .light)).monospacedDigit()
-                Text(nautical ? "kn" : "km/h").font(Typeface.plain(17 * scale))
+                Text(units.speed.name).font(Typeface.plain(17 * scale))
             }
             HStack(spacing: 16 * scale) {
-                Text(length(readout.distance, nautical))
+                Text(units.distance(readout.distance))
                 Text(String(format: "%d:%02d", Int(readout.hour), Int(readout.hour * 60) % 60))
                 if readout.skegDown { Text("Skeg down") }
-                if let stroke = readout.stroke { Text(stroke) }
             }
             .font(Typeface.plain(16 * scale)).monospacedDigit().foregroundStyle(Palette.snow.opacity(0.9))
         }
         .legible()
     }
+}
 
-    private func length(_ metres: Float, _ nautical: Bool) -> String {
-        if nautical { return String(format: "%.2f nmi", metres / 1852) }
-        return metres < 1000 ? "\(Int(metres / 10) * 10) m" : String(format: "%.2f km", metres / 1000)
+extension Settings.Units {
+    /// Metres a second in what the player reads, and its name.
+    var speed: (scale: Float, name: String) {
+        switch self {
+        case .metric: (3.6, "km/h")
+        case .imperial: (2.23694, "mph")
+        case .nautical: (1.94384, "kn")
+        }
+    }
+
+    func distance(_ metres: Float) -> String {
+        switch self {
+        case .metric:
+            metres < 1000 ? "\(Int(metres / 10) * 10) m" : String(format: "%.2f km", metres / 1000)
+        case .imperial:
+            metres < 402 ? "\(Int(metres * 3.28084 / 20) * 20) ft" : String(format: "%.2f mi", metres / 1609.34)
+        case .nautical: String(format: "%.2f nmi", metres / 1852)
+        }
     }
 }
 
@@ -151,26 +188,39 @@ struct NameView: View {
 
 struct CaptionView: View {
     let text: String
+    let room: Double
     @Environment(\.textScale) private var scale
     @Environment(\.captionScale) private var captionScale
+    @Environment(\.captionGround) private var ground
 
     var body: some View {
         Text(text).font(Typeface.spoken(27 * scale * captionScale)).lineSpacing(4 * scale)
-            .multilineTextAlignment(.center).frame(maxWidth: 780 * scale * captionScale)
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: min(780 * scale * captionScale, room - 80 * scale))
             .fixedSize(horizontal: false, vertical: true)
             .legible()
-            .padding(.horizontal, 60 * scale).padding(.vertical, 22 * scale)
+            // The ground below is the caption's own.
+            .environment(\.captionGround, .soft)
+            .padding(.horizontal, 40 * scale).padding(.vertical, 22 * scale)
             .background {
-                // A soft pool of shade, so white words hold over bright water.
-                EllipticalGradient(
-                    stops: [
-                        .init(color: Palette.ink.opacity(0.34), location: 0),
-                        .init(color: Palette.ink.opacity(0.24), location: 0.4),
-                        .init(color: Palette.ink.opacity(0.07), location: 0.75), .init(color: .clear, location: 1),
-                    ], center: .center
-                )
-                .padding(.vertical, -34 * scale)
+                if ground == .solid {
+                    RoundedRectangle(cornerRadius: 6 * scale).fill(Palette.ink.opacity(0.88))
+                } else {
+                    softGround
+                }
             }
+    }
+
+    /// A pool of shade, so white words hold over bright water.
+    private var softGround: some View {
+        EllipticalGradient(
+            stops: [
+                .init(color: Palette.ink.opacity(0.34), location: 0),
+                .init(color: Palette.ink.opacity(0.24), location: 0.4),
+                .init(color: Palette.ink.opacity(0.07), location: 0.75), .init(color: .clear, location: 1),
+            ], center: .center
+        )
+        .padding(.vertical, -34 * scale)
     }
 }
 
@@ -187,6 +237,8 @@ struct HintView: View {
     }
 }
 
+private struct CaptionGroundKey: EnvironmentKey { static let defaultValue = Settings.Reading.Backing.soft }
+
 private struct CaptionScaleKey: EnvironmentKey { static let defaultValue = 1.0 }
 
 extension EnvironmentValues {
@@ -194,5 +246,10 @@ extension EnvironmentValues {
     var captionScale: Double {
         get { self[CaptionScaleKey.self] }
         set { self[CaptionScaleKey.self] = newValue }
+    }
+
+    var captionGround: Settings.Reading.Backing {
+        get { self[CaptionGroundKey.self] }
+        set { self[CaptionGroundKey.self] = newValue }
     }
 }

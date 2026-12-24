@@ -70,5 +70,18 @@ extension Trials {
         scene.update(1.0 / 60)
         check("sits down where the opening ends", distance(before.position, scene.eye.position), 0...0.08, "m")
         check("looks where the opening looked", dot(before.forward, scene.eye.forward), 0.9995...1.0001, "")
+
+        // A menu page covers the right of the picture, so the boat has to stand on the left of it.
+        scene.camera.select(.menu)
+        for (onLake, around) in [(false, 40), (false, 150), (true, 60)] as [(Bool, Float)] {
+            let framing = MenuCamera.Framing(
+                around: around, above: 10, distance: 5, aim: .zero, fov: 40, shift: -0.4, onLake: onLake)
+            scene.camera.menu.show(framing, atOnce: true)
+            scene.update(1.0 / 60)
+            let spot = EyeFrame(scene.eye, aspect: scene.camera.menu.aspect).spot(scene.kayak.position)
+            check(
+                "the boat stands beside the page, \(around) degrees round", spot?.x ?? 9, 0.27...0.33,
+                "of the width")
+        }
     }
 }

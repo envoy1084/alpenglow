@@ -21,14 +21,23 @@ inline float3 whirlShape(float2 p, constant Swirl *swirls, int count, float time
         float core = swirls[i].place.z, turning = swirls[i].place.w, d = length(r);
         if (d > core * 8.)
             continue;
-        float around = abs(turning) / (2. * pi * core), deep = min(.07, around * around / 9.81 * 2.),
+        float around = abs(turning) / (2. * pi * core), deep = min(.05, around * around / 9.81 * 2.),
               width = core * core * 2.2;
         slope += 2. * deep * exp(-d * d / width) / width * r;
         float arms = sin(3. * atan2(r.y, r.x) + sign(turning) * log(max(d / core, .1)) * 4. -
                          time * turning / (core * core) * .1);
-        slope += r / max(d, .01) * arms * deep / core * .4 * smoothstep(8., 2., d / core) *
+        slope += r / max(d, .01) * arms * deep / core * .17 * smoothstep(8., 2., d / core) *
                  smoothstep(.4, 1.3, d / core);
-        froth += saturate(around * 1.4) * smoothstep(.1, .9, arms) * smoothstep(5., 1.2, d / core) * .6;
+        // The trail map carries most of the foam round. What is drawn here is only the finest of it, in
+        // tatters.
+        float tatters = smoothstep(.42, .70, brokenNoise(p * 17. + float(i) * 5.));
+        froth +=
+            saturate(around * 1.4) * smoothstep(.2, 1., arms) * smoothstep(4., .8, d / core) * tatters * .3;
+        // Shed eddies too small for the wave grid ruffle the water round the whirl.
+        float2 q = p * 21. + float2(time * .7, -time * .5);
+        float2 ruffle = float2(valueNoise(q), valueNoise(q + 41.)) +
+                        float2(valueNoise(q * 2.3), valueNoise(q * 2.3 + 9.)) * .6 - .8;
+        slope += ruffle * saturate(around) * .16 * smoothstep(7., 1.5, d / core);
     }
     return float3(slope, froth);
 }

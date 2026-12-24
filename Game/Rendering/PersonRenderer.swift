@@ -50,7 +50,7 @@ final class PersonRenderer {
 
     /// Mirrors `Folds` in Shaders/Person.metal.
     private struct Folds {
-        var near: (V4, V4, V4, V4) = (.zero, .zero, .zero, .zero)
+        var near: (V4, V4, V4, V4, V4, V4, V4, V4) = (.zero, .zero, .zero, .zero, .zero, .zero, .zero, .zero)
         /// Vertices that have folds, and the farthest that one moves in metres.
         var start, count: UInt32
         var reach: Float
@@ -82,6 +82,8 @@ final class PersonRenderer {
     private var now: [Joint] = []
     private var before: [Joint] = []
     private var inside = false
+    /// Colours of shirt, vest and cap, and whether the spray deck is on.
+    var clothes = Outfit()
     /// How wet all of them is, and the clock that moves the water.
     private var water = SIMD2<Float>.zero
     private var last: [Matrix]?
@@ -89,6 +91,8 @@ final class PersonRenderer {
     private var expression, previousExpression: Expression
     private let keys: PoseKeys
     private let creases: Int
+    /// How far the skin of each upper arm reaches from its bone, `Sleeve` in Shaders/Person.metal.
+    private let sleeves: MTLBuffer
     private var folds, previousFolds: Folds
 
     init(_ device: MTLDevice, _ library: MTLLibrary, assets: URL) throws {
@@ -102,7 +106,11 @@ final class PersonRenderer {
             let reach: Float
             let drivers: PoseKeys
         }
+        struct Sleeve: Decodable {
+            let root, along, first, second, reach: [Float]
+        }
         struct Head: Decodable {
+            let sleeves: [Sleeve]
             let poses: Poses
             let vertices, indices: Int
             let parts: [Part]
@@ -139,6 +147,16 @@ final class PersonRenderer {
             buffer.label = "Paddler shapes"
             return buffer
         }
+        var arms: [Float] = []
+        for (side, sleeve) in zip(Side.allCases, head.sleeves) {
+            arms += sleeve.root + [Float(Skeleton.index(side, .upper))] + sleeve.along
+            arms += sleeve.first + [0] + sleeve.second + [0] + sleeve.reach
+        }
+        guard let buffer = device.makeBuffer(bytes: arms, length: arms.count * 4) else {
+            throw BuildError.resource("There is no memory for the paddler's sleeves.")
+        }
+        buffer.label = "Paddler sleeves"
+        sleeves = buffer
         let textures = TextureLibrary(device)
         func map(_ name: String, color: Bool) throws -> MTLTexture {
             try textures.load(
@@ -181,10 +199,13 @@ final class PersonRenderer {
                     finish: V4(roughness, repeats, fuzz, wet)), map
             )
         }
-        func plain(_ kind: Kind, _ color: UInt32, _ roughness: Float, _ map: String) -> (Look, map: String) {
+        func plain(
+            _ kind: Kind, _ color: UInt32, _ roughness: Float, _ map: String, painted: Bool = false
+        ) -> (Look, map: String) {
             (
                 Look(
-                    color: V4(linear(color), kind.rawValue), trim: V4(linear(color), 0.4),
+                    color: V4(linear(color), kind.rawValue),
+                    trim: V4(linear(color), kind == .hair ? (painted ? 1 : 0) : 0.4),
                     finish: V4(roughness, 30, 0, 0.24)), map
             )
         }
@@ -212,9 +233,9 @@ final class PersonRenderer {
         case "Peak": return cloth(0x28393E, 0x28393E, "Twill", repeats: 26, roughness: 0.88, fuzz: 0.16)
         case "Tear": return plain(.hard, 0x9A7466, 0.22, "Jersey")
         case "Gums": return plain(.hard, 0x6E2A26, 0.3, "Jersey")
-        case "Down": return plain(.hair, 0x5A4532, 0.5, "Hair")
-        case "Beard": return plain(.hair, 0x33281F, 0.6, "Hair")
-        case "Hair": return plain(.hair, 0x3A2C22, 0.42, "Hair")
+        case "Down": return plain(.hair, 0x5A4532, 0.5, "Hair", painted: true)
+        case "Beard": return plain(.hair, 0x43372C, 0.6, "Hair", painted: true)
+        case "Hair": return plain(.hair, 0x302923, 0.42, "Hair")
         case "Brows": return plain(.hair, 0x46362A, 0.5, "Hair")
         case "Lashes": return plain(.hair, 0x1E1712, 0.5, "Hair")
         case "Eye": return plain(.eye, 0xFFFFFF, 0.08, "Jersey")
@@ -247,6 +268,21 @@ final class PersonRenderer {
         level = halfHeight < near ? 0 : (halfHeight < far ? 1 : 2)
     }
 
+    /// The colours the player chose in place of the ones the parts came with. Seams stay darker than the cloth.
+    private func dressed(_ look: Look, as name: String) -> Look {
+        let paints: [String: (Paint, Float)] = [
+            "Shirt": (clothes.shirt, 1), "Vest": (clothes.vest, 1), "Cap": (clothes.cap, 1),
+            "Peak": (clothes.cap, 0.55),
+        ]
+        guard let (paint, share) = paints[name], paint != .asMade else { return look }
+        // Cloth swallows more light than varnish of the same colour.
+        let color = paint.linear * 0.68 * share
+        var look = look
+        look.color = V4(color, look.color.w)
+        look.trim = V4(color * 0.5, look.trim.w)
+        return look
+    }
+
     private func bind(_ encoder: MTLRenderCommandEncoder, _ joints: [Joint], at slot: Int) {
         joints.withUnsafeBytes { encoder.setVertexBytes($0.baseAddress!, length: $0.count, index: slot) }
     }
@@ -264,6 +300,7 @@ final class PersonRenderer {
         encoder.set(water, at: 7)
         encoder.setVertexBuffer(shapes, offset: 0, index: 10)
         encoder.setVertexBuffer(shapes, offset: creases, index: 13)
+        encoder.setVertexBuffer(sleeves, offset: 0, index: 14)
         encoder.set(expression, at: 11)
         encoder.set(previousExpression, at: 12)
         for (index, texture) in [sky.sky, sky.air, ridges, shadows.map].enumerated() {
@@ -275,7 +312,9 @@ final class PersonRenderer {
         let headless = inside && !mirror
         for part in parts where part.level == detail && (headless || part.name != Self.floor) {
             if headless, Self.head.contains(part.name) { continue }
-            encoder.set(part.look, at: 2)
+            guard part.name != "Neoprene" || clothes.sprayDeck else { continue }
+            encoder.set(dressed(part.look, as: part.name), at: 2)
+            encoder.set(UInt32(part.name == "Shirt" ? 1 : 0), at: 15)
             encoder.setFragmentTexture(part.color, index: 0)
             encoder.setFragmentTexture(part.weave, index: 1)
             mesh.draw(encoder, triangles: part.triangles)

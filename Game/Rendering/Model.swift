@@ -1,3 +1,4 @@
+import Compression
 import EngineCore
 import EngineMetal
 import Foundation
@@ -18,11 +19,33 @@ final class ModelSkin {
 struct Model {
     struct Part {
         let name: String
+        /// Gear it comes with and gear it gives way to. See Art/Gear/export.py.
+        let with, without: [String]
         let skin: String
         let maps: ModelSkin?
         let tint: V3
         let origin: V3
         let triangles: Range<Int>
+
+        /// `gear` names what is on board. Nil shows every part.
+        func isShown(_ gear: Set<String>?) -> Bool {
+            guard let gear else { return true }
+            return with.allSatisfy(gear.contains) && !without.contains(where: gear.contains)
+        }
+    }
+
+    /// Splits "Lamp+Lantern-Flag" into the name and what the part depends on.
+    static func terms(_ name: String) -> (name: String, with: [String], without: [String]) {
+        var (plain, with, without) = ("", [String](), [String]())
+        var word = Substring(name)
+        while let sign = word.first {
+            let signed = sign == "+" || sign == "-"
+            let body = (signed ? word.dropFirst() : word).prefix { $0 != "+" && $0 != "-" }
+            if sign == "+" { with.append(String(body)) } else if signed { without.append(String(body)) }
+            if !signed { plain = String(body) }
+            word = word[body.endIndex...]
+        }
+        return (plain, with, without)
     }
 
     let mesh: IndexedMesh
@@ -62,18 +85,58 @@ struct Model {
         let vertices, indices: Int
         let parts: [Part]
         let dressed: Bool?
+        let deflated: Bool?
         let panels: [Panel]?
+
+        /// Inverse of Art/Structures/pack.py. Each byte plane holds deltas of one 32-bit field.
+        func unpack(_ file: Data, start: Int, name: String) throws -> Data {
+            let blocks = [(vertices, 6), (indices, 1), (dressed == true ? vertices : 0, 2)]
+            let count = blocks.reduce(0) { $0 + $1.0 * $1.1 * 4 }
+            var planes = [UInt8](repeating: 0, count: count + 1)
+            let size = file.withUnsafeBytes { raw in
+                compression_decode_buffer(
+                    &planes, count + 1, raw.bindMemory(to: UInt8.self).baseAddress! + start,
+                    file.count - start, nil, COMPRESSION_ZLIB)
+            }
+            guard size == count else {
+                throw BuildError.resource("\(name) has damaged geometry. Run make assets.")
+            }
+            var result = Data(count: count)
+            result.withUnsafeMutableBytes { raw in
+                let words = raw.bindMemory(to: UInt32.self)
+                var base = 0
+                for (rows, stride) in blocks {
+                    for field in 0..<stride {
+                        let first = base * 4 + field * 4 * rows
+                        var value: UInt32 = 0
+                        for row in 0..<rows {
+                            let i = first + row
+                            let low = UInt32(planes[i]) | UInt32(planes[i + rows]) << 8
+                            let high = UInt32(planes[i + rows * 2]) | UInt32(planes[i + rows * 3]) << 8
+                            value &+= low | (high << 16)
+                            words[base + row * stride + field] = value
+                        }
+                    }
+                    base += rows * stride
+                }
+            }
+            return result
+        }
     }
 
     init(_ device: MTLDevice, _ url: URL, skin: ((String) throws -> ModelSkin)? = nil) throws {
-        guard let data = try? Data(contentsOf: url, options: .alwaysMapped), data.prefix(4) == Data("AMDL".utf8)
+        guard let file = try? Data(contentsOf: url, options: .alwaysMapped), file.count >= 8,
+            file.prefix(4) == Data("AMDL".utf8)
         else {
             throw BuildError.resource("\(url.lastPathComponent) is missing. Run make assets.")
         }
-        let length = Int(data.withUnsafeBytes { $0.loadUnaligned(fromByteOffset: 4, as: UInt32.self) })
-        let head = try JSONDecoder().decode(Head.self, from: data[8..<(8 + length)])
+        let length = Int(file.withUnsafeBytes { $0.loadUnaligned(fromByteOffset: 4, as: UInt32.self) })
+        guard length < file.count - 8 else { throw BuildError.resource("\(url.lastPathComponent) is cut short.") }
+        let head = try JSONDecoder().decode(Head.self, from: file[8..<(8 + length)])
         panels = head.panels ?? []
-        let start = 8 + length
+        let data =
+            try head.deflated == true ? head.unpack(file, start: 8 + length, name: url.lastPathComponent) : file
+        let start = head.deflated == true ? 0 : 8 + length
         let middle = start + head.vertices * 24
         mesh = try data.withUnsafeBytes { raw in
             try IndexedMesh(
@@ -106,8 +169,10 @@ struct Model {
         bounds = Bounds(low: low, high: high)
         reach = simd_length((high - low) / 2)
         parts = try head.parts.map {
-            Part(
-                name: $0.name, skin: $0.skin, maps: try skin?($0.skin),
+            let terms = Model.terms($0.name)
+            return Part(
+                name: terms.name, with: terms.with, without: terms.without, skin: $0.skin,
+                maps: try skin?($0.skin),
                 tint: V3($0.tint[0], $0.tint[1], $0.tint[2]),
                 origin: V3($0.origin[0], $0.origin[1], $0.origin[2]),
                 triangles: ($0.start / 3)..<(($0.start + $0.count) / 3))

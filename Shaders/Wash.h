@@ -20,7 +20,7 @@ inline Wash washAt(float2 p, constant Frame &f) {
         return w;
     float strength = speed * speed / 31.4 * (1. - astern / 700.);
     // Water piles up white along her cheeks.
-    if (astern < 26.)
+    if (astern < 30.)
         w.foam = strength * saturate(1.3 - (out - 3.6 * sqrt(astern / 26.)) / 1.1) * (1. - astern / 30.);
     if (speed > 1.5) {
         float k = 9.81 / (speed * speed), gap = (out - .3536 * astern - 2.) / (3. + .05 * astern);
@@ -49,7 +49,9 @@ inline Wash washAt(float2 p, constant Frame &f) {
             w.height += boil * (torn - .4);
             w.slope += boil * (float2(brokenNoise(q + float2(e, 0.)), brokenNoise(q + float2(0., e))) - torn) *
                        (.75 / e);
-            w.foam += white * exp(-churned / 70.) * saturate(torn * 2.2 - .35) * 1.1;
+            // A hard cut at the axle draws a straight line across the wheel wash.
+            float birth = smoothstep(0., 2.6, churned * (.65 + torn));
+            w.foam += birth * white * exp(-churned / 70.) * saturate(torn * 2.2 - .35) * 1.1;
         }
     }
     return w;

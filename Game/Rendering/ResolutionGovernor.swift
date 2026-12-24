@@ -18,8 +18,10 @@ final class ResolutionGovernor {
 
     var fraction: Float { fixed ?? Self.steps[step] }
 
+    /// What a frame takes on the graphics chip of late.
+    var milliseconds: Double { load.withLock { $0 } * 1000 }
+
     func watch(_ command: MTLCommandBuffer) {
-        guard fixed == nil else { return }
         command.addCompletedHandler { [load] buffer in
             let time = buffer.gpuEndTime - buffer.gpuStartTime
             // A long hitch says nothing about the usual cost of a frame.

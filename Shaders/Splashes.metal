@@ -1,3 +1,4 @@
+#include "Foam.h"
 #include "Streams.h"
 
 // Mist, drops and foam round the foot of each fall, laid over the finished picture.
@@ -146,7 +147,7 @@ vertex ApronPoint spreadFoam(uint id [[vertex_id]], uint one [[instance_id]], co
 fragment float4 paintFoam(ApronPoint in [[stage_in]], constant Frame &f [[buffer(0)]],
                           device const float4 *sh [[buffer(3)]], depth2d<float> depth [[texture(0)]],
                           texture2d<float> ridges [[texture(1)]], depth2d_array<float> shadow [[texture(2)]],
-                          texture2d<float> sky [[texture(3)]], depth2d<float> bed [[texture(4)]]) {
+                          depth2d<float> bed [[texture(4)]]) {
     float2 uv = in.clip.xy * f.size.zw;
     float range = length(in.offset);
     float behind = .05 / max(depth.sample(smooth_, uv), 1e-6), under = .05 / max(bed.sample(smooth_, uv), 1e-6);
@@ -161,16 +162,12 @@ fragment float4 paintFoam(ApronPoint in [[stage_in]], constant Frame &f [[buffer
     float jet =
         exp(-pow(abs(in.at.x) / (in.width * .55 + out_ * .28), 2.)) * exp(-out_ / (in.width * 1.1 + 1.5));
     float2 q = float2(in.at.x + (valueNoise(in.at * .8 + t * .3) - .5) * .9, in.at.y - t * speed * .45);
-    float lace = 1. - abs(brokenNoise(q * 1.6) * 2. - .94) * 2.4;
-    float fine = 1. - abs(brokenNoise(q * 5.3 + 7.) * 2. - .94) * 2.;
-    float foam =
-        smoothstep(1.02 - jet * .75, 1.5 - jet * .6,
-                   saturate(lace) * .65 + saturate(fine) * .45 * smoothstep(.1, .02, seen) + jet * .30);
-    // Bubbles: thick foam is white, thin foam a film with holes.
-    float bubbles = mix(.5, valueNoise(q * 23.) * .6 + valueNoise(q * 61.) * .4, smoothstep(.03, .006, seen));
-    foam *= smoothstep(.0, .75, foam + bubbles - .35);
-    foam = max(foam, smoothstep(.45, .85, jet) * (.55 + .5 * bubbles));
-    foam *= fade * saturate(jet * 3.) * .9;
+    // Lanes that widen as they drift. Away from the plunge only thin nets of bubbles are left.
+    float lanes = smoothstep(.36, .68, brokenNoise(q * float2(1.9, .55)));
+    float fresh = smoothstep(.40, .95, jet), worn = saturate(jet * 1.5) * lanes * .42;
+    float thick = saturate(max(fresh, worn) * fade);
+    float foam = foamCover(thick, q, seen) * mix(.45, .95, thick);
+    float bubbles = mix(.5, valueNoise(q * 150.), smoothstep(.01, .003, seen));
     // Rings from the plunge, crossed by the chop the jet makes.
     float k = 5.2, w = sqrt(9.81 * k), phase = k * r - w * t;
     float2 out2 = in.at / max(r, .1);
@@ -180,17 +177,15 @@ fragment float4 paintFoam(ApronPoint in [[stage_in]], constant Frame &f [[buffer
              (float2(valueNoise(p * 2.7), valueNoise(p * 2.7 + 9.)) - .5) * .35 * jet;
     slope *= fade * smoothstep(.12, .03, seen) * sqrt(min(in.power, 2.));
     float3 toEye = -in.offset / range, flat = float3(0., 1., 0.), n = normalize(float3(slope.x, 1., slope.y));
-    float3 a = reflect(-toEye, flat), b = reflect(-toEye, n);
-    b.y = abs(b.y);
     float fa = .02 + .98 * pow(1. - saturate(toEye.y), 5.),
           fb = .02 + .98 * pow(1. - saturate(dot(n, toEye)), 5.);
-    float3 change =
-        sky.sample(around, skySpot(b), level(1.)).rgb * fb - sky.sample(around, skySpot(a), level(1.)).rgb * fa;
     float3 world = in.offset + f.eye.xyz;
     float2 far = farShadow(world, ridges);
     float lit = far.x * nearShadow(in.offset, flat, in.clip.xy, f, shadow);
     float3 day = f.sunlight.rgb * saturate(f.sun.y) * lit + skylight(flat, sh) * far.y;
-    return float4(day * (.42 + .3 * bubbles) / pi * foam +
-                      change * .5 * smoothstep(.05, .3, toEye.y) * (1. - foam),
-                  1. - foam);
+    // The cliff may hide the bright sky entirely. Dim the actual reflection
+    // instead of subtracting sky radiance from a dark, sheltered pool.
+    float ripple = (fb - fa) * .52 * smoothstep(.05, .3, toEye.y) * (1. - foam);
+    float light = (.42 + .3 * bubbles) * foam + max(0., ripple);
+    return float4(day * light / pi, 1. - foam + min(0., ripple));
 }

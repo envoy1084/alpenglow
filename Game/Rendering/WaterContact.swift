@@ -25,7 +25,7 @@ final class WaterContact {
         var pull: Float = 0
     }
 
-    private static let bladeHalf = (length: Float(0.23), width: Float(0.085))
+    private var bladeHalf = (length: Float(0.23), width: Float(0.085))
     private var whirls: [Whirl] = []
     private var blades = [Blade(), Blade()]
     private var bowWet = false
@@ -44,6 +44,8 @@ final class WaterContact {
         spouts = []
         guard dt > 0 else { return }
         pushes = others
+        let shape = kayak.outfit.paddle.blade
+        bladeHalf = (shape.span / 2, shape.width / 2)
         for side in Side.allCases { blade(side, dt, kayak) }
         bow(dt, kayak, swell)
         deck.update(dt, kayak, swell)
@@ -71,11 +73,11 @@ final class WaterContact {
         let before = blades[i].depth
         blades[i].depth = depth
         blades[i].out += dt
-        let middle = kayak.point(pose.blade(side))
+        let middle = kayak.point(kayak.blade(side))
         let motion = kayak.bladeSpeed[i]
         let along = kayak.attitude.act(pose.axis) * side.sign
         let across = kayak.attitude.act(cross(pose.face, pose.axis))
-        let tip = middle + along * Self.bladeHalf.length
+        let tip = middle + along * bladeHalf.length
         let speed = length(motion)
         guard before > -0.9 || depth > -0.9 else { return }
 
@@ -94,7 +96,7 @@ final class WaterContact {
                 blades[i].pull = max(blades[i].pull * exp(-dt), pull)
                 let count = drops(min(2, pull) * 170, dt, i)
                 if count > 0 {
-                    let edge = across * Self.bladeHalf.width
+                    let edge = across * bladeHalf.width
                     spouts.append(
                         .init(
                             .bubble, from: middle - edge - along * 0.1, to: middle + edge + along * 0.15,
@@ -114,7 +116,7 @@ final class WaterContact {
 
     private func splashIn(_ middle: V3, _ tip: V3, _ across: V3, _ motion: V3) {
         let hard = min(3, length(motion))
-        let edge = across * Self.bladeHalf.width
+        let edge = across * bladeHalf.width
         let place = V3(tip.x, max(tip.y, 0.0) + 0.01, tip.z)
         let up = V3(motion.x * 0.15, 0.45 + hard * 0.34, motion.z * 0.15)
         spouts.append(
@@ -146,7 +148,7 @@ final class WaterContact {
 
     private func liftOut(_ i: Int, _ middle: V3, _ tip: V3, _ across: V3, _ motion: V3) {
         blades[i].out = 0
-        let edge = across * Self.bladeHalf.width
+        let edge = across * bladeHalf.width
         let throwing = motion * 0.62 + V3(0, 0.35, 0)
         let hard = min(1.6, 0.5 + blades[i].pull * 0.6)
         blades[i].pull = 0
@@ -168,7 +170,7 @@ final class WaterContact {
         guard out < 3.5, blades[i].depth < 0 else { return }
         let count = drops(800 * exp(-out / 0.22) + 130 * exp(-out / 1.2), dt, 2 + i)
         guard count > 0 else { return }
-        let low = across * (across.y > 0 ? -1 : 1) * Self.bladeHalf.width
+        let low = across * (across.y > 0 ? -1 : 1) * bladeHalf.width
         let flat = 1 - abs(along.y)
         let lowest = along.y < 0 ? tip : middle - along * 0.2
         spouts.append(

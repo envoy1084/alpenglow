@@ -8,8 +8,9 @@ struct PersonVertex {
     packed_float2 uv;
     packed_uchar4 bones[2];
     packed_uchar4 weights[2];
-    float seam;         // metres to the nearest sewn edge, negative on the other panel
-    packed_uchar4 open; // sky seen, transmission, two unused
+    float seam; // metres to the nearest sewn edge, negative on the other panel
+    packed_uchar4
+        open; // sky seen, transmission, how firmly the arm keeps a sleeve out or how deep a nostril is, how far
 };
 
 // Mirrors `PersonRenderer.Look` in Swift.
@@ -27,7 +28,7 @@ struct PersonPoint {
     float3 offset;
     float3 normal;
     float2 uv;
-    float3 more; // seam, open, soft
+    float4 more; // seam, open, soft, deep
     float above [[clip_distance]][1];
 };
 
@@ -37,7 +38,7 @@ struct PersonIn {
     float3 offset;
     float3 normal;
     float2 uv;
-    float3 more;
+    float4 more;
 };
 
 struct Joint {
@@ -111,11 +112,11 @@ inline void express(uint id, thread float3 &p, thread float3 &n, const device Sh
     }
 }
 
-constant uint poseKeys = 8;
+constant uint poseKeys = 16;
 
 // Mirrors `PersonRenderer.Folds` in Swift.
 struct Folds {
-    float4 near[4]; // how near the left arm is to each key pose, then the right arm
+    float4 near[8]; // how near the left arm is to each key pose, then the right arm
     uint start, count;
     float reach;
 };
@@ -128,13 +129,44 @@ inline void fold(uint id, thread float3 &p, thread float3 &n, const device Shape
         return;
     float right = smoothstep(-.06, .06, p.x);
     for (uint k = 0; k < poseKeys; ++k) {
-        float w = mix(folds.near[k / 4][k % 4], folds.near[2 + k / 4][k % 4], right);
+        float w = mix(folds.near[k / 4][k % 4], folds.near[4 + k / 4][k % 4], right);
         if (w < .004)
             continue;
         const device ShapeOffset &o = offsets[row * poseKeys + k];
         p += float3(short3(o.place)) * (w * folds.reach / 32767.);
         n += float3(char4(o.normal).xyz) * (w * 2. / 127.);
     }
+}
+
+constant uint sleeveRings = 24, sleeveTurns = 48;
+
+// Mirrors `PersonRenderer.sleeves` in Swift. How far the skin of an upper arm reaches from its bone.
+struct Sleeve {
+    float4 root, along, first, second; // root.w: the bone that carries it, along.w: length
+    float reach[sleeveRings * sleeveTurns];
+};
+
+// Pushes a sleeve off the arm inside it.
+inline float3 keepOut(float3 p, const device PersonVertex &v, constant Joint *bones, constant Sleeve *sleeves) {
+    float firm = float(uchar4(v.open).z) / 255.;
+    if (firm == 0.)
+        return p;
+    constant Sleeve &arm = sleeves[v.place[0] > 0.];
+    Joint q = bones[uint(arm.root.w)];
+    float3 q0 = 2. * (q.real.w * q.dual.xyz - q.dual.w * q.real.xyz + cross(q.real.xyz, q.dual.xyz));
+    float3 local = orient({float4(-q.real.xyz, q.real.w), 0.}, p - q0) - arm.root.xyz;
+    float s = dot(local, arm.along.xyz);
+    float3 out = local - arm.along.xyz * s;
+    float r = max(length(out), 1e-5);
+    float ring = clamp(s / arm.along.w, 0., 1.) * float(sleeveRings - 1);
+    float turn = atan2(dot(out, arm.second.xyz), dot(out, arm.first.xyz)) / (2. * pi);
+    turn = fract(turn + 1.) * float(sleeveTurns);
+    uint a = min(uint(ring), sleeveRings - 2), b = uint(turn) % sleeveTurns, c = (b + 1) % sleeveTurns;
+    float2 near = float2(arm.reach[a * sleeveTurns + b], arm.reach[(a + 1) * sleeveTurns + b]);
+    float2 far = float2(arm.reach[a * sleeveTurns + c], arm.reach[(a + 1) * sleeveTurns + c]);
+    float2 across = mix(near, far, fract(turn));
+    float skin = mix(across.x, across.y, ring - float(a)) + float(uchar4(v.open).w) / 25500.;
+    return p + orient(q, out / r) * max(0., skin - r) * firm;
 }
 
 vertex PersonPoint placePerson(uint id [[vertex_id]], constant Frame &f [[buffer(0)]],
@@ -144,7 +176,8 @@ vertex PersonPoint placePerson(uint id [[vertex_id]], constant Frame &f [[buffer
                                const device ShapeOffset *offsets [[buffer(10)]],
                                constant Expression &expression [[buffer(11)]],
                                constant Expression &oldExpression [[buffer(12)]],
-                               const device ShapeOffset *creases [[buffer(13)]]) {
+                               const device ShapeOffset *creases [[buffer(13)]],
+                               constant Sleeve *sleeves [[buffer(14)]], constant uint &isShirt [[buffer(15)]]) {
     const device PersonVertex &v = points[id];
     float3 p = v.place, old = p;
     float3 n = unfold(short2(v.normal)), ignored = n;
@@ -155,11 +188,16 @@ vertex PersonPoint placePerson(uint id [[vertex_id]], constant Frame &f [[buffer
     Joint m = skinned(v, now);
     PersonPoint out;
     out.offset = moveJoint(m, p);
+    float3 past = moveJoint(skinned(v, before), old);
+    if (isShirt) {
+        out.offset = keepOut(out.offset, v, now, sleeves);
+        past = keepOut(past, v, before, sleeves);
+    }
     out.clip = f.clip * float4(out.offset, 1.);
-    out.before = f.previous * float4(moveJoint(skinned(v, before), old), 1.);
+    out.before = f.previous * float4(past, 1.);
     out.normal = orient(m, normalize(n));
     out.uv = v.uv;
-    out.more = float3(v.seam, float2(uchar4(v.open).xy) / 255.);
+    out.more = float4(v.seam, float3(uchar4(v.open).xyz) / 255.);
     out.above[0] = f.air.z > 0. ? out.offset.y + f.eye.y + .01 : 1.;
     return out;
 }
@@ -198,8 +236,8 @@ inline float3 eyeColor(float2 spot, float2 slant) {
     float2 q = spot - slant * .13 * smoothstep(.50, .30, r);
     float d = length(q), turn = atan2(q.y, q.x);
     float fibre = brokenNoise(float2(turn * 9., d * 5.)) * .6 + valueNoise(float2(turn * 34., d * 9.)) * .4;
-    float3 iris = mix(float3(.019, .015, .009), float3(.118, .072, .036), fibre);
-    iris = mix(float3(.115, .064, .026), iris, smoothstep(.17, .30, d + fibre * .06));
+    float3 iris = mix(float3(.030, .025, .015), float3(.165, .112, .058), fibre);
+    iris = mix(float3(.150, .088, .036), iris, smoothstep(.17, .30, d + fibre * .06));
     iris *= mix(1., .16, smoothstep(.38, .465, d));
     iris *= smoothstep(.189, .220, d);
     float veins = smoothstep(.62, .80, brokenNoise(spot * 9. + 3.)) * smoothstep(.6, 1.2, r);
@@ -286,6 +324,8 @@ fragment Shaded paintPerson(PersonIn in [[stage_in]], constant Frame &f [[buffer
         float2 slope = (m.xy * 2. - 1.) * float2(1., -1.) + .32 * (pore.xy * 2. - 1.);
         s.normal = relief(smoothNormal, t, slope);
         s.roughness = clamp(m.z + (pore.z - .45) * .14, .28, .78);
+        // Light that does get into a nostril comes back dark and red.
+        s.albedo *= mix(float3(1.), float3(.22, .09, .07), in.more.w);
         // The eye sockets, the nose and the jaw model a face only if their hollows stay dark.
         s.open = pow(s.open, 1.045) * mix(.68, 1., m.w);
     } else if (kind == eyeKind) {
@@ -296,9 +336,12 @@ fragment Shaded paintPerson(PersonIn in [[stage_in]], constant Frame &f [[buffer
         s.open = mix(.62, .16, smoothstep(-.28, .29, in.uv.y));
     } else if (kind == hairKind) {
         float4 m = map.sample(smooth_, in.uv);
-        if (m.w < .31 + .22 * dither(in.clip.xy, f.jitter.w))
+        // Hairs thinner than a pixel only glitter. Skin that carries them painted takes over.
+        float thin = look.trim.w * smoothstep(.00016, .00034, pixel);
+        if (m.w < .31 + .22 * dither(in.clip.xy, f.jitter.w) || thin > dither(in.clip.yx, f.jitter.w))
             discard_fragment();
-        s.albedo = look.color.rgb * mix(.55, 1.3, m.x) * mix(.8, 1.2, seam);
+        s.albedo =
+            look.color.rgb * mix(.5, 1.3, m.x) * mix(float3(.62, .60, .58), float3(1.30, 1.30, 1.30), seam);
         s.open *= mix(.45, 1., in.uv.y);
     } else {
         float4 m = map.sample(tiled, in.uv * look.finish.y);
@@ -322,14 +365,15 @@ fragment Shaded paintPerson(PersonIn in [[stage_in]], constant Frame &f [[buffer
             float worn = brokenNoise(in.uv * 7.);
             float salt = smoothstep(.52, .85, brokenNoise(in.uv * float2(145., 25.)) + .12 * worn);
             s.albedo *= mix(.92, 1.06, worn) * mix(.87, 1., m.w);
-            s.albedo += float3(.008, .007, .006) * salt * near * (.35 + .65 * row);
+            if (kind != knitKind)
+                s.albedo += float3(.008, .007, .006) * salt * near * (.35 + .65 * row);
             s.roughness = min(1., s.roughness + .05 * salt * near);
             s.open *= mix(.7, 1., m.w);
             if (kind == knitKind) {
                 // Mottled yarn: pale and dark fibres lie side by side along each course.
-                float yarn = valueNoise(in.uv * float2(420., 2100.)) - .5 +
-                             .6 * (valueNoise(in.uv * float2(150., 900.) + 7.) - .5);
-                s.albedo *= 1. + .55 * yarn * saturate(1.6 - pixel / .0012);
+                float yarn = valueNoise(in.uv * float2(2300., 520.)) - .5 +
+                             .5 * (valueNoise(in.uv * float2(1100., 260.) + 7.) - .5);
+                s.albedo *= 1. + .42 * yarn * saturate(1.5 - pixel / .0007);
             }
         } else {
             s.metal = kind == steelKind ? 1. : 0.;
@@ -339,7 +383,9 @@ fragment Shaded paintPerson(PersonIn in [[stage_in]], constant Frame &f [[buffer
     // Splashed up to a ragged line. Cloth soaks it up and darkens, skin only shines.
     float ragged = (brokenNoise(in.uv * (kind == skinKind ? 26. : 11.)) - .5) * .13;
     float wet = smoothstep(.03, -.03, world.y - look.finish.w - ragged);
-    float drops = smoothstep(.70, .74, valueNoise(in.uv * (kind == skinKind ? 420. : 150.))) *
+    float drops = (kind == skinKind ? smoothstep(.70, .74, valueNoise(in.uv * 420.))
+                                    : max(beadLayer(in.uv, .0052, .34, pixel).cover,
+                                          beadLayer(in.uv + 2.3, .0026, .30, pixel).cover)) *
                   smoothstep(.55, .0, world.y - look.finish.w) * saturate(1.4 - pixel / .001);
     wet = max(wet, water.x * smoothstep(-.1, .25, water.x - brokenNoise(in.uv * 6. + 4.) * .2));
     float beads = 0.;
@@ -379,6 +425,9 @@ fragment Shaded paintPerson(PersonIn in [[stage_in]], constant Frame &f [[buffer
     float3 outside =
         in.offset + (kind == skinKind ? smoothNormal * .004 + f.sun.xyz * .006 : smoothNormal * .0015);
     float cast = farShadow(world, ridges).x * nearShadow(outside, smoothNormal, in.clip.xy, f, shadow);
+    // The shadow map cannot see into a nostril.
+    if (kind == skinKind)
+        cast *= 1. - in.more.w;
     // The moving upper lid shades the cornea even when the world shadow texel spans the whole socket.
     if (kind == eyeKind)
         cast *= .62 * smoothstep(.30, -.24, in.uv.y);
@@ -422,7 +471,7 @@ fragment Shaded paintPerson(PersonIn in [[stage_in]], constant Frame &f [[buffer
         // The bright opening below the peak is reflected in both corneas.
         float3 horizon = normalize(float3(toEye.x, 0., toEye.z) + float3(.0001, 0., 0.));
         float3 bright = normalize(horizon + float3(0., .32, 0.) + cross(horizon, float3(0., .26, 0.)));
-        float catchlight = smoothstep(.994, .9996, dot(reflected, bright));
+        float catchlight = smoothstep(.976, .990, dot(reflected, bright));
         c += roughSky(sky, bright, .055, 0.) * catchlight * opening * 1.12;
     } else {
         c = shade(s, toEye, cast, f, sh, sky);

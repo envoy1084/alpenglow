@@ -47,23 +47,22 @@ inline float barren(float3 seen) {
 
 // The photograph looks straight down and smears over a wall. Rock scans laid on its face take over there.
 inline float3 limestone(float3 seen, float3 world, float3 n, float footprint, texture2d_array<float> colors) {
-    float2 side = float2(dot(world.xz, normalize(float2(-n.z, n.x) + 1e-4)), world.y);
-    // The strike turns from place to place, so the scan keeps to the nearest of two upright planes.
-    side.x = abs(n.x) > abs(n.z) ? world.z : world.x;
+    float2 side = float2(abs(n.x) > abs(n.z) ? world.z : world.x, world.y);
     float detail = log2(max(1., footprint / .02));
     float broad =
         luminance(colors.sample(tiled, side / 47. + .37, uint(face), level(max(0., detail - 1.2))).rgb);
     float close = luminance(colors.sample(tiled, side.yx / 15., uint(rock), level(max(0., detail + .5))).rgb);
-    float stone = .26 * mix(1., broad / .19, .8) * mix(1., close / .215, .6);
-    float bend = 14. * valueNoise(world.xz / 90.);
-    float bed = (world.y + dot(world.xz, float2(.10, -.07)) + bend) / 5.5;
-    stone *= mix(.72, 1.12,
-                 smoothstep(.10, .38, abs(fract(bed) - .5) * 2.) * .7 + .3 * hash(float2(floor(bed), 3.)));
-    float stain = smoothstep(.50, .70, brokenNoise(float2(side.x / 9., world.y / 70.)));
-    float3 c = stone * mix(float3(1.02, 1., .95), float3(.42, .43, .45), stain * .75);
-    c = mix(c, stone * float3(1.12, .98, .74), .5 * smoothstep(.55, .75, brokenNoise(side / 31. + 9.)));
-    // Bushes hold on to ledges and wherever the wall leans back.
-    float green = smoothstep(.0, .06, seen.g - seen.r) * .25;
-    float held = smoothstep(.50, .62, brokenNoise(side / float2(13., 7.)) + green + (n.y - .55) * .7);
+    float stone = .18 * mix(1., broad / .19, .9) * mix(1., close / .215, .7);
+    // Layers dip across the face. Water picks out a few joints between them.
+    float bend = 8. * valueNoise(side / 67.) + 1.6 * (broad - .19);
+    float bed = (world.y + dot(world.xz, float2(.19, -.12)) + bend) / 4.7;
+    float seam = smoothstep(.02, .16, abs(fract(bed) - .5));
+    stone *= mix(.51, 1.17, seam * .56 + .44 * hash(float2(floor(bed + .5), 3.)));
+    float stain = smoothstep(.40, .68, brokenNoise(float2(side.x / 8., world.y / 16.) + broad));
+    float3 c = stone * mix(float3(1.02, 1., .96), float3(.34, .36, .37), stain);
+    c = mix(c, stone * float3(1.12, .98, .74), .33 * smoothstep(.55, .75, brokenNoise(side / 31. + 9.)));
+    float green = smoothstep(.0, .06, seen.g - seen.r) * .18 * smoothstep(.32, .68, n.y);
+    float held = smoothstep(
+        .53, .66, brokenNoise(side / float2(11., 6.)) + green + (n.y - .46) * .35 + .14 * (1. - seam));
     return mix(c, float3(.026, .046, .012) * (.6 + close * 2.), held);
 }

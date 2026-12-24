@@ -27,7 +27,7 @@ final class PaddleSound {
         blades = [UInt32(11), 23].map {
             Wetted(
                 emitter: board.add(
-                    Emitter(.water, near: 1.3, falloff: 0.5, recording: trickle, grain: 0.16, seed: $0)))
+                    Emitter(.paddle, near: 1.3, falloff: 0.5, recording: trickle, grain: 0.16, seed: $0)))
         }
     }
 
@@ -39,13 +39,14 @@ final class PaddleSound {
     private func update(_ side: Side, _ kayak: Kayak, _ dt: Float) {
         var blade = blades[side.rawValue]
         let water = kayak.blades[side.rawValue]
+        let shape = kayak.outfit.paddle.blade
         let speed = length(water.slip)
         let face = kayak.attitude.act(kayak.paddler.pose.face)
         let tilt = abs(kayak.attitude.act(kayak.paddler.pose.axis).y)
         // Depth of the lowest edge, so contact comes when the tip meets the water and not when the middle does.
-        let reach = (Blade.span * tilt + 0.17 * (1 - tilt)) * 0.5
+        let reach = (shape.span * tilt + shape.width * (1 - tilt)) * 0.5
         let depth = water.depth + reach
-        let place = kayak.point(kayak.paddler.pose.blade(side))
+        let place = kayak.point(kayak.blade(side))
         blade.since += dt
         // The moment within the frame when the edge crossed the surface.
         let crossing = dt * min(1, max(0, abs(blade.depth) / max(1e-4, abs(depth - blade.depth))))

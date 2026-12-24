@@ -2,39 +2,44 @@ import EngineCore
 import Foundation
 import simd
 
-/// Rocks at the waterline that a boat can touch, from Art/Shore/scatter.py.
+/// Waterline sections of rocks and dead wood, cut by Art/Shore/contacts.py.
 struct ShoreRocks {
-    struct Rock {
-        let centre: V3
-        let radius: Float
+    private struct Section: Decodable {
+        let box: Obstacle
+
+        init(from decoder: Decoder) throws {
+            var row = try decoder.unkeyedContainer()
+            func vector() throws -> V3 {
+                try V3(row.decode(Float.self), row.decode(Float.self), row.decode(Float.self))
+            }
+            box = try Obstacle(position: vector(), halfExtents: vector(), heading: row.decode(Float.self))
+        }
     }
 
     private static let cell: Float = 16
-    private var cells: [SIMD2<Int32>: [Rock]] = [:]
+    private var cells: [SIMD2<Int32>: [Obstacle]] = [:]
+
+    static func load(_ assets: URL) throws -> [Obstacle] {
+        let file = assets.appendingPathComponent("Shore/rocks.json")
+        return try JSONDecoder().decode([Section].self, from: Data(contentsOf: file)).map(\.box)
+    }
 
     init(assets: URL) throws {
-        let data = try Data(contentsOf: assets.appendingPathComponent("Shore/rocks.json"))
-        for row in try JSONDecoder().decode([SIMD4<Float>].self, from: data) {
-            let rock = Rock(centre: simd_make_float3(row), radius: row.w)
-            cells[Self.cell(row.x, row.z), default: []].append(rock)
+        for box in try Self.load(assets) {
+            cells[Self.cell(box.position.x, box.position.z), default: []].append(box)
         }
     }
 
-    /// The same rocks as boxes a kayak can bump into.
+    /// The largest search is 10 m for the wake. No section reaches another 6 m.
     func obstacles(near point: V3, within reach: Float) -> [Obstacle] {
-        near(point, within: reach).map {
-            Obstacle(position: $0.centre, halfExtents: V3(0.7, 0.8, 0.7) * $0.radius, heading: 0)
-        }
-    }
-
-    /// Rocks whose surface may lie within `reach` metres of a point. `reach` is at most 10.
-    func near(_ point: V3, within reach: Float) -> [Rock] {
         let middle = Self.cell(point.x, point.z)
-        var found: [Rock] = []
+        let here = SIMD2(point.x, point.z)
+        var found: [Obstacle] = []
         for x in -1...1 as ClosedRange<Int32> {
             for z in -1...1 as ClosedRange<Int32> {
-                found += (cells[middle &+ SIMD2(x, z)] ?? []).filter {
-                    distance($0.centre, point) < reach + $0.radius
+                guard let boxes = cells[middle &+ SIMD2(x, z)] else { continue }
+                for box in boxes where distance(SIMD2(box.position.x, box.position.z), here) < reach + box.reach {
+                    if box.nearest(here).distance < reach { found.append(box) }
                 }
             }
         }

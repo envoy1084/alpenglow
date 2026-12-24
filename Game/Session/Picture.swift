@@ -43,6 +43,26 @@ struct Grade: Equatable, BitwiseCopyable {
     var light: Float = 1
 }
 
+/// How the finished picture is fitted to the display and the eyes in front of it. Mirrors `Finish` in Shaders/Finish.h.
+struct Finish: Equatable, BitwiseCopyable {
+    /// -1 to 1.
+    var brightness: Float = 0
+    var contrast: Float = 1
+    var saturation: Float = 1
+    var sharpening: Float = 0
+    /// Glare, dark corners and motion blur against the usual amount.
+    var glare: Float = 1
+    var vignette: Float = 1
+    var grain: Float = 0
+    var blur: Float = 1
+    var drops: Float = 1
+    /// 0 is none, 1 to 3 help weak red, green and blue sight, 4 is grey.
+    var filter: Float = 0
+    var strength: Float = 1
+    /// Brightest light against paper white. Above 1 the output is linear light.
+    var peak: Float = 1
+}
+
 enum FilmLook: Int, CaseIterable {
     case natural, slide, print, silver, alpenglow
 

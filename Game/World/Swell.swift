@@ -38,6 +38,10 @@ struct Swell {
     var wash = Wash()
     /// What comes back from the shore and from the boat's own wake.
     var echo = Echo()
+    /// Metres a second that the whole lake drifts.
+    var current = SIMD2<Float>.zero
+    /// Height of the waves against those the wind would raise.
+    var share: Float = 1
     private(set) var time: Float = 0
 
     init(wind: Float, direction: SIMD2<Float>, fetch: Float = 5200) {
@@ -75,7 +79,7 @@ struct Swell {
             let ahead = max(0, 0.5 + 0.5 * dot(waves[i].way, direction))
             // Share of the energy for each radian, as cos(half the angle) to the power 2s.
             let fan = pow(ahead, s) * sqrt((s + 0.25) / .pi) / 2
-            waves[i].goal = sqrt(2 * energy * fan * waves[i].share)
+            waves[i].goal = share * sqrt(2 * energy * fan * waves[i].share)
             if atOnce { waves[i].amplitude = waves[i].goal }
         }
         gather()
@@ -131,6 +135,7 @@ struct Swell {
             }
             if pass == 0 { at = SIMD2(x, z) - shift }
         }
+        result.flow += V3(current.x, 0, current.y)
         wash.add(to: &result, x, z)
         echo.add(to: &result, x, z)
         return result

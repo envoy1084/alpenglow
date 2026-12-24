@@ -15,11 +15,13 @@ final class ModelRenderer {
         var glow: V4
         var film: simd_float2x4
         var damp: simd_float2x4
+        var paint: V4
+        var accent: V4
     }
 
     /// One object in the world with its place now and a frame ago.
     struct Placed {
-        let model: Model
+        var model: Model
         let far: Model
         var now: Matrix
         var before: Matrix
@@ -33,8 +35,37 @@ final class ModelRenderer {
         var wetLine: Float = -10
         /// Water on the kayak's fore deck.
         var deck: DeckWater?
+        /// Names of the gear on board, for models whose parts depend on it.
+        var gear: Set<String>?
+        /// New colours by skin.
+        var coats: [String: Coat] = [:]
         /// Millimetre relief above a continuous backing. Its parent casts the shadow and reflection.
         var relief = false
+        /// The close mesh covers this fraction of pixels. Its partner takes the complement.
+        var coverage: Float = 1
+
+        static func closeCoverage(_ gap: Float) -> Float {
+            let fraction = min(1, max(0, (30 - gap) / 6))
+            return fraction * fraction * (3 - 2 * fraction)
+        }
+
+        /// Both shells need identical motion and the same pixel sample, including moving wheel parts.
+        mutating func blend(with other: Model, gap: Float) -> Self {
+            coverage = Self.closeCoverage(gap)
+            var partner = self
+            partner.model = other
+            partner.coverage = -coverage
+            return partner
+        }
+    }
+
+    /// Paint that takes the place of a skin's own colour and keeps its marks.
+    struct Coat {
+        var paint: Paint
+        var accent = Paint.white
+        var pattern = Outfit.Pattern.plain
+        /// Brightest channel of the skin's own colour, linear.
+        var base: Float
     }
 
     private let paint, paintBuilt, cast: MTLRenderPipelineState
@@ -72,9 +103,14 @@ final class ModelRenderer {
         }
     }
 
-    /// A coat below zero marks a window pane. `Item.finish.y` of a building is the light its leaves let through.
+    /// Buildings mark windows with -1. Boats use negative coats for wet wood, 2 or 3 for glass and 4 for enamel.
     private static func finish(_ skin: String) -> (metal: Float, coat: Float) {
         if skin == "Built_Window" { return (0, -1) }
+        if skin == "Shore_Window" { return (0, 2) }
+        if skin == "Shore_Enamel" { return (0, 4) }
+        if skin == "Shore_Chrome" { return (1, 0) }
+        if skin == "Shore_Varnish" { return (0, -0.88) }
+        if skin == "Boats_Timber" { return (0, -0.38) }
         if skin == "Built_Metal" { return (0.35, 0) }
         // Zinc that has stood in the rain is dull and mostly grey.
         if skin.contains("Zinc") { return (0.3, 0) }
@@ -93,15 +129,19 @@ final class ModelRenderer {
         let local = translation(part.origin) * (placed.moves[part.name] ?? identity)
         let earlier = placed.movesBefore[part.name].map { translation(part.origin) * $0 } ?? local
         let look = Self.finish(part.skin)
+        // Dark trims keep their own colour.
+        let coat = part.tint.y > 0.1 ? placed.coats[part.skin] : nil
         let foliage: Float = part.skin == "Built_Gallery" ? -1 : part.skin == "Built_Leaf" ? 1 : 0
         let stone = part.skin == "Built_Ashlar" || part.skin == "Built_Rubble"
         return Item(
             now: placed.now * local, before: placed.before * earlier, tint: V4(part.tint, look.metal),
             finish: V4(
-                look.coat, placed.model.dressing == nil ? placed.wetLine : foliage,
+                part.name == "Cabin" ? 3 : look.coat, placed.model.dressing == nil ? placed.wetLine : foliage,
                 placed.relief && placed.model.dressing != nil ? 2 : stone ? -1 : 1, 1),
-            glow: V4(repeating: part.name == "Lamp" ? placed.lamp * 14 : 0),
-            film: Self.lanes(placed.deck?.film), damp: Self.lanes(placed.deck?.damp))
+            glow: V4(V3(repeating: part.name == "Lamp" ? placed.lamp * 14 : 0), placed.coverage),
+            film: Self.lanes(placed.deck?.film), damp: Self.lanes(placed.deck?.damp),
+            paint: coat.map { V4($0.paint.linear, 1 / $0.base) } ?? .zero,
+            accent: coat.map { V4($0.accent.linear, Float($0.pattern.number)) } ?? .zero)
     }
 
     func draw(
@@ -115,13 +155,13 @@ final class ModelRenderer {
             encoder.setFragmentTexture(texture, index: 2 + index)
         }
         for object in objects {
-            if far && object.relief { continue }
+            if far && (object.relief || object.coverage < 0) { continue }
             let model = far ? object.far : object.model
             let middle = simd_make_float3(object.now * V4(model.middle, 1))
             guard sides.sees(middle, reach: model.reach) else { continue }
             encoder.setRenderPipelineState(model.dressing == nil ? paint : paintBuilt)
             encoder.setVertexBuffer(model.dressing, offset: 0, index: 3)
-            for part in model.parts {
+            for part in model.parts where part.isShown(object.gear) {
                 guard let skin = part.maps else { continue }
                 encoder.set(item(object, part), at: 2)
                 encoder.setFragmentTexture(skin.color, index: 0)
@@ -135,7 +175,7 @@ final class ModelRenderer {
         encoder.setRenderPipelineState(cast)
         encoder.setCullMode(.none)
         for object in objects {
-            if object.relief { continue }
+            if object.relief || object.coverage < 0 { continue }
             // Beyond the widest shadow square nothing casts.
             let middle = simd_make_float3(object.now * V4(object.far.middle, 1))
             guard length(middle) - object.far.reach < ShadowMaps.widths.last! * 2.2 else { continue }
@@ -151,7 +191,7 @@ final class ModelRenderer {
                 object.far.mesh.draw(encoder)
                 continue
             }
-            for part in object.far.parts {
+            for part in object.far.parts where part.isShown(object.gear) {
                 encoder.set(item(object, part), at: 2)
                 object.far.mesh.draw(encoder, triangles: part.triangles)
             }

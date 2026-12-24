@@ -9,6 +9,7 @@ from pathlib import Path
 import numpy as np
 import visage as vs
 from complexion import MEAN, complexion
+from drawn_hair import drawn
 from pigment import blob, chart, enlarged, grain, slopes, tint, write
 from portrait import beard_share, brow_offset, ear_middle, scalp, smooth_normals
 from scipy.ndimage import gaussian_filter
@@ -58,7 +59,9 @@ def wear(c):
         lines += depth * crease(y + waver - brow - rise + bow, 0.00075) * step(width, width * 0.4, x) * front
     # Two short ones between the brows.
     frown = marks[21:23, 1].mean()
-    lines += 0.55 * crease(x + 0.4 * waver - 0.0062, 0.0007) * crease(y - frown - 0.001, 0.0075) * front
+    slant = 0.0062 + 0.22 * (y - frown) + 1.3 * waver
+    lines += 0.34 * crease(x - slant, 0.0009) * crease(y - frown - 0.001, 0.0055) * step(-0.004, 0.004, c.p[..., 0]) * front
+    lines += 0.20 * crease(x - slant - 0.0008, 0.0009) * crease(y - frown, 0.0045) * step(0.004, -0.004, c.p[..., 0]) * front
     corner = np.abs(marks[[36, 45]]).mean(0)
     for tilt in (-0.50, -0.16, 0.16, 0.48):
         along, up = x - corner[0] - 0.004, y - corner[1] + 0.5 * waver
@@ -82,11 +85,11 @@ def wear(c):
 def tones(c, color, lips, eyes):
     """Blood under thin skin, and what sun and wind add to it."""
     m, x, y, z, marks = c.m, c.x, c.y, c.z, c.marks
-    blood = 0.10 * c.cloud(0.022, 1) + 0.10 * c.cloud(0.007, 2) + 0.045 * c.cloud(0.0025, 3)
-    pigment = 0.05 * c.cloud(0.030, 4) + 0.03 * c.cloud(0.008, 5)
+    blood = 0.13 * c.cloud(0.022, 1) + 0.13 * c.cloud(0.007, 2) + 0.09 * c.cloud(0.0025, 3)
+    pigment = 0.08 * c.cloud(0.030, 4) + 0.06 * c.cloud(0.008, 5)
     tip, eye = marks[30], np.abs(marks[36:48]).mean(0) * [1, 1, -1]
-    blood += 0.42 * blob(m, [0.0, tip[1] - 0.001, tip[2]], [0.014, 0.012, 0.02])
-    blood += 0.42 * blob(m, [0.046, eye[1] - 0.028, -0.030], [0.019, 0.016, 0.03])
+    blood += 0.34 * blob(m, [0.0, tip[1] - 0.001, tip[2]], [0.014, 0.012, 0.02])
+    blood += 0.36 * blob(m, [0.046, eye[1] - 0.028, -0.030], [0.019, 0.016, 0.03])
     blood += 0.14 * blob(m, [0.0, marks[8, 1] + 0.004, marks[8, 2]], [0.016, 0.010, 0.02])
     blood += 0.30 * step(0.077, 0.086, x) * step(c.ear[0] - 0.05, c.ear[0] - 0.03, y)
     blood += 0.16 * blob(m, [0.013, marks[33, 1] + 0.004, -0.055], [0.006, 0.009, 0.02])
@@ -94,15 +97,46 @@ def tones(c, color, lips, eyes):
     pigment += 0.16 * blob(m, [0.0, tip[1] + 0.012, -0.05], [0.055, 0.022, 0.04])
     pigment -= 0.10 * step(marks[8, 1] + 0.004, marks[8, 1] - 0.012, y)
     ring = np.exp(-((np.maximum(-eyes, 0) / 0.0060) ** 2)) * step(0.0, -0.01, z)
-    blood += 0.16 * ring
-    pigment += 0.16 * ring
+    blood += 0.05 * ring
+    pigment += 0.12 * ring
     rim = np.exp(-((eyes / 0.0011) ** 2)) * step(0.0, -0.01, z)
-    blood += 0.22 * rim
+    blood += 0.20 * rim
+    # The roots of the upper lashes darken the edge of the lid.
+    pigment += 0.9 * rim * step(eye[1] - 0.001, eye[1] + 0.003, y)
     color = color * tint(blood, pigment)
     lip = np.array([0.300, 0.138, 0.108]) * tint(0.16 * c.cloud(0.003, 8), 0.10 * c.cloud(0.005, 9))
     upper = step(marks[62, 1] - 0.001, marks[62, 1] + 0.002, y)
     lip = lip * (1 - 0.16 * upper[..., None])
     return color * (1 - lips[..., None]) + lip * lips[..., None], ring, rim
+
+
+# Small moles: where, how large, and how dark.
+MOLES = (
+    (np.array([0.0365, 0.7425, -0.0465]), 0.0011, 0.75), (np.array([-0.0530, 0.7560, -0.0290]), 0.0009, 0.60),
+    (np.array([-0.0215, 0.6965, -0.0520]), 0.0008, 0.65), (np.array([0.0610, 0.7930, -0.0110]), 0.0008, 0.55),
+    (np.array([0.0470, 0.6560, -0.0080]), 0.0013, 0.70),
+)  # fmt: skip
+
+
+def stubble(p, marks, share, rng):
+    """A few days without a razor: hairs lie down and back along the jaw, and down on the lip and the chin."""
+
+    def flow(root):
+        away = np.clip(np.abs(root[:, 0]) / 0.05, 0, 1)
+        throat = step(marks[8, 1] - 0.002, marks[8, 1] - 0.014, root[:, 1])
+        return np.stack([np.sign(root[:, 0]) * 0.25 * (1 - away), 0.75 * throat - 1, 0.5 * away + 0.5 * throat], 1)
+
+    return drawn(p, share, 46000, flow, lambda root: np.full(len(root), 0.0018), rng, 1.9)
+
+
+def cropped(p, ear, thick, rng):
+    """Short hair under the cards, combed back and down."""
+
+    def flow(root):
+        back = np.clip((root[:, 2] - ear[1]) / 0.06, 0, 1)[:, None]
+        return np.array([0, -0.85, 0.55]) * (1 - back) + np.array([0, -1.0, 0.02]) * back
+
+    return drawn(p, thick**1.4, 60000, flow, lambda root: np.full(len(root), 0.0055), rng, 1.3)
 
 
 def paint_face(visage, side=4096):
@@ -111,12 +145,14 @@ def paint_face(visage, side=4096):
     p, x, y, z, marks = c.p, c.x, c.y, c.z, c.marks
     raw = complexion(p, marks, c.ear)
     whole = raw * MEAN / np.array([0.62, 0.335, 0.215])
-    # The photographed brows and shaded sockets give way to our own.
+    # The other head's ear has its seams elsewhere. The brows and shaded sockets give way to our own.
     off, along = brow_offset(p, marks)
     front = step(0.0, -0.02, z)
     smudge = np.clip(step(3.4, 1.4, np.abs(off + 0.6)) * step(0.066, 0.056, x) * front, 0, 1)
     cheek = np.stack([gaussian_filter(whole[..., k], 60) for k in range(3)], -1)
     whole += (cheek - whole) * (0.8 * smudge)[..., None]
+    shell = step(0.068, 0.078, x) * step(c.ear[0] - 0.05, c.ear[0] - 0.03, y)
+    whole += (MEAN * [1.05, 1.0, 1.0] - whole) * shell[..., None]
     lips = np.clip(0.9 * step(-0.0006, 0.0026, outline(p, marks[48:60], 0.01)) * step(-0.030, -0.040, z), 0, 1)
     eyes = np.maximum(outline(p, marks[36:42], 0.02), outline(p, marks[42:48], 0.02))
     color, ring, rim = tones(c, whole, lips, eyes)
@@ -124,6 +160,7 @@ def paint_face(visage, side=4096):
     color *= tint(0.20 * lines, 0.16 * lines)
     beard = beard_share(p, marks) * (0.85 + 0.25 * c.cloud(0.012, 83))
     hair = scalp(p, c.ear)
+    share, thick = np.clip(beard, 0, 1), hair
     brow = step(1.7, 0.2, np.abs(off)) * along * front
     pores = blob(c.m, [0.0, marks[30, 1], marks[30, 2]], [0.020, 0.018, 0.03])
     pores += 0.8 * blob(c.m, [0.026, marks[30, 1] + 0.004, -0.04], [0.016, 0.016, 0.03])
@@ -136,23 +173,26 @@ def paint_face(visage, side=4096):
     beard, hair, brow, lips, pores, lines, ring, rim, shine, thin = map(
         enlarged, (beard, hair, brow, lips, pores, lines, ring, rim, shine, 0.05 + 0.8 * ears)
     )
-    color *= (1 - 0.30 * hair)[..., None]
+    color *= (1 - 0.22 * hair)[..., None]
     color *= 1 - brow[..., None] * np.array([0.46, 0.50, 0.52])
     speck = step(1.9, 2.6, grain(rng, 5.0, side)) * step(0.05, 0.5, pores + 0.35) * (1 - lips)
     color *= 1 - speck[..., None] * np.array([0.16, 0.25, 0.32])
-    # Cut hairs show as dots, and as a cool shadow under the skin.
-    dots = step(1.15, 1.75, grain(rng, 1.5, side)) * beard
-    color *= 1 - beard[..., None] * np.array([0.30, 0.26, 0.21])
-    color *= 1 - dots[..., None] * np.array([0.26, 0.25, 0.23])
-    roots = step(0.7, 1.5, grain(rng, 2.0, side)) * hair
-    color *= 1 - roots[..., None] * np.array([0.5, 0.5, 0.5])
+    for spot, size, dark in MOLES:
+        away = enlarged(np.minimum(np.linalg.norm(p - spot, axis=-1) / size, 9))
+        color *= 1 - step(1.15, 0.75, away)[..., None] * dark * np.array([0.62, 0.78, 0.86])
+    # Cut hairs show one by one, and as a cool shadow under the skin.
+    color *= 1 - beard[..., None] * np.array([0.34, 0.27, 0.19])
+    dots = stubble(p, marks, share, rng)
+    color *= 1 - dots[..., None] * np.array([0.86, 0.88, 0.90])
+    roots = cropped(p, c.ear, thick, rng)
+    color *= 1 - roots[..., None] * np.array([0.80, 0.83, 0.86])
 
     pit = np.minimum(grain(rng, 4.6, side) + 1.0, 0) * 1.6 * (0.25 + 1.3 * pores)
     fine = np.minimum(grain(rng, 2.6, side) + 0.6, 0) * 0.45
     net = -np.abs(grain(rng, (2.2, 9.0), side)) * 0.4 - np.abs(grain(rng, (9.0, 2.2), side)) * 0.4
     swell = grain(rng, 14, side) * 0.9 + grain(rng, 34, side) * 1.2
     height = pit + fine + net * (0.7 + 0.8 * ring) + swell - lines * 13
-    plump = -np.abs(grain(rng, (26, 4.2), side)) * 2.4 + 0.3 * swell
+    plump = -np.abs(grain(rng, (30, 5.0), side)) * 4.2 - np.abs(grain(rng, (12, 2.6), side)) * 1.2 + 0.3 * swell
     height = height * (1 - lips) + lips * plump
     height += dots * 0.8
     color *= (1 + 0.045 * np.clip(height / 1.6, -2, 1))[..., None]

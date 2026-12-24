@@ -36,6 +36,18 @@ struct OpeningCamera {
         Key(time: 34, place: [0, 0, 0], view: [56, -15, 18], aboard: true),
     ]
 
+    /// Where the first picture is taken.
+    static let place = keys[0].place
+
+    /// What the first picture shows.
+    static func frame(aspect: Float) -> EyeFrame {
+        let view = keys[0].view
+        return EyeFrame(
+            Eye(
+                position: keys[0].place, forward: CameraSubject.direction(view.x * .pi / 180, view.y * .pi / 180),
+                fov: LensSettings.angle(view.z)), aspect: aspect)
+    }
+
     private(set) var age: Float = 0
     private var path: (place: Spline, view: Spline)?
     /// Where the seat was and where it headed when the flight began.

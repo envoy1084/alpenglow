@@ -141,7 +141,7 @@ def lashes(visage, rng):
         corner = (corner - low) / (high - low)
         find = LinearNDInterpolator(corner, np.c_[place[ids], moved[ids].reshape(len(ids), -1)], fill_value=np.nan)
         upper = strip % 6 < 3
-        count, reach = (74, 0.80) if upper else (42, 0.72)
+        count, reach = (96, 0.98) if upper else (46, 0.62)
         root = np.sort(rng.uniform(0.012, 0.988, count))
         clump = np.round(root * 30) / 30
         tip = root + (clump - root) * 0.55 + rng.normal(0, 0.006, count)
@@ -153,7 +153,7 @@ def lashes(visage, rng):
         paths.append(found[:, good, :3])
         shapes.append(found[:, good, 3:])
     path, moves = np.concatenate(paths, 1), np.concatenate(shapes, 1)
-    piece = cards("Lashes", path, np.array([0, 0, -1.0]), np.full(path.shape[1], 0.00030), rng)
+    piece = cards("Lashes", path, np.array([0, 0, -1.0]), np.full(path.shape[1], 0.00034), rng)
     piece.tags["shapes"] = np.repeat(moves.transpose(1, 0, 2), 2, 1).reshape(len(piece.place), -1, 3)
     piece.tags["turns"] = np.zeros_like(piece.tags["shapes"])
     return rigid(piece)
@@ -211,14 +211,14 @@ def beard_share(p, marks):
 
 def beard(face, marks, rng):
     share = beard_share(face.place[face.triangles].mean(1), marks)
-    root, normal = scatter(face.place, face.tags["normals"], face.triangles[share > 0.05], 40000, rng)
+    root, normal = scatter(face.place, face.tags["normals"], face.triangles[share > 0.05], 30000, rng)
     patchy = 0.8 + 0.3 * noise(root, 0.010, 83)
     keep = rng.random(len(root)) < beard_share(root, marks) * patchy
     root, normal = root[keep], normal[keep]
     flow = np.stack([root[:, 0] * 8, np.full(len(root), -1.0), np.full(len(root), 0.5)], 1)
     flow += rng.normal(0, 0.35, flow.shape)
-    length = rng.uniform(0.0011, 0.0034, len(root))
-    return strands("Beard", root, normal, flow, length, rng.uniform(0.00009, 0.00017, len(root)), rng, lift=0.55, steps=1)
+    length = rng.uniform(0.0010, 0.0026, len(root))
+    return strands("Beard", root, normal, flow, length, rng.uniform(0.00008, 0.00013, len(root)), rng, lift=0.6, steps=1)
 
 
 def ear_middle(visage):
@@ -234,9 +234,9 @@ def scalp(p, ear):
     # The shell of the ear and the skin it covers stay bare.
     tilt = z + 0.25 * y
     shell = np.exp(-((tilt / 0.019) ** 4) - (y / 0.037) ** 4) * step(0.060, 0.068, x)
-    front = np.interp(y, [-0.030, -0.005, 0.012, 0.026, 0.045, 0.065], [-0.030, -0.036, -0.040, -0.056, -0.076, -0.080])
-    ragged = 0.0022 * noise(p.reshape(-1, 3), 0.004, 71).reshape(x.shape)
-    side = step(front - 0.004, front + 0.007, z + ragged) * step(-0.026, -0.010, y + ragged)
+    front = np.interp(y, [-0.030, -0.005, 0.012, 0.026, 0.045, 0.065], [-0.022, -0.030, -0.038, -0.054, -0.074, -0.080])
+    ragged = 0.0030 * noise(p.reshape(-1, 3), 0.004, 71).reshape(x.shape)
+    side = step(front - 0.004, front + 0.012, z + ragged) * step(-0.014, 0.012, y + ragged)
     nape = step(-0.058, -0.022, y + ragged) * step(0.008, 0.022, z)
     return np.maximum(np.where(z < 0.016, side, 0), nape) * (1 - np.clip(shell * 1.5, 0, 1))
 
@@ -246,7 +246,7 @@ def hair(pieces, ear, rng):
     for piece in pieces:
         middle = piece.place[piece.triangles].mean(1)
         grows = (scalp(middle, ear) > 0.1) & (middle[:, 1] < cap_line(middle[:, 2]) + 0.012)
-        root, normal = scatter(piece.place, piece.tags["normals"], piece.triangles[grows], 30000, rng)
+        root, normal = scatter(piece.place, piece.tags["normals"], piece.triangles[grows], 46000, rng)
         thick = scalp(root, ear)
         keep = rng.random(len(root)) < thick
         root, normal, thick = root[keep], normal[keep], thick[keep]
@@ -255,7 +255,7 @@ def hair(pieces, ear, rng):
         flow = np.array([0, -0.85, 0.55]) * (1 - back) + np.array([0, -1.0, 0.02]) * back
         flow = flow + rng.normal(0, 0.20, root.shape)
         length = (0.0035 + 0.0105 * high) * rng.uniform(0.7, 1.15, len(root)) * (0.45 + 0.55 * thick)
-        width = rng.uniform(0.00024, 0.00042, len(root))
+        width = rng.uniform(0.00014, 0.00030, len(root))
         cards_.append(rigid(strands("Hair", root, normal, flow, length, width, rng, lift=0.20, steps=2)))
     return cards_
 

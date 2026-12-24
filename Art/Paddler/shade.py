@@ -9,11 +9,11 @@ from hands import unit
 def bake(looks):
     scene = EmbreeScene()
     for look, piece in looks.items():
-        if look not in ("Hair", "Brows", "Lashes", "Tear", "Beard"):
+        if look not in ("Hair", "Brows", "Lashes", "Tear", "Beard", "Down"):
             TriangleMesh(scene, piece.place[piece.triangles].astype(np.float32))
     for look, piece in looks.items():
         place, normal = piece.place, piece.tags["normals"]
-        if look in ("Hair", "Brows", "Lashes", "Eye", "Tear", "Beard"):
+        if look in ("Hair", "Brows", "Lashes", "Eye", "Tear", "Beard", "Down"):
             piece.tags["open"] = np.full(len(place), 1 if look in ("Eye", "Tear") else 0.73)
             continue
         a = unit(np.cross(normal, np.where(np.abs(normal[:, 1:2]) < 0.9, [[0, 1.0, 0]], [[1.0, 0, 0]])))

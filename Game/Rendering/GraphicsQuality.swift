@@ -14,4 +14,20 @@ struct GraphicsQuality: Codable, Equatable {
     var shadowTexels = 2048
     /// Frames from one drawing of the shade on the bank to the next.
     var bankShadowInterval = 2
+    /// How far whole trees stand, and how small the pictures of trees may get, against the usual.
+    var treeReach: Float = 1
+    /// Share of the trees that stand.
+    var treeShare: Float = 1
+    /// How far herbs and stones lie around the eye, against the usual.
+    var groundReach: Float = 1
+    /// Cells from the middle of each ring of the lake's surface to its edge.
+    var waterCells = 128
+    /// Drops against the usual number.
+    var sprayShare: Float = 1
+    /// Pixels round the horizon of the painted clouds. Painting takes 256 slices, so it must divide by them.
+    var cloudWidth = 5120
+    /// Things close together shade and light each other.
+    var nearLight = true
+    /// How far off buildings and boats show every board, against the usual.
+    var buildingReach: Float = 1
 }

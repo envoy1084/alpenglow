@@ -21,12 +21,29 @@ struct CrewBody {
     /// Kilograms of water in the cockpit.
     var bilge: Float = 0
 
-    var lowerMass: Float { 31 + 25 * aboard + bilge }
+    /// What the player put on or took off the boat, against the gear counted above.
+    var load = Load()
+    /// Places and areas of that in the wind.
+    var windage: [(at: V3, area: V3)] = []
+
+    private var usualMass: Float { 31 + 25 * aboard }
+    /// Legs lie forward of the seat, which levels the boat under an upright trunk.
+    private var usualCentre: V3 { V3(0, 0.02, -0.07 * aboard) }
+    /// Boat, gear and legs without the water in the cockpit, and their middle.
+    var dryMass: Float { usualMass + load.mass }
+    var dryCentre: V3 { (usualCentre * usualMass + load.moment) / dryMass }
+
+    var lowerMass: Float { dryMass + bilge }
     var trunkMass: Float { max(0.5, 50 * aboard) }
     var mass: Float { lowerMass + trunkMass }
-    /// Legs lie forward of the seat, which levels the boat under an upright trunk.
-    var lowerCentre: V3 { V3(0, 0.02, -0.07 * aboard) }
-    let lowerInertia = V3(32, 33, 2.8)
+    var lowerCentre: V3 { (usualCentre * (usualMass + bilge) + load.moment) / lowerMass }
+    /// About `lowerCentre`.
+    var lowerInertia: V3 {
+        guard load != Load() else { return Self.usualInertia }
+        return Self.usualInertia + Load.square(usualCentre) * (usualMass + bilge) + load.spread
+            - Load.square(lowerCentre) * lowerMass
+    }
+    private static let usualInertia = V3(32, 33, 2.8)
     let trunkInertia = V3(2.6, 1.1, 2.4)
     var trunkCentre: V3 { along(Self.reach) }
 
@@ -63,22 +80,28 @@ struct CrewBody {
     }
 
     /// Air pushes on hull, trunk and arms. Lengths and heights from the kayak's side view.
-    func blow(_ weather: Weather, kayak: Kayak, _ push: (_ world: V3, _ local: V3) -> Void) {
+    func blow(
+        _ weather: Weather, kayak: Kayak, onHull: (_ world: V3, _ local: V3) -> Void,
+        onTrunk: (_ world: V3, _ local: V3) -> Void
+    ) {
         let way = weather.windDirection
         // Wind speed falls towards the water: a power law of 1/7 from the ten metre value.
         func air(_ height: Float) -> V3 {
             V3(way.x, 0, way.y) * weather.windSpeed * pow(max(0.05, min(10, height)) / 10, 1.0 / 7)
         }
         // Side, top and front areas in square metres.
-        let pieces: [(at: V3, area: V3)] = [
+        let hull: [(at: V3, area: V3)] = [
             (V3(0, 0.13, -1.45), V3(0.21, 0, 0.02)), (V3(0, 0.12, 0), V3(0.20, 0, 0.03)),
-            (V3(0, 0.10, 1.40), V3(0.15, 0, 0.02)), (along(0.36), V3(0.27, 0.1, 0.36) * aboard),
+            (V3(0, 0.10, 1.40), V3(0.15, 0, 0.02)),
         ]
-        for piece in pieces {
-            let place = kayak.point(piece.at)
-            guard place.y > 0 else { continue }
-            let relative = kayak.attitude.inverse.act(air(place.y) - kayak.pointVelocity(piece.at))
-            push(kayak.attitude.act(relative * abs(relative) * piece.area * (0.5 * 1.24 * 1.05)), piece.at)
+        func pressure(_ at: V3, _ area: V3) -> V3? {
+            let place = kayak.point(at)
+            guard place.y > 0 else { return nil }
+            let relative = kayak.attitude.inverse.act(air(place.y) - kayak.pointVelocity(at))
+            return kayak.attitude.act(relative * abs(relative) * area * (0.5 * 1.24 * 1.05))
         }
+        for piece in hull + windage { if let push = pressure(piece.at, piece.area) { onHull(push, piece.at) } }
+        let chest = along(0.36)
+        if let push = pressure(chest, V3(0.27, 0.1, 0.36) * aboard) { onTrunk(push, chest) }
     }
 }
