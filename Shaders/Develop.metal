@@ -81,6 +81,20 @@ inline float localStops(float around, float own) {
     return .38 * clamp(-stops - 1.3, 0., 5.) - .22 * clamp(stops - 1.5, 0., 4.);
 }
 
+// How bright it is around a point. What is several stops brighter lies past an edge and does not count, or trees
+// beside a glittering lake would sink into a black halo.
+inline float surroundings(float2 uv, float aspect, texture2d<float> close, texture2d<float> wide) {
+    float own = log2(max(luminance(close.sample(smooth_, uv, level(0)).rgb), 1e-4)), sum = own * .1, total = .1;
+    for (int i = 0; i < 12; ++i) {
+        float2 o = float2(cos(float(i) * 2.4), sin(float(i) * 2.4)) * sqrt((float(i) + .5) / 12.) * .085;
+        float there = log2(max(luminance(wide.sample(smooth_, uv + o * float2(1. / aspect, 1.), level(0)).rgb), 1e-4));
+        float over = max(there - own - 1.2, 0.), w = exp(-over * over * .7);
+        sum += there * w;
+        total += w;
+    }
+    return exp2(sum / total);
+}
+
 // Light of the open sun that glass and eye scatter over the rest of the picture. It falls with the square of
 // the angle, after the CIE glare equation (Vos, 2002). The pyramid above holds single hot pixels back and
 // misses it.
@@ -135,8 +149,7 @@ fragment float4 develop(Screen in [[stage_in]], constant Frame &f [[buffer(0)]],
     const float weight[5] = {.30, .25, .2, .15, .10};
     for (int i = 0; i < 5; ++i)
         haze += glow[i].sample(smooth_, in.uv, level(0)).rgb * weight[i];
-    float around = luminance(glow[2].sample(smooth_, in.uv, level(0)).rgb) * .4 +
-                   luminance(glow[3].sample(smooth_, in.uv, level(0)).rgb) * .6;
+    float around = surroundings(in.uv, f.size.x / f.size.y, glow[0], glow[2]);
     c = mix(c, haze, .045 * finish.glare) + sunVeil(in.uv, gain, f, scene) * finish.glare;
     c *= exp2(localStops(around, luminance(c)) * (1. - .7 * f.night.x));
     float2 q = (in.uv - .5) * float2(f.size.x / f.size.y, 1.);
