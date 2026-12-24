@@ -9,7 +9,7 @@ struct Outing: Codable, Equatable {
             case .morning: 8.8
             case .midday: 13
             case .afternoon: 17.4
-            case .lowSun: 18.67
+            case .lowSun: 19.2
             case .evening: 20.3
             case .dusk: 21.5
             case .night: 23.8
