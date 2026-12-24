@@ -1,16 +1,19 @@
 """Fit the open, low forks to the surveyed bank without moving the distant stand."""
 
 import json
+import struct
 import sys
+from functools import cache
 from pathlib import Path
 
 import numpy as np
 from scipy.spatial import ConvexHull, cKDTree
 from scipy.spatial.transform import Rotation
 
-from bank_trees import FORMS, growth, tree
-from plant import KIND, OUT, RECORD
+from bank_trees import FORMS, tree
+from foliage import RECORD as VERTEX, SNAG, SPRUCE_BARK
 from leaves import bank_blades
+from plant import KIND, OUT, RECORD
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "Shore"))
 from contacts import vertices  # noqa: E402
@@ -42,22 +45,34 @@ def ledges(centres):
             yield rock["p"], radius, normals.T, hull[:, 3] * rock["s"]
 
 
+@cache
+def woody_vertices(name):
+    # Use the baked vertices. Crown fitting changes the height and bend after the spines are laid out.
+    raw = (OUT / f"{name}0.tree").read_bytes()
+    size = struct.unpack_from("<I", raw, 4)[0]
+    head = json.loads(raw[8:8 + size])
+    v = np.frombuffer(raw, VERTEX, head["vertices"], 8 + size)
+    layer, sway = v["g"][:, 1:3].T
+    # The fixed roots grip the rocks. Only the wood above the root collar should clear them.
+    return head["height"], v["p"][(layer >= SPRUCE_BARK) & (layer <= SNAG) & (sway > 0)]
+
+
 def low_stems(plant):
     variant, species = divmod(int(plant["kind"]) - len(KIND), len(FORMS))
-    layer, _, height, paths = list(FORMS.values())[species]
-    paths = growth(paths, layer, height, variant)
-    samples = [np.linspace(p[:-1], p[1:], 5, endpoint=False).reshape(-1, 3) for p in paths]
-    points = np.concatenate(samples) * (plant["height"] / height)
-    points[:, ::2] *= .80 + .46 * float(plant["wide"]) / 255.
+    height, points = woody_vertices(list(FORMS)[species] + INDIVIDUALS[variant])
+    wide = .80 + .46 * float(plant["wide"]) / 255.
+    points = points * [wide, 1., wide] * (plant["height"] / height)
     points = points[(points[:, 1] >= .12) & (points[:, 1] < 2.1)]
-    return Rotation.from_euler("y", plant["heading"] * (2 * np.pi / 255)).apply(points)
+    # One sample per cell. Half the diagonal is covered by the clearance tested below.
+    cells = np.unique(np.rint(points / .1), axis=0) * .1
+    return Rotation.from_euler("y", plant["heading"] * (2 * np.pi / 255)).apply(cells)
 
 
 def clear_of_stone(spot, stems, rocks):
     for centre, radius, normals, offsets in rocks:
         points = stems + (spot - centre)
-        points = points[np.linalg.norm(points, axis=1) < radius + .16]
-        if len(points) and np.any((points @ normals + offsets).max(axis=1) < .16):
+        points = points[np.linalg.norm(points, axis=1) < radius + .10]
+        if len(points) and np.any((points @ normals + offsets).max(axis=1) < .10):
             return False
     return True
 
@@ -75,7 +90,7 @@ def fit_to_rocks(near, shore):
         stems = low_stems(plant)
         distance = np.linalg.norm(centres - foot, axis=1) - radii
         reach = np.linalg.norm(stems[:, ::2], axis=1).max()
-        local = [rocks[i] for i in np.flatnonzero(distance < reach + 5.16)]
+        local = [rocks[i] for i in np.flatnonzero(distance < reach + 5.1)]
         if clear_of_stone(plant["place"], stems, local):
             continue
         # Keep to the same shelf where possible. Never crowd a neighbouring tree to save a shrub.
@@ -83,7 +98,7 @@ def fit_to_rocks(near, shore):
         height = shore.at(*trial.T) - .09
         rank = np.linalg.norm(grid, axis=1) + 1.2 * abs(height - plant["place"][1])
         other = np.delete(near["place"][:, ::2], index, 0)
-        dry = np.flatnonzero((height > .08) & (height < 1.6))
+        dry = np.flatnonzero((height > .08) & (height < 2.75))
         for j in dry[np.argsort(rank[dry])]:
             spot = np.array([trial[j, 0], height[j], trial[j, 1]])
             if np.linalg.norm(other - trial[j], axis=1).min() >= 3. and clear_of_stone(spot, stems, local):
