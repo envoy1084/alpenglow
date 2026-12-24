@@ -11,8 +11,9 @@ final class ForestRenderer {
         var planes = (V4.zero, V4.zero, V4.zero, V4.zero)
         var near: V4
         var far: V4
-        /// Towards the sun, and between which two distances along it a tree still matters.
-        var depth = V4(0, 0, 0, 0)
+        /// Towards the sun, and between which two distances along it a tree still matters. Beyond the fourth
+        /// number its picture will do.
+        var depth = V4(0, 0, 0, .infinity)
         var span = SIMD2<Float>(-1, 1)
         /// How much larger this view shows things than the one the distances are for.
         var lens: Float = 1
@@ -30,6 +31,8 @@ final class ForestRenderer {
     private static let pictureLevel = Float(Forest.levels)
     /// Squares of shadow fine enough to show single leaves. In the wider ones a texel is larger than a picture's.
     private static let meshShadows = 2
+    /// Metres up the sun's rays after which the sun's own width has blurred a shadow by a hand's breadth.
+    private static let blurred: Float = 26
     private static let scene = 0
     private static let mirror = 1
     private static let shadow = 2
@@ -113,7 +116,7 @@ final class ForestRenderer {
             switch index {
             case Self.scene: entries = room
             case Self.mirror: entries = coarse
-            default: entries = index < Self.shadow + Self.meshShadows ? forest.count : 2 * forest.count
+            default: entries = 2 * forest.count
             }
             guard let draws = device.makeBuffer(length: blank.length, options: .storageModePrivate),
                 let seen = device.makeBuffer(length: entries * 8, options: .storageModePrivate)
@@ -183,7 +186,7 @@ final class ForestRenderer {
     func find(
         _ command: MTLCommandBuffer, _ frame: Frame, mirror: Frame?, shadows: [ShadowMaps.View],
         redrawn: (Int) -> Bool,
-        quality: GraphicsQuality
+        ridges: MTLTexture, quality: GraphicsQuality
     ) throws {
         // Half the height of the view at one metre, against that of the lens the distances are meant for.
         let lens = frame.up.w * frame.size.y / 2 / tan(24 * .pi / 180) / quality.treeReach
@@ -199,10 +202,12 @@ final class ForestRenderer {
         ]
         for (index, view) in shadows.enumerated() {
             let level = index < Self.meshShadows ? Float(index + 2) : Self.pictureLevel
+            let sun = simd_make_float3(view.sun)
+            let coarse = dot(simd_make_float3(view.centre), sun) + view.centre.w + Self.blurred
             sights.append(
                 Sight(
                     planes: Self.sides(view), near: .zero, far: V4(0, level, level, 0),
-                    depth: view.sun, span: Self.casting(view), share: share))
+                    depth: V4(sun, coarse), span: Self.casting(view), share: share))
         }
         guard let blit = command.makeBlitCommandEncoder() else { throw MetalFailure.encoding("tree draws") }
         func needed(_ index: Int) -> Bool {
@@ -217,6 +222,7 @@ final class ForestRenderer {
         try command.compute("Find plants") { encoder in
             encoder.setComputePipelineState(search)
             encoder.setTexture(depths.map, index: 0)
+            encoder.setTexture(ridges, index: 1)
             encoder.set(frame, at: 0)
             encoder.setBuffer(plants, offset: 0, index: 1)
             encoder.setBuffer(meshes.groups, offset: 0, index: 8)
@@ -318,10 +324,9 @@ final class ForestRenderer {
             cover.withUnsafeBytes { encoder.setFragmentBytes($0.baseAddress!, length: $0.count, index: 1) }
             encoder.setFragmentTexture(leaves, index: 0)
             drawMeshes(encoder, finding, levels: (index + 2)..<(index + 3))
-        } else {
-            encoder.setRenderPipelineState(castCard)
-            encoder.setFragmentTextures([pictures.colors, pictures.reliefs])
-            drawPictures(encoder, finding)
         }
+        encoder.setRenderPipelineState(castCard)
+        encoder.setFragmentTextures([pictures.colors, pictures.reliefs])
+        drawPictures(encoder, finding)
     }
 }

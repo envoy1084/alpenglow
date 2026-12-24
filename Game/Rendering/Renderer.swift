@@ -273,7 +273,7 @@ final class Renderer {
             below.air.z = 1
             try forest.find(
                 command, frame, mirror: mirrors ? below : nil, shadows: views, redrawn: shadows.redraws,
-                quality: quality)
+                ridges: terrain.ridges, quality: quality)
             try shadows.draw(command, frame, views: views) { encoder, index in
                 models.castShadows(encoder, objects, view: views[index])
                 if index < 2 {
