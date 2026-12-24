@@ -180,7 +180,7 @@ def paint_face(visage, side=4096):
     beard, hair, brow, lips, pores, lines, ring, rim, shine, thin = map(
         enlarged, (beard, hair, brow, lips, pores, lines, ring, rim, shine, 0.02 + 0.8 * ears)
     )
-    color *= (1 - 0.22 * hair)[..., None]
+    color *= (1 - 0.45 * hair)[..., None]
     color *= 1 - brow[..., None] * np.array([0.46, 0.50, 0.52])
     speck = step(1.9, 2.6, grain(rng, 5.0, side)) * step(0.05, 0.5, pores + 0.35) * (1 - lips)
     color *= 1 - speck[..., None] * np.array([0.16, 0.25, 0.32])
@@ -216,7 +216,7 @@ def paint_scalp(visage, side=1024):
     hair = scalp(c.p, c.ear)
     ears = step(0.074, 0.084, c.x) * step(c.ear[0] - 0.05, c.ear[0] - 0.03, c.y)
     color = color * tint(0.08 * c.cloud(0.012, 1) + 0.25 * ears, 0.05 * c.cloud(0.03, 4))
-    color *= 1 - hair[..., None] * np.array([0.42, 0.42, 0.42])
+    color *= 1 - hair[..., None] * np.array([0.84, 0.80, 0.77])
     inside = (np.linalg.norm(c.p - [0, 0.75, 0.02], axis=-1) < 0.075) & (c.z < 0.035) & (c.x < 0.055)
     color[inside] = [0.16, 0.035, 0.03]
     height = np.minimum(grain(rng, 1.4, side) + 0.6, 0) + grain(rng, 6, side) * 0.6
