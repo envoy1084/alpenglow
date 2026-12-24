@@ -15,5 +15,9 @@
   { "title": "Type", "lines": [
     "Jost, The Jost Project Authors, SIL Open Font License 1.1",
     "Newsreader, The Newsreader Project Authors, SIL Open Font License 1.1" ] },
+  { "title": "Ideas this engine learned from", "lines": [
+    "Clouds: the Nubis talks by Andrew Schneider, Guerrilla",
+    "Near light: Lumen by Epic Games, and visibility bitmasks by Olivier Therrien, Yannick Levesque and Guillaume Gilet",
+    "Distant woods and detail: Nanite by Epic Games" ] },
   { "title": "Film response", "lines": ["AgX by Troy Sobotka", "Curve fit by Benjamin Wrensch"] }
 ]

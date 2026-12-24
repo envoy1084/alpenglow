@@ -279,9 +279,9 @@ final class WaterContact {
                         WakeField.Push(
                             place: V4(at.x, at.z, 0.10, 0),
                             force: V4(
-                                speed * speed * 0.27 * share, right.x * side * speed * 0.2,
+                                speed * speed * 0.30 * share, right.x * side * speed * 0.2,
                                 right.z * side * speed * 0.2,
-                                max(0, speed - 0.9) * 14 * share)))
+                                max(0, speed - 0.9) * 13 * share)))
                 }
             }
         }
@@ -303,7 +303,7 @@ final class WaterContact {
             }
         }
         bowWet = wet
-        let count = drops(max(0, speed - 1.5) * 150, dt, 4)
+        let count = drops(max(0, speed - 1.2) * 320, dt, 4)
         if count > 0 {
             for side in [Float(-1), 1] {
                 let from = line - ahead * 0.02 + right * side * 0.03
