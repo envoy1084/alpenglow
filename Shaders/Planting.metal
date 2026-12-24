@@ -45,7 +45,12 @@ inline void offer(Planted p, Stage s) {
     float range = length(o), pixels = radius / max(range, .1) / f.up.w;
     if (range - radius > k.shape.z || pixels < 1.3)
         return;
-    int level_ = pixels > 95. ? 0 : pixels > 30. ? 1 : 2;
+    int level_ = k.use.z != 0 ? (pixels > 208.  ? 0
+                                 : pixels > 44. ? 1
+                                                : 2)
+                              : (pixels > 95.   ? 0
+                                 : pixels > 30. ? 1
+                                                : 2);
     float ahead = dot(o, f.forward.xyz), wide = length(f.right.xyz), high = length(f.up.xyz);
     bool shown = ahead > -radius &&
                  abs(dot(o, f.right.xyz)) / wide < ahead * wide + radius * sqrt(1. + wide * wide) &&
@@ -89,7 +94,9 @@ enum Name {
     turf,
     rootlets,
     wall,
-    malefern
+    malefern,
+    karst = 42,
+    flakes = 54
 };
 
 struct Site {
@@ -126,7 +133,17 @@ inline Choice stones(Site s) {
     float shore = smoothstep(1.3, .5, s.height) * smoothstep(-4.5, -2., s.height);
     float thick = max(shore * smoothstep(.42, .66, brokenNoise(s.at * .16 + 40.)) * .8,
                       max(smoothstep(.4, .8, s.wet) * .7, .02));
-    if (s.luck > thick || s.normal.y < .55)
+    if (s.height > -3. && s.height < .54 && s.normal.y > .90 && s.luck < .18 + .38 * thick)
+        return {flakes + int(s.second * 5.99), .65 + .55 * s.size, 1., .006};
+    if (s.luck > thick || s.normal.y < .72 || s.wet > .42)
+        return nothing;
+    if (s.height < 1.3 && s.height > -3.) {
+        // Partly embed each loose chip along the slope normal. The open base of
+        // a scan shows through a steep lip when the terrain moves under it.
+        float size = .09 + .14 * s.size * s.size;
+        return {karst + int(s.second * 11.99), size, 1., .24 * size};
+    }
+    if (s.height < -3.5)
         return nothing;
     int kinds[4] = {wedge, flat, round_, mossA};
     float size = .10 + .30 * s.size * s.size;
@@ -264,7 +281,7 @@ kernel void growScatter(constant Frame &f [[buffer(0)]], constant Kind *kinds [[
     if (grown <= .05)
         return;
     float3 up = normalize(mix(float3(0., 1., 0.), s.normal, c.follow) +
-                          float3(b.y - .5, 0., a.y - .5) * (field.group < 2 ? .7 : .12));
+                          float3(b.y - .5, 0., a.y - .5) * (field.group < 2 && c.kind < karst ? .7 : .12));
     float turn = c.out ? atan2(s.normal.x, s.normal.z) + (b.y - .5) * .7 : b.y * 2. * pi;
     float4 lean = normalize(float4(up.z, 0., -up.x, 1. + up.y));
     float4 yaw = float4(0., sin(turn * .5), 0., cos(turn * .5));

@@ -3,8 +3,13 @@
 Scans are toned to one grey limestone and cut to three levels by the scripts in this folder. Sedge, reeds, pondweed, ivy,
 fallen leaves, alpenrose and wild flowers are painted and modelled in `herbs.py`.
 
+`limestone.py` cuts twelve closed blocks and six groups of flakes. It uses Rock Boulder Cracked at 4K.
+`scatter.py` fits them to the surveyed bank. It writes hull and camera contacts in `rocks.json` as
+centre XYZ, half extents XYZ and heading in radians. Rebuild the meshes before the placements.
+
 | Asset | Author | Licence | From |
 | --- | --- | --- | --- |
+| Rock Boulder Cracked | Dario Barresi, Dimitrios Savva | CC0 | https://polyhaven.com/a/rock_boulder_cracked |
 | Boulder 01 | Rico Cilliers | CC0 | https://polyhaven.com/a/boulder_01 |
 | Rock 07 | Jenelle van Heerden | CC0 | https://polyhaven.com/a/rock_07 |
 | Namaqualand Stones 01 | Greg Zaal, Jenelle van Heerden | CC0 | https://polyhaven.com/a/namaqualand_stones_01 |

@@ -138,31 +138,58 @@ fragment Shaded paintStone(PlantIn in [[stage_in]], constant Frame &f [[buffer(0
     Land land{basin, shore, falls};
     float3 world = in.offset + f.eye.xyz, n = normalize(in.normal), broad = n;
     float range = length(in.offset);
-    // Where one pixel is finer than the scan, blur the scan and let the fine stone below stand in for it.
-    float2 texels = float2(color.get_width(), color.get_height());
-    float grown = max(length(dfdx(in.uv) * texels), length(dfdy(in.uv) * texels));
-    float short_ = smoothstep(1.1, .25, grown);
-    float4 map = surface.sample(tiled, in.uv, bias(short_ * 4.));
-    n = mapNormal(n, in.offset, in.uv, (map.xy * 2. - 1.) * (1. - short_ * .5));
+    Facing facing = facingOf(world, broad);
+    float2 side = facing.sides[facing.best];
     bool isStone = kind.use.x == stone;
     float3 tone = isStone ? mix(float3(.82, .85, .88), float3(1.04, 1.02, .97), fract(in.seed * 7.)) : 1.;
     Surface s;
-    s.albedo = color.sample(tiled, in.uv, bias(short_ * 4.)).rgb * tone *
-               (isStone ? .56 + .30 * in.seed : .82 + .36 * in.seed);
+    float4 map;
+    if (kind.use.z != 0) {
+        // Bedding travels with the fallen block. The 1.39 m scan keeps the same scale on each face.
+        float3 lean = 0.;
+        map = 0.;
+        s.albedo = 0.;
+        for (int i = 0; i < 3; ++i) {
+            float weight = facing.share[i];
+            if (weight <= 0.)
+                continue;
+            float2 uv = facing.sides[i] / 1.39 + in.seed;
+            float4 sample_ = surface.sample(tiled, uv);
+            float2 slope = (sample_.xy * 2. - 1.) * float2(.76, -.76);
+            lean += (facing.along[i] * slope.x + facing.up[i] * slope.y) * weight;
+            s.albedo += color.sample(tiled, uv).rgb * weight;
+            map += sample_ * weight;
+        }
+        n = normalize(n + lean - dot(lean, n) * n);
+        float bed = in.uv.x * (5. + 6. * in.seed) + .48 * (map.w - 1.) + in.seed * 12.;
+        float layer = valueNoise(float2(bed * 3., in.seed * 23.));
+        float seam = smoothstep(.02, .12, abs(fract(bed) - .5));
+        float edge = in.uv.y;
+        float wear = mix(1., .68 + layer * .46 + .23 * edge - .33 * (1. - seam), smoothstep(26., 6., range));
+        s.albedo *= tone * (.71 + .48 * in.seed) * wear;
+        map.w *= saturate(1. + .48 * edge);
+    } else {
+        // Where one pixel is finer than the scan, let the fine stone below stand in for it.
+        float2 texels = float2(color.get_width(), color.get_height());
+        float grown = max(length(dfdx(in.uv) * texels), length(dfdy(in.uv) * texels));
+        float short_ = smoothstep(1.1, .25, grown);
+        map = surface.sample(tiled, in.uv, bias(short_ * 4.));
+        n = mapNormal(n, in.offset, in.uv, (map.xy * 2. - 1.) * (1. - short_ * .5));
+        s.albedo = color.sample(tiled, in.uv, bias(short_ * 4.)).rgb * tone *
+                   (isStone ? .56 + .30 * in.seed : .82 + .36 * in.seed);
+    }
     s.roughness = map.z;
     s.open = map.w;
     s.metal = 0.;
     s.leaf = 0.;
     s.coat = 0.;
-    Facing facing = facingOf(world, broad);
-    float2 side = facing.sides[facing.best];
     float grain = 0.;
     for (int k = 0; k < 3; ++k)
         if (facing.share[k] > 0.)
             grain += facing.share[k] * brokenNoise(facing.sides[k] * 2.3 + in.seed * 50.);
     float3 here = standing(world.xz, survey, cover, fallsCover);
     // Up close the scan runs out of detail, so a finer one takes over.
-    float close = smoothstep(14., 4., range) * (isStone ? 1. : .4);
+    float close = smoothstep(14., 4., range) * (kind.use.z != 0 ? .38 : isStone ? 1. : .4);
     if (close > 0.) {
         Chipped chips = chipped(facing, colors, reliefs);
         // Only its grain counts: what is broader than a hand is already in the scan.
@@ -173,15 +200,16 @@ fragment Shaded paintStone(PlantIn in [[stage_in]], constant Frame &f [[buffer(0
     float ground = groundHeight(world.xz, .5, survey, land), lift = world.y - ground;
     // Moss and lichen hold on where waves do not reach.
     float line = world.y + (grain - .5) * .16;
-    float dryish = smoothstep(.45, 1.1, line);
+    float dryish = smoothstep(.24, .81, line);
     float mist = misted(world.xz, survey, fallsCover);
-    float moss = smoothstep(.45, .8, n.y * .55 + grain * .6 + here.x * .22 + mist * .16 - .12) * dryish *
+    float moss = smoothstep(.56, .81, broad.y * .40 + grain * .64 + here.x * .17 + mist * .16 - .11) * dryish *
                  (isStone ? .85 : .6);
-    s.albedo = mix(s.albedo, float3(.045, .066, .014) * (.55 + map.w * .7), moss);
+    float patch = brokenNoise(side * 12. + 7.) + .45 * (map.w - .86);
+    moss *= smoothstep(.22, .53, patch);
+    s.albedo = mix(s.albedo, float3(.045, .066, .014) * (.46 + patch * .81), moss);
     // Stones in the spray never dry out.
     s.albedo *= mix(1., .5, mist * float(isStone));
-    float spots = smoothstep(.70, .73, brokenNoise(side * 9. + 13.) + (map.w - .8) * .2) * dryish *
-                  (1. - moss) * float(isStone);
+    float spots = smoothstep(.71, .76, patch) * dryish * (1. - moss) * float(isStone);
     s.albedo = mix(s.albedo, float3(.30, .30, .22), spots * .4);
     float wash = line < .5 && line > -.2 && range < 40. ? swashFilm(world.xz, line, f) : 0.;
     float wet = max(max(smoothstep(.21 + grain * .10, .04, world.y), wash),
@@ -193,7 +221,7 @@ fragment Shaded paintStone(PlantIn in [[stage_in]], constant Frame &f [[buffer(0
     // Soil, leaves and gravel gather against the foot of everything that lies on the bank.
     float foot =
         smoothstep(.05, .0, lift - (brokenNoise(side * 7.) - .42) * .22) * smoothstep(2.5, .6, abs(lift) * 20.);
-    int layer = world.y < .9 && here.x < 2. ? int(shingle) : here.x > .2 ? int(litter) : int(soil);
+    int layer = world.y < .9 ? int(shingle) : here.x > .2 ? int(litter) : int(soil);
     float3 dirt = colors.sample(tiled, side / (layer == shingle ? .9 : 1.9), layer).rgb * mix(1., .5, wet);
     if (range < 60.)
         s.albedo = mix(s.albedo, dirt, foot * .42);

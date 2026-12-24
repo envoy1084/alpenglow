@@ -85,7 +85,9 @@ final class ScatterRenderer {
         kinds = zip(entries, models).map { entry, model in
             Kind(
                 shape: V4(model.middle.y, model.reach, entry.reach, entry.sway ?? 0),
-                use: SIMD4(Int32(sorts.firstIndex(of: entry.sort) ?? 0), entry.shadow ?? true ? 1 : 0, 0, 0))
+                use: SIMD4(
+                    Int32(sorts.firstIndex(of: entry.sort) ?? 0), entry.shadow ?? true ? 1 : 0,
+                    model.parts[0].skin == "Limestone" ? 1 : 0, 0))
         }
         // Room for each kind, level and view, and a draw for each that starts with no instances.
         var rooms: [SIMD2<UInt32>] = []

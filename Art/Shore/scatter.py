@@ -2,7 +2,7 @@
 
 python Art/Shore/scatter.py    Run after stock.py and Art/Lake/falls.py. Writes to Assets/Shore:
 Scatter.bin  "ASCT", count, then 32 bytes each: place, size, turn as a quaternion of shorts, kind, a random number, spare.
-rocks.json   [x, y, z, radius] of every rock a boat can touch.
+rocks.json   Oriented boxes along the waterline of each solid that the hull can touch.
 kinds.json   what may stand on the shore, in the order `kind` counts.
 """
 
@@ -13,6 +13,8 @@ from pathlib import Path
 
 import numpy as np
 from scipy import ndimage
+
+from contacts import contacts, vertices
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "Assets/Shore"
@@ -82,20 +84,17 @@ class Scatter:
         self.names = [k["name"] for k in self.kinds]
         self.rng = np.random.default_rng(1874)
         self.bank = Bank()
-        self.records, self.rocks = [], []
+        self.records = []
         streams = json.loads((ROOT / "Assets/Lake/Streams.json").read_text())
         self.stream = np.array(next(s for s in streams if s["name"] == "Giessbach")["line"])[-160:, [0, 2]]
-        self.extent = {n: self.measure(n) for n, k in zip(self.names, self.kinds) if "grown" not in k}
+        self.extent = {n: np.ptp(vertices(n, 0), axis=0) for n, k in zip(self.names, self.kinds) if "grown" not in k}
+        # The largest connected water body at kayak draught is the lake, not a pond or a stream.
+        labels, _ = ndimage.label(self.bank.basin.grid < -.25)
+        lake = labels == (np.argmax(np.bincount(labels.ravel())[1:]) + 1)
+        self.distance = ndimage.distance_transform_edt(~lake) * self.bank.basin.spacing
         self.built = [p["position"] for f in sorted((ROOT / "Assets/Structures").glob("*.json"))
                       for p in json.loads(f.read_text())]
         self.built += [(p["at"][0], 0, p["at"][-1]) for p in json.loads((ROOT / "Assets/Moorings/afloat.json").read_text())]
-
-    def measure(self, name):
-        raw = (OUT / f"{name}.model").read_bytes()
-        length = struct.unpack("<I", raw[4:8])[0]
-        count = json.loads(raw[8 : 8 + length])["vertices"]
-        table = np.frombuffer(raw[8 + length : 8 + length + count * 24], [("p", "<f4", 3), ("r", "V12")])
-        return np.ptp(table["p"], axis=0)
 
     def candidates(self, density, low, high):
         """Random places near the south waterline whose ground lies between two heights."""
@@ -119,12 +118,24 @@ class Scatter:
             keep &= np.hypot(x - spot[0], z - spot[2]) > 14
         return x[keep], z[keep], h[keep]
 
-    def place(self, kinds, x, z, size, bury, tilt=0.25, follow=0.5, heading=None, lift=0.0):
+    def lakeside(self, x, z):
+        grid = self.bank.basin
+        coords = np.stack([z, x]) / grid.spacing + grid.size / 2 - .5
+        return ndimage.map_coordinates(self.distance, coords, order=1) < 37
+
+    def place(self, kinds, x, z, size, bury, tilt=0.25, follow=0.5, heading=None, broken=False):
         """`follow` is how far each leans with the slope, `bury` the share of its height below ground."""
         n = len(x)
         if not n:
             return
         kind = self.rng.choice([self.names.index(k) for k in kinds], n)
+        new = np.zeros(n, dtype=bool)
+        if broken:
+            # Keep the original distribution and seed for everything further up the slope.
+            rng = np.random.default_rng(n)
+            new = self.lakeside(x, z) & (rng.random(n) < .82)
+            start = 8 if "Outcrop" in kinds else 0
+            kind[new] = self.names.index("Karst00") + rng.integers(start, 12, new.sum())
         slope = self.bank.slope(x, z)
         # Only small stones hold on a steep bank.
         size = size * np.clip(1.6 - np.linalg.norm(slope, axis=1), 0.3, 1)
@@ -135,20 +146,15 @@ class Scatter:
         spin = turn(np.tile([0.0, 1.0, 0.0], (n, 1)), yaw)
         q = after(leaning(up), spin)
         tall = np.array([self.extent[self.names[k]][1] for k in kind]) * size
-        y = self.bank.at(x, z) - tall * bury + lift
+        base = self.bank.at(x, z)
+        y = base - tall * bury
         # The scans have no underside. On a slope each sinks until its lower edge is in the ground too.
         reach = np.array([max(self.extent[self.names[k]][::2]) for k in kind]) * size * 0.45
         for angle in np.arange(8) * np.pi / 4:
             dx, dz = reach * np.cos(angle), reach * np.sin(angle)
             rim = self.bank.at(x + dx, z + dz) + (up[:, 0] * dx + up[:, 2] * dz) / up[:, 1]
-            y = np.minimum(y, np.maximum(rim - 0.04, self.bank.at(x, z) - tall * 0.85))
+            y = np.where(new, y, np.minimum(y, np.maximum(rim - 0.04, base - tall * 0.85)))
         self.records.append((np.stack([x, y, z], 1), size, q, kind))
-        for i in range(n):
-            wide = self.extent[self.names[kind[i]]] * size[i]
-            top = y[i] + wide[1]
-            radius = float((wide[0] + wide[2]) / 4)
-            if self.kinds[kind[i]]["sort"] == "rock" and radius > 0.25 and top > -0.6 and y[i] < 1:
-                self.rocks.append([round(float(v), 2) for v in (x[i], top - min(radius, wide[1]), z[i], radius)])
 
     def lay(self):
         rng = self.rng
@@ -159,20 +165,21 @@ class Scatter:
         heap = noise(x, z, 17, 1) + 0.35 * noise(x, z, 5, 2)
         keep = rng.uniform(0, 1, len(x)) < np.clip((heap - 0.50) * 2.2, 0.05, 1) * np.clip(steep * 2.2, 0.12, 1)
         x, z = x[keep], z[keep]
-        self.place(boulders, x, z, np.clip(rng.lognormal(-0.55, 0.62, len(x)), 0.2, 2.6), rng.uniform(0.18, 0.45, len(x)))
+        self.place(boulders, x, z, np.clip(rng.lognormal(-0.55, 0.62, len(x)), 0.2, 2.6),
+                   rng.uniform(0.18, 0.45, len(x)), broken=True)
         # Ledges and broken slabs that lean with the bank.
         x, z, h = self.candidates(0.085, -1.1, 1.3)
         keep = rng.uniform(0, 1, len(x)) < np.clip((noise(x, z, 38, 3) - 0.36) * 3, 0, 1)
         x, z = x[keep], z[keep]
         self.place(["Slab", "Outcrop", "Rubble", "Rubble"], x, z, rng.uniform(0.55, 1.35, len(x)),
-                   rng.uniform(0.30, 0.5, len(x)), 0.06, 0.95)
+                   rng.uniform(0.30, 0.5, len(x)), 0.06, 0.95, broken=True)
         # Fallen rock on the slopes above.
         x, z, h = self.candidates(0.045, 1.3, 30)
         steep = np.linalg.norm(self.bank.slope(x, z), axis=1)
         keep = (steep > 0.3) & (steep < 1.3) & (noise(x, z, 30, 4) > 0.45)
         x, z = x[keep], z[keep]
         self.place(boulders + ["Slab"], x, z, np.clip(rng.lognormal(-0.35, 0.55, len(x)), 0.3, 2.6),
-                   rng.uniform(0.25, 0.5, len(x)), 0.3, 0.6)
+                   rng.uniform(0.25, 0.5, len(x)), 0.3, 0.6, broken=True)
         self.faces()
         self.forest_floor()
         self.walls()
@@ -214,11 +221,8 @@ class Scatter:
 
     def shell(self, name):
         """Some points of a scanned wall about its middle, which of them lie on its rim, and how steep it is."""
-        raw = (OUT / f"{name}.model").read_bytes()
-        length = struct.unpack("<I", raw[4:8])[0]
-        count = json.loads(raw[8 : 8 + length])["vertices"]
-        table = np.frombuffer(raw[8 + length : 8 + length + count * 24], [("p", "<f4", 3), ("r", "V12")])
-        points = table["p"][self.rng.choice(count, 700, replace=False)].astype(float)
+        shape = vertices(name)
+        points = shape[self.rng.choice(len(shape), 700, replace=False)]
         u = np.ptp(points, 0)
         rim = (abs(points[:, 0]) > 0.42 * u[0]) | (points[:, 1] < 0.07 * u[1]) | (points[:, 1] > 0.94 * u[1])
         rise = np.polyfit(-points[:, 2], points[:, 1], 1)[0]
@@ -324,10 +328,11 @@ class Scatter:
         table["q"] = np.round(q / np.linalg.norm(q, axis=1, keepdims=True) * 32767)
         table["r"] = self.rng.integers(0, 65536, len(place))
         (OUT / "Scatter.bin").write_bytes(b"ASCT" + struct.pack("<I", len(table)) + table.tobytes())
-        (OUT / "rocks.json").write_text(json.dumps(self.rocks, separators=(",", ":")))
+        boxes = contacts(table, self.kinds)
+        (OUT / "rocks.json").write_text(json.dumps(boxes, separators=(",", ":")))
         shutil.copy(Path(__file__).parent / "kinds.json", OUT / "kinds.json")
         counts = np.bincount(kind, minlength=len(self.names))
-        print({n: int(c) for n, c in zip(self.names, counts) if c}, len(self.rocks), "rocks a boat can touch")
+        print({n: int(c) for n, c in zip(self.names, counts) if c}, len(boxes), "hull contact boxes")
 
 
 if __name__ == "__main__":

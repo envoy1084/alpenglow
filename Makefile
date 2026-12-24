@@ -144,6 +144,7 @@ assets:
 	$(PYTHON) Art/Materials/ground.py
 	$(BLENDER) --python Art/Shore/extract.py
 	$(PYTHON) Art/Shore/stock.py
+	$(PYTHON) Art/Shore/limestone.py
 	$(PYTHON) Art/Shore/herbs.py
 	$(PYTHON) Art/Shore/ferns.py
 	$(PYTHON) Art/Shore/masonry.py
