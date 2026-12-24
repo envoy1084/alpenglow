@@ -20,6 +20,10 @@ def conifer(seed, level, height, skirt, spread, layer=SPRUCE, dead=False):
     radius[0] *= 1.35
     mesh.tube(trunk, radius, [20, 14, 8, 5][level], bark, turns=2)
     keep, grow = DETAIL[level]
+    # A silver fir has horizontal limbs. Use more, smaller fans at distance
+    # so the open outline never reads as one solid shelf.
+    if fir and level:
+        keep, grow = [(0.95, 1.0), (0.49, 1.33), (0.22, 1.80)][level - 1]
     spread *= 1.16 if fir else 1.18 if larch else 1.07
     small = min(1, height / 16) ** 0.5
     # Some sides of a crown are starved by neighbours.
@@ -55,8 +59,13 @@ def conifer(seed, level, height, skirt, spread, layer=SPRUCE, dead=False):
             if level == 0:
                 shoot = np.clip(hue + dress.normal(0, 0.14), 0, 1)
                 mesh.twig(root, aim, face + dress.normal(0, 0.22, 3), size / TWIG[layer][0], layer, droop + 0.1, 0.45, shoot)
-            else:
-                mesh.spray(root, aim, face, size, size * slim, layer, droop, hue)
+                return
+            shoot = hue
+            if fir:
+                aim = aim + UP * dress.uniform(-0.27, 0.24)
+                face = face + dress.normal(0, 0.24, 3)
+                shoot = np.clip(hue + dress.normal(0, 0.17), 0, 1)
+            mesh.spray(root, aim, face, size, size * slim, layer, droop, shoot)
 
         # The spray of a whole bough is a long leaf shape, widest near a third of its length.
         count = max(2, int(length / 0.105 * keep / small * (0.75 if larch else 1.02)))
@@ -68,7 +77,7 @@ def conifer(seed, level, height, skirt, spread, layer=SPRUCE, dead=False):
             side = 1 if i % 2 else -1
             size = (0.40 + 0.62 * np.sin(np.pi * min(1, f * 0.85 + 0.12)) * min(1, length / 2.4)) * small
             size *= dress.uniform(0.8, 1.2) * grow * min(1, 0.42 + length / 1.7)
-            if dress.random() < (0.06 if fir else 0.26 if larch else 0.47) and y < height * 0.85:
+            if dress.random() < (0.18 if fir else 0.26 if larch else 0.47) and y < height * 0.85:
                 spray(spot, -UP + across * side * 0.35 + way * 0.30, way * 0.5 + across * side, size * 1.05, 0.67, 0.0)
             else:
                 aim = way * dress.uniform(0.6, 1.0) + across * side * dress.uniform(0.6, 1.0) - UP * 0.16
