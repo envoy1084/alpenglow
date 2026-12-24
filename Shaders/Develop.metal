@@ -81,6 +81,24 @@ inline float localStops(float around, float own) {
     return .38 * clamp(-stops - 1.3, 0., 5.) - .22 * clamp(stops - 1.5, 0., 4.);
 }
 
+// Light of the open sun that glass and eye scatter over the rest of the picture. It falls with the square of the
+// angle, after the CIE glare equation (Vos, 2002). The pyramid above holds single hot pixels back and misses it.
+inline float3 sunVeil(float2 uv, float gain, constant Frame &f, texture2d<float> scene) {
+    float4 at = f.clip * float4(f.sun.xyz * 1000., 1.);
+    float2 spot = at.xy / at.w * float2(.5, -.5) + .5;
+    if (at.w <= 0. || f.sun.y < -.02 || any(abs(spot - .5) > .56))
+        return 0.;
+    float seen = 0.;
+    const float across = .0032 / (f.up.w * f.size.y);
+    for (int i = 0; i < 6; ++i) {
+        float2 o = float2(cos(float(i) * 1.047), sin(float(i) * 1.047)) * across;
+        float3 c = scene.sample(smooth_, spot + o * float2(f.size.y / f.size.x, 1.), level(0)).rgb;
+        seen += smoothstep(40., 900., luminance(c) * gain) / 6.;
+    }
+    float apart = acos(min(1., dot(normalize(cameraRay(uv, f)), f.sun.xyz))) * 180. / pi;
+    return f.sunlight.rgb * gain * seen * 1.1 / (apart * apart + .22);
+}
+
 fragment float4 develop(Screen in [[stage_in]], constant Frame &f [[buffer(0)]],
                         device const float4 &reading [[buffer(1)]], constant Grade &grade [[buffer(2)]],
                         constant Finish &finish [[buffer(3)]], texture2d<float> scene [[texture(0)]],
@@ -116,7 +134,7 @@ fragment float4 develop(Screen in [[stage_in]], constant Frame &f [[buffer(0)]],
         haze += glow[i].sample(smooth_, in.uv, level(0)).rgb * weight[i];
     float around = luminance(glow[2].sample(smooth_, in.uv, level(0)).rgb) * .4 +
                    luminance(glow[3].sample(smooth_, in.uv, level(0)).rgb) * .6;
-    c = mix(c, haze, .045 * finish.glare);
+    c = mix(c, haze, .045 * finish.glare) + sunVeil(in.uv, gain, f, scene) * finish.glare;
     c *= exp2(localStops(around, luminance(c)) * (1. - .7 * f.night.x));
     float2 q = (in.uv - .5) * float2(f.size.x / f.size.y, 1.);
     c *= max(0., 1. - .16 * finish.vignette * dot(q, q));

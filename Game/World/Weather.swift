@@ -134,7 +134,7 @@ extension Weather {
         self.init()
         self.hour = hour
         switch kind {
-        case .clear: (windSpeed, clouds, cirrus, haze) = (1.6, 0.2, 0.35, 0.7)
+        case .clear: (windSpeed, clouds, cirrus, haze) = (1.6, 0.02, 0.62, 0.7)
         case .fair: break
         case .breezy: (windSpeed, clouds, cirrus, haze) = (7.5, 0.62, 0.4, 0.6)
         case .mist: (windSpeed, clouds, cirrus, haze, mist) = (0.6, 0.35, 0.6, 1.1, 0.9)
