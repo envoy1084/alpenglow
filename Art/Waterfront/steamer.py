@@ -5,7 +5,7 @@ import numpy as np
 from fittings import arc
 from hulls import Hull, curve
 from lettering import spot
-from mesh import shift, spin
+from mesh import shift, spin, unit
 import steamer_fittings
 import steamer_joinery
 from steamer_rig import AXLE, awning_frames, boat_in_davits, bench_row, flag, funnel, lifebuoy, mast, paddle_wheel, railing
@@ -105,17 +105,29 @@ def hull(m):
             half = grid[:, i]
             if half[-1, 1] > half[0, 1]:
                 m.grid("Paint", np.stack([half * [-1, 1, 1], half], 1), tint, flip=i == -1)
-    t = np.linspace(0, 1, 80)
-    for sign in (-1, 1):
-        for z in [*np.arange(-23, -5, 1.55), *np.arange(8.5, 21, 1.55)]:
-            y = deck_level(z) - 0.62
-            place = np.interp(y, h.point(z / 27.3, t)[:, 1], t)
-            p, q = h.point(z / 27.3, place), h.point(z / 27.3 + 0.01, place)
-            turn = np.degrees(np.arctan2(p[0] - q[0], q[2] - p[2]))
-            with m.at(shift(sign * (p[0] + 0.015), y, z), spin(sign * (90 - turn)), spin(90, "x")):
-                m.lathe("Window", [(0.15, 0.004), (0, 0.004)], 14)
-                m.lathe("Paint", [(0.20, 0), (0.19, 0.03), (0.15, 0.03), (0.15, 0)], 14, WHITE)
+    portlights(m, h)
     return h
+
+
+def portlights(m, h):
+    # The plates stand up to 16 mm proud. A vertical pane cuts into them at the flared bow.
+    samples = np.linspace(0, 1, 80)
+    sides = 14 if m.far else 36
+    for z in [*np.arange(-23, -5, 1.55), *np.arange(8.5, 21, 1.55)]:
+        s = z / (h.length / 2)
+        t = np.interp(deck_level(z) - 0.62, h.point(s, samples)[:, 1], samples)
+        centre = h.point(s, t)
+        along = unit(h.point(s + .001, t) - h.point(s - .001, t))
+        normal = unit(np.cross(h.point(s, t + .001) - h.point(s, t - .001), along))
+        for sign in (-1, 1):
+            mirror = np.array([sign, 1, 1])
+            frame = shift(*(centre * mirror))
+            frame[:3, 0] = along * mirror * sign
+            frame[:3, 1] = normal * mirror
+            frame[:3, 2] = np.cross(frame[:3, 0], frame[:3, 1])
+            with m.at(frame):
+                m.lathe("Window", [(.151, .029), (0, .029)], sides)
+                m.lathe("Paint", [(.20, -.018), (.19, .051), (.15, .051), (.15, 0)], sides, WHITE)
 
 
 def main_deck(m):
