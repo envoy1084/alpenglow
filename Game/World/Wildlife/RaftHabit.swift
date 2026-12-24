@@ -39,5 +39,15 @@ extension Raft {
         let kind: AnimalKind
         let model: String
         let habit: Habit
+
+        func plumage(_ day: Float) -> String {
+            switch model {
+            case "MallardDrake" where (185...263).contains(day): "MallardEclipse"
+            case "TuftedDrake" where (200...275).contains(day): "TuftedEclipse"
+            case "GoosanderDrake" where (170...266).contains(day): "Goosander"
+            case "Grebe" where !(55...274).contains(day): "GrebeWinter"
+            default: model
+            }
+        }
     }
 }

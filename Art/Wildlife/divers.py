@@ -25,7 +25,7 @@ def hackles(bird):
                       part.CREST, B["head"], .1, 5)
 
 
-def goosander():
+def goosander(drake=False):
     ash, silver, brown, red = rgb("4C5256"), rgb("959BA4"), rgb("662E18"), rgb("942B1B")
     spec = dict(
         cell=.0046, soft=.005, seed=51, iris=rgb("452412"), pupil=.78,
@@ -53,7 +53,16 @@ def goosander():
         wing=dict(shoulder=(.075, .057, .052), span=.381, chord=.144, bend=.038, thick=1., narrow=.19,
                   tip=[(0, .21), (.74, .345), (1, .32)], above=ash, below=WHITE))
 
+    if drake:
+        ash, silver, brown = rgb("181C21"), rgb("EBD7BA"), rgb("0D241D")
+        spec["hackles"] = (.155, .213, .025, .029, -.34, .012)
+        spec["wing"]["above"] = WHITE * .82
+
     def color(tiles, silk, m):
+        if drake:
+            back = ramp(.033, .067, m["y"]) * ramp(.105, .055, m["f"])
+            body = mix(silver, ash, back)
+            return mix(body, brown, ramp(.121, .127, m["y"] + .005 * (silk - .5)))
         flank = mix(WHITE, ash, ramp(-.008, .052, m["y"] + .014 * tiles.id))
         c = mix(flank, WHITE * .91, ramp(.08, .124, m["f"]))
         head = mix(brown, rgb("572A1A"), ramp(.19, .225, m["y"]) * .7)
@@ -64,7 +73,11 @@ def goosander():
     grey = plume(ash, edge=ash * 1.23, band=.93)
     spec["cells"] = [grey, plume(silver, edge=silver * 1.11, band=.94), grey, plume(ash, half=rgb("34383B"), edge=ash),
                      plume(BLACK, vane=.35), plume(WHITE), grey, crest(brown, rgb("462818")), web(red)]
-    return spec, painter(spec, coat(spec, (.016, .005, .0026), .00085, color, .60))
+    if drake:
+        spec["cells"][part.TERTIAL] = plume(WHITE, half=ash)
+        spec["cells"][part.CREST] = crest(brown, BLACK)
+    return spec, painter(spec, coat(spec, (.016, .005, .0026), .00085, color, .60,
+                                    shine=lambda m: m["head"] * (.37 if drake else 0)))
 
 
 def chick():
@@ -91,8 +104,10 @@ def chick():
     return spec, painter(spec, coat(spec, (.006, .003, .0016), .00055, color, .86))
 
 
-def tufted(drake):
+def tufted(drake, eclipse=False):
     back, side_color = (rgb("141318"), WHITE) if drake else (rgb("392A23"), rgb("664F3C"))
+    if eclipse:
+        back, side_color = rgb("292523"), rgb("A08D78")
     bill = rgb("718890" if drake else "4A5A61")
     spec = dict(
         cell=.0035, soft=.0039, seed=57 + drake, iris=rgb("F5BC23"), pupil=.47,
@@ -100,7 +115,7 @@ def tufted(drake):
               (.048, .009, .061, 1.19), (.101, .017, .055, 1.08)],
         neck=[(.118, .056, .037, .94), (.115, .077, .029, .9), (.114, .098, .021, .89), (.118, .116, .026, .93)],
         head=[(.129, .14, .031, .94), (.149, .139, .026, .88), (.164, .129, .015, .94)],
-        eye=(.145, .142, .0050), hackles=(.118, .159, .068 if drake else .035, .009, -1.01, .005), extras=hackles,
+        eye=(.145, .142, .0050), hackles=(.118, .159, .068 if drake and not eclipse else .035, .009, -1.01, .005), extras=hackles,
         bill=dict(root=(.164, .129), way=(1, -.44), length=.062, color=bill, rough=.32,
                   shape=[(a, b, c * .91, d, e) for a, b, c, d, e in DUCK_BILL],
                   paint=lambda a, r, p: mix(bill, BLACK, ramp(.73, .83, a))),
@@ -120,14 +135,17 @@ def tufted(drake):
         f, y = m["f"], m["y"]
         border = np.hypot((f + .034) / .112, (y + .013) / .067)
         c = mix(back, side_color, ramp(1.02, .93, border + .04 * (tiles.id - .5)))
+        if eclipse:
+            c = mix(c, rgb("706557"), (1 - m["head"]) * tiles.id * .54)
         return mix(c, WHITE * .80, ramp(-.01, -.044, y))
 
     plain = plume(back, edge=back * 1.25, band=.9)
-    spec["cells"] = [plain, plume(side_color, edge=side_color * .89, dark=side_color * (.96 if drake else .56)), plain, plain,
+    spec["cells"] = [plain, plume(side_color, edge=side_color * .89, dark=side_color * (.96 if drake and not eclipse else .56)), plain, plain,
                      plume(BLACK, vane=.33), plume(WHITE, tip=BLACK, tip_at=.88),
                      plain, crest(back, back * .85), web(rgb("475151"))]
     return spec, painter(spec, coat(spec, (.012, .0045, .0024), .00064, color, .58,
-                                    shine=lambda m: m["head"] * (.48 if drake else .05)))
+                                    shine=lambda m: m["head"] * (.48 if drake and not eclipse else .05)))
 
 
-SPECIES = dict(Goosander=goosander, SawbillChick=chick, TuftedHen=lambda: tufted(False), TuftedDrake=lambda: tufted(True))
+SPECIES = dict(Goosander=goosander, GoosanderDrake=lambda: goosander(True), SawbillChick=chick,
+               TuftedHen=lambda: tufted(False), TuftedDrake=lambda: tufted(True), TuftedEclipse=lambda: tufted(True, eclipse=True))

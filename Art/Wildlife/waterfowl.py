@@ -157,7 +157,7 @@ def duckling():
 
 # Great crested grebe
 
-def grebe():
+def grebe(winter=False):
     spec = dict(
         cell=.0037, soft=.004, seed=8, iris=rgb("B0200E"), pupil=.36,
         body=[(-.200, .014, .017, 1.5), (-.135, .013, .041, 1.45), (-.04, .010, .064, 1.36), (.045, .003, .059, 1.25), (.095, .012, .042, 1.10)],
@@ -174,7 +174,9 @@ def grebe():
         tail=dict(root=(-.19, .018), length=.031, width=.016, spread=.7, base=.012, rise=.35, count=8),
         wing=dict(shoulder=(.050, .032, .040), span=.384, chord=.095, bend=.045, thick=1.0, narrow=.19, tip=[(0, .20), (.8, .32), (1, .32)],
                   above=rgb("4A3E36"), below=(.66, .64, .60), paint=lambda c, r, a, top: mix(c, WHITE, top * np.maximum(ramp(.85, .95, a), ramp(.25, .15, a)))))
-    rust, dark, chest = rgb("A35A2B"), rgb("2A231F"), rgb("8E4A22")
+    rust, dark = rgb("A35A2B"), rgb("2A231F")
+    if winter:
+        rust, dark = rgb("99918D"), rgb("35373A")
 
     def skin(t):
         n, h, end = along_of(spec)
@@ -201,6 +203,10 @@ def grebe():
         away = np.hypot(f - (ef - .012), (y - (eu - .006)) * .9)
         ruff = ramp(.012, .020, away) * ramp(h - .055, h - .025, s) * ramp(ef - .004, ef - .012, f)
         c = mix(c, mix(rgb("723716"), BLACK, ramp(.022, .038, away)), ruff * ramp(.35, .7, turn))
+        if winter:
+            cap = ramp(.207, .214, y + silk * .004) * ramp(.157, .135, f)
+            pale = mix(WHITE, dark, np.maximum(cap, ramp(.105, .077, f) * ramp(1.4, .55, turn)))
+            c = mix(c, pale, ramp(.074, .103, y))
         look["color"] = c * (.86 + .28 * silk)[:, None]
         look["height"] = tiles.height * np.interp(s, [0, n, h], [.0009, .0003, .0001]) + silk * .0004
         return look
@@ -220,11 +226,14 @@ def grebe():
                     way = side(-.75 + .1 * np.cos(a), np.sin(a) * .75 - .25) + [x * .42, 0, 0]
                     bird.card(p, way, [x, .1, -.45], size, .017, cell, B["head"], .10)
 
-    spec["extras"] = extras
+    if not winter:
+        spec["extras"] = extras
     grey = rgb("453832")
     spec["cells"] = [plume(grey, dark=dark, edge=rgb("55463A"), band=.88), plume(rust, dark=rgb("6B4630"), edge=rgb("B98C66"), band=.8, split=.8),
                      plume(rgb("302D2B"), edge=grey), plume(rgb("40362F")), plume(rgb("3E342E"), vane=.33, point=3), plume(WHITE * .95),
                      plume(rgb("4A3F37"), split=.9), crest(BLACK, dark * .6), web(rgb("6D7852")), plume(WHITE), crest(rgb("4A2214"), BLACK), crest(rgb("723716"), rgb("8E3F16"))]
+    if winter:
+        spec["cells"][part.FLANK] = plume(rust, edge=WHITE * .7, dark=dark, band=.86)
     return spec, painter(spec, skin)
 
 
@@ -319,4 +328,4 @@ def swan():
 
 
 SPECIES = dict(MallardHen=lambda: mallard(False), MallardDrake=lambda: mallard(True), MallardEclipse=lambda: mallard(True, eclipse=True),
-                Duckling=duckling, Grebe=grebe, Coot=coot, Swan=swan)
+                Duckling=duckling, Grebe=grebe, GrebeWinter=lambda: grebe(winter=True), Coot=coot, Swan=swan)

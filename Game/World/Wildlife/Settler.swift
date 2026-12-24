@@ -185,6 +185,15 @@ struct Settler {
                     kind: .tufted, model: i.isMultiple(of: 2) ? "TuftedHen" : "TuftedDrake", habit: .tufted)
             }
         }
+        // Off the bank, resting adults keep apart from the broods.
+        var pair = seed
+        if pair.chance(0.11), let p = spot(12, 50) {
+            let adults = [
+                Raft.Member(kind: .goosander, model: "GoosanderDrake", habit: .goosander),
+                Raft.Member(kind: .goosander, model: "Goosander", habit: .goosander),
+            ]
+            rafts.append(Raft(adults, at: SIMD2(p.x, p.z), seed: pair))
+        }
         return rafts
     }
 

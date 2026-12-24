@@ -40,11 +40,14 @@ final class Raft: Band {
     private var seed: Seed
     private var ripples = Ripples()
     private var calling = 0
-    private var summer = true
-    private var eclipse = false
+    private var dayOfYear: Float = 0
 
     private var active: ArraySlice<Bird> {
-        summer || birds.first?.member.kind != .goosander ? birds[...] : birds.prefix(1)
+        switch birds.last?.member.kind {
+        case .sawbillChick where !(140...206).contains(dayOfYear): birds.prefix(1)
+        case .duckling where !(106...243).contains(dayOfYear): birds.prefix(1)
+        default: birds[...]
+        }
     }
     private(set) var middle: V3
     let range: Float = 230
@@ -80,7 +83,7 @@ final class Raft: Band {
 
     var creatures: [Creature] {
         active.enumerated().map { index, bird in
-            let plumage = eclipse && bird.member.model == "MallardDrake" ? "MallardEclipse" : bird.member.model
+            let plumage = bird.member.plumage(dayOfYear)
             var creature = Creature(
                 id: bird.id, kind: bird.member.kind, model: plumage, position: .zero,
                 attitude: simd_quatf(angle: 0, axis: [0, 1, 0]), scale: bird.scale, gesture: .bird(bird.pose))
@@ -115,8 +118,7 @@ final class Raft: Band {
     func update(_ dt: Float, _ around: Surroundings) {
         let dt = min(dt, 0.05)
         ripples.update(dt)
-        summer = (140...206).contains(around.dayOfYear)
-        eclipse = (185...263).contains(around.dayOfYear)
+        dayOfYear = around.dayOfYear
         patience -= dt
         if patience < 0 {
             patience = seed.between(9, 26)
