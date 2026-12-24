@@ -4,7 +4,7 @@ import simd
 extension Skeleton {
     enum Secondary: Int, CaseIterable {
         case scapula, pectoral, biceps, olecranon, radius, carpal
-        case thigh, knee, foot, brow, corner, lowerLid
+        case thigh, knee, foot
         case indexBase, indexMiddle, indexTip, middleBase, middleMiddle, middleTip
         case ringBase, ringMiddle, ringTip, littleBase, littleMiddle, littleTip, thumbBase, thumbMiddle, thumbTip
         case palm
@@ -16,9 +16,8 @@ extension Skeleton {
 
     /// The stroke owns the arm segments. Solve the joints between them before building the skin palette.
     func secondary(
-        _ turns: inout [simd_quatf], _ places: inout [V3], _ face: Face, _ paddler: Paddler
+        _ turns: inout [simd_quatf], _ places: inout [V3], _ paddler: Paddler
     ) {
-        let skull = Trunk.head.rawValue
         let chest = Trunk.chest.rawValue
         let pelvis = Trunk.pelvis.rawValue
         for side in Side.allCases {
@@ -57,11 +56,6 @@ extension Skeleton {
             follow(.foot, hull, turns[hull])
 
             let exertion = min(1, paddler.effort)
-            let lift = 0.0016 * face.gaze.y - 0.0012 * face.shut - 0.0007 * exertion
-            follow(.brow, skull, turns[skull], offset: [0, lift, 0])
-            follow(.corner, skull, turns[skull], offset: [side.sign * exertion * 0.0009, -face.jaw * 0.03, 0])
-            follow(.lowerLid, skull, turns[skull] * simd_quatf(angle: 0.095 * face.shut, axis: [1, 0, 0]))
-
             // The solver lets the wrist tip towards the forearm. Keep the finger pads square to the
             // shaft by unwinding that tip around the centre of the grip, leaving wrist roll intact.
             let palm = Secondary.palm.index(side)

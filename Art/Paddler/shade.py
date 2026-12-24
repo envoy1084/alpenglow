@@ -9,17 +9,17 @@ from hands import unit
 def bake(looks):
     scene = EmbreeScene()
     for look, piece in looks.items():
-        if look not in ("Hair", "Brows", "Tear", "Beard"):
+        if look not in ("Hair", "Brows", "Lashes", "Tear", "Beard"):
             TriangleMesh(scene, piece.place[piece.triangles].astype(np.float32))
     for look, piece in looks.items():
         place, normal = piece.place, piece.tags["normals"]
-        if look in ("Hair", "Brows", "Eye", "Tear", "Beard"):
+        if look in ("Hair", "Brows", "Lashes", "Eye", "Tear", "Beard"):
             piece.tags["open"] = np.full(len(place), 1 if look in ("Eye", "Tear") else 0.73)
             continue
         a = unit(np.cross(normal, np.where(np.abs(normal[:, 1:2]) < 0.9, [[0, 1.0, 0]], [[1.0, 0, 0]])))
         b = np.cross(normal, a)
         amount = np.zeros(len(place))
-        count = 48 if look in ("Face", "Hands") else 24
+        count = 48 if look in ("Face", "Scalp", "Hands") else 24
         start = (place + normal * 0.00065).astype(np.float32)
         for k in np.arange(count) + 0.5:
             angle = np.pi * (1 + np.sqrt(5)) * k
@@ -28,14 +28,14 @@ def bake(looks):
             hit = scene.run(start, ray.astype(np.float32), reach, query="DISTANCE")
             amount += np.clip(hit / 0.175, 0, 1) ** 0.85
         piece.tags["open"] = np.maximum(0.14, amount / count)
-        if look == "Teeth":
+        if look in ("Teeth", "Gums"):
             piece.tags["open"] *= 0.22
-        if look in ("Face", "Hands"):
+        if look in ("Face", "Scalp", "Hands"):
             start = (place - normal * 0.00024).astype(np.float32)
             depth = scene.run(
                 start, -normal.astype(np.float32), np.full(len(place), 0.035, np.float32), query="DISTANCE"
             )
             thin = np.exp(-np.maximum(depth, 0) / 0.009)
-            if look == "Face":
+            if look != "Hands":
                 thin *= np.clip((abs(place[:, 0]) - 0.062) / 0.013, 0, 1)
             piece.tags["thin"] = thin

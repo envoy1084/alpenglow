@@ -2,7 +2,8 @@
 
 python Art/Paddler/assemble.py FOLDER
 
-Layout: "APER", length of the JSON, JSON, padding to 16, vertices (48 bytes), indices. Bone matrices are identity in
+Layout: "APER", length of the JSON, JSON, padding to 16, vertices (48 bytes), indices, and how
+each expression moves the first vertices (10 bytes for each vertex and shape). Bone matrices are identity in
 the file's pose, so the game only needs each joint's place.
 """
 
@@ -11,20 +12,21 @@ import struct
 import sys
 from pathlib import Path
 
-import face as fc
 import fast_simplification
-import head as hd
 import jacket
 import legs
 import numpy as np
+import portrait
 import shade
 import skeleton as sk
 import spraydeck
 import vest
 from body import tiles
 from hands import shaft_contact, unit
+from portrait import corner_cut, smooth_normals
 from scipy.spatial import cKDTree
-from shapes import Piece, join
+from shapes import join
+from visage import SHAPES
 
 OUT = Path(__file__).resolve().parents[2] / "Assets/Models"
 VERTEX = np.dtype(
@@ -40,7 +42,11 @@ VERTEX = np.dtype(
         ("correction", "u1", 2),
     ]
 )
-SKIN_ATLAS = {(0, 0): (0, 0), (0, 2): (1, 0), (2, 0): (0, 1), (2, 2): (1, 1)}
+OFFSET = np.dtype([("place", "<i2", 3), ("normal", "i1", 4)])
+# The farthest any shape moves a point, in metres.
+REACH = 0.05
+# Left and right hand share one texture, side by side.
+HANDS_ATLAS = {(2, 0): 0, (2, 2): 1}
 
 
 def normals_of(place, triangles):
@@ -52,40 +58,24 @@ def normals_of(place, triangles):
     return unit(out + 1e-14)
 
 
-def skin_piece(seated):
-    """Head and hands only. Everything else is under cloth."""
-    place, quads, uv, tile = seated["place"], seated["quads"], seated["uv"], tiles(seated["uv"])
-    pieces = []
-    for look, columns in (("Face", (0,)), ("Hands", (2,))):
-        mine = np.isin(tile[:, 0], columns) & np.isin(tile[:, 1], (0, 2))
-        middle = place[quads].mean(1)
-        if look == "Face":
-            # The mouth is lined, so parted lips show dark. The hidden scalp stays out.
-            mine |= (tile[:, 0] == 1) & np.isin(tile[:, 1], (0, 2))
-            mine &= (middle[:, 1] < hd.cap_line(middle[:, 2]) + 0.03) & (middle[:, 1] > 0.63)
-        q, t = quads[mine], uv[mine]
-        corner = tile[mine]
-        spot = np.zeros_like(t)
-        for key, cell in SKIN_ATLAS.items():
-            at = (corner == key).all(1)
-            spot[at] = ((t[at] - key) * 0.98 + 0.01 + cell) / 2
-        inside = corner[:, 0] == 1
-        spot[inside] = [0.002, 0.998]
-        keys = np.concatenate([q.reshape(-1, 1), np.round(spot.reshape(-1, 2) * 65535)], 1).astype(int)
-        unique, first, inverse = np.unique(keys, axis=0, return_index=True, return_inverse=True)
-        f = inverse.reshape(-1, 4)
-        ids = unique[:, 0]
-        coords = spot.reshape(-1, 2)[first]
-        piece = Piece(
-            look,
-            place[ids],
-            np.vstack([f[:, [0, 1, 2]], f[:, [0, 2, 3]]]),
-            np.stack([coords[:, 0], 1 - coords[:, 1]], 1),
-            weights=seated["weights"][ids],
-        )
-        piece.tags["normals"] = normals_of(place, np.vstack([quads[:, [0, 1, 2]], quads[:, [0, 2, 3]]]))[ids]
-        pieces.append(piece)
-    return pieces
+def hands_layout(seated):
+    """The hands of the sculpt, which is all of it that shows, and where they lie in their texture."""
+    uv, tile = seated["uv"], tiles(seated["uv"])
+    spot = np.zeros_like(uv)
+    for key, cell in HANDS_ATLAS.items():
+        at = (tile == key).all(1)
+        spot[at] = (uv[at] - key) * 0.98 + 0.01
+        spot[at, :, 0] = (spot[at, :, 0] + cell) / 2
+    return seated["quads"], spot
+
+
+def hands_piece(seated):
+    place = seated["place"]
+    quads, spot = hands_layout(seated)
+    piece, ids = corner_cut(place, quads, spot, "Hands")
+    piece.weights = seated["weights"][ids]
+    piece.tags["normals"] = smooth_normals(place, quads)[ids]
+    return piece
 
 
 def dress(folder):
@@ -94,7 +84,7 @@ def dress(folder):
     rng = np.random.default_rng(4)
     torso = jacket.Torso()
     shell = jacket.raglan(joints, torso)
-    pieces = [shell, legs.seat(), *jacket.neck_seal(), fc.collar_floor(joints), *vest.build(torso, shell)]
+    pieces = [shell, legs.seat(), *jacket.neck_seal(), jacket.collar_floor(joints), *vest.build(torso, shell)]
     for side in "LR":
         pieces.extend([*jacket.wrist_seal(side, joints), legs.trousers(joints, side), *legs.shoe(joints, side)])
     deck = spraydeck.build(np.load(folder / "kayak.npz")["Coaming"], torso)
@@ -102,32 +92,9 @@ def dress(folder):
         share = piece.tags["share"][:, None]
         piece.weights = sk.trunk_weights(piece.place) * share
         piece.weights[:, sk.HULL] += 1 - share[:, 0]
-    fc.rig_deck(deck[0])
-    face, hands = skin_piece(seated)
-    fc.rig_skin(face, eyes)
-    normals = face.tags["normals"]
-    skull = hd.Skull(face.place)
-    lashes, tears = hd.lashes(face.place, eyes, rng)
-    for i, piece in enumerate(lashes):
-        piece.look = "Brows"
-        fc.rig_lash(piece, eyes[i // 2], i // 2, upper=i % 2 == 0)
-    for i, piece in enumerate(tears):
-        fc.rig_lash(piece, eyes[i], i, False)
-    balls = [sk.rigid(p, sk.EYE + i) for i, p in enumerate(hd.eyeballs(eyes))]
-    brow = hd.brows(face.place, normals, face.triangles, rng)
-    brow.look = "Brows"
-    brow.weights = sk.weights(len(brow.place))
-    for i, side in enumerate("LR"):
-        brow.weights[(brow.place[:, 0] > 0) == i, sk.extra(side, "brow")] = 1
-    beard = hd.beard(face.place, normals, face.triangles, rng)
-    beard.look = "Beard"
-    beard.weights = face.weights[cKDTree(face.place).query(beard.place)[1]]
-    hair = hd.hair(face.place, normals, face.triangles, rng)
-    tops = [sk.rigid(p, sk.HEAD) for p in [*hd.cap(skull), hair]]
-    head = [face, brow, beard, *tears, *balls, *lashes, *tops, *fc.teeth()]
-    for part in head:
-        part.place += sk.LIFT
-    return [hands, *head, *pieces, *deck], joints, eyes.mean(0) + sk.LIFT
+    spraydeck.loosen(deck[0])
+    head, visage = portrait.build(eyes, rng)
+    return [*head, hands_piece(seated), *pieces, *deck], joints, visage
 
 
 def pack(piece, open_, thin):
@@ -164,8 +131,8 @@ def settled(values, piece, rounds):
 
 def reduced(look, piece, table, level):
     if level == 0:
-        return table, piece.triangles
-    if look in ("Beard", "Tear", "Teeth", "Brows", "Hair", "Shoe", "Trousers"):
+        return table, piece.triangles, np.arange(len(table))
+    if look in ("Beard", "Tear", "Teeth", "Gums", "Brows", "Lashes", "Hair", "Shoe", "Trousers"):
         return None
     if level == 2 and look in ("Piping", "Steel", "Plastic", "Zip", "Loop", "Reflector"):
         return None
@@ -179,7 +146,7 @@ def reduced(look, piece, table, level):
         return None
     # Buckles, webbing and the folded hem have both sides within a millimetre of each other.
     # Penalise sampling the wrong side when transferring the normal, the shadow and the cut.
-    if look in ("Face", "Hands", "Eye"):
+    if look in ("Face", "Scalp", "Hands", "Eye"):
         nearest = cKDTree(piece.place).query(place)[1]
     else:
         distance, near = cKDTree(piece.place).query(place, k=12)
@@ -193,7 +160,15 @@ def reduced(look, piece, table, level):
         if np.max(np.linalg.norm(place - previous, axis=1)) > 0.003:
             raise ValueError("Hand simplification cut through the grip")
     selected["place"] = place
-    return selected, triangles
+    return selected, triangles, nearest
+
+
+def offsets(piece, source):
+    """How far each shape moves each point and turns its normal."""
+    table = np.zeros((len(source), len(SHAPES)), OFFSET)
+    table["place"] = np.round(np.clip(piece.tags["shapes"][source] / REACH, -1, 1) * 32767)
+    table["normal"][..., :3] = np.round(np.clip(piece.tags["turns"][source] / 2, -1, 1) * 127)
+    return table
 
 
 def corrections(place, joints):
@@ -210,7 +185,7 @@ def corrections(place, joints):
 
 
 def main(folder):
-    pieces, joints, eyes = dress(folder)
+    pieces, joints, visage = dress(folder)
     groups = {}
     for piece in pieces:
         if "normals" not in piece.tags:
@@ -218,12 +193,12 @@ def main(folder):
         groups.setdefault(piece.look, []).append(piece)
     looks = {look: join(group) for look, group in groups.items()}
     shade.bake(looks)
-    vertices, indices, parts, start, base = [], [], [], 0, 0
+    vertices, indices, shapes, parts, start, base = [], [], [], [], 0, 0
     for look, piece in looks.items():
         assert np.isfinite(piece.place).all() and np.isfinite(piece.tags["normals"]).all(), look
         assert np.allclose(piece.weights.sum(1), 1), look
         light = piece.tags["open"]
-        if look in ("Face", "Hands"):
+        if look in ("Face", "Scalp", "Hands"):
             light = settled(light, piece, 5)
         table = pack(piece, light, piece.tags.get("thin", 0))
         if look == "Jacket":
@@ -236,7 +211,10 @@ def main(folder):
             mesh = reduced(look, piece, table, level)
             if mesh is None:
                 continue
-            points, triangles = mesh
+            points, triangles, source = mesh
+            if "shapes" in piece.tags:
+                assert base == sum(map(len, shapes)), "Pieces with shapes come first"
+                shapes.append(offsets(piece, source))
             vertices.append(points)
             indices.append((triangles + base).astype("<u4"))
             parts.append({"look": look, "start": start, "count": triangles.size, "level": level})
@@ -249,14 +227,16 @@ def main(folder):
             "parts": parts,
             "bones": sk.NAMES,
             "joints": joints.round(6).tolist(),
-            "eyes": eyes.round(6).tolist(),
+            "eyes": joints[sk.EYE : sk.EYE + 2].mean(0).round(6).tolist(),
+            "shapes": {"names": list(SHAPES), "vertices": sum(map(len, shapes)), "reach": REACH},
+            "globes": [[*(middle + sk.LIFT).round(6).tolist(), round(radius, 6)] for middle, radius in visage.balls],
         }
     ).encode()
     header += b" " * (-(8 + len(header)) % 16)
     OUT.mkdir(parents=True, exist_ok=True)
     with open(OUT / "Paddler.person", "wb") as sink:
         sink.write(b"APER" + struct.pack("<I", len(header)) + header)
-        sink.writelines(block.tobytes() for block in vertices + indices)
+        sink.writelines(block.tobytes() for block in vertices + indices + shapes)
     for level in range(3):
         print("Level", level, sum(p["count"] // 3 for p in parts if p["level"] == level), "triangles")
 
