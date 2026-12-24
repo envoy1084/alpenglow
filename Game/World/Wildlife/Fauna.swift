@@ -56,7 +56,7 @@ final class Fauna {
         swarms.removeAll(keepingCapacity: true)
         var near: [(Float, WakeField.Push)] = []
         let eye = scene.eye.position
-        for band in greeters + squares.values.joined() + highlands.values.joined() {
+        for band in living(scene.lakeRules.wildlife) {
             // A camera away from the boat wakes what it looks at, too.
             let gap = min(distance(band.middle, kayak.position), distance(band.middle, eye))
             guard gap < band.range else { continue }
@@ -69,6 +69,18 @@ final class Fauna {
             }
         }
         pushes = near.sorted { $0.0 < $1.0 }.prefix(Self.mostPushes).map(\.1)
+    }
+
+    /// The bands that are about when only a share of them is. The same ones stay away on every visit.
+    private func living(_ share: Float) -> [Band] {
+        guard share < 1 else { return greeters + squares.values.joined() + highlands.values.joined() }
+        func chosen(_ bands: [Band], _ key: SIMD2<Int32>) -> [Band] {
+            var seed = Seed(value: UInt32(bitPattern: key.x &* 19_349_663 ^ key.y &* 83_492_791))
+            _ = seed.next()
+            return bands.filter { _ in seed.next() < share }
+        }
+        return chosen(greeters, .zero) + squares.flatMap { chosen($0.value, $0.key) }
+            + highlands.flatMap { chosen($0.value, $0.key) }
     }
 
     /// Settle the squares around a place and forget those far behind.
@@ -99,7 +111,7 @@ final class Fauna {
             let wet = kayak.bladeDepth[i] > 0
             defer { bladeWasIn[i] = wet }
             guard wet, !bladeWasIn[i] else { return nil }
-            let place = kayak.point(kayak.paddler.pose.blade(side))
+            let place = kayak.point(kayak.blade(side))
             return V4(place.x, 0, place.z, min(1, 0.25 + length(kayak.bladeSpeed[i]) * 0.18))
         }
     }

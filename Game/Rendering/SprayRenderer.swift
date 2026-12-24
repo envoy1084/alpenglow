@@ -38,6 +38,13 @@ final class SprayRenderer {
 
         var count: Int { Int(start.w) }
 
+        /// The same line with more or fewer drops. One that sheds anything goes on shedding.
+        func thinned(_ share: Float) -> Spout {
+            var spout = self
+            spout.start.w = start.w > 0 ? max(1, (start.w * share).rounded()) : 0
+            return spout
+        }
+
         /// Share of a soaking that a lens at `eye` gets from it.
         func reach(_ eye: V3) -> Float {
             guard speed.w == Kind.droplet.rawValue else { return 0 }
@@ -70,9 +77,11 @@ final class SprayRenderer {
         drops = buffer
     }
 
-    func update(_ command: MTLCommandBuffer, _ frame: Frame, spouts: [Spout], shape: MTLTexture, wake: WakeField)
-        throws
-    {
+    func update(
+        _ command: MTLCommandBuffer, _ frame: Frame, spouts: [Spout], shape: MTLTexture, wake: WakeField,
+        share: Float
+    ) throws {
+        let spouts = share == 1 ? spouts : spouts.map { $0.thinned(share) }
         if fresh {
             guard let blit = command.makeBlitCommandEncoder() else { throw MetalFailure.encoding("spray") }
             blit.fill(buffer: drops, range: 0..<drops.length, value: 0)

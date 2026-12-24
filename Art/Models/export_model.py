@@ -19,9 +19,13 @@ RECIPES = {
     # Source: X bow, Y port, Z up. The bow points down -Z in the game.
     "kayak": {
         "axes": [[0, -1, 0], [0, 0, 1], [-1, 0, 0]],
-        # The bungees come with the gear they hold down: Art/Waterfront/export_craft.py.
+        # The bungees lie differently over every load: Art/Gear/export.py.
         "keep": lambda o: o.name.startswith("SM_Kayak") and not o.hide_render and "Dome" not in o.name,
-        "moving": ["SM_Kayak_Skeg", "SM_Kayak_SkegSlider", "SM_Kayak_CompassCard"],
+        "moving": ["SM_Kayak_Skeg", "SM_Kayak_SkegSlider"],
+        # What the player can take off, by the name that Art/Gear/export.py explains.
+        "loose": {"SM_Kayak_Compass": "+Compass", "SM_Kayak_CompassCard": "+Compass", "SM_Kayak_DeckLines": "+DeckLines"},
+        # Lets it down on its base, clear of the shaft that passes over it.
+        "lower": {"SM_Kayak_Compass": 0.007, "SM_Kayak_CompassCard": 0.007},
         "budget": {"SM_Kayak_Hull": 190000, "SM_Kayak_DeckLines": 70000, "SM_Kayak_HatchCover_Front": 16000,
                    "SM_Kayak_HatchCover_Rear": 16000, "SM_Kayak_HatchCover_Day": 14000, "SM_Kayak_Seat": 22000,
                    "SM_Kayak_PartingLine": 9000},
@@ -32,6 +36,9 @@ RECIPES = {
         "axes": [[1, 0, 0], [0, 0, 1], [0, -1, 0]],
         "keep": lambda o: o.name.startswith("SM_Paddle") and not o.hide_render,
         "moving": [],
+        # Longer and shorter paddles move their blades and stretch the shaft.
+        "loose": {"SM_Paddle_Blade_L": "Left+Touring", "SM_Paddle_Blade_R": "Right+Touring"},
+        "rest": "Shaft",
         "budget": {"SM_Paddle_Blade_L": 22000, "SM_Paddle_Blade_R": 22000, "SM_Paddle_Shaft_L": 9000,
                    "SM_Paddle_Shaft_R": 9000},
         "small": 5000,
@@ -127,9 +134,10 @@ def main():
         moving = item.name in recipe["moving"] or "moving" in item
         origin = axes @ np.array(item.matrix_world.translation) if moving else np.zeros(3)
         table, faces, slot = read(item, limit, axes, origin)
+        table["p"][:, 1] -= recipe.get("lower", {}).get(item.name, 0)
         for index in np.unique(slot):
             set_, tint = skin(item.data.materials[min(index, len(item.data.materials) - 1)])
-            part = item.name if moving else ""
+            part = item.name if moving else recipe.get("loose", {}).get(item.name, recipe.get("rest", ""))
             key = (part, set_, tuple(round(t, 4) for t in tint), tuple(np.round(origin, 5).tolist()))
             corner = faces[slot == index].reshape(-1)
             groups.setdefault(key, []).append(table[corner])

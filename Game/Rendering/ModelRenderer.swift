@@ -15,6 +15,8 @@ final class ModelRenderer {
         var glow: V4
         var film: simd_float2x4
         var damp: simd_float2x4
+        var paint: V4
+        var accent: V4
     }
 
     /// One object in the world with its place now and a frame ago.
@@ -33,6 +35,10 @@ final class ModelRenderer {
         var wetLine: Float = -10
         /// Water on the kayak's fore deck.
         var deck: DeckWater?
+        /// Names of the gear on board, for models whose parts depend on it.
+        var gear: Set<String>?
+        /// New colours by skin.
+        var coats: [String: Coat] = [:]
         /// Millimetre relief above a continuous backing. Its parent casts the shadow and reflection.
         var relief = false
         /// The close mesh covers this fraction of pixels. Its partner takes the complement.
@@ -51,6 +57,15 @@ final class ModelRenderer {
             partner.coverage = -coverage
             return partner
         }
+    }
+
+    /// Paint that takes the place of a skin's own colour and keeps its marks.
+    struct Coat {
+        var paint: Paint
+        var accent = Paint.white
+        var pattern = Outfit.Pattern.plain
+        /// Brightest channel of the skin's own colour, linear.
+        var base: Float
     }
 
     private let paint, paintBuilt, cast: MTLRenderPipelineState
@@ -114,6 +129,8 @@ final class ModelRenderer {
         let local = translation(part.origin) * (placed.moves[part.name] ?? identity)
         let earlier = placed.movesBefore[part.name].map { translation(part.origin) * $0 } ?? local
         let look = Self.finish(part.skin)
+        // Dark trims keep their own colour.
+        let coat = part.tint.y > 0.1 ? placed.coats[part.skin] : nil
         let foliage: Float = part.skin == "Built_Gallery" ? -1 : part.skin == "Built_Leaf" ? 1 : 0
         let stone = part.skin == "Built_Ashlar" || part.skin == "Built_Rubble"
         return Item(
@@ -122,7 +139,9 @@ final class ModelRenderer {
                 part.name == "Cabin" ? 3 : look.coat, placed.model.dressing == nil ? placed.wetLine : foliage,
                 placed.relief && placed.model.dressing != nil ? 2 : stone ? -1 : 1, 1),
             glow: V4(V3(repeating: part.name == "Lamp" ? placed.lamp * 14 : 0), placed.coverage),
-            film: Self.lanes(placed.deck?.film), damp: Self.lanes(placed.deck?.damp))
+            film: Self.lanes(placed.deck?.film), damp: Self.lanes(placed.deck?.damp),
+            paint: coat.map { V4($0.paint.linear, 1 / $0.base) } ?? .zero,
+            accent: coat.map { V4($0.accent.linear, Float($0.pattern.number)) } ?? .zero)
     }
 
     func draw(
@@ -142,7 +161,7 @@ final class ModelRenderer {
             guard sides.sees(middle, reach: model.reach) else { continue }
             encoder.setRenderPipelineState(model.dressing == nil ? paint : paintBuilt)
             encoder.setVertexBuffer(model.dressing, offset: 0, index: 3)
-            for part in model.parts {
+            for part in model.parts where part.isShown(object.gear) {
                 guard let skin = part.maps else { continue }
                 encoder.set(item(object, part), at: 2)
                 encoder.setFragmentTexture(skin.color, index: 0)
@@ -172,7 +191,7 @@ final class ModelRenderer {
                 object.far.mesh.draw(encoder)
                 continue
             }
-            for part in object.far.parts {
+            for part in object.far.parts where part.isShown(object.gear) {
                 encoder.set(item(object, part), at: 2)
                 object.far.mesh.draw(encoder, triangles: part.triangles)
             }

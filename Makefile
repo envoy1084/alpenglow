@@ -96,7 +96,7 @@ lint: $(ENGINE)/libEngine.a
 	$(SWIFT) -typecheck $(MODULES) $(GAME) $(APP)
 
 # All trials side by side, or a few: make test ONLY="kayak shore"
-TRIALS := input strokes keys tour cameras kayak world handling capsizes shore wildlife
+TRIALS := settings input strokes keys tour cameras kayak outfit world handling capsizes shore wildlife
 test: $(addprefix trial-,$(or $(ONLY),$(TRIALS)))
 trial-%: $(OUT)/Tests
 	@$(OUT)/Tests $*
@@ -190,8 +190,9 @@ waterfront:
 	$(PYTHON) Art/Waterfront/bake_skins.py
 	$(PYTHON) Art/Models/skins.py $(KAYAK_SOURCES)/assets/boats/textures T_Boats_ 2048
 	$(PYTHON) Art/Models/skins.py $(KAYAK_SOURCES)/assets/gear/textures T_Gear_
-	$(BLENDER) $(KAYAK_SOURCES)/assets/boats/blender/RowingBoats.blend --python Art/Waterfront/export_craft.py -- boats
-	$(BLENDER) $(KAYAK_SOURCES)/assets/gear/blender/DeckStates.blend --python Art/Waterfront/export_craft.py -- gear
+	$(BLENDER) $(KAYAK_SOURCES)/assets/boats/blender/RowingBoats.blend --python Art/Waterfront/export_craft.py
+	$(BLENDER) $(KAYAK_SOURCES)/assets/gear/blender/DeckStates.blend --python Art/Gear/export.py
+	$(PYTHON) Art/Gear/build.py
 	$(PYTHON) Art/Waterfront/build.py
 	$(PYTHON) Art/Waterfront/place.py
 	$(PYTHON) Art/Forest/plant.py

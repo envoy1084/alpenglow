@@ -10,7 +10,7 @@ struct Sight {
     float4 depth;     // towards the sun
     float2 span;      // metres along it between which plants count
     float lens;       // how much larger this view shows things than the one the distances are for
-    float padding;
+    float share;      // of the plants that stand
 };
 
 struct LeafIn {

@@ -8,12 +8,19 @@ final class NearLight {
     static let slots = 21..<23
     private let halve, gather, settle: MTLComputePipelineState
     private var small, away, rawLight, rawPlace: MTLTexture?
+    /// Bound when it is off: no place matches it, so everything counts as standing free.
+    private let nothing: (light: MTLTexture, place: MTLTexture)
+    var isOn = true
     private var kept: [(light: MTLTexture, place: MTLTexture)] = []
 
-    init(_ library: MTLLibrary) throws {
+    init(_ device: MTLDevice, _ library: MTLLibrary) throws {
         halve = try library.kernel("halveScene")
         gather = try library.kernel("gatherNear")
         settle = try library.kernel("settleNear")
+        nothing = (
+            try device.computeTarget(.rgba16Float, 1, 1, label: "No near light"),
+            try device.computeTarget(.rg16Float, 1, 1, label: "No near sun")
+        )
     }
 
     func prepare(_ device: MTLDevice, width: Int, height: Int) throws {
@@ -31,14 +38,15 @@ final class NearLight {
     }
 
     func bind(_ encoder: MTLRenderCommandEncoder) {
-        guard let last = kept.last else { return }
+        let last = isOn ? kept.last ?? nothing : nothing
         encoder.setFragmentTextures([last.light, last.place], range: Self.slots)
     }
 
     func gather(
         _ command: MTLCommandBuffer, _ frame: Frame, color: MTLTexture, depth: MTLTexture, motion: MTLTexture
     ) throws {
-        guard let small, let away, let rawLight, let rawPlace, let old = kept.last, let new = kept.first else {
+        guard isOn, let small, let away, let rawLight, let rawPlace, let old = kept.last, let new = kept.first
+        else {
             return
         }
         try command.compute("Near light") { encoder in

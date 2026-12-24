@@ -39,12 +39,13 @@ final class Wildlife {
         clips = try Dictionary(uniqueKeysWithValues: Species.all.map { ($0.clip, try board.library.all($0.clip)) })
         herd = board.add(
             Emitter(
-                .nature, near: 60, spread: 0.3, recording: try board.library.first("Herd"), grain: 2.4, seed: 211))
+                .wildlife, near: 60, spread: 0.3, recording: try board.library.first("Herd"), grain: 2.4, seed: 211
+            ))
         for (i, name) in ["Cricket", "MeadowCricket", "BushCricket"].enumerated() {
             crickets.append(
                 board.add(
                     Emitter(
-                        .nature, near: 9, spread: 0.2, recording: try board.library.first(name), grain: 1.6,
+                        .wildlife, near: 9, spread: 0.2, recording: try board.library.first(name), grain: 1.6,
                         seed: 221 + UInt32(i))))
         }
         findMeadows()
@@ -133,7 +134,8 @@ final class Wildlife {
         let close = min(1, simd_distance(singer.place, eye) / 16)
         board.play(
             Shot(
-                clip: list.any(&dice), group: .nature, place: singer.place, gain: dice.between(0.38, 0.6) * close,
+                clip: list.any(&dice), group: .wildlife, place: singer.place,
+                gain: dice.between(0.38, 0.6) * close,
                 pace: singer.pace * dice.between(0.99, 1.01), near: singer.species.near, spread: 0.05))
         board.noise = dice
     }
@@ -217,7 +219,7 @@ final class Wildlife {
             }
             board.play(
                 Shot(
-                    clip: cows[i].bell.any(&dice), group: .nature, place: cows[i].place,
+                    clip: cows[i].bell.any(&dice), group: .wildlife, place: cows[i].place,
                     gain: 0.10 + 0.34 * dice.unit() * dice.unit(), pace: dice.between(0.995, 1.005), near: 34,
                     spread: 0.1))
             board.noise = dice
