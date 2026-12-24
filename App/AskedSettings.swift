@@ -2,7 +2,12 @@ import Foundation
 
 extension Capture {
     /// Settings for one picture or one run, over the usual ones: --set "graphics.glare=2,reading.colours=deutan"
-    static var settings: Settings { settings(value("set") ?? "") }
+    /// `--preset low` chooses all of the graphics at once.
+    static var settings: Settings {
+        var asked = settings(value("set") ?? "")
+        if let level = value("preset").flatMap(Settings.Graphics.Level.init) { asked.graphics.choose(level) }
+        return asked
+    }
 
     /// An outfit by the name of a preset, then changes to it:
     /// --wear "Long_tour,-dryBag,+flag,deck=night,pattern=stripe,rear=20"

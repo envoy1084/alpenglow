@@ -224,9 +224,9 @@ enum Capture {
         if !times.isEmpty {
             print(
                 String(
-                    format: "GPU ms at %dx%d: mean %.2f, 95th percentile %.2f, %d MB held", size[0], size[1],
-                    times.reduce(0, +) / Double(times.count), times[min(times.count - 1, times.count * 95 / 100)],
-                    device.currentAllocatedSize >> 20))
+                    format: "GPU ms at %dx%d: mean %.2f, 95th percentile %.2f, 99th %.2f, worst %.2f, %d MB held",
+                    size[0], size[1], times.reduce(0, +) / Double(times.count), times[times.count * 95 / 100],
+                    times[times.count * 99 / 100], times[times.count - 1], device.currentAllocatedSize >> 20))
         }
         for (name, span) in timer?.medians() ?? [] where span.work + span.fragments > 0.1 {
             let label = name.padding(toLength: 24, withPad: " ", startingAt: 0)
