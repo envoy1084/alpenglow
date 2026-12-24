@@ -141,13 +141,11 @@ vertex AnimalPoint placeAnimal(uint id [[vertex_id]], uint which [[instance_id]]
     out.uv = float2(half2(v.uv));
     out.coverage = c.coverage;
     out.look = float4(c.look, float(v.extra[0]), float(v.extra[1]) / 255.);
-    if (v.extra[0] == 254 || v.extra[0] == 251) {
+    if (v.extra[0] == 254 || v.extra[0] == 251 || v.extra[0] == 4) {
         float3 tint = float3(v.extra[1], v.extra[2], v.extra[3]) / 255.;
         out.side = tint * (tint * (tint * .305306011 + .682171111) + .012522878);
         out.look.w = 1.;
     }
-    if (v.extra[0] == 4)
-        out.side.xy = (float2(v.extra[2], v.extra[3]) - 128.) / 84.;
     out.above[0] = f.air.z > 0. ? now.place.y + f.eye.y + .004 : 1.;
     return out;
 }
@@ -216,6 +214,10 @@ fragment Shaded paintAnimal(AnimalIn in [[stage_in]], bool front [[front_facing]
     s.roughness = clamp(map.z, .05, 1.);
     s.metal = 0.;
     s.open = map.w * in.look.w;
+    if (tag == 4.) {
+        s.normal = n;
+        s.open = 1.;
+    }
     s.leaf = thin > .5 ? s.albedo * kind.x : float3(0.);
     s.coat = 0.;
     float sun = farShadow(world, ridges).x * nearShadow(in.offset, n, in.clip.xy, f, shadow);
@@ -249,11 +251,11 @@ fragment Shaded paintAnimal(AnimalIn in [[stage_in]], bool front [[front_facing]
         } else {
             c = s.albedo * light / pi;
             if (tag == 4.) {
-                float2 eye = in.side.xy;
+                float2 eye = in.uv;
                 float r = length(eye);
                 float pupil = 1. - smoothstep(.52, .66, r);
                 float lid = smoothstep(1.02, 1.19, r);
-                float3 iris = mix(min(s.albedo, float3(.17)), float3(.0025), pupil);
+                float3 iris = mix(in.side, float3(.0018), pupil);
                 float2 glint = eye - float2(-.21, .30);
                 float skySpot = 1. - smoothstep(.089, .18, length(glint));
                 c = (mix(iris, float3(.024, .017, .012), lid) * light + day * skySpot * .72) / pi;

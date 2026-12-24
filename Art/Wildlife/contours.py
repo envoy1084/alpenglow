@@ -8,7 +8,7 @@ import numpy as np
 
 from atlas import cell_uv, srgb
 from birds import BILL, EYE, LEG, SKIN, WING
-from patterns import mix, noise, ramp
+from patterns import mix, noise, ramp, rgb
 from surface import unit
 from waterfowl import along_of, girths
 
@@ -104,11 +104,9 @@ def dress(bird, paint):
     detail = np.zeros((len(tag), 4), np.uint8)
     detail[:, 0] = tag
     detail[:, 1] = np.rint(table["open"][:, 0] * 255)
-    # A small eye only occupies a few texels in the full atlas. Carry its local coordinates
-    # explicitly to preserve the pupil and one catchlight at very short viewing distances.
-    eye = tag == 4
-    r, a = table["coord"][eye].T
-    detail[eye, 2:] = np.rint(128 + 84 * r[:, None] * np.stack([np.cos(a), np.sin(a)], -1))
+    # The iris can be narrower than a compression block. Keep its actual colour on the cap.
+    iris = spec.get("iris", rgb("24170F"))
+    detail[tag == 4, 1:] = np.rint(srgb(np.asarray(iris)) * 255)
     take, way, length, down = rows(bird)
     p, n = table["place"][take], table["normal"][take]
     across = unit(np.cross(way, n))
