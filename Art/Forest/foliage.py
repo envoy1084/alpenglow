@@ -150,13 +150,15 @@ class Mesh:
         across = unit(np.cross(way, flat))
         flat = unit(np.cross(across, way))
         place, uv, normal = [], [], []
+        # Every other spray shows the map mirrored, so that neighbours differ in outline.
+        turned = 1 if self.count // 4 % 2 else -1
         for t in (0., 1.):
             middle = root + way * length * t - UP * droop * length * t * t
             face = unit(flat + way * droop * t * 1.4)
             for s in (-0.5, 0.5):
                 place.append(middle + across * s * width)
                 normal.append(face)
-                uv.append([s + 0.5, 1 - t])
+                uv.append([s * turned + 0.5, 1 - t])
         faces = [[0, 1, 2], [1, 3, 2]]
         self.middles.append(root + way * length * 0.5)
         self.areas.append(length * width * 0.5)

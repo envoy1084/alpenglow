@@ -149,7 +149,10 @@ vertex LeafPoint placeLeaf(uint id [[vertex_id]], uint instance [[instance_id]],
 // Whether a pixel falls outside the leaves, with their edges spread over jittered frames.
 inline bool cutLeaf(float alpha, float lod, uint layer, float noise, constant float *cover) {
     float a = wholeLeaf(alpha, lod, layer, cover);
-    return (a - .5) / max(fwidth(a), .02) + .5 < noise;
+    // Once a leaf is smaller than a pixel the map holds only how much of the pixel leaves fill. An edge
+    // drawn round that would make one large leaf of the whole spray.
+    float blur = smoothstep(2.5, 5., lod);
+    return mix((a - .5) / max(fwidth(a), .02) + .5, a, blur) < noise;
 }
 
 inline Shaded paint(LeafIn in, bool wood, constant Frame &f, constant float *cover, const device Plant *plants,
