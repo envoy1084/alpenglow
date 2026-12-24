@@ -25,7 +25,7 @@ final class TerrainRenderer {
     private let paint, paintMountains: MTLRenderPipelineState
     private let cast: MTLComputePipelineState
     /// Metres of lake that let nothing of the bed through.
-    private static let darkness: Float = 60
+    private static let darkness: Float = 20
     private var sun: V3?
     /// The mountain shade was traced again this frame, without its clouds.
     private(set) var shadeIsNew = false
