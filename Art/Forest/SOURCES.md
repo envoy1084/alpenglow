@@ -1,6 +1,6 @@
 # Trees on Lake Brienz
 
-The trees, leaf masks, transmission maps and smooth beech bark are original. The scripts use the lake survey in `Assets/Lake` and its source tiles. Tree heights and positions come from swissSURFACE3D and swissALTI3D, with SWISSIMAGE for cover. Credit © swisstopo.
+The trees, leaf masks, transmission maps and smooth beech bark are original. The species mix is an estimate. The lidar records height and the shape of the crown. It cannot identify each species. The scripts use the lake survey in `Assets/Lake` and its source tiles. Tree heights and positions come from swissSURFACE3D and swissALTI3D, with SWISSIMAGE for cover. Credit © swisstopo.
 
 Eight scans include colour, normals, displacement and roughness. All are [CC0](https://polyhaven.com/en/license).
 
@@ -13,8 +13,8 @@ Eight scans include colour, normals, displacement and roughness. All are [CC0](h
 * [Bark Willow](https://polyhaven.com/a/bark_willow) by Dario Barresi and Dimitrios Savva, Poly Haven.
 * [Moss Wood](https://polyhaven.com/a/moss_wood) by Rob Tuytel, Poly Haven.
 
-Run `Art/Forest/scans.py` to cache the 2K maps listed in the local Poly Haven manifests. The textures are visual matches for the trees here. The scan names identify the source material, not a botanical identification.
+Run `Art/Forest/scans.py` to cache the 2K maps listed in the local Poly Haven manifests. The textures are visual matches for the trees here. The scan names identify the source material. Individual species share bark with a similar pattern.
 
-Run `leaves.py` and `grow.py` from the repository root as in `make assets`. The first builds two arrays of 36 textures at 2048 pixels square and a table of alpha thresholds. The second saves four meshes per tree, with wood first and the same branch order at every level. Each branch has a bounding sphere in tree coordinates. All four levels share shade sampled through the finest crown.
+Run `leaves.py` and `grow.py` from the repository root as in `make assets`. The first builds two arrays of 45 textures at 2048 pixels square and a table of alpha thresholds. The second saves four meshes per tree, with wood first and the same branch order at every level. Each branch has a bounding sphere in tree coordinates. All four levels share shade sampled through the finest crown.
 
 After the lake and buildings are in place, run `Art/Forest/plant.py`, `Art/Forest/shade.py`, then `Art/Shore/scatter.py`. Start with the cover maps written by the lake bake. Shading adds to the red channel.

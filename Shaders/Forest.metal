@@ -162,6 +162,7 @@ inline Shaded paint(LeafIn in, bool wood, constant Frame &f, constant float *cov
     a.sunny = in.light.y;
     a.leafy = leaf ? relief.b : 0.;
     a.rough = relief.a;
+    a.coherence = 1.;
     if (!leaf) {
         // Moss climbs the shaded, damp side of the trunk.
         float moss =

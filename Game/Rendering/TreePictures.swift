@@ -55,8 +55,8 @@ struct TreePictures {
             // Zero coverage contributes no pigment, normal, thickness or light to a mip.
             let mean = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 0)
             let pass = MTLRenderPassDescriptor()
-            let empty = MTLClearColor(red: 0.5, green: 0.5, blue: 0, alpha: 0.5)
-            let shut = MTLClearColor(red: 0.5, green: 0.5, blue: 0.5, alpha: 0)
+            let empty = MTLClearColor(red: 0.5, green: 0.5, blue: 0.5, alpha: 0.5)
+            let shut = MTLClearColor(red: 0.5, green: 0.5, blue: 0, alpha: 0)
             for (slot, texture, clear) in [(0, color, mean), (1, relief, empty), (2, view, shut)] {
                 pass.colorAttachments[slot].texture = texture
                 pass.colorAttachments[slot].loadAction = .clear

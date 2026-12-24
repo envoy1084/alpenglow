@@ -8,7 +8,7 @@ from concurrent.futures import ProcessPoolExecutor
 
 from broadleaf import broadleaf
 from foliage import (ALDER, ALDER_BARK, ASH, ASH_BARK, BEECH, BEECH_BARK, FIR, HAZEL, HAZEL_BARK, LARCH,
-                     MAPLE, MAPLE_BARK, OUT, WILLOW, WILLOW_BARK)
+                     LIME, MAPLE, MAPLE_BARK, OUT, SPRUCE_BARK, WHITEBEAM, WILLOW, WILLOW_BARK, YEW)
 from spruce import conifer
 
 # In the order of `Forest.kinds` in Game/World/Forest.swift.
@@ -53,6 +53,18 @@ KINDS = {
     "AlderD": lambda l: broadleaf(94, l, 8, ALDER, ALDER_BARK, 0.08, 2.8, 2, size=0.7, lean=1.0),
     "SnagA": lambda l: conifer(101, l, 26, 0.16, 3.4, dead=True),
     "SnagB": lambda l: conifer(102, l, 18, 0.09, 2.8, dead=True),
+    "LimeA": lambda l: broadleaf(111, l, 26, LIME, MAPLE_BARK, 0.17, 5.4, size=1.31, spray=0.57),
+    "LimeB": lambda l: broadleaf(112, l, 22, LIME, MAPLE_BARK, 0.08, 4.8, size=1.16, spray=0.55, skirt=0.72),
+    "LimeC": lambda l: broadleaf(113, l, 17, LIME, MAPLE_BARK, 0.07, 4.1, 2, size=1.09, lean=1.0),
+    "LimeD": lambda l: broadleaf(114, l, 14, LIME, MAPLE_BARK, 0.14, 3.4, size=0.96, spray=0.47),
+    "WhitebeamA": lambda l: broadleaf(121, l, 11, WHITEBEAM, BEECH_BARK, 0.26, 2.9, size=0.84),
+    "WhitebeamB": lambda l: broadleaf(122, l, 8, WHITEBEAM, BEECH_BARK, 0.08, 2.2, 2, size=0.67),
+    "WhitebeamC": lambda l: broadleaf(123, l, 13, WHITEBEAM, BEECH_BARK, 0.14, 3.1, size=0.91),
+    "WhitebeamD": lambda l: broadleaf(124, l, 6, WHITEBEAM, BEECH_BARK, 0.02, 1.7, 2, size=0.52),
+    "YewA": lambda l: broadleaf(131, l, 12, YEW, SPRUCE_BARK, 0.14, 3.8, 2, size=0.88, spray=0.44),
+    "YewB": lambda l: broadleaf(132, l, 7, YEW, SPRUCE_BARK, 0.02, 2.8, 3, size=0.64, spray=0.37),
+    "YewC": lambda l: broadleaf(133, l, 9, YEW, SPRUCE_BARK, 0.08, 3.1, 2, size=0.76, spray=0.41),
+    "YewD": lambda l: broadleaf(134, l, 4, YEW, SPRUCE_BARK, 0.02, 1.8, 4, size=0.49, spray=0.36),
 }
 
 

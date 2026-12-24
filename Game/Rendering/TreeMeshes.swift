@@ -94,10 +94,14 @@ struct TreeMeshes {
             for start in Swift.stride(from: Int(kind.start), to: Int(kind.start + kind.count), by: 32) {
                 var maximum = 0
                 for branch in branches[start..<min(start + 32, Int(kind.start + kind.count))] {
-                    let sizes = branch.count.indices.map { (Int(branch.count[$0]) + 95) / 96 }
+                    // Five curved twigs fit per meshlet up close. All other levels fit 96 source vertices.
+                    let sizes = branch.count.indices.map {
+                        let batch = $0 == 0 ? 30 : 96
+                        return (Int(branch.count[$0]) + batch - 1) / batch
+                    }
                     maximum += zip(sizes, sizes.dropFirst()).map(+).max() ?? 0
                 }
-                guard maximum <= 512 else { throw MetalFailure.invalidMesh("Too many sprays per branch") }
+                guard maximum <= 1024 else { throw MetalFailure.invalidMesh("Too many sprays per branch") }
             }
         }
         self.branches = try upload(branches.withUnsafeBytes { Data($0) }, "Tree branches")

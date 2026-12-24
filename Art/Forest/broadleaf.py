@@ -1,10 +1,10 @@
-"""Broadleaved trees and shrubs: a crown of separate clumps, limbs that grow to reach them, leaves on their skins."""
+"""Broadleaved trees and shrubs: a crown of layered sprays on limbs grown towards the light."""
 
 import numpy as np
 
 from scipy.spatial import cKDTree
 
-from foliage import ASH, MAPLE, TWIG, UP, WILLOW, Mesh, unit
+from foliage import ASH, MAPLE, TWIG, UP, WILLOW, YEW, Mesh, unit
 
 # Number of side shoots kept. Leave the longest shoot on each fork at every level.
 DETAIL = [(0.54, 1.12), (1., 1.), (0.40, 1.52), (0.15, 2.3)]
@@ -15,25 +15,27 @@ def clumps(rng, low, height, spread, size, lean, skirt):
     crown = height - low
     n = round(crown / size * 2.45)
     spin = rng.uniform(0, np.pi * 2)
-    bend = rng.normal(0, spread * 0.12, 2)
+    bend = rng.normal(0, spread * 0.19, 2)
     for i in range(n):
         t = (i + rng.random()) / n
         a = spin + i * 2.4 + rng.normal(0, 0.32)
         way = np.array([np.cos(a), 0, np.sin(a)])
         side = np.cross(way, UP)
         centre = np.array([lean * t**0.78 + bend[0] * t, low + t * crown, bend[1] * t])
-        wide = min(1, skirt + (1 - skirt) * t * 4) * (1 - t**2.7)**0.62
-        reach = spread * wide * rng.uniform(0.68, 1.20)
+        wide = min(1, skirt + (1 - skirt) * t * 4) * (1 - t**2.3)**0.70
+        reach = spread * wide * rng.uniform(0.59, 1.17)
         if np.cos(a - spin) > 0.55:
             reach *= 0.69
-        pitch = rng.uniform(-0.18, 0.12) + 0.45 * t
+        pitch = rng.uniform(-0.24, 0.16) + 0.33 * t
         hue = rng.random()
         # The forks spread sideways to catch the sun. A few reach up above their neighbours.
         for j in range(int(rng.integers(5, 9))):
             out = rng.uniform(0.37, 0.97) if j else 1.
-            r = size * rng.uniform(0.58, 1.10) * min(1., 0.6 + wide)
+            # Break up the upper edge. Only the leader reaches full height.
+            r = size * rng.uniform(0.53, 1.04) * min(1., 0.46 + wide)
             point = centre + reach * (out * (way + UP * pitch) + side * rng.normal(0, 0.26))
-            point[1] = min(height - r * 0.74, max(low + r * 0.55, point[1] + rng.normal(0, r * 0.53)))
+            tip = height - r * (0.45 + abs(np.sin(a * 1.7)) * 1.34)
+            point[1] = min(tip, max(low + r * 0.55, point[1] + rng.normal(0, r * 0.64)))
             yield point, r, way, hue
 
 
@@ -155,12 +157,19 @@ def broadleaf(seed, level, height, layer, bark, bole, spread, stems=1, spray=0.5
         fine = np.random.default_rng(seed * 10000 + group + 5000)
         share = keep * (0.65 if level == 0 and spray < 0.45 else 1.0)
         count = max(2, round(dense * (14.0 if layer in (WILLOW, ASH) else 10.0) * (r / spray)**2 * share))
+        side = np.cross(out, UP)
+        slope = dress.uniform(-0.35, 0.42)
         for i in range(count):
             skin = unit(dress.normal(size=3) + out * 0.85 + UP * 0.25)
             reach = 1.16 if i == 0 else dress.uniform(0.30, 1.1)
-            place = spot + skin * r * [1, 0.57 if layer != ASH else 0.78, 1] * reach
+            # A fork carries a fan, not a sphere. Scatter the shoots along and across
+            # the branch, with the terminal shoot reaching beyond the rest.
+            along = 1.42 if i == 0 else dress.uniform(-0.78, 1.17)
+            width = dress.normal(0, 0.44) * (1. - 0.43 * max(0, along))
+            lift = slope * along + dress.normal(0, 0.26 if layer == ASH else 0.19)
+            place = spot + r * ((out * along + side * width) * reach + UP * lift)
             aim = unit(skin * [1, 0.45, 1] + dress.normal(0, 0.36, 3) - UP * (1.6 if layer == WILLOW else 0.13))
-            face = unit(UP * 0.57 + skin * 0.72 + dress.normal(0, 0.48, 3))
+            face = unit(UP * 0.43 + skin * 0.59 + dress.normal(0, 0.64, 3))
             long = spray * dress.uniform(0.72, 1.26) * grow
             shade = np.clip(hue * 0.67 + reach * 0.3 + dress.normal(0, 0.12), 0, 1)
             root = place - aim * long * 0.5
@@ -175,5 +184,5 @@ def broadleaf(seed, level, height, layer, bark, bole, spread, stems=1, spray=0.5
                 root += pull * min(1, 0.60 * long / max(reach, 0.01))
                 tip = place + aim * long * 0.5
                 mesh.spray(root, tip - root, face, np.linalg.norm(tip - root), long, layer,
-                           0.31 if layer == WILLOW else 0.14, shade)
+                           0.31 if layer == WILLOW else 0.07 if layer == YEW else 0.14, shade)
     return mesh, height, size

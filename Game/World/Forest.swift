@@ -8,10 +8,12 @@ struct Forest {
         "MapleB", "AshA", "AshB", "HazelA", "HazelB", "Overhang", "Thicket",
         "FirA", "FirB", "FirC", "FirD", "LarchA", "LarchB", "LarchC", "LarchD", "MapleC", "MapleD", "AshC", "AshD",
         "HazelC", "WillowA", "WillowB", "WillowC", "WillowD", "AlderA", "AlderB", "AlderC", "AlderD", "SnagA",
-        "SnagB",
+        "SnagB", "LimeA", "LimeB", "LimeC", "LimeD", "WhitebeamA", "WhitebeamB", "WhitebeamC",
+        "WhitebeamD", "YewA", "YewB", "YewC", "YewD",
     ]
     static func conifer(_ name: String) -> Bool {
         name.hasPrefix("Spruce") || name.hasPrefix("Fir") || name.hasPrefix("Larch") || name.hasPrefix("Snag")
+            || name.hasPrefix("Yew")
     }
 
     static let levels = 4

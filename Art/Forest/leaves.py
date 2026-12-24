@@ -21,7 +21,8 @@ from skins import compress  # noqa: E402
 OUT = Path(__file__).resolve().parents[2] / "Assets/Forest"
 DRAW = 2048
 # Mirrors the order in foliage.py. Two sets of twigs follow the sprays.
-SEEDS = {"spruce": 3, "beech": 5, "maple": 8, "hazel": 13, "ash": 17, "willow": 19, "alder": 23, "fir": 29, "larch": 31}
+SEEDS = {"spruce": 3, "beech": 5, "maple": 8, "hazel": 13, "ash": 17, "willow": 19, "alder": 23, "fir": 29, "larch": 31,
+         "lime": 41, "whitebeam": 47, "yew": 53}
 
 
 class Sheet:
@@ -97,7 +98,17 @@ def outline(kind, u, v):
             branch = np.abs((r * 7 - np.abs(d) * r * 5) % 1 - 0.5)
             vein = np.maximum(vein, 0.45 * np.exp(-((branch / 0.09) ** 2)) * (np.abs(d) < wide * 0.6))
         return reach - r, vein, np.sin(r * 22) * 0.25
-    if kind == "hazel":
+    if kind == "lime":
+        # Unequal heart lobes and a long point, teeth angled towards the tip.
+        half = 0.48 * np.sin(np.pi * np.clip(u, 0, 1) ** 0.64) ** 0.75
+        half *= (1 + s * 0.08) * (1 + 0.035 * np.sin(u * 128 + 3 * a))
+        tilt, count = 0.65, 8
+    elif kind == "whitebeam":
+        # Prominent parallel ribs end at double teeth.
+        half = 0.355 * np.sin(np.pi * np.clip(u, 0, 1) ** 1.17) ** 0.70
+        half *= 1 + 0.046 * np.sin(u * 81) + 0.025 * np.sin(u * 162)
+        tilt, count = 0.48, 13
+    elif kind == "hazel":
         half = 0.46 * np.sin(np.pi * np.clip(u, 0, 1) ** 0.86) ** 0.62 * (1 + 0.05 * np.sin(u * 95))
         tilt, count = 0.62, 9
     elif kind == "willow":
@@ -134,8 +145,11 @@ def leaf(sheet, rng, kind, at, angle, length, light, curl=0.0):
     inside, vein, ripple = outline(kind, u, v)
     cover = np.clip(inside * length + 0.5, 0, 1).astype(np.float32) * ((u > 0) & (u < 1) | (kind == "maple"))
     base = {"beech": (0.055, 0.112, 0.024), "maple": (0.054, 0.102, 0.026), "hazel": (0.053, 0.102, 0.026),
-            "willow": (0.077, 0.125, 0.055), "alder": (0.041, 0.087, 0.020), "ash": (0.068, 0.116, 0.024)}[kind]
+            "willow": (0.077, 0.125, 0.055), "alder": (0.041, 0.087, 0.020), "ash": (0.068, 0.116, 0.024),
+            "lime": (0.045, 0.099, 0.021), "whitebeam": (0.054, 0.102, 0.046)}[kind]
     base = np.array(base) * light * rng.uniform(0.74, 1.26) * np.array([rng.uniform(0.84, 1.2), 1, rng.uniform(0.75, 1.25)])
+    if kind == "whitebeam" and rng.random() < 0.23:
+        base = np.array([0.132, 0.158, 0.112]) * light
     # Small cross veins fork to either side of each rib. Chlorophyll thins at the rim.
     fork = np.abs(np.sin(76 * u + 135 * np.abs(v) + 0.8 * np.sin(61 * v + 24 * u)))
     vein = np.maximum(vein, 0.24 * np.exp(-80 * fork**2))
@@ -157,6 +171,8 @@ def leaf(sheet, rng, kind, at, angle, length, light, curl=0.0):
 # Leaf length in pixels, gap between leaves along a twig, spread of a side twig, how full the outline is.
 HABIT = {
     "willow": (292, 78, 0.62, 0.27),
+    "lime": (267, 122, 0.90, 0.49),
+    "whitebeam": (222, 100, 0.85, 0.42),
     "alder": (198, 100, 0.87, 0.49),
     "beech": (196, 84, 0.86, 0.40),
     "maple": (310, 128, 0.90, 0.46),
@@ -166,6 +182,8 @@ HABIT = {
 # The same for single twigs seen from close by, about a third of a metre long.
 TWIG = {
     "willow": (555, 142, 0.61, 0.23),
+    "lime": (562, 264, 0.86, 0.42),
+    "whitebeam": (485, 226, 0.85, 0.38),
     "alder": (472, 212, 0.85, 0.52),
     "beech": (500, 215, 0.86, 0.34),
     "maple": (640, 330, 0.90, 0.40),
@@ -261,7 +279,7 @@ def needles_on(kind, seed, close):
     """A spray of Norway spruce, about 0.6 m long, with every needle drawn. `close` paints one shoot of it, half as long."""
     rng = np.random.default_rng(seed)
     sheet = Sheet()
-    fir, larch = kind == "fir", kind == "larch"
+    fir, larch, yew = kind == "fir", kind == "larch", kind == "yew"
     shoots = []
     big = 2.0 if close else 1.0
 
@@ -301,6 +319,9 @@ def needles_on(kind, seed, close):
                     if fir:
                         turn = way + side * rng.uniform(0.95, 1.35)
                         length *= 1.32
+                    if yew:
+                        turn = way + side * rng.uniform(1.02, 1.43)
+                        length *= 1.6
                     if larch:
                         # Needles radiate in tufts on short spurs.
                         root = a + (b - a) * (0.27 if j % 2 else 0.85)
@@ -314,7 +335,9 @@ def needles_on(kind, seed, close):
                         tone *= [0.9, 1.04, 1.6]
                     if larch:
                         tone *= [2.2, 1.95, 1.4]
-                    sheet.stick(root, tip, 2.7 * big, (2.2 if fir else 1.5) * big, tone)
+                    if yew:
+                        tone *= [0.62, 0.58, 0.82]
+                    sheet.stick(root, tip, (4.6 if yew else 2.7) * big, (2.2 if fir else 1.5) * big, tone)
                     needles += 1
     sheet.glow[:] = np.clip(sheet.color[..., 1] * 5, 0, 0.62)
     print(kind, needles, "needles", round(float((sheet.alpha > 0.5).mean()), 2), "covered", flush=True)
@@ -335,7 +358,7 @@ def coverage(color):
 def layers():
     for variant in range(3):
         for kind, seed in SEEDS.items():
-            paint = needles_on if kind in ("spruce", "fir", "larch") else broad
+            paint = needles_on if kind in ("spruce", "fir", "larch", "yew") else broad
             yield paint(kind, seed + variant, variant != 0)
     yield bark("pine_bark", (0.098, 0.086, 0.076))
     yield smooth_bark(6)

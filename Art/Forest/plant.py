@@ -25,7 +25,7 @@ OUT = grow.OUT
 KIND = {name: i for i, name in enumerate(grow.KINDS)}
 # Crown radius over height, as grown.
 WIDE = {"Spruce": 0.16, "Beech": 0.24, "Maple": 0.27, "Ash": 0.23, "Fir": 0.16, "Larch": 0.17,
-        "Willow": 0.43, "Alder": 0.31, "Snag": 0.12}
+        "Willow": 0.43, "Alder": 0.31, "Snag": 0.12, "Lime": 0.22, "Whitebeam": 0.25, "Yew": 0.36}
 # Past the grove the canopy is part of the ground. Separate trees stand in it out to here.
 REACH = 4600.0
 # The Giessbach is visited up close, so the wood around it is as thick as at home, and the ground as finely drawn.
@@ -56,21 +56,30 @@ def species(rng, conifer, height, wet, stand, altitude, edge=0.0):
     lower limbs."""
     n = len(height)
     beech = pick(rng, n, {"BeechA": 3, "BeechB": 3, "BeechC": 2})
-    mixed = pick(rng, n, {"MapleA": 3, "MapleB": 2, "MapleC": 1, "MapleD": 1,
-                           "AshA": 3, "AshB": 2, "AshC": 1, "AshD": 1})
-    broad = np.where(rng.random(n) < np.clip(0.34 + 0.25 * stand + 0.35 * wet, 0.08, 0.9), mixed, beech)
-    skirted = pick(rng, n, {"BeechC": 4, "MapleB": 3, "AshB": 3})
+    # The lower slopes have lime woods interspersed with beech and sycamore.
+    # Ash is uncommon. A light-coloured crown in the survey need not be ash.
+    high = np.clip((altitude - 380) / 450, 0, 1)
+    maple = pick(rng, n, {"MapleA": 3, "MapleB": 2, "MapleC": 1, "MapleD": 1})
+    lime = pick(rng, n, {"LimeA": 3, "LimeB": 3, "LimeC": 2, "LimeD": 1})
+    mixed = np.where(rng.random(n) < (0.54 - 0.43 * high), lime, maple)
+    broad = np.where(rng.random(n) < np.clip(0.39 + 0.22 * stand + 0.23 * wet, 0.14, 0.85), mixed, beech)
+    skirted = pick(rng, n, {"BeechC": 12, "MapleB": 4, "LimeB": 4, "LimeC": 2})
     broad = np.where(rng.random(n) < edge, skirted, broad)
-    broad = np.where(height < 9, pick(rng, n, {"BeechYoung": 4, "HazelA": 2, "AshB": 1}), broad)
+    ash = pick(rng, n, {"AshA": 3, "AshB": 2, "AshC": 2, "AshD": 1})
+    broad = np.where(rng.random(n) < 0.015 * (1 - high), ash, broad)
+    broad = np.where(height < 9, pick(rng, n, {"BeechYoung": 4, "HazelA": 2, "LimeD": 1}), broad)
+    white = pick(rng, n, {"WhitebeamA": 2, "WhitebeamB": 2, "WhitebeamC": 2, "WhitebeamD": 1})
+    broad = np.where((height < 15) & (rng.random(n) < 0.13 + edge * 0.15), white, broad)
     spruce = pick(rng, n, {"SpruceA": 3, "SpruceB": 3, "SpruceC": 2})
     spruce = np.where(rng.random(n) < edge, KIND["SpruceB"], spruce)
     spruce = np.where(height < 11, KIND["SpruceYoung"], spruce)
     fir = pick(rng, n, {"FirA": 3, "FirB": 3, "FirC": 2, "FirD": 2})
     larch = pick(rng, n, {"LarchA": 3, "LarchB": 3, "LarchC": 2, "LarchD": 2})
-    high = np.clip((altitude - 380) / 450, 0, 1)
-    spruce = np.where((height > 12) & (rng.random(n) < 0.31), fir, spruce)
-    spruce = np.where(rng.random(n) < 0.46 * high, larch, spruce)
+    spruce = np.where((height > 12) & (rng.random(n) < 0.16 + 0.26 * high), fir, spruce)
+    spruce = np.where(rng.random(n) < 0.23 * high, larch, spruce)
     kind = np.where(conifer | (rng.random(n) < high * 0.75), spruce, broad)
+    yew = pick(rng, n, {"YewA": 2, "YewB": 2, "YewC": 2, "YewD": 1})
+    kind = np.where((height < 13) & (altitude < 550) & (rng.random(n) < 0.06), yew, kind)
     water = pick(rng, n, {"AlderA": 3, "AlderB": 2, "AlderC": 3, "AlderD": 2,
                            "WillowA": 2, "WillowB": 2, "WillowC": 2, "WillowD": 1})
     kind = np.where((height < 17) & (rng.random(n) < wet**2 * 0.72), water, kind)

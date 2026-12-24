@@ -31,7 +31,8 @@ inline bool notMine(float share, float noise) {
 }
 
 // Layers of the leaf map from here on are bark.
-constant uint firstBark = 27;
+constant uint firstTwig = 12;
+constant uint firstBark = 3 * firstTwig;
 
 // Cut-out that keeps the same share of a spray at every size: one row of `cover` per layer, one value per mip
 // level.
@@ -105,7 +106,7 @@ inline float3 sway(float3 p, float limb, Plant plant, constant Frame &f, thread 
 inline float3 leafTint(Plant p, Kind k, float limb) {
     float own = (float(p.hue) / 255. - .5) * 1.5 + .5, l = float(p.light) / 255.;
     float h = saturate(own + (limb - .5) * .30), fresh = hash(float2(p.heading, p.hue) + p.kind * 17.);
-    float3 broad = mix(float3(.56, .65, .82), float3(1.48, 1.11, .48), h) * mix(.78, 1.22, fresh);
+    float3 broad = mix(float3(.51, .63, .82), float3(1.07, .93, .63), h) * mix(.72, 1.18, fresh);
     float3 dark = mix(float3(.57, .58, .67), float3(.99, .78, .56), h);
     return mix(broad, dark, k.conifer) * mix(.46, 1.04, l);
 }
@@ -122,6 +123,7 @@ struct Foliage {
     float sunny; // share of the sun its own crown lets by
     float leafy; // 0 on bark
     float rough;
+    float coherence; // length of the mean unit normal
 };
 
 // How freely a leaf sees out of its own crown along `way`, in tree axes.
@@ -137,28 +139,34 @@ inline float3 lightFoliage(Foliage a, Plant p, float rise, float3 offset, float2
     float shut = float(p.closed) / 255. * (1. - smoothstep(.35, 1., rise));
     float3 n = a.normal, l = f.sun.xyz, toEye = normalize(-offset);
     // Light that comes through is yellower: leaves hold back blue and red.
-    float3 through = a.albedo * float3(.95, .85, .25) * a.leafy;
+    float3 through = a.albedo * float3(.85, .90, .47) * a.leafy;
     float3 world = offset + f.eye.xyz;
     float2 far = farShadow(world, ridges);
-    float open = (.15 + .85 * a.open) * (1. - .66 * shut) * far.y;
+    float open = (.075 + .925 * a.open) * (1. - .77 * shut) * far.y;
     float3 sun = far.x * nearShadow(offset, n, pixel, f, shadow) * heightLight(world.y, f) * f.sunlight.rgb;
     // Close by the shadow maps draw each leaf's shadow. Farther off a texel holds whole clumps, so what the
     // tree knows of itself takes over.
     sun *= mix(1., smoothstep(.10, .62, a.sunny), smoothstep(15., 90., length(offset)) * .85 + .15);
     float nl = dot(n, l), nv = max(.05, dot(n, toEye));
     float3 h = normalize(l + toEye);
-    float3 c = saturate(nl) * a.albedo + (saturate(-nl) * .45 + .12 * saturate(dot(-toEye, l))) * through;
+    // E[max(0,n.l)] = (E[n.l] + E[abs(n.l)]) / 2. Approximate the absolute moment
+    // with a smooth fit between aligned leaves and a uniform sphere (mean absolute cosine .5).
+    float m = nl * a.coherence;
+    float absolute = sqrt(m * m + .25 * (1. - a.coherence * a.coherence));
+    float3 c =
+        .5 * (absolute + m) * a.albedo + ((absolute - m) * .225 + .12 * saturate(dot(-toEye, l))) * through;
     // The wax on a leaf throws back the sun.
-    c += saturate(nl) * a.leafy * .016 * pi * min(glint(a.rough, saturate(nl), nv, saturate(dot(n, h))), 5.);
+    c += saturate(nl) * a.leafy * a.coherence * .011 * pi *
+         min(glint(a.rough, saturate(nl), nv, saturate(dot(n, h))), 5.);
     // Deep in the crown the light has met other leaves on its way and comes in green.
     float3 sky = skylight(n, sh);
     float3 fill = mix(luminance(sky) * float3(.98, 1.05, .80), sky, saturate(open * 1.9));
     // A thin leaf also passes on what falls on its other side.
     c = c * sun + open * (fill * a.albedo * 1.15 + luminance(skylight(-n, sh)) * through * .7);
     // The same wax gives shaded leaves the colour of the sky where they can see it.
-    c += skylight(reflect(-toEye, n), sh) * a.leafy * open * (.036 + .09 * pow(1. - nv, 4.));
+    c += skylight(reflect(-toEye, n), sh) * a.leafy * open * (.023 + .05 * pow(1. - nv, 4.));
     // Sunlit leaves all around throw some of their light into the shade.
     c +=
-        a.albedo * float3(.120, .138, .066) * f.sunlight.rgb * saturate(f.sun.y) * far.x * (.16 + .84 * a.open);
+        a.albedo * float3(.064, .091, .055) * f.sunlight.rgb * saturate(f.sun.y) * far.x * (.05 + .95 * a.open);
     return throughAir(c / pi, offset, air);
 }

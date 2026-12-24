@@ -24,7 +24,6 @@ struct SitterPoint {
     float2 uv;
     float depth;
     float3 local;
-    float3 right [[flat]], up [[flat]];
     float4 view;
     uint layer [[flat]];
 };
@@ -43,8 +42,6 @@ vertex SitterPoint sit(uint id [[vertex_id]], const device TreeVertex *points [[
     out.uv = float2(v.uv);
     out.layer = v.tag.y;
     out.local = q;
-    out.right = p.right;
-    out.up = p.up;
     out.view = float4(v.view) / 255.;
     // Limb by limb variation is painted in, tree by tree variation comes later.
     out.color = v.tag.y < firstBark
@@ -55,7 +52,7 @@ vertex SitterPoint sit(uint id [[vertex_id]], const device TreeVertex *points [[
 
 struct Picture {
     float4 color [[color(0)]];
-    float4 relief [[color(1)]]; // projected normal, mean visibility, depth
+    float4 relief [[color(1)]]; // first moment of the leaf normals, depth
     float4 view [[color(2)]];
 };
 
@@ -71,11 +68,11 @@ fragment Picture paintSitter(SitterPoint in [[stage_in]], constant float *cover 
         discard_fragment();
     Picture out;
     out.color = float4(c.rgb * in.color, 1.);
-    // Project into the picture plane. Averaging folded normals across the octahedron seam
-    // would turn a spray on the back of the tree towards the viewer.
-    float2 side = float2(dot(n, in.right), dot(n, in.up));
-    out.relief = float4(side * .5 + .5, in.view.w, in.depth);
-    out.view = float4(in.view.xyz, leaf ? surface.b : 0.);
+    // Average unit vectors in tree space. At a smaller mip their length is the concentration
+    // of the normals, which lets the lighting integrate both sides of the leaf distribution.
+    out.relief = float4(n * .5 + .5, in.depth);
+    // Fit the visible sky to three terms. Use the upper hemisphere for the vertical component.
+    out.view = float4(in.view.xz, saturate(in.view.w + (in.view.y * 4. - 2.) * .6), leaf ? surface.b : 0.);
     return out;
 }
 
@@ -152,7 +149,7 @@ vertex CardPoint placeCard(uint id [[vertex_id]], uint instance [[instance_id]],
 struct Look {
     float4 color;
     float3 normal;
-    float open;
+    float coherence;
     float depth; // metres towards the eye, tree axes
     float2 at;   // on the map
     float2 dx, dy;
@@ -188,9 +185,10 @@ inline Look lookAt(int turn, int tilt, float3 local, float3 toEye, uint kind, Ki
     out.color.a *= beyond ? 0. : 1.;
     float4 relief = reliefs.sample(flat_, at, kind, gradient2d(dx, dy));
     float inv = 1. / max(out.color.a, .15);
-    float2 xy = (relief.xy * 2. - 1.) * inv;
-    out.normal = normalize(p.right * xy.x + p.up * xy.y + p.toEye * sqrt(max(.01, 1. - dot(xy, xy))));
-    out.open = saturate(relief.b * inv);
+    float3 mean = (relief.xyz * 2. - 1.) * inv;
+    float coherence = length(mean);
+    out.normal = coherence > .04 ? mean / coherence : p.toEye;
+    out.coherence = saturate(coherence);
     out.depth = clamp((relief.a * 2. - 1.) * inv, -1., 1.) * deep;
     out.at = at;
     out.dx = dx;
@@ -213,7 +211,7 @@ fragment Shaded paintCard(CardIn in [[stage_in]], constant Frame &f [[buffer(0)]
     int tilt = min(tilts - 1, int(in.tilt + 1. - swap));
     int turn = int(in.turn * (tilt < 2 ? 1. : .5) + .5 + (fract(noise * 3.71) - .5) * .36);
     Look a = lookAt(turn, tilt, in.local, in.toEye, p.kind, k, colors, reliefs);
-    if (notMine(in.share, noise) || a.color.a < .43 + (fract(noise * 5.13) - .5) * .40) {
+    if (notMine(in.share, noise) || a.color.a < .07 + fract(noise * 5.13) * .82) {
         discard_fragment();
         return {};
     }
@@ -221,12 +219,13 @@ fragment Shaded paintCard(CardIn in [[stage_in]], constant Frame &f [[buffer(0)]
     Stance t = stand(p, k, f);
     Foliage leaf;
     float4 light = views.sample(smooth, a.at, p.kind, gradient2d(a.dx, a.dy));
-    float3 slope = (light.xyz * 4. - 2.) / a.color.a;
+    float2 slope = (light.xy * 4. - 2.) / a.color.a;
     leaf.leafy = saturate(light.a / a.color.a);
     leaf.albedo = a.color.rgb / a.color.a * mix(float3(1.), leafTint(p, k, .5), saturate(leaf.leafy * 5.));
     leaf.normal = t.out(a.normal);
-    leaf.open = saturate(a.open + slope.y * .6);
-    leaf.sunny = saturate(a.open + dot(slope, t.in(f.sun.xyz)));
+    leaf.open = saturate(light.b / a.color.a);
+    leaf.sunny = saturate(leaf.open + dot(slope, t.in(f.sun.xyz).xz));
+    leaf.coherence = a.coherence;
     leaf.rough = .62;
     float3 q = in.local + in.toEye * a.depth;
     float3 offset = in.offset + t.out((q - in.local) * t.scale.xyx);

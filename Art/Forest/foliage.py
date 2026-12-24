@@ -12,14 +12,15 @@ import numpy as np
 from scipy import ndimage
 
 OUT = Path(__file__).resolve().parents[2] / "Assets/Forest"
-SPRUCE, BEECH, MAPLE, HAZEL, ASH, WILLOW, ALDER, FIR, LARCH = range(9)
+SPRUCE, BEECH, MAPLE, HAZEL, ASH, WILLOW, ALDER, FIR, LARCH, LIME, WHITEBEAM, YEW = range(12)
 # Each spray has a single twig of it, painted for close by, this many layers on.
-CLOSE = 9
-SPRUCE_BARK, BEECH_BARK, MAPLE_BARK, FIR_BARK, ASH_BARK, WILLOW_BARK, HAZEL_BARK, ALDER_BARK, SNAG = range(27, 36)
+CLOSE = 12
+SPRUCE_BARK, BEECH_BARK, MAPLE_BARK, FIR_BARK, ASH_BARK, WILLOW_BARK, HAZEL_BARK, ALDER_BARK, SNAG = range(36, 45)
 # Metres one map of a single twig spans, and the part of its width that holds leaves.
 TWIG = {SPRUCE: (0.42, 0.06, 0.94), BEECH: (0.30, 0.18, 0.86), MAPLE: (0.40, 0.18, 0.86), HAZEL: (0.33, 0.20, 0.84),
         ASH: (0.46, 0.02, 1.0), WILLOW: (0.38, 0.14, 0.86), ALDER: (0.33, 0.14, 0.86),
-        FIR: (0.37, 0.02, 0.98), LARCH: (0.34, 0.02, 0.98)}
+        FIR: (0.37, 0.02, 0.98), LARCH: (0.34, 0.02, 0.98), LIME: (0.36, 0.12, 0.90),
+        WHITEBEAM: (0.33, 0.16, 0.84), YEW: (0.30, 0.04, 0.96)}
 UP = np.array([0.0, 1.0, 0.0])
 RECORD = [("p", "<f4", 3), ("n", "<i2", 2), ("t", "<f2", 2), ("g", "u1", 4), ("s", "u1", 4)]
 
@@ -37,7 +38,7 @@ def ways_out(count=40):
 
 
 class Crown:
-    """Leaf area on a grid, to look out through and to find which way each clump faces."""
+    """Leaf area per cubic metre, for visibility along rays through individual sprays."""
 
     def __init__(self, middles, areas, cell):
         self.cell = cell
@@ -68,14 +69,8 @@ class Crown:
                 deep += self.sample(self.leaf, spots + way * at) * step
                 at += step
                 step *= 1.12
-            seen[:, i] = np.exp(-0.62 * deep)
+            seen[:, i] = np.exp(-0.78 * deep)
         return seen.mean(1)[lookup], (seen @ ways * 3 / len(ways))[lookup]
-
-    def facing(self, spots, width):
-        """Away from the middle of the clump a leaf belongs to."""
-        soft = ndimage.gaussian_filter(self.leaf, width / self.cell)
-        slope = np.stack([self.sample(-np.gradient(soft, axis=k), spots) for k in range(3)], 1)
-        return slope / (np.linalg.norm(slope, axis=1, keepdims=True) + 1e-6)
 
 
 class Mesh:
@@ -187,15 +182,12 @@ class Mesh:
         scale = height / place[:, 1].max()
         place[:, 1] *= scale
         normal[:, 1] /= scale
-        leaves = tag[:, 1] < SPRUCE_BARK
         if crown is None:
             if self.middles:
-                crown = Crown(np.array(self.middles) * [1, scale, 1], np.array(self.areas), max(0.12, clump * 0.27))
+                crown = Crown(np.array(self.middles) * [1, scale, 1], np.array(self.areas), np.clip(clump * 0.21, 0.12, 0.22))
             else:
                 crown = Crown(np.array([[0, 0, 0]]), np.array([0]), clump)
         mean, slope = crown.view(place)
-        edge = crown.facing(place[leaves], clump * 0.34)
-        normal[leaves] = normal[leaves] * 0.76 + edge * 0.52
         normal /= np.linalg.norm(normal, axis=1, keepdims=True) + 1e-9
         n = normal / np.maximum(np.abs(normal).sum(1, keepdims=True), 1e-9)
         flat = np.where(n[:, 2:3] >= 0, n[:, :2], (1 - np.abs(n[:, 1::-1])) * np.where(n[:, :2] >= 0, 1, -1))
