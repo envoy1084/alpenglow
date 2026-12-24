@@ -29,6 +29,12 @@ Shapes and places come from swisstopo open data (free use, name the source: © s
 
 Lettering uses DejaVu Serif (Bitstream Vera licence, free to embed). Photographs on Wikimedia Commons were only looked at.
 
-Run `python Art/Structures/skins.py` before loading the game. Each building map has a second `.far` file with just the mip levels up to 512 px. The models on the shelf keep the larger maps alive while the camera is nearby.
+## Baking and distance
+
+The Makefile runs `Art/Structures/surveyed.py` before the lake bake. Once the lake, Falls and far shore are baked, run `Art/Structures/skins.py`, `Art/Structures/build.py` and `Art/Structures/village.py` in that order from the repository root. The roads come from `Art/FarShore/fetch.py`.
+
+`access.py` samples the surveyed footprint against connected lake water. A house within 30 m gets a close mesh and a `Mid` mesh. From 30 to 150 m it only needs the latter. Every house has a distant shell, either in its own `Far` file or in its hamlet. In the placement lists, `farOnly` omits the close file and `medium` enables the middle one.
+
+The game checks distance to each local bounding box. The closest walls carry separate panels of relief. Keep the panel files next to the model that names them. Each skin has a second `.far` file containing the mip levels up to 512 px. The camera brings the larger maps into memory with the close mesh.
 
 The [Poly Haven licence](https://polyhaven.com/license) covers the CC0 scans listed above. The close log walls use the 4K Weathered Brown Planks scan. Rough Wood supplies the grain under the paint. The scripts generate end grain, leaf veins, pits in metal and worn paint. The structures bake uses the same embreex package as the people bake for shadows in the joinery.
