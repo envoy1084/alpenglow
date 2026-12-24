@@ -79,7 +79,7 @@ struct Settler {
         let wet = spots.filter { $0.y < 0 }
         let dry = spots.filter { $0.y >= 0 }
         func spot(_ low: Float, _ high: Float) -> V3? { wet.first { -$0.y > low && -$0.y < high } }
-        bands += fish(&seed, spot)
+        bands += fish(seed, wet)
         let coast = !wet.isEmpty && !dry.isEmpty
         bands += rafts(&seed, spot)
         if coast || !wet.isEmpty && seed.chance(0.25) {
@@ -102,17 +102,34 @@ struct Settler {
         return bands
     }
 
-    private func fish(_ seed: inout Seed, _ spot: (Float, Float) -> V3?) -> [Band] {
+    private func fish(_ start: Seed, _ wet: [V3]) -> [Band] {
+        var seed = start
         var shoals: [Band] = []
-        func add(_ habit: Shoal.Habit, _ share: Float, _ count: ClosedRange<Int>, _ low: Float, _ high: Float) {
-            guard seed.chance(share), let p = spot(low, high) else { return }
-            shoals.append(Shoal(habit, count: seed.pick(count), at: SIMD2(p.x, p.z), bed: p.y, seed: seed))
+        func add(_ habit: Shoal.Habit, _ count: Int, _ p: V3) {
+            shoals.append(Shoal(habit, count: count, at: SIMD2(p.x, p.z), bed: p.y, seed: seed))
         }
-        add(.whitefish, 0.55, 22...46, 8, 400)
-        add(.perch, 0.85, 14...34, 1.2, 6)
-        add(.trout, 0.4, 1...3, 2, 14)
-        add(.pike, 0.35, 1...1, 1.2, 5)
-        add(.burbot, 0.35, 1...2, 4, 25)
+        if seed.chance(0.65), let p = wet.first(where: { $0.y < -10 }) {
+            add(seed.chance(0.88) ? .brienzlig : .whitefish, seed.pick(24...44), p)
+        }
+        // Projet Lac counts individuals, not schools. A small school is more likely than a solitary
+        // predator for the same catch. Only use places with enough water above the bed.
+        func shore(_ habit: Shoal.Habit, _ catchCount: Float, _ group: ClosedRange<Int>, _ deepest: Float) {
+            let mean = Float(group.lowerBound + group.upperBound) / 2
+            guard seed.chance(catchCount / (17 * mean)) else { return }
+            let shallow = habit.depth.lowerBound + habit.clearance + 0.15
+            let places = wet.filter { -$0.y > shallow && -$0.y < deepest }
+            guard !places.isEmpty else { return }
+            let p = places[seed.pick(0...(places.count - 1))]
+            add(habit, seed.pick(group), p)
+        }
+        shore(.perch, 284, 14...26, 6)
+        shore(.roach, 253, 12...24, 5)
+        shore(.bleak, 176, 16...32, 8)
+        shore(.bullhead, 12, 1...2, 4)
+        shore(.burbot, 12, 1...2, 25)
+        shore(.trout, 5, 1...2, 14)
+        shore(.minnow, 3, 5...10, 1.5)
+        shore(.pike, 2, 1...1, 3.5)
         return shoals
     }
 
@@ -168,13 +185,6 @@ struct Settler {
         for _ in 0..<seed.pick(1...3) {
             let p = edge(wet[seed.pick(0...(wet.count - 1))], dry[seed.pick(0...(dry.count - 1))], at: -0.1)
             bands.append(MidgeDance(at: V3(p.x, 0.9, p.z)))
-        }
-        if seed.chance(0.8) {
-            let shallows = edge(wet[0], dry[0], at: -0.7)
-            bands.append(
-                Shoal(
-                    .minnow, count: seed.pick(50...90), at: SIMD2(shallows.x, shallows.z), bed: shallows.y,
-                    seed: seed))
         }
         let near = shore(-0.12, clear: 1)
         if seed.chance(0.40), !near.isEmpty {

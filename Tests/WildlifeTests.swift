@@ -33,11 +33,11 @@ extension Trials {
         check("ducklings make way", nearest, 0.5...60, "m from the hull")
 
         // Over the shallows by the island, with the boat among them.
-        let swimmers: Set<AnimalKind> = [.whitefish, .perch, .trout, .pike, .burbot, .minnow]
         scene.kayak.reset(at: [-134, -10], heading: 3.9)
         var aground: Float = 99
         run(scene, 15) { _ in
-            for fish in scene.wildlife.creatures where swimmers.contains(fish.kind) {
+            for fish in scene.wildlife.creatures {
+                guard case .fish = fish.gesture else { continue }
                 aground = min(aground, fish.position.y - scene.lake.height(fish.position.x, fish.position.z))
             }
         }

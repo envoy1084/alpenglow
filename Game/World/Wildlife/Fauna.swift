@@ -42,7 +42,7 @@ final class Fauna {
         let ahead = kayak.forward
         let motion = kayak.attitude.act(kayak.velocity)
         let around = Surroundings(
-            lake: scene.lake, swell: scene.swell, time: scene.time, sunHeight: scene.weather.sun.y,
+            lake: scene.lake, swell: scene.swell, time: scene.time, sun: scene.weather.sun,
             wind: scene.weather.windDirection * scene.weather.windSpeed, rain: scene.weather.rain,
             kayak: kayak.position,
             kayakAhead: normalize(SIMD2(ahead.x, ahead.z) + SIMD2(0, 1e-5)),
