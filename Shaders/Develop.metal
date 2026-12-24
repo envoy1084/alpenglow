@@ -112,14 +112,16 @@ fragment float4 develop(Screen in [[stage_in]], constant Frame &f [[buffer(0)]],
     float2 move = motion.sample(smooth_, in.uv, level(0)).xy * f.jitter.z * finish.blur;
     move *= min(1., .03 / max(1e-6, length(move)));
     float3 c = bicubic(scene, in.uv);
-    if (finish.sharpening > 0.) {
+    // The rebuild and the step up to the panel both soften edges a little, so some of it is always undone.
+    {
+        float strength = .38 + finish.sharpening;
         float2 texel = 1. / float2(scene.get_width(), scene.get_height());
         float3 around = 0.;
         for (int i = 0; i < 4; ++i)
             around += scene.sample(smooth_, in.uv + texel * float2((i & 1) * 2 - 1, (i & 2) - 1), level(0)).rgb;
         // In stops, so that an edge against the sky gains no more than one in the shade.
         float3 edge = log2(max(c, 1e-5) / max(around * .25, 1e-5));
-        c *= exp2(clamp(edge * finish.sharpening, -.6, .6));
+        c *= exp2(clamp(edge * strength, -.6, .6));
     }
     if (length(move * f.size.xy) > 1.) {
         float start = dither(in.clip.xy, f.jitter.w) - .5;

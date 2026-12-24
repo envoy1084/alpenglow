@@ -95,8 +95,8 @@ inline Sample matter(int layer, float2 p, float2 seed, texture2d_array<float> co
                      texture2d_array<float> reliefs) {
     float pick = smoothstep(.35, .65, brokenNoise(seed * .13 + float(layer) * 5.1));
     float2 q = float2x2(.8, .6, -.6, .8) * p * .87 + 3.7;
-    float4 a = colors.sample(tiled, p, layer), b = colors.sample(tiled, q, layer);
-    float4 ra = reliefs.sample(tiled, p, layer), rb = reliefs.sample(tiled, q, layer);
+    float4 a = colors.sample(tiled, p, layer, bias(rebuilt)), b = colors.sample(tiled, q, layer, bias(rebuilt));
+    float4 ra = reliefs.sample(tiled, p, layer, bias(rebuilt)), rb = reliefs.sample(tiled, q, layer, bias(rebuilt));
     float w = saturate(pick + (rb.b - ra.b) * .8 * (1. - abs(pick * 2. - 1.)));
     Sample s;
     s.color = mix(a.rgb, b.rgb, w);

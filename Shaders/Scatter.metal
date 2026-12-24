@@ -140,10 +140,10 @@ fragment Shaded paintStone(PlantIn in [[stage_in]], constant Frame &f [[buffer(0
             if (weight <= 0.)
                 continue;
             float2 uv = facing.sides[i] / 1.39 + in.seed;
-            float4 sample_ = surface.sample(tiled, uv);
+            float4 sample_ = surface.sample(tiled, uv, bias(rebuilt));
             float2 slope = (sample_.xy * 2. - 1.) * float2(.76, -.76);
             lean += (facing.along[i] * slope.x + facing.up[i] * slope.y) * weight;
-            s.albedo += color.sample(tiled, uv).rgb * weight;
+            s.albedo += color.sample(tiled, uv, bias(rebuilt)).rgb * weight;
             map += sample_ * weight;
         }
         n = normalize(n + lean - dot(lean, n) * n);
@@ -159,9 +159,9 @@ fragment Shaded paintStone(PlantIn in [[stage_in]], constant Frame &f [[buffer(0
         float2 texels = float2(color.get_width(), color.get_height());
         float grown = max(length(dfdx(in.uv) * texels), length(dfdy(in.uv) * texels));
         float short_ = smoothstep(1.1, .25, grown);
-        map = surface.sample(tiled, in.uv, bias(short_ * 4.));
+        map = surface.sample(tiled, in.uv, bias(short_ * 4. + rebuilt));
         n = mapNormal(n, in.offset, in.uv, (map.xy * 2. - 1.) * (1. - short_ * .5));
-        s.albedo = color.sample(tiled, in.uv, bias(short_ * 4.)).rgb * tone *
+        s.albedo = color.sample(tiled, in.uv, bias(short_ * 4. + rebuilt)).rgb * tone *
                    (isStone ? .56 + .30 * in.seed : .82 + .36 * in.seed);
     }
     s.roughness = map.z;

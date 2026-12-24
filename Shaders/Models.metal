@@ -74,13 +74,13 @@ fragment Shaded paintModel(ModelIn in [[stage_in]], bool front [[front_facing]],
                            texture2d<float> nearLight [[texture(21)]],
                            texture2d<float> nearPlace [[texture(22)]]) {
     modelCoverage(item.glow.w, in.clip.xy, f);
-    float4 map = surface.sample(tiled, in.uv);
+    float4 map = surface.sample(tiled, in.uv, bias(rebuilt));
     float3 n = normalize(in.normal), toEye = normalize(-in.offset);
     if (dot(n, toEye) < 0. && !front)
         n = -n;
     float3 world = in.offset + f.eye.xyz;
     Surface s;
-    s.albedo = color.sample(tiled, in.uv).rgb;
+    s.albedo = color.sample(tiled, in.uv, bias(rebuilt)).rgb;
     float3 aboard = (f.boat * float4(in.offset, 1.)).xyz;
     if (item.paint.w > 0.) {
         float share = patternShare(aboard, max(.0008, fwidth(aboard.x) + fwidth(aboard.z)), int(item.accent.w));

@@ -316,10 +316,10 @@ fragment Shaded paintPerson(PersonIn in [[stage_in]], constant Frame &f [[buffer
 
     float transmission = 0.;
     if (kind == skinKind) {
-        float4 m = map.sample(smooth_, in.uv);
-        float4 skin = color.sample(smooth_, in.uv);
+        float4 m = map.sample(smooth_, in.uv, bias(rebuilt));
+        float4 skin = color.sample(smooth_, in.uv, bias(rebuilt));
         transmission = mix(skin.a, in.more.z, .54);
-        float3 pore = pores.sample(tiled, in.uv * 23.).xyz;
+        float3 pore = pores.sample(tiled, in.uv * 23., bias(rebuilt)).xyz;
         s.albedo = skin.rgb;
         float2 slope = (m.xy * 2. - 1.) * float2(1., -1.) + .32 * (pore.xy * 2. - 1.);
         s.normal = relief(smoothNormal, t, slope);
@@ -335,7 +335,7 @@ fragment Shaded paintPerson(PersonIn in [[stage_in]], constant Frame &f [[buffer
         // The upper lid and its lashes shade the top of the ball.
         s.open = mix(.80, .30, smoothstep(-.28, .34, in.uv.y));
     } else if (kind == hairKind) {
-        float4 m = map.sample(smooth_, in.uv);
+        float4 m = map.sample(smooth_, in.uv, bias(rebuilt));
         // Hairs thinner than a pixel only glitter. Skin that carries them painted takes over.
         float thin = look.trim.w * smoothstep(.00016, .00034, pixel);
         if (m.w < .31 + .22 * dither(in.clip.xy, f.jitter.w) || thin > dither(in.clip.yx, f.jitter.w))
@@ -344,7 +344,7 @@ fragment Shaded paintPerson(PersonIn in [[stage_in]], constant Frame &f [[buffer
             look.color.rgb * mix(.5, 1.3, m.x) * mix(float3(.62, .60, .58), float3(1.30, 1.30, 1.30), seam);
         s.open *= mix(.45, 1., in.uv.y);
     } else {
-        float4 m = map.sample(tiled, in.uv * look.finish.y);
+        float4 m = map.sample(tiled, in.uv * look.finish.y, bias(rebuilt));
         float strength = look.trim.w;
         s.normal = relief(smoothNormal, t, (m.xy * 2. - 1.) * strength);
         // Past the seam lies the other panel.
