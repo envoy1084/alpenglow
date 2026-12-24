@@ -27,6 +27,21 @@ def shell(m, half, depth, eave, ridge, deck, low=0.25, posts=4, tint=(1, 1, 1), 
         m.box("Timber", x, deck - 0.02, depth / 2, 0.2, 0.18, depth, FRAME)
     m.box("Timber", 0, ridge - 0.16, depth / 2, 0.14, 0.2, depth, INSIDE)
     gable(m, half, eave, ridge, 0, depth)
+    if not m.far:
+        for side in (-1, 1):
+            x = side * (half - 0.1)
+            for y in (eave - 0.19, deck + 0.16):
+                m.box("Rust", x, y, 0.031, 0.17, 0.175, 0.019)
+                for dx in (-0.044, 0.044):
+                    m.bolt(x + dx, y, 0.021, 0.013, "-z", skin=ZINC)
+        # A wire from the side post to a caged light on the front tie beam.
+        m.rope(sag((-half + 0.1, eave - 0.09, 0.18), (0, eave - 0.09, 0.2), 0.13), 0.009, UNDER)
+        with m.at(shift(0, eave - 0.34, 0.204)):
+            m.lathe(ZINC, [(0.158, 0), (0.15, 0.019), (0.053, 0.085), (0.04, 0.205)], 24)
+            m.lathe("Paint", [(0, -0.139), (0.051, -0.115), (0.066, -0.071), (0.064, 0)], 22, (1.23, 1.08, 0.74))
+            for t in np.linspace(0, np.pi, 6, endpoint=False):
+                m.tube(ZINC, [[r * np.cos(t), y, r * np.sin(t)] for r, y in
+                       ((-0.081, 0), (-0.078, -0.118), (0, -0.159), (0.078, -0.118), (0.081, 0))], 0.004, 6)
     # Boards outside, and a dark lining that keeps daylight out of the shed.
     boarded(m, (half + 0.01, depth), (half + 0.01, 0), low, eave + 0.05, tint=tint)
     boarded(m, (-half - 0.01, 0), (-half - 0.01, depth), low, eave + 0.05, tint=tint)
@@ -78,6 +93,10 @@ def gear(m, half, depth, deck, z=None):
     """What hangs in every boathouse: oars on pegs, lines, fenders and a lamp."""
     if m.far:
         return
+    for at in (1.11, 3.18):
+        m.box("Timber", half - 0.056, 1.67, at, 0.089, 0.62, 0.105, FRAME)
+        for y in (1.525, 1.655, 1.785):
+            m.tube(ZINC, [[half - inset, y + rise, at] for inset, rise in ((0.02, 0), (0.196, 0), (0.196, 0.063))], 0.011)
     for i in range(3):
         y = 1.55 + i * 0.13
         m.tube("Deck", [[half - 0.14, y, 1.0], [half - 0.14, y + 0.02, 3.3]], 0.022, 8, (0.45, 0.33, 0.22), scale=2)
@@ -85,6 +104,9 @@ def gear(m, half, depth, deck, z=None):
     for i in range(2):
         m.rope(arc(-half + 0.12, 1.45, 1.1 + i * 0.5, 0.17, 0, 360 * 3, 60, "zy") + np.linspace(0, 0.05, 60)[:, None] * [1, 0, 0],
                0.008, (0.4, 0.36, 0.3))
+    for at in (1.1, 1.6, 2.4, 2.75):
+        m.tube(ZINC, [[-half + d, 1.603, at] for d in (0.012, 0.224)], 0.014)
+        m.bolt(-half + 0.215, 1.603, at, 0.019, "x")
     for i in range(2):
         with m.at(shift(-half + 0.2, 1.3, 2.4 + i * 0.35)):
             m.lathe("Paint", [(0, -0.27), (0.07, -0.25), (0.1, -0.18), (0.1, 0.18), (0.07, 0.25), (0.03, 0.29), (0, 0.3)], 14, (0.05, 0.1, 0.25))

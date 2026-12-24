@@ -298,14 +298,19 @@ class Mesh:
 
     def pile(self, x, z, r, low, high, tint=(1, 1, 1), cap="Ends", solid=True):
         """A driven tree trunk, slightly bent and out of true. Heights are above the lake."""
-        rng, rows = self.rng, 3 if self.far else 9
-        sides = 7 if self.far else 18
+        rng, rows = self.rng, 3 if self.far else 34
+        sides = 7 if self.far else 36
         y = np.linspace(low, high - 0.012, rows)
         a = np.linspace(0, 2 * np.pi, sides + 1)
         lobes = 1 + sum(rng.normal(0, 0.014) * np.cos(k * a + rng.uniform(0, 6)) for k in (2, 3, 5))
         taper = r * (1.04 - 0.05 * (y - low) / (high - low))
         lean = rng.normal(0, 0.008, 2)
         ring = (taper[:, None] * lobes)
+        if not self.far:
+            # Growth checks follow the grain. Around the waterline wear is rounded and uneven.
+            cracks = np.maximum(0, np.cos(11 * a + 1.3 * np.sin(3 * a))) ** 12
+            tide = np.exp(-((y[:, None] + 0.058 * np.sin(a * 5)) / 0.18) ** 2)
+            ring *= 1 - 0.025 * cracks - tide * (0.021 + 0.016 * np.cos(6 * a))
         points = np.stack([x + ring * np.cos(a) + lean[0] * (y - high)[:, None], np.repeat(y[:, None], sides + 1, 1),
                            z + ring * np.sin(a) + lean[1] * (y - high)[:, None]], 2)
         u = a / (2 * np.pi) * max(0.35, 2 * np.pi * r / 0.9) + rng.uniform(0, 1)
