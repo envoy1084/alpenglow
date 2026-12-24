@@ -13,6 +13,7 @@ SETS = ["brown_planks_09", "wood_planks_grey", "weathered_brown_planks", "old_pl
         "rock_wall_08", "concrete_wall_008", "concrete_moss", "rusty_metal_02",
         "rough_linen", "bark_brown_02"]
 MAPS = {"Diffuse": "color", "nor_gl": "normal", "arm": "arm"}
+RELIEF = {"brown_planks_09", "wood_planks_grey", "weathered_brown_planks", "old_planks_02", "rock_wall_08"}
 AGENT = {"User-Agent": "Mozilla/5.0 texture-fetch"}
 
 
@@ -22,7 +23,8 @@ def read(url):
 
 def fetch(name):
     maps = json.loads(read(f"https://api.polyhaven.com/files/{name}"))
-    for source, kind in MAPS.items():
+    layers = MAPS | {"Displacement": "height"} if name in RELIEF else MAPS
+    for source, kind in layers.items():
         target = CACHE / f"{name}.{kind}.jpg"
         if not target.exists():
             target.write_bytes(read(maps[source]["2k"]["jpg"]["url"]))

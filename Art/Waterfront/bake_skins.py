@@ -14,7 +14,7 @@ from PIL import Image
 from scipy.ndimage import gaussian_filter, zoom
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "Models"))
-from atlas import BOARDS, PILE, WALL  # noqa: E402
+from atlas import BOARDS, DECK, PILE, SIDING, WALL  # noqa: E402
 from fetch import CACHE  # noqa: E402
 from lettering import signs  # noqa: E402
 from skins import OUT, compress, distant  # noqa: E402
@@ -82,19 +82,11 @@ def boards(sources, size=2048):
 
 
 def deck():
-    pale = [(0.215, 0.338), (0.338, 0.485), (0.485, 0.638), (0.638, 0.794), (0.794, 0.918)]
-    dark = [(0.2, 0.398), (0.402, 0.6), (0.604, 0.796)]
-    save("Shore_Deck", *boards(
-        [("brown_planks_09", False, a, b, 0.12 + 0.12 * i, 0.80 - 0.02 * i) for i, (a, b) in enumerate(pale)]
-        + [("wood_planks_grey", True, 1 - b, 1 - a, 0.1, 1.5) for a, b in dark]))
+    save("Shore_Deck", *boards(DECK))
 
 
 def siding():
-    old = [(0.024, 0.162), (0.162, 0.309), (0.309, 0.456), (0.456, 0.597), (0.597, 0.738), (0.738, 0.876)]
-    save("Shore_Siding", *boards(
-        [("old_planks_02", True, 1 - b, 1 - a, 0.05, 0.86 + 0.07 * (i % 3)) for i, (a, b) in enumerate(old)]
-        + [("weathered_brown_planks", False, 0.195, 0.262, 0.3, 1.0),
-           ("weathered_brown_planks", False, 0.350, 0.417, 0.3, 0.92)]))
+    save("Shore_Siding", *boards(SIDING))
 
 
 def timber():

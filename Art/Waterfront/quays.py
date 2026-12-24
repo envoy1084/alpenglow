@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from fittings import bollard, ladder, ring
+from fittings import bollard, ring
 from lettering import spot
 from mesh import shift, spin
 
@@ -29,6 +29,8 @@ def face(m, x0, x1, top, bottom=-2.0, deep=0.5):
     height = y + m.place[1, 3]
     uv = np.stack([-(x + m.place[0, 3] * 0.37) / 3.6, (1.6 - height) / 3.6], 2)
     m.grid("Wall", np.stack([x, y, z], 2), uv=uv, flip=False)
+    if m.wear is not None:
+        m.wear.stone(m.place, x, y, z, uv)
     m.solid((x0 + x1) / 2, (top + bottom) / 2, deep / 2, x1 - x0, top - bottom, deep)
 
 

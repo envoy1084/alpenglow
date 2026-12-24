@@ -15,6 +15,7 @@ import landings  # noqa: E402
 import quays  # noqa: E402
 import shorelife  # noqa: E402
 import steamer  # noqa: E402
+from weathering import Wear  # noqa: E402
 from mesh import Mesh  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -39,6 +40,8 @@ BUILDERS = {
 def build(name):
     for far in (False, True):
         mesh = Mesh(far, seed=sum(map(ord, name)))
+        if not far and name.startswith(("Boathouse", "Jetty", "Landing", "Quay")):
+            mesh.wear = Wear()
         BUILDERS[name](mesh)
         triangles, parts = mesh.save(ROOT / f"Assets/Models/{name}{'Far' if far else ''}.model")
         print(f"{name}{'Far' if far else ''}: {triangles} triangles, {parts} parts, {len(mesh.solids)} solids", flush=True)

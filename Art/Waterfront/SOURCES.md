@@ -9,3 +9,8 @@ Everything here is modelled for this game by the scripts in this folder, except:
 | Plan positions | swisstopo SWISSIMAGE 10 cm, swissALTI3D | Open data, © swisstopo | `https://data.geo.admin.ch` |
 
 Build order: `fetch.py`, `bake_skins.py`, `export_craft.py` (see its header), `build.py`, `place.py`.
+
+The close meshes also use the CC0 height maps of [Rock Wall 08](https://polyhaven.com/a/rock_wall_08) by Amal Kumar,
+[Brown Planks 09](https://polyhaven.com/a/brown_planks_09), [Old Planks 02](https://polyhaven.com/a/old_planks_02) and
+[Wood Planks Grey](https://polyhaven.com/a/wood_planks_grey) by Rob Tuytel, and
+[Weathered Brown Planks](https://polyhaven.com/a/weathered_brown_planks) by Dimitrios Savva and Rico Cilliers.

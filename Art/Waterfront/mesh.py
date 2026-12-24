@@ -45,7 +45,7 @@ def octahedral(n):
     return np.round(flat * 32767).astype("<i2")
 
 
-def write_model(path, groups):
+def write_model(path, groups, panels=()):
     """`groups` maps (part, origin, skin, tint) to pieces of (vertices, triangles). Returns triangles and draws."""
     parts, blocks, indices, base, start = [], [], [], 0, 0
     for (name, origin, skin, tint), pieces in sorted(groups.items()):
@@ -59,7 +59,10 @@ def write_model(path, groups):
         parts.append(dict(name=name, skin=skin, tint=tint, origin=origin, start=start, count=len(indices[-1])))
         base += offset
         start += len(indices[-1])
-    head = json.dumps(dict(vertices=base, indices=start, parts=parts)).encode()
+    header = dict(vertices=base, indices=start, parts=parts)
+    if panels:
+        header["panels"] = panels
+    head = json.dumps(header).encode()
     head += b" " * (-(8 + len(head)) % 16)
     with open(path, "wb") as sink:
         sink.write(b"AMDL" + struct.pack("<I", len(head)) + head)
@@ -77,6 +80,7 @@ class Mesh:
         self.place = np.eye(4)
         self.part = ("", (0.0, 0.0, 0.0))
         self.groups = {}
+        self.wear = None
         # Boxes the kayak can bump into: centre, half size, degrees about +Y.
         self.solids = []
 
@@ -184,6 +188,11 @@ class Mesh:
         points = np.array(corners)
         uvs = self.wood(points, normals, half, skin, board)
         self.add(skin, points + [x, y, z], normals, uvs, faces, tint)
+        if self.wear is not None and board is not None and skin in ("Deck", "Siding"):
+            axis = 1 if skin == "Deck" else 2
+            if axis == np.argmin(half) and inner.min() > 0:
+                face = slice(8 * axis + 4, 8 * axis + 8)
+                self.wear.plank(self.place, skin, points[face] + [x, y, z], uvs[face], tint)
 
     def wood(self, points, normals, half, skin, board):
         scale = SCALE.get(skin, 1)
@@ -358,4 +367,5 @@ class Mesh:
                               (r * 0.7, r), (0, r * 1.05)], 10)
 
     def save(self, path):
-        return write_model(path, self.groups)
+        panels = self.wear.save(path) if self.wear else []
+        return write_model(path, self.groups, panels)
