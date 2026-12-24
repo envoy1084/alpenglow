@@ -38,7 +38,7 @@ struct ModelIn {
 
 // Both meshes must use the same sample. The reflection has only the distant shell.
 inline void modelCoverage(float share, float2 pixel, constant Frame &f) {
-    if (share < 1. && f.air.z <= 0.) {
+    if (cuts && share < 1. && f.air.z <= 0.) {
         float sample = dither(pixel, f.jitter.w);
         if (share < 0. ? sample < -share : sample >= share)
             discard_fragment();

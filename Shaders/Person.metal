@@ -338,7 +338,7 @@ fragment Shaded paintPerson(PersonIn in [[stage_in]], constant Frame &f [[buffer
         float4 m = map.sample(smooth_, in.uv);
         // Hairs thinner than a pixel only glitter. Skin that carries them painted takes over.
         float thin = look.trim.w * smoothstep(.00016, .00034, pixel);
-        if (m.w < .31 + .22 * dither(in.clip.xy, f.jitter.w) || thin > dither(in.clip.yx, f.jitter.w))
+        if (cuts && (m.w < .31 + .22 * dither(in.clip.xy, f.jitter.w) || thin > dither(in.clip.yx, f.jitter.w)))
             discard_fragment();
         s.albedo =
             look.color.rgb * mix(.5, 1.3, m.x) * mix(float3(.62, .60, .58), float3(1.30, 1.30, 1.30), seam);

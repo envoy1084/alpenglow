@@ -119,7 +119,7 @@ fragment Shaded paintBuilt(BuiltIn in [[stage_in]], bool front [[front_facing]],
         float4 map = surface.sample(tiled, uv);
         Surface s;
         float4 pigment = color.sample(tiled, uv);
-        if (item.finish.y < 0. && pigment.a < .39)
+        if (cuts && item.finish.y < 0. && pigment.a < .39)
             discard_fragment();
         s.albedo = pigment.rgb * in.tint.rgb;
         s.normal = mapNormal(n, in.offset, uv, (map.xy * 2. - 1.) * item.finish.w);

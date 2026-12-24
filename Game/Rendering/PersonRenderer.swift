@@ -76,7 +76,7 @@ final class PersonRenderer {
     private let mesh: IndexedMesh
     private let parts:
         [(name: String, level: Int, look: Look, weave: MTLTexture, color: MTLTexture?, triangles: Range<Int>)]
-    private let paint, cast: MTLRenderPipelineState
+    private let paint, paintHair, cast: MTLRenderPipelineState
     private let pores, diffusion: MTLTexture
     private var level = 0
     private var now: [Joint] = []
@@ -175,9 +175,8 @@ final class PersonRenderer {
                 (part.start / 3)..<((part.start + part.count) / 3)
             )
         }
-        paint = try library.pipeline("placePerson", "paintPerson") {
-            $0.colorAttachments[1].pixelFormat = .rg16Float
-        }
+        paint = try library.painted("placePerson", "paintPerson", cuts: false)
+        paintHair = try library.painted("placePerson", "paintPerson", cuts: true)
         cast = try library.pipeline("castPerson", nil)
     }
 
@@ -273,7 +272,6 @@ final class PersonRenderer {
     func draw(
         _ encoder: MTLRenderCommandEncoder, sky: SkyLight, shadows: ShadowMaps, ridges: MTLTexture, mirror: Bool
     ) {
-        encoder.setRenderPipelineState(paint)
         encoder.setCullMode(.none)
         encoder.setFragmentBuffer(sky.ambient, offset: 0, index: 3)
         bind(encoder, now, at: 5)
@@ -295,6 +293,7 @@ final class PersonRenderer {
         let headless = inside && !mirror
         for part in parts where part.level == detail && (headless || part.name != Self.floor) {
             if headless, Self.head.contains(part.name) { continue }
+            encoder.setRenderPipelineState(part.look.color.w == Kind.hair.rawValue ? paintHair : paint)
             encoder.set(part.look, at: 2)
             encoder.set(UInt32(part.name == "Shirt" ? 1 : 0), at: 15)
             encoder.setFragmentTexture(part.color, index: 0)
