@@ -48,6 +48,46 @@ struct ControlSheet: View {
         ),
     ]
 
+    private static let advanced: [(title: String, lines: [Line])] = [
+        (
+            "Strokes",
+            [
+                Line(actions: [.pullLeft, .pullRight], label: "Pull: forward, sweeps, high brace"),
+                Line(actions: [.pushLeft, .pushRight], label: "Push: back, stop, low brace"),
+                Line(actions: [.sideLeft, .sideRight], label: "Sideways: draw, rudders, pry"),
+                Line(actions: [.easier, .harder], label: "Easier or harder"),
+                Line(actions: [.shaft], label: "Low or high shaft"),
+            ]
+        ),
+        (
+            "Where the blade goes",
+            [
+                Line(actions: [.placeAhead], label: "At the bow"),
+                Line(actions: [.placeBehind], label: "At the stern"),
+                Line(actions: [.placeWide], label: "Far out"),
+                Line(actions: [.placeSupport], label: "Lean on it. Upside down: roll"),
+                Line(actions: [.edgeLeft, .edgeRight], label: "Edge the boat"),
+                Line(actions: [.openBlade, .closeBlade], label: "Open or close the blade"),
+                Line(actions: [.skeg], label: "Skeg up or down"),
+                Line(actions: [.roll], label: "Hold to roll"),
+            ]
+        ),
+        (
+            "View",
+            [
+                Line(actions: [.ahead], label: "Look ahead"),
+                Line(actions: [.camera], label: "Change camera"),
+                Line(actions: [.photo], label: "Photo mode"),
+                Line(actions: [.readouts], label: "Show readouts"),
+                Line(actions: [.restart], label: "Hold to start again"),
+            ]
+        ),
+    ]
+
+    private var groups: [(title: String, lines: [Line])] {
+        interface.settings.controlMode == .advanced ? Self.advanced : Self.groups
+    }
+
     private static let mouse: [(symbol: String, label: String)] = [
         ("computermouse", "Look around"),
         ("magicmouse.fill", "Left button: paddle"),
@@ -58,13 +98,13 @@ struct ControlSheet: View {
     var body: some View {
         HStack(alignment: .top, spacing: 30 * scale) {
             VStack(alignment: .leading, spacing: 30 * scale) {
-                group(Self.groups[0])
-                if interface.pad == nil { mouse } else { group(Self.groups[2]) }
+                group(groups[0])
+                if interface.pad == nil { mouse } else { group(groups[2]) }
             }
             VStack(alignment: .leading, spacing: 30 * scale) {
-                group(Self.groups[1])
+                group(groups[1])
             }
-            if interface.pad == nil { group(Self.groups[2]) }
+            if interface.pad == nil { group(groups[2]) }
         }
         .padding(.top, 104 * scale)
     }

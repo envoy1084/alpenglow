@@ -126,7 +126,8 @@ inline bool cutLeaf(float alpha, float lod, uint layer, float noise, constant fl
 
 inline Shaded paint(LeafIn in, bool wood, constant Frame &f, constant float *cover, const device Plant *plants,
                     device const float4 *sh, texture2d_array<float> colors, texture2d_array<float> reliefs,
-                    texture3d<float> air, texture2d<float> ridges, depth2d_array<float> shadow) {
+                    texture3d<float> air, texture2d<float> ridges, depth2d_array<float> shadow,
+                    texture2d<float> nearLight, texture2d<float> nearPlace) {
     float noise = dither(in.clip.xy, f.jitter.w);
     bool leaf = in.layer < firstBark;
     float4 color = colors.sample(spray, in.uv, in.layer, bias(finer));
@@ -169,9 +170,11 @@ inline Shaded paint(LeafIn in, bool wood, constant Frame &f, constant float *cov
             saturate(brokenNoise(in.uv * float2(3., 5.)) * 1.7 - .45 - in.light.z * 1.6 - a.normal.z * .25);
         a.albedo = mix(a.albedo, float3(.030, .048, .012), moss * .8);
     }
+    Near nigh = nearTo(float4(in.before.xy, 0., in.before.z), f, nearLight, nearPlace);
     Shaded out;
     out.color = float4(
-        lightFoliage(a, plants[in.plant], in.light.z, in.offset, in.clip.xy, f, sh, air, ridges, shadow), 1.);
+        lightFoliage(a, plants[in.plant], nigh, in.light.z, in.offset, in.clip.xy, f, sh, air, ridges, shadow),
+        1.);
     out.motion = screenMotion(f.clip * float4(in.offset, 1.), float4(in.before.xy, 0., in.before.z), f);
     return out;
 }
@@ -180,16 +183,20 @@ fragment Shaded paintLeaf(LeafIn in [[stage_in]], constant Frame &f [[buffer(0)]
                           constant float *cover [[buffer(1)]], const device Plant *plants [[buffer(2)]],
                           device const float4 *sh [[buffer(3)]], texture2d_array<float> colors [[texture(0)]],
                           texture2d_array<float> reliefs [[texture(1)]], texture3d<float> air [[texture(2)]],
-                          texture2d<float> ridges [[texture(3)]], depth2d_array<float> shadow [[texture(4)]]) {
-    return paint(in, false, f, cover, plants, sh, colors, reliefs, air, ridges, shadow);
+                          texture2d<float> ridges [[texture(3)]], depth2d_array<float> shadow [[texture(4)]],
+                          texture2d<float> nearLight [[texture(21)]],
+                          texture2d<float> nearPlace [[texture(22)]]) {
+    return paint(in, false, f, cover, plants, sh, colors, reliefs, air, ridges, shadow, nearLight, nearPlace);
 }
 
 fragment Shaded paintWood(LeafIn in [[stage_in]], constant Frame &f [[buffer(0)]],
                           constant float *cover [[buffer(1)]], const device Plant *plants [[buffer(2)]],
                           device const float4 *sh [[buffer(3)]], texture2d_array<float> colors [[texture(0)]],
                           texture2d_array<float> reliefs [[texture(1)]], texture3d<float> air [[texture(2)]],
-                          texture2d<float> ridges [[texture(3)]], depth2d_array<float> shadow [[texture(4)]]) {
-    return paint(in, true, f, cover, plants, sh, colors, reliefs, air, ridges, shadow);
+                          texture2d<float> ridges [[texture(3)]], depth2d_array<float> shadow [[texture(4)]],
+                          texture2d<float> nearLight [[texture(21)]],
+                          texture2d<float> nearPlace [[texture(22)]]) {
+    return paint(in, true, f, cover, plants, sh, colors, reliefs, air, ridges, shadow, nearLight, nearPlace);
 }
 
 struct CastPoint {

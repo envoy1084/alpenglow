@@ -1,4 +1,5 @@
 #include "Caustics.h"
+#include "Near.h"
 #include "Water.h"
 
 // Birds, grazers and insects bend with bones. Fish bend with a wave that runs down the body.
@@ -158,7 +159,9 @@ fragment Shaded paintAnimal(AnimalIn in [[stage_in]], bool front [[front_facing]
                             texture2d<float> surface [[texture(1)]], texture2d<float> sky [[texture(2)]],
                             texture3d<float> air [[texture(3)]], texture2d<float> ridges [[texture(4)]],
                             depth2d_array<float> shadow [[texture(5)]],
-                            texture2d<float> caustics [[texture(20)]]) {
+                            texture2d<float> caustics [[texture(20)]],
+                            texture2d<float> nearLight [[texture(21)]],
+                            texture2d<float> nearPlace [[texture(22)]]) {
     float4 paint = color.sample(tiled, in.uv), map = surface.sample(tiled, in.uv);
     float thin = in.look.z, shine = thin > .5 ? 0. : paint.a;
     // Feather edges and fin skin let part of the picture through. The temporal pass evens out the grain.
@@ -212,9 +215,13 @@ fragment Shaded paintAnimal(AnimalIn in [[stage_in]], bool front [[front_facing]
         } else if (shine > 0.) {
             s.albedo *= mix(float3(1.), .35 + 1.5 * film(dot(s.normal, toEye) * .8), shine);
         }
+        Near nigh = nearTo(in.before, f, nearLight, nearPlace);
+        s.open *= nigh.open;
+        sun *= nigh.sun;
         c = shade(s, toEye, sun * heightLight(world.y, f), f, sh, sky);
         // The lake or the meadow throws light up at the belly.
         float3 up = f.sunlight.rgb * saturate(f.sun.y) * .9 + skylight(float3(0., 1., 0.), sh);
+        c += (s.albedo + s.leaf * .5) * nigh.bounce;
         c += s.albedo * sun * rippleLight(world, s.normal, range, f, caustics);
         c += (s.albedo + s.leaf * .5) * float3(.035, .075, .07) / pi * up * saturate(.5 - .5 * n.y) * s.open;
         // Loose tips of down and hair light up at the outline.

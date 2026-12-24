@@ -1,4 +1,5 @@
 #include "Caustics.h"
+#include "Near.h"
 #include "FarGround.h"
 #include "Mountains.h"
 #include "Slopes.h"
@@ -249,7 +250,9 @@ fragment Shaded paintGround(GroundIn in [[stage_in]], constant Frame &f [[buffer
                             texture2d<float> widePhoto [[texture(13)]],
                             texture2d<float> wideNormals [[texture(14)]],
                             texture2d<float> wideShade [[texture(15)]], texture2d<float> older [[texture(16)]],
-                            texture2d<float> newer [[texture(17)]], texture2d<float> caustics [[texture(20)]]) {
+                            texture2d<float> newer [[texture(17)]], texture2d<float> caustics [[texture(20)]],
+                            texture2d<float> nearLight [[texture(21)]],
+                            texture2d<float> nearPlace [[texture(22)]]) {
     Land land{basin, shore, falls};
     float3 world = in.offset + f.eye.xyz;
     world.y = in.lift;
@@ -360,11 +363,14 @@ fragment Shaded paintGround(GroundIn in [[stage_in]], constant Frame &f [[buffer
     float2 far = mix(farShadow(world, ridges), farShadow(world, wideShade, mountainSpan), beyond);
     float lit = far.x * nearShadow(in.offset, broad, in.clip.xy, f, shadow);
     s.open *= far.y;
+    Near nigh = nearTo(in.before, f, nearLight, nearPlace);
+    s.open *= nigh.open;
+    lit *= nigh.sun;
     Shaded out;
     float3 c = shade(s, normalize(-in.offset),
                      lit * heightLight(world.y, f) * causticSun(world, range, f, caustics), f, sh, sky);
-    c += s.albedo * lit * rippleLight(world, s.normal, range, f, caustics);
-    c += s.albedo * leafLight(roof, f, sh) * far.x;
+    c += s.albedo * (nigh.bounce + lit * rippleLight(world, s.normal, range, f, caustics));
+    c += s.albedo * leafLight(roof, f, sh) * far.x * nigh.open;
     // Light reaching the bed has crossed the water above it. Water.metal takes off the way back.
     if (world.y < 0.)
         c *= exp(float3(.30, .115, .105) * world.y);

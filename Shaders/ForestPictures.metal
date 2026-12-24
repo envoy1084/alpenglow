@@ -201,6 +201,8 @@ fragment Shaded paintCard(CardIn in [[stage_in]], constant Frame &f [[buffer(0)]
                           constant Kind *kinds [[buffer(4)]], texture2d_array<float> colors [[texture(0)]],
                           texture2d_array<float> reliefs [[texture(1)]], texture3d<float> air [[texture(2)]],
                           texture2d<float> ridges [[texture(3)]], depth2d_array<float> shadow [[texture(4)]],
+                          texture2d<float> nearLight [[texture(21)]],
+                          texture2d<float> nearPlace [[texture(22)]],
                           texture2d_array<float> views [[texture(5)]]) {
     float noise = dither(in.clip.xy, f.jitter.w);
     Plant p = plants[in.plant];
@@ -230,8 +232,9 @@ fragment Shaded paintCard(CardIn in [[stage_in]], constant Frame &f [[buffer(0)]
     float3 q = in.local + in.toEye * a.depth;
     float3 offset = in.offset + t.out((q - in.local) * t.scale.xyx);
     Shaded out;
-    out.color =
-        float4(lightFoliage(leaf, p, q.y / k.height + .5, offset, in.clip.xy, f, sh, air, ridges, shadow), 1.);
+    out.color = float4(lightFoliage(leaf, p, nearTo(in.before, f, nearLight, nearPlace), q.y / k.height + .5,
+                                    offset, in.clip.xy, f, sh, air, ridges, shadow),
+                       1.);
     float4 before = in.before + f.previous * float4(offset - in.offset, 0.);
     out.motion = screenMotion(f.clip * float4(offset, 1.), before, f);
     return out;

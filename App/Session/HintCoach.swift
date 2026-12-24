@@ -32,11 +32,25 @@ struct HintCoach {
     }
 
     /// The actions to show now and what they do together.
-    func current(_ kayak: Kayak, known: Set<Action>) -> [([Action], String)] {
+    func current(_ kayak: Kayak, known: Set<Action>, mode: Settings.ControlMode) -> [([Action], String)] {
+        if kayak.capsized, mode == .advanced {
+            return [
+                ([.placeSupport], "Hold to roll up"), ([.placeWide, .placeSupport], "C to C roll"),
+                ([.exit], "Leave the boat"),
+            ]
+        }
         if kayak.capsized { return [([.brace], "Hold to roll up"), ([.exit], "Leave the boat")] }
         if kayak.crew == .aboard, kayak.bilge.litres > 0 {
             return [
                 ([], kayak.bilge.isPumping ? "Pumping out the cockpit" : "Stop paddling to pump out the cockpit")
+            ]
+        }
+        if mode == .advanced {
+            guard clock > 2, clock < 40 else { return [] }
+            return [
+                ([.pullLeft, .pullRight], "Pull"), ([.pushLeft, .pushRight], "Push"),
+                ([.sideLeft, .sideRight], "Sideways"),
+                ([.placeAhead, .placeBehind, .placeWide, .placeSupport], "Bow, stern, far out, lean on it"),
             ]
         }
         guard clock > 2, let next = Self.lessons.first(where: { !known.contains($0.actions[0]) }) else {
