@@ -7,7 +7,8 @@ from hulls import Hull, curve
 from lettering import spot
 from mesh import shift, spin
 import steamer_fittings
-from steamer_rig import awning_frames, boat_in_davits, bench_row, flag, funnel, lifebuoy, mast, paddle_wheel, railing
+import steamer_joinery
+from steamer_rig import AXLE, awning_frames, boat_in_davits, bench_row, flag, funnel, lifebuoy, mast, paddle_wheel, railing
 
 STRIPE, WHITE = (0.027, 0.048, 0.066), (0.95, 0.94, 0.91)
 RED, DARK, CREAM = (0.33, 0.03, 0.025), (0.05, 0.055, 0.06), (0.86, 0.82, 0.70)
@@ -75,11 +76,16 @@ def lines():
 def close_fittings(m):
     h = lines()
     for side in (-1, 1):
+        steamer_joinery.guard(m, side, WHEEL)
+        steamer_joinery.wheel_iron(m, side, AXLE, WHEEL)
         steamer_fittings.plating(m, h, side)
         steamer_fittings.falls(m, side, -5.8, UPPER)
     steamer_fittings.wale(m, deck_edge, deck_level)
     steamer_fittings.planks(m, upper_edge, UPPER)
     steamer_fittings.bridge_gear(m, UPPER)
+    steamer_joinery.saloon(m, UPPER)
+    steamer_joinery.bridge_trim(m)
+    steamer_joinery.stack(m)
 
 
 def hull(m):
@@ -116,8 +122,8 @@ def main_deck(m):
     floor(m, "Deck", (0.8, 0.8, 0.8), deck_edge, lambda z: deck_level(z) + 0.03, -27.9, 27.8, n=160)
     floor(m, "Paint", WHITE, deck_edge, lambda z: deck_level(z) - 0.10, -27.9, 27.8, n=160, up=False)
     band(m, "Paint", WHITE, deck_edge, lambda z: deck_level(z) - 0.10, top, -27.9, 27.8, n=160)
-    band(m, "Paint", WHITE, deck_edge, deck_level, top, -27.7, 27.6, -0.06, 120, inside=True)
-    band(m, "Paint", STRIPE, deck_edge, lambda z: deck_level(z) - 0.10, lambda z: deck_level(z) + 0.045, -27.9, 27.8, 0.014, 160)
+    band(m, "Paint", WHITE, deck_edge, deck_level, top, -27.9, 27.8, -0.06, 160, inside=True)
+    band(m, "Paint", STRIPE, deck_edge, lambda z: deck_level(z) - 0.10, lambda z: deck_level(z) + 0.045, -27.9, 27.8, 0.004, 160)
     band(m, "Deck", (0.8, 0.45, 0.25), deck_edge, lambda z: top(z) - 0.01, lambda z: top(z) + 0.05, -27.9, 27.8, 0.04, 160)
     floor_rail = lambda z: top(z) + 0.05  # noqa: E731
     for sign in (-1, 1):
@@ -130,7 +136,7 @@ def main_deck(m):
             turn = np.degrees(np.arctan2(q - p, wide))
             x = deck_edge(np.linspace(z - wide / 2, z + wide / 2, 20)).max() + 0.02 if name == "ship" else deck_edge(z) + 0.05
             with m.at(shift(sign * x, deck_level(z) + 0.53, z), spin(sign * (90 - turn))):
-                m.sign(spot(name), 0, 0, 0, wide, high, (0.92, 1.02, 0.86))
+                m.sign(spot(name), 0, 0, 0, wide, high, (0.96, 0.95, 0.93))
     with m.at(shift(0, deck_level(27) + 0.5, 27.86)):
         m.plate("Paint", [(-0.3, 0.32), (-0.3, -0.05), (0, -0.38), (0.3, -0.05), (0.3, 0.32)], 0.04, (0.55, 0.02, 0.02))
         m.box("Paint", 0, 0.03, 0.022, 0.32, 0.1, 0.01, WHITE)
@@ -172,7 +178,7 @@ def houses(m):
         m.box("Paint", sign * 3.72, 0.9, WHEEL, 0.05, 1.6, 5.4, DARK)
         for end in (-1, 1):
             m.beam("Paint", (sign * 3.7, 0.5, WHEEL + end * 3.1), (sign * 6.3, 1.48, WHEEL + end * 3.1), 0.12, 0.16, RED)
-        m.box("Paint", sign * 6.30, 1.18, WHEEL, 0.10, 0.62, 6.2, RED)
+        m.box("Paint", sign * 6.31, 1.32, WHEEL, 0.08, 0.33, 6.12, RED)
 
 
 def upper_deck(m):
@@ -202,6 +208,12 @@ def upper_deck(m):
         m.grid("Paint", points - [0, 0.05, 0], WHITE, flip=True)
         for sign in (-1, 1):
             valance = np.stack([np.stack([sign * cover(z), np.full_like(z, y), z], 1) for y in (7.10, 7.33)])
+            if skin == "Canvas":
+                valance[:, :, 1] += sagging
+                valance[0, :, 1] -= .049 * np.sin((z - a) * np.pi / .49) ** 2
+                valance[0, :, 0] += sign * .024 * np.sin(z * 13)
+                if not m.far:
+                    m.rope(valance[0], .011, CREAM)
             m.grid(skin, valance, tint if skin == "Canvas" else WHITE, flip=sign < 0)
         if skin == "Paint" and not m.far:
             for zz in np.arange(a + 0.4, b, 0.62):
@@ -262,7 +274,13 @@ def lotschberg(m):
     across = np.linspace(-1, 1, 5 if m.far else 17)[:, None]
     wide = np.maximum(deck_edge(z) - 0.15, 0.3)
     y = np.interp(z, [-23.2, -15], [4.55, 4.85]) + 0.42 * (1 - np.abs(across)) - 0.05 * np.sin((z + 23.2) / 8.2 * 4 * np.pi) ** 2
-    m.grid("Canvas", np.stack(np.broadcast_arrays(wide * across, y, z), 2), CREAM)
+    canvas = np.stack(np.broadcast_arrays(wide * across, y, z), 2)
+    m.grid("Canvas", canvas, CREAM)
+    if not m.far:
+        for hem in (canvas[0], canvas[-1], canvas[0:, 0]):
+            m.rope(hem, .017, CREAM)
+        for i in range(2, len(z), 6):
+            m.tube("Canvas", canvas[:, i] + [0, .004, 0], .009, 6, CREAM)
     for zz in np.linspace(-23, -15.2, 5):
         for sign in (-1, 1):
             x = sign * (float(deck_edge(zz)) - 0.18)

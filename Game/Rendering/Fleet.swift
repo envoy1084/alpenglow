@@ -96,7 +96,8 @@ final class Fleet {
                 result.append(
                     .init(
                         model: detail, far: steamer.far, now: shift * course,
-                        before: shift * before.places[items.count - 1], wetLine: 0.25, relief: true))
+                        before: shift * before.places[items.count - 1], moves: ["Wheel": spun],
+                        movesBefore: ["Wheel": before.wheel], wetLine: 0.25, relief: true))
             }
         }
         shelf.turn(keeping: wanted)

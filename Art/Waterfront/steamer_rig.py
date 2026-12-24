@@ -36,6 +36,14 @@ def boat_in_davits(m, sign, z, deck):
              curve((-1, 0.1), (-0.6, -0.3), (0.6, -0.3), (1, 0.1)), curve((-1, 0.42), (0, 0.22), (1, 0.42)), full=0.55)
     with m.at(shift(sign * 5.35, deck + 1.35, z)):
         h.shell(m, "Paint", WHITE, columns=30, rows=8)
+        h.rim(m, "Deck", (.6, .32, .14), .043, .034, .96)
+        h.transom(m, "Paint", WHITE)
+        if not m.far:
+            h.rim(m, "Paint", DARK, .025, .033, .74)
+            for side in (-1, 1):
+                for s in np.linspace(-.77, .77, 10):
+                    p = h.point(s, .93) * [side, 1, 1]
+                    m.rope([p + [0, .07, 0], p + [side*.036, -.05, .054], p + [0, .07, .12]], .006)
         n = 9 if m.far else 40
         s, a = np.meshgrid(np.linspace(-1, 1, n), np.linspace(-1, 1, 15), indexing="ij")
         edge = h.point(s, np.full_like(s, 0.97))
@@ -107,6 +115,10 @@ def railing(m, edge, base, a, b):
         for place in np.arange(a, b, 1.3 if not m.far else 2.6):
             px = sign * max(float(edge(place)) - 0.02, 0)
             m.tube("Paint", [[px, base, place], [px, base + 1.0, place]], 0.022, 6, WHITE)
+            if not m.far:
+                m.lathe_at("Paint", (px, base - .105, place), [(.057, 0), (.057, .13), (.034, .16), (.026, .26)], 12, WHITE)
+                for height in (.20, .46, .72, .964):
+                    m.lathe_at("SteelZinc", (px, base + height, place), [(.026, -.019), (.031, 0), (.026, .019)], 10)
 
 
 def lifebuoy(m, x, y, z, side):
@@ -132,6 +144,10 @@ def bench_row(m, z, half, y):
             m.box("Deck", x, y + dy, z, wide, 0.09, 0.022, (1.0, 0.6, 0.34), board=5)
         for dx in (-wide / 2 + 0.12, wide / 2 - 0.12):
             m.box("Paint", x + dx, y + 0.21, z, 0.035, 0.42, 0.5, WHITE)
+            m.box("Paint", x + dx, y + .606, z, .041, .44, .041, WHITE)
+            m.box("Paint", x + dx, y + .39, z, .05, .045, .62, WHITE)
+            for offset in (-.26, -.15, .15, .26):
+                m.bolt(x + dx, y + .431, z + offset, .006, skin="SteelZinc")
 
 
 def awning_frames(m, edge, deck, places):
