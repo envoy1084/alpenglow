@@ -16,6 +16,7 @@ struct WingHabit {
     var raise: Float = 0.06
     /// Neck stretched ahead. Herons fold theirs.
     var stretch: Float = 1
+    var climbBeat: Float?
 
     static let mallard = WingHabit(speed: 16, beat: 8.5, swing: 0.62, flapping: 1, turn: 24)
     static let goosander = WingHabit(speed: 17, beat: 8, swing: 0.62, flapping: 1, turn: 28)
@@ -39,8 +40,9 @@ struct WingHabit {
         speed: 13, beat: 2.2, swing: 0.48, flapping: 0.07, turn: 32, raise: 0.10, stretch: 0.68)
     static let martin = WingHabit(
         speed: 9, beat: 9.7, swing: 0.75, flapping: 0.52, turn: 5, stretch: 0.80)
+    // Cornuet's alpine swifts glided for 81 of 105 seconds and beat faster on the climb to prey.
     static let swift = WingHabit(
-        speed: 15, beat: 5.7, swing: 0.62, flapping: 0.38, turn: 12, raise: 0.01, stretch: 0.85)
+        speed: 15, beat: 5.7, swing: 0.62, flapping: 0.23, turn: 12, raise: 0.01, stretch: 0.85, climbBeat: 8.2)
     static let kingfisher = WingHabit(
         speed: 13, beat: 17, swing: 0.72, flapping: 1, turn: 8, stretch: 0.9)
     static let wagtail = WingHabit(speed: 8, beat: 13, swing: 0.8, flapping: 0.6, turn: 5, stretch: 0.5)
@@ -88,7 +90,9 @@ struct Flight {
         }
         let need: Float = climb > 0.8 ? 1.15 : beating ? 1 : 0
         follow(&effort, need, 7, dt)
-        beat += habit.beat * (0.55 + 0.45 * effort) * 2 * .pi * dt * (effort > 0.04 ? 1 : 0)
+        let cadence = habit.beat * (0.55 + 0.45 * effort)
+        let frequency = climb > 0.8 ? habit.climbBeat ?? cadence : cadence
+        if effort > 0.04 { beat += frequency * 2 * .pi * dt }
     }
 
     var attitude: simd_quatf {
