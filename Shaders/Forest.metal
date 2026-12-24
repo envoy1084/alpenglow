@@ -208,6 +208,16 @@ inline Shaded paint(LeafIn in, bool wood, constant Frame &f, constant float *cov
         float2 at = in.uv + slide * ((relief.b - .5) * .009 / max(.35, dot(n, eye)));
         color = colors.sample(tiled, at, in.layer, gradient2d(dx, dy));
         relief = reliefs.sample(tiled, at, in.layer, gradient2d(dx, dy));
+        // A scan is a metre or two high. A second look at it, turned over and shifted, takes turns with the first
+        // so that no mark repeats up the trunk.
+        float2 other = float2(-.77, .77) * at + float2(.37, .61) + fract(float(in.plant & 1023) * .618);
+        float turn = smoothstep(.36, .60, brokenNoise(at * float2(1.7, .9) + float(in.plant & 63)));
+        float4 again = reliefs.sample(tiled, other, in.layer, gradient2d(dx * .77, dy * .77));
+        again.x = 1. - again.x;
+        color = mix(color, colors.sample(tiled, other, in.layer, gradient2d(dx * .77, dy * .77)), turn);
+        relief = mix(relief, again, turn);
+        // Rain runs, dust and age leave some of a trunk paler than the rest.
+        color.rgb *= mix(.70, 1.22, brokenNoise(at * float2(2.3, .45) + 11.));
     }
     float strength = leaf && plants[in.plant].bank == 2 ? .76 : 1.15;
     float3 normal = mapNormal(normalize(float3(in.normal)), in.offset, in.uv, (relief.xy * 2. - 1.) * strength);
@@ -220,10 +230,12 @@ inline Shaded paint(LeafIn in, bool wood, constant Frame &f, constant float *cov
     a.rough = relief.a;
     a.coherence = 1.;
     if (!leaf) {
+        // Weathered bark is greyer than the scans, which were taken of dry wood in full sun.
+        a.albedo = mix(luminance(a.albedo) * float3(1.02, 1., .96), a.albedo, .62);
         // Moss climbs the shaded, damp side of the trunk.
         float moss =
             saturate(brokenNoise(in.uv * float2(3., 5.)) * 1.7 - .45 - in.light.z * 1.6 - a.normal.z * .25);
-        a.albedo = mix(a.albedo, float3(.030, .048, .012), moss * .8);
+        a.albedo = mix(a.albedo, float3(.033, .043, .014), moss * .8);
         if (plants[in.plant].bank == 2) {
             float damp = 1. - smoothstep(.01, .14, float(in.light.z) + .022 * moss);
             a.albedo *= mix(float3(1.), float3(.37, .31, .26), damp);
