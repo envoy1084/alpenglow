@@ -37,9 +37,9 @@ struct Outfit: Codable, Equatable {
     var paddleLength: Float = PaddleKind.usualLength
     var blades = Paint.asMade
     var bags = Paint.asMade
-    var jacket = Paint.lake
-    var vest = Paint.amber
-    var cap = Paint.sand
+    var jacket = Paint.asMade
+    var vest = Paint.asMade
+    var cap = Paint.asMade
     var sprayDeck = true
     /// Kilograms packed into the front hatch, the day hatch behind the seat and the rear hatch.
     var front: Float = 0

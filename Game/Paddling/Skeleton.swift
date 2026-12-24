@@ -23,7 +23,7 @@ struct Skeleton {
         var index: Int { Trunk.allCases.count + 2 * Arm.allCases.count + rawValue }
     }
 
-    static let count = Trunk.allCases.count + 2 * Arm.allCases.count + Extra.allCases.count
+    static let count = Extra.deck.index + 1 + 2 * Secondary.allCases.count
     /// Middle of the shaft in the built pose.
     static let shaft = V3(0, 0.49, -0.40)
 

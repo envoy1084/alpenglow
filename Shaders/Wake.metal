@@ -157,7 +157,7 @@ kernel void carryFoam(constant Frame &f [[buffer(0)]], constant Hull &hull [[buf
         v.y = max(v.y, smoothstep(1.6, .7, side) * smoothstep(.3, 1.6, speed));
         // Air drawn down along the skin comes up as a line of bubbles at the edge and the stern.
         float edge = smoothstep(.75, 1., side) * smoothstep(1.35, 1.1, side);
-        v.x += edge * ragged * max(0., speed - 1.) * (.5 + 1.5 * smoothstep(-.6, -1., h.x)) * dt;
+        v.x += edge * ragged * max(0., speed - .8) * (.7 + 2.6 * smoothstep(-.6, -1., h.x)) * dt;
     }
     for (int i = 0; i < count; ++i) {
         float2 r = p - pushes[i].place.xy;

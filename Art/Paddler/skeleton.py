@@ -1,43 +1,77 @@
-"""The paddler's bones: where they are in the standing sculpt and in the seated bind pose.
-
-Every bone turns about its joint. In the bind pose all turns are identity, so a bone is just a place.
-Kayak axes, metres. `Game/Paddling/Skeleton.swift` lists the same bones in the same order.
-"""
+"""Joint order shared with Skeleton.swift. Metres, X right, Y up, -Z forward."""
 
 import numpy as np
-from hands import turn, unit
+from hands import unit
 
 HULL, PELVIS, SPINE, RIBS, CHEST, NECK, HEAD = range(7)
 CLAVICLE, SHOULDER, UPPER, ELBOW, FOREARM, HAND = range(6)
 NAMES = ["hull", "pelvis", "spine", "ribs", "chest", "neck", "head"] + [
-    f"{n}.{s}" for s in "LR" for n in ("clavicle", "shoulder", "upper", "elbow", "forearm", "hand")]
-STANDING = {
-    "hull": (0, 0.80, 0), "pelvis": (0, 0.92, 0.0), "spine": (0, 1.03, 0.030), "ribs": (0, 1.16, 0.035),
-    "chest": (0, 1.29, 0.040), "neck": (0, 1.490, 0.030), "head": (0, 1.565, 0.000)}
-ARM = {"clavicle": (0.028, 1.435, -0.015), "shoulder": (0.185, 1.415, 0.015), "upper": (0.225, 1.325, 0.012),
-       "elbow": (0.302, 1.145, 0.003), "forearm": (0.348, 1.020, -0.031), "hand": (0.388, 0.915, -0.065)}
-HIP = np.array([0, 0.090, 0.130])
-# Degrees each trunk bone leans ahead of upright, summed from the hips.
-LEAN = {"pelvis": -9, "spine": -2, "ribs": 5, "chest": 9, "neck": 6, "head": 0}
-GRIP = 0.34
+    f"{n}.{s}" for s in "LR" for n in ("clavicle", "shoulder", "upper", "elbow", "forearm", "hand")
+]
+EYE, LID, JAW, DECK = 19, 21, 23, 24
+NAMES += ["eye.L", "eye.R", "lid.L", "lid.R", "jaw", "deck"]
+DIGITS = ["index", "middle", "ring", "little", "thumb"]
+SECONDARY = [
+    "scapula",
+    "pectoral",
+    "biceps",
+    "olecranon",
+    "radius",
+    "carpal",
+    "thigh",
+    "knee",
+    "foot",
+    "brow",
+    "corner",
+    "lowerLid",
+]
+SECONDARY += [f"{f}.{i}" for f in DIGITS for i in range(1, 4)]
+SECONDARY.append("palm")
+NAMES += [f"{name}.{s}" for s in "LR" for name in SECONDARY]
+
 SHAFT_BIND = np.array([0, 0.49, -0.40])
-ELBOW_BIND = np.array([0.38, -1.0, 0.20])
+GRIP = 0.34
+# Landmarks in the source sculpt, before fitting the longer legs and torso.
+REST_WRIST = np.array([-0.388, 0.915, -0.065])
+REST_HEAD = np.array([0, 1.565, 0])
+# Facial landmarks and paint are in the head's own frame.
+SKULL = np.array([0, 0.7211, 0.1012])
+LIFT = np.array([0, 0.020, 0.0])
+UPPER_LENGTH, LOWER_LENGTH = 0.314, 0.262
 
 
 def arm(side, bone):
     return 7 + 6 * "LR".index(side) + bone
 
 
-def standing():
-    place = [STANDING[n] for n in NAMES[:7]]
-    for s in (-1, 1):
-        place += [np.array(p) * [s, 1, 1] for p in ARM.values()]
-    return np.array(place, float)
+def extra(side, name):
+    return 25 + len(SECONDARY) * "LR".index(side) + SECONDARY.index(name)
 
 
-def pitch(degrees):
-    """Lean ahead, towards -Z."""
-    return turn([1, 0, 0], -np.radians(degrees))
+def weights(count):
+    return np.zeros((count, len(NAMES)), np.float32)
+
+
+def rigid(piece, bone):
+    piece.weights = weights(len(piece.place))
+    piece.weights[:, bone] = 1
+    return piece
+
+
+def trunk_weights(place):
+    y = place[:, 1]
+    out = weights(len(place))
+    spine, ribs, chest = step(0.14, 0.26, y), step(0.24, 0.36, y), step(0.34, 0.52, y)
+    out[:, PELVIS] = 1 - spine
+    out[:, SPINE] = spine - ribs
+    out[:, RIBS] = ribs - chest
+    out[:, CHEST] = chest
+    return out
+
+
+def step(a, b, v):
+    t = np.clip((v - a) / (b - a), 0, 1)
+    return t * t * (3 - 2 * t)
 
 
 def frame(along, hinge):
@@ -46,90 +80,64 @@ def frame(along, hinge):
     return np.stack([along, hinge, np.cross(along, hinge)], 1)
 
 
-def reach(root, goal, a, b, pole):
-    """Elbow place for upper arm `a` and forearm `b`."""
-    d = goal - root
-    far = min(np.linalg.norm(d), (a + b) * 0.999)
-    d = unit(d)
+def reach(root, goal, pole):
+    length = np.linalg.norm(goal - root)
+    d = unit(goal - root)
     side = unit(pole - d * (pole @ d))
-    x = (a * a - b * b + far * far) / (2 * far)
-    return root + d * x + side * np.sqrt(max(0, a * a - x * x))
+    x = (UPPER_LENGTH**2 - LOWER_LENGTH**2 + length**2) / (2 * length)
+    return root + d * x + side * np.sqrt(UPPER_LENGTH**2 - x * x)
 
 
-def seated(hands):
-    """Turns and places of every bone for the seated bind pose. `hands` maps L and R to (axis, centre, ahead)."""
-    rest = standing()
-    turns = [np.eye(3)] * len(rest)
-    place = rest.copy()
-    place[HULL] = 0
-    place[PELVIS] = HIP
-    for bone in range(PELVIS, HEAD + 1):
-        turns[bone] = pitch(LEAN[NAMES[bone]])
-        if bone > PELVIS:
-            place[bone] = place[bone - 1] + turns[bone - 1] @ (rest[bone] - rest[bone - 1])
-    for side, s in (("L", -1), ("R", 1)):
-        at = [arm(side, b) for b in range(6)]
-        clavicle, shoulder, upper, elbow, forearm, hand = at
-        place[clavicle] = place[CHEST] + turns[CHEST] @ (rest[clavicle] - rest[CHEST])
-        turns[clavicle] = turn([0, 1, 0], s * 0.16) @ turns[CHEST]
-        place[shoulder] = place[clavicle] + turns[clavicle] @ (rest[shoulder] - rest[clavicle])
-        axis, centre, ahead = hands[side]
-        grip = SHAFT_BIND + [s * GRIP, 0, 0]
-        a, b = (np.linalg.norm(rest[elbow] - rest[shoulder]), np.linalg.norm(rest[hand] - rest[elbow]))
-        point = np.array([0, 0.3, -1.0])
-        for _ in range(8):
-            # Thumbs point to the middle of the shaft and the palm follows the forearm.
-            turns[hand] = frame(np.array([-s, 0, 0.0]), point) @ frame(axis, ahead).T
-            place[hand] = grip + turns[hand] @ (rest[hand] - centre)
-            place[elbow] = reach(place[shoulder], place[hand], a, b, ELBOW_BIND * [s, 1, 1])
-            point = place[hand] - place[elbow]
-        up, low = rest[elbow] - rest[shoulder], rest[hand] - rest[elbow]
-        up_, low_ = place[elbow] - place[shoulder], place[hand] - place[elbow]
-        hinge, hinge_ = np.cross(up, low), np.cross(up_, low_)
-        turns[upper] = frame(up_, hinge_) @ frame(up, hinge).T
-        turns[elbow] = frame(low_, hinge_) @ frame(low, hinge).T
-        turns[shoulder] = twist(turns[upper] @ turns[clavicle].T, unit(up_), -0.6) @ turns[upper]
-        turns[forearm] = twist(turns[hand] @ turns[elbow].T, unit(low_), 0.55) @ turns[elbow]
-        for bone, before, whole in ((upper, shoulder, up_), (forearm, elbow, low_)):
-            rest_whole = up if bone == upper else low
-            place[bone] = place[before] + whole * ((rest[bone] - rest[before]) @ rest_whole / (rest_whole @ rest_whole))
-            rest[bone] = rest[before] + rest_whole * ((rest[bone] - rest[before]) @ rest_whole / (rest_whole @ rest_whole))
-    return rest, np.array(turns), place
+def seated(eyes):
+    joints = np.zeros((len(NAMES), 3))
+    joints[:7] = [
+        [0, 0, 0],
+        [0, 0.090, 0.130],
+        [0, 0.203, 0.161],
+        [0, 0.333, 0.165],
+        [0, 0.469, 0.151],
+        [0, 0.652, 0.104],
+        SKULL + LIFT,
+    ]
+    joints[EYE:DECK] = np.vstack([eyes, eyes, [0, 0.748, 0.045]]) + LIFT
+    joints[DECK] = [0, 0.265, -0.14]
+    return joints
 
 
-def twist(rotation, axis, share):
-    """The part of `rotation` that rolls about `axis`, scaled."""
-    w = np.sqrt(max(1e-12, 1 + np.trace(rotation))) / 2
-    v = np.array([rotation[2, 1] - rotation[1, 2], rotation[0, 2] - rotation[2, 0], rotation[1, 0] - rotation[0, 1]])
-    return turn(axis, 2 * np.arctan2(v @ axis / (4 * w), w) * share)
-
-
-def skin(place, weights, rest, turns, joints):
-    out = np.zeros_like(place)
-    for bone in range(len(rest)):
-        out += weights[:, bone, None] * ((place - rest[bone]) @ turns[bone].T + joints[bone])
-    return out
-
-
-def between(turns, share):
-    """Bone turns part of the way from standing to seated."""
-    out = []
-    for r in turns:
-        angle = np.arccos(np.clip((np.trace(r) - 1) / 2, -1, 1))
-        axis = np.array([r[2, 1] - r[1, 2], r[0, 2] - r[2, 0], r[1, 0] - r[0, 1]])
-        out.append(turn(axis, angle * share) if angle > 1e-5 else np.eye(3))
-    return np.array(out)
-
-
-PARENT = [HULL, HULL, PELVIS, SPINE, RIBS, CHEST, NECK] + [
-    CHEST if b == CLAVICLE else 7 + 6 * s + b - 1 for s in range(2) for b in range(6)]
-
-
-def pose(rest, turns, root):
-    """Places of all joints when the pelvis is at `root`."""
-    place = rest.copy()
-    place[HULL], place[PELVIS] = 0, root
-    for bone in range(SPINE, len(rest)):
-        up = PARENT[bone]
-        place[bone] = place[up] + turns[up] @ (rest[bone] - rest[up])
-    return place
+def fit_arm(joints, side, hand):
+    sign = 1 if side == "R" else -1
+    mirror = [-sign, 1, 1]
+    grip = SHAFT_BIND + [sign * GRIP, 0, 0]
+    shoulder = np.array([sign * 0.185, 0.598, 0.095])
+    point = np.array([0, 0.3, -1.0])
+    for _ in range(12):
+        rotation = frame(np.array([-sign, 0, 0.0]), point) @ frame(hand.axis * mirror, hand.ahead * mirror).T
+        wrist = grip + rotation @ ((REST_WRIST - hand.centre) * mirror)
+        elbow = reach(shoulder, wrist, np.array([sign * 0.38, -1, 0.2]))
+        point = wrist - elbow
+    first = arm(side, CLAVICLE)
+    joints[first : first + 6] = [
+        [sign * 0.028, 0.605, 0.04],
+        shoulder,
+        shoulder + (elbow - shoulder) * 0.38,
+        elbow,
+        elbow + point * 0.52,
+        wrist,
+    ]
+    start = extra(side, "scapula")
+    joints[start : start + 12] = [
+        shoulder,
+        shoulder,
+        shoulder + (elbow - shoulder) * 0.68,
+        elbow,
+        elbow + point * 0.8,
+        wrist,
+        [0.086 * sign, 0.096, 0.127],
+        [0.132 * sign, 0.153, -0.315],
+        [0.091 * sign, 0.026, -0.753],
+        [0.035 * sign, 0.826, -0.040],
+        [0.026 * sign, 0.724, -0.043],
+        joints[EYE + "LR".index(side)],
+    ]
+    joints[extra(side, "palm")] = grip
+    return rotation, grip

@@ -19,7 +19,7 @@ final class CraftView {
         func pair(_ name: String) throws -> Pair { (try models.load(name), try models.load(name + "Far")) }
         kayak = try pair("Kayak")
         tow = try pair("TowLine")
-        gear = [try pair("DeckGear"), try pair("DeckCords"), try pair("ExtraGear"), try pair("Legs")]
+        gear = [try pair("DeckGear"), try pair("DeckCords"), try pair("ExtraGear")]
         paddles = [
             .touring: try pair("Paddle"), .wing: try pair("PaddleWing"), .greenland: try pair("PaddleGreenland"),
         ]
@@ -29,9 +29,7 @@ final class CraftView {
     /// `dusk` is how bright a lamp on board burns, 0 to 1.
     func objects(_ kayak: Kayak, deck: DeckWater, eye: V3, dusk: Float, moved: Bool) -> [ModelRenderer.Placed] {
         let outfit = kayak.outfit
-        var aboard = Set(outfit.gear.map(\.part))
-        // The paddler's own legs end under the spray deck. See Art/Gear/build.py.
-        if !outfit.sprayDeck, !kayak.unmanned, kayak.crew == .aboard { aboard.insert("Legs") }
+        let aboard = Set(outfit.gear.map(\.part))
         let boat = translation(kayak.position) * Matrix(kayak.attitude)
         let pose = kayak.paddler.pose
         let shaft = boat * translation(pose.centre) * Matrix(pose.rotation)

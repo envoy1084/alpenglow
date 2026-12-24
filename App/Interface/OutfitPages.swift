@@ -22,7 +22,7 @@ extension MenuBook {
             .gear: "\(worn.gear.count) of \(Gear.allCases.count) pieces on board",
             .colours: "\(worn.deck.title) deck, \(worn.hull.title.lowercased()) hull",
             .paddle: "\(worn.paddle.title), \(centimetres(worn.paddleLength))",
-            .clothes: "\(worn.jacket.title) jacket, \(worn.vest.title.lowercased()) vest",
+            .clothes: "Jacket \(worn.jacket.title.lowercased()), vest \(worn.vest.title.lowercased())",
             .load: "\(kilograms(worn.carried)) of gear and luggage",
             .outfits: "Ready made, and your own",
         ]
@@ -97,7 +97,8 @@ extension MenuBook {
 
     private var clothes: [MenuRow] {
         [
-            paint("Jacket", "", \.jacket), paint("Buoyancy vest", "", \.vest), paint("Cap", "", \.cap),
+            paint("Jacket", "", \.jacket, Paint.allCases), paint("Buoyancy vest", "", \.vest, Paint.allCases),
+            paint("Cap", "", \.cap, Paint.allCases),
         ]
     }
 

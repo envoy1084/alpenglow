@@ -1,8 +1,7 @@
 """Models the gear that has no Blender source: bow lantern, stern flag, fishing rod, wing blades, Greenland paddle.
-Also the legs that show when the spray deck is off.
 
 python Art/Gear/build.py
-Writes Assets/Models/ExtraGear, Legs, PaddleWing and PaddleGreenland, each with its Far version. Part names as in export.py.
+Writes Assets/Models/ExtraGear, PaddleWing and PaddleGreenland, each with its Far version. Part names as in export.py.
 Boat axes: X right, Y up, -Z towards the bow. Paddle axes: X towards the right blade, Z out of the power face.
 """
 
@@ -100,25 +99,6 @@ def rod(m):
     m.tube("Paint", [crank + side * 0.043 - way * 0.045, crank + side * 0.070 - way * 0.045], 0.007, 10, BLACK)
 
 
-def legs(m):
-    """Waist, thighs and shins in dark trousers, knees out under the deck. The paddler's own body ends at the vest."""
-    m.part = ("+Legs", NOWHERE)
-
-    def limb(path, radii, steps):
-        t, s = np.linspace(0, 1, len(path)), np.linspace(0, 1, 5 if m.far else steps)
-        smoothed = [np.interp(s, t, np.array(path)[:, i]) for i in range(3)]
-        kernel = np.ones(5) / 5
-        if not m.far:
-            smoothed = [np.convolve(np.pad(c, 2, mode="edge"), kernel, "valid") for c in smoothed]
-        m.tube("Canvas", np.stack(smoothed, 1), np.interp(s, t, radii), 20, (1, 1, 1))
-
-    with m.at(np.diag([1.42, 1, 1, 1])):
-        limb([[0, -0.03, 0.13], [0, 0.10, 0.13], [0, 0.22, 0.12], [0, 0.36, 0.105]], [0.085, 0.118, 0.110, 0.106], 14)
-    for side in (-1, 1):
-        limb([[side * 0.085, 0.045, 0.12], [side * 0.125, 0.095, -0.10], [side * 0.165, 0.150, -0.33],
-              [side * 0.155, 0.105, -0.55], [side * 0.125, 0.030, -0.80]], [0.088, 0.080, 0.063, 0.052, 0.040], 26)
-
-
 def loft(m, skin, stations, tint, sides):
     """A solid through oval sections. Each: x, half height, half thickness, edges bent forward, middle y and z."""
     turn = np.linspace(0, 2 * np.pi, sides + 1)
@@ -180,7 +160,6 @@ def save(name, build, skins=None):
 
 if __name__ == "__main__":
     save("ExtraGear", lambda m: (lantern(m), flag(m), rod(m)))
-    save("Legs", legs, {"Shore_Canvas": ("Gear_Nylon", (0.8, 0.85, 1.0))})
     save("PaddleWing", lambda m: [wing_blade(m, side) for side in (1, -1)],
          {"Shore_Paint": ("Paddle_Carbon", (1.0, 1.0, 1.0))})
     # The rowing boats' varnished mahogany, lightened to oiled cedar.
