@@ -29,14 +29,31 @@ inline float flour(float2 at, constant Frame &f) {
     return milk * mix(.72, 1., melt) * (1. + .18 * f.air.w);
 }
 
-// Gusts drift down the lake as darker patches with glassy lanes between them.
-inline float gustiness(float2 p, constant Frame &f) {
-    float2 along = alongValley(p - f.night.zw);
-    float broad = brokenNoise(along * float2(.0042, .011) + 11.),
-          fine = brokenNoise(along * float2(.031, .071)), paw = brokenNoise(along * float2(.17, .31) + 5.);
-    float g = smoothstep(.24, .66, broad * .55 + fine * .29 + paw * .16);
-    // Below about 2 m/s most of the lake is glass. A strong wind leaves no glass at all.
-    return mix(mix(.04, .75, smoothstep(1.5, 9., f.wind.z)), 1.3, g);
+// Strength of the wind's ripples by their length: half a metre in x, a hand in y, a finger in z.
+// Gusts drift down the lake as darker patches with glassy lanes between them. Behind a gust the short ripples
+// die first and the long ones run on.
+inline float3 gustiness(float2 p, constant Frame &f) {
+    const float2 broad = float2(.0042, .011), fine = float2(.031, .071);
+    float speed = f.wind.z;
+    float2 along = alongValley(p - f.night.zw), drift = alongValley(f.wind.xy) * speed * .6;
+    float2 a = along * broad + 11., b = along * fine;
+    const float2x2 next = float2x2(1.6, 1.2, -1.2, 1.6);
+    float now = .34 * valueNoise(a) + .17 * valueNoise(next * a + 7.3) + .18 * valueNoise(b) +
+                .09 * valueNoise(next * b + 7.3) + .16 * brokenNoise(along * float2(.17, .31) + 5.);
+    // A gust that went over some seconds ago stands that far down the wind by now.
+    const float2 ago = float2(6., 20.);
+    float2 past;
+    for (int i = 0; i < 2; ++i) {
+        float2 then = along + drift * ago[i];
+        past[i] = .51 * valueNoise(then * broad + 11.) + .27 * valueNoise(then * fine) + .075;
+    }
+    // Light air breaks the glass in fewer places.
+    float2 edge = mix(float2(.40, .74), float2(.24, .66), smoothstep(2., 5., speed));
+    float fresh = smoothstep(edge.x, edge.y, now);
+    float2 old = smoothstep(edge.x, edge.y, past);
+    float3 g = float3(max3(fresh, old.x * .74, old.y * .37), max(fresh, old.x * .42), fresh);
+    // Below about 2 m/s most of the lake is glass to the short ripples. A strong wind leaves no glass at all.
+    return mix(mix(float3(.25, .08, .04), float3(.75), smoothstep(1.5, 9., speed)), 1.3, g);
 }
 
 inline float insideWake(float2 p, constant Frame &f) {
@@ -97,20 +114,22 @@ inline Facets waterFacets(float2 at, float2 dx, float2 dy, float range, float ca
     s.slope = near.xy * sqrt(1. - far) + lean * sqrt(far);
     s.spread =
         max(0., near.zw - near.xy * near.xy) * (1. - far) + max(0., other.zw - other.xy * other.xy) * far;
-    float gust = gustiness(at, f) * (1. - .4 * saturate(calm));
+    // A light air raises few of the short ripples. What is left bends the mirror into long joined pieces.
+    float brisk = smoothstep(2.5, 5., f.wind.z);
+    float3 gust = gustiness(at, f) * (1. - .4 * saturate(calm)) * mix(float3(1., .5, .33), float3(1.), brisk);
     // Two copies of each tile, traded by noise, never line up twice.
-    float pick = smoothstep(.40, .54, brokenNoise(at * .11 + 31.)), a = sqrt(pick) * gust,
-          b = sqrt(1. - pick) * gust;
-    if (a > 0.) {
-        addRipples(s, chop, at, dx, dy, float2(.985, .174), rippleSpan.x, a);
-        addRipples(s, ripple, at, dx, dy, float2(.951, -.309), rippleSpan.y * 1.27, a);
+    float pick = smoothstep(.40, .54, brokenNoise(at * .11 + 31.));
+    float2 a = sqrt(pick) * gust.xy, b = sqrt(1. - pick) * gust.xy;
+    if (pick > 0.) {
+        addRipples(s, chop, at, dx, dy, float2(.985, .174), rippleSpan.x, a.x);
+        addRipples(s, ripple, at, dx, dy, float2(.951, -.309), rippleSpan.y * 1.27, a.y);
     }
-    if (b > 0.) {
-        addRipples(s, chop, at, dx, dy, float2(.94, -.342), rippleSpan.x * 1.31, b);
-        addRipples(s, ripple, at, dx, dy, float2(.966, .259), rippleSpan.y, b);
+    if (pick < 1.) {
+        addRipples(s, chop, at, dx, dy, float2(.94, -.342), rippleSpan.x * 1.31, b.x);
+        addRipples(s, ripple, at, dx, dy, float2(.966, .259), rippleSpan.y, b.y);
     }
     // Capillary ripples a finger long ride on the rest. They break the sun's image into sparks close by.
-    float fur = smoothstep(16., 5., range) * gust;
+    float fur = smoothstep(16., 5., range) * gust.z;
     if (fur > .01)
         addRipples(s, ripple, at + f.wind.xy * f.eye.w * .11, dx, dy, float2(.82, .572), .83, .55 * fur);
     // The boat leaves short, crossed ripples behind where it smoothed the wind's.
