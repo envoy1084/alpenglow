@@ -19,6 +19,8 @@ final class Settlement {
         var farOnly: Bool?
         /// A second mesh with window reveals, balconies and small maps.
         var medium: Bool?
+        /// A street cell can lose its outermost pieces or even all its fences in the distant mesh.
+        var bounds: Model.Bounds?
         /// Degrees its front is raised.
         var pitch: Float?
     }
@@ -30,10 +32,11 @@ final class Settlement {
         let far: Model
         let place: Matrix
         let middle: V3
+        let bounds: Model.Bounds
+        let reach: Float
         let wetLine: Float
         let members: [Standing]
 
-        var reach: Float { far.reach }
         /// A hamlet without members is itself a low-cost silhouette.
         var closeUp: Float { near?.hasPrefix("Hamlet") == true ? reach * 14 + 12 : 30 }
     }
@@ -63,6 +66,7 @@ final class Settlement {
         }
         func stand(_ place: Place) throws -> Standing {
             let far = try model(place.model + "Far")
+            let bounds = place.bounds ?? far.bounds
             let matrix =
                 translation(V3(place.position[0], place.position[1], place.position[2]))
                 * rotation(-place.heading * .pi / 180, [0, 1, 0])
@@ -71,7 +75,8 @@ final class Settlement {
                 near: place.members == nil && place.farOnly != true ? place.model : nil,
                 medium: place.medium == true ? place.model + "Mid" : nil, far: far,
                 place: matrix,
-                middle: simd_make_float3(matrix * V4(far.middle, 1)), wetLine: place.wetLine ?? -10,
+                middle: simd_make_float3(matrix * V4((bounds.low + bounds.high) / 2, 1)),
+                bounds: bounds, reach: length((bounds.high - bounds.low) / 2), wetLine: place.wetLine ?? -10,
                 members: try (place.members ?? []).map(stand))
         }
         for list in lists.filter({ $0.pathExtension == "json" }).sorted(by: { $0.path < $1.path }) {
@@ -93,7 +98,7 @@ final class Settlement {
                 guard shown.reach / max(range, 1) > 0.0012 else { continue }
                 let now = translation(-eye) * shown.place
                 let localEye = -simd_make_float3(now.transpose * V4(simd_make_float3(now.columns.3), 0))
-                let gap = shown.far.distanceToBox(localEye)
+                let gap = shown.bounds.distance(to: localEye)
                 func fetch(_ name: String?, within limit: Float, distant: Bool = false) throws -> Model? {
                     guard let name, gap < limit * Self.behind else { return nil }
                     wanted.insert(name)

@@ -218,6 +218,7 @@ class Village:
         for k, ((i, j), things) in enumerate(sorted(cells.items())):
             middle = np.array([(i + 0.5) * CELL, 0, (j + 0.5) * CELL])
             close = any(t[-1] for t in things)
+            row = place(f"Dressing{k}", middle, farOnly=not close)
             for near in (True, False) if close else (False,):
                 mesh = Mesh(k)
                 for x, y, z, heading, draw, small, accessible in things:
@@ -228,12 +229,16 @@ class Village:
                         draw(mesh, middle, fine)
                     else:
                         draw(Spot(mesh, np.array([x, y, z]) - middle, heading, fine))
+                if near and mesh.blocks:
+                    # Small items vanish from the far mesh. Its bounds may miss an entire row of fencing.
+                    points = np.concatenate([b[0] for parts in mesh.blocks.values() for b in parts])
+                    row["bounds"] = dict(low=points.min(0).tolist(), high=points.max(0).tolist())
                 if not set(mesh.blocks) - {"Built_Leaf"}:
                     # Every place needs a distant version, even one that shows nothing, and something to bake shade from.
                     mesh.box("Built_Paint", [0, -5, 0], np.eye(3), (0, 0, 0), (0.01, 0.01, 0.01))
                 mesh.shade(min(t[1] for t in things) - 0.05)
                 save(mesh, f"Dressing{k}" + ("" if near else "Far"))
-            out.append(place(f"Dressing{k}", middle, farOnly=not close))
+            out.append(row)
         return out
 
 

@@ -30,11 +30,14 @@ struct Model {
     /// Centre and radius of a sphere around it.
     let middle: V3
     let reach: Float
-    let halfSize: V3
+    struct Bounds: Decodable {
+        let low, high: V3
 
-    func distanceToBox(_ eye: V3) -> Float {
-        length(simd_max(abs(eye - middle) - halfSize, .zero))
+        func distance(to eye: V3) -> Float {
+            length(eye - simd_clamp(eye, low, high))
+        }
     }
+    let bounds: Bounds
     /// Tint, occlusion and wear of each vertex, for buildings. See Shaders/Structures.metal.
     let dressing: MTLBuffer?
 
@@ -100,8 +103,8 @@ struct Model {
             }
         }
         self.middle = (low + high) / 2
-        halfSize = (high - low) / 2
-        reach = simd_length(halfSize)
+        bounds = Bounds(low: low, high: high)
+        reach = simd_length((high - low) / 2)
         parts = try head.parts.map {
             Part(
                 name: $0.name, skin: $0.skin, maps: try skin?($0.skin),

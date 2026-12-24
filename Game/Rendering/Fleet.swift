@@ -57,7 +57,7 @@ final class Fleet {
             let range = length(middle - eye)
             guard far.reach / max(range, 1) > 0.0012 else { continue }
             let relative = simd_make_float3((shift * item.place).inverse.columns.3)
-            let gap = far.distanceToBox(relative)
+            let gap = far.bounds.distance(to: relative)
             let isShip = index == items.count - 1
             var model = far
             if isShip && gap < 190 {
