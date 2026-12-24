@@ -27,7 +27,7 @@ enum Hold {
     /// -1 draws and turns it away.
     static func sternRudder(_ pitch: Float) -> Shape {
         let place = Place(
-            blade: [0.47, -0.17, 0.84], up: normalize([-0.05 - 0.04 * pitch, 0.50, -0.86]), trunk: 52)
+            blade: [0.47, -0.17, 0.84], up: normalize([0.05 - 0.02 * pitch, 0.58, -0.82]), trunk: 54)
         let a = 0.46 * pitch
         let rise = normalize(cross(place.up, [1, 0, 0]))
         return place.facing(V3(-1, 0, 0) * cos(a) + (rise.z > 0 ? rise : -rise) * sin(a))
@@ -37,43 +37,43 @@ enum Hold {
     /// so the water it meets pulls the bow over to it, or closes it and pushes the bow away.
     static func bowRudder(_ pitch: Float) -> Shape {
         let a = 0.06 + pitch * 0.46
-        return Place(blade: [0.57, -0.24, -0.57], up: [-0.44, 0.85, 0.28], trunk: 18).facing([-cos(a), 0, -sin(a)])
+        return Place(blade: [0.56, -0.23, -0.56], up: [-0.43, 0.87, 0.24], trunk: 11).facing([-cos(a), 0, -sin(a)])
     }
 
     /// Blade upright beside the hip, still, while the boat runs on. An open blade pulls the whole boat sideways.
     static func hangingDraw(_ pitch: Float) -> Shape {
         let a = 0.26 + pitch * 0.30
-        return Place(blade: [0.62, -0.30, -0.08], up: [-0.42, 0.90, -0.10], trunk: 38).facing([
+        return Place(blade: [0.62, -0.30, -0.08], up: [-0.40, 0.91, -0.10], trunk: 38).facing([
             -cos(a), 0, -sin(a),
         ])
     }
 
     /// Blade square to the water beside the hip: the brake.
-    static let holdWater = Place(blade: [0.79, -0.17, 0.08], up: [-0.66, 0.66, -0.34], trunk: 24).facing([0, 0, 1])
+    static let holdWater = Place(blade: [0.79, -0.17, 0.08], up: [-0.62, 0.70, -0.36], trunk: 24).facing([0, 0, 1])
 
     /// Back face down, knuckles down, elbows over the shaft, leading edge up 14 degrees so it skims.
     /// `press` pushes the blade from the surface to 0.27 m, over the gunwale as a lever.
     static func lowBrace(_ press: Float) -> Shape {
-        Place(blade: [1.07, 0.02, 0.16], up: [-0.83, 0.36, -0.43], trunk: 19)
-            .mixed(Place(blade: [0.98, -0.25, 0.16], up: [-0.69, 0.60, -0.40], trunk: 19), press)
+        Place(blade: [1.06, 0.02, 0.16], up: [-0.78, 0.43, -0.45], trunk: 20)
+            .mixed(Place(blade: [0.94, -0.24, 0.16], up: [-0.62, 0.65, -0.44], trunk: 23), press)
             .facing([0, cos(0.25), sin(0.25)])
     }
 
     /// Power face down, elbows low and in, hands under chin height.
     static func highBrace(_ press: Float) -> Shape {
-        Place(blade: [1.03, 0.01, -0.11], up: [-0.89, 0.40, -0.22], trunk: 11)
-            .mixed(Place(blade: [0.93, -0.31, -0.10], up: [-0.63, 0.75, -0.19], trunk: 12), press)
+        Place(blade: [1.02, 0.01, -0.11], up: [-0.84, 0.48, -0.24], trunk: 12)
+            .mixed(Place(blade: [0.88, -0.29, -0.09], up: [-0.54, 0.81, -0.21], trunk: 14), press)
             .facing([0, -1, 0.05])
     }
 
     /// Back of the blade skims beside the hip with its leading edge up 37 degrees, so the boat's own way carries it.
-    static let lowBraceTurn = Place(blade: [0.99, -0.03, 0.41], up: [-0.69, 0.39, -0.61], trunk: 33)
+    static let lowBraceTurn = Place(blade: [0.98, -0.03, 0.41], up: [-0.64, 0.45, -0.62], trunk: 34)
         .facing([0, cos(0.65), sin(0.65)])
 
     /// Figure of eight along the hull. The leading edge opens away from the boat, so lift pulls the boat over.
     static func scullingDraw(_ turn: Float) -> Shape {
         let a = 0.42 * cos(turn)
-        return Place(blade: [0.66, -0.31, -0.29], up: [-0.49, 0.87, 0], trunk: 29)
+        return Place(blade: [0.65, -0.30, -0.28], up: [-0.44, 0.90, -0.01], trunk: 26)
             .mixed(Place(blade: [0.70, -0.32, 0.20], up: [-0.30, 0.95, 0.12], trunk: 43), 0.5 + 0.5 * sin(turn))
             .facing([-cos(a), 0, sin(a)])
     }
@@ -81,7 +81,7 @@ enum Hold {
     /// The eight with its leading edge turned in, so lift pushes the boat away.
     static func scullingPry(_ turn: Float) -> Shape {
         let a = 0.42 * cos(turn)
-        return Place(blade: [0.60, -0.31, -0.27], up: [-0.44, 0.89, 0], trunk: 29)
+        return Place(blade: [0.60, -0.30, -0.27], up: [-0.39, 0.92, 0.03], trunk: 28)
             .mixed(Place(blade: [0.64, -0.32, 0.20], up: [-0.28, 0.95, 0.12], trunk: 43), 0.5 + 0.5 * sin(turn))
             .facing([-cos(a), 0, -sin(a)])
     }
@@ -90,8 +90,8 @@ enum Hold {
     /// `press` pushes it down when the boat falls all the same.
     static func scullingBrace(_ turn: Float, _ press: Float) -> Shape {
         let a = 0.34 * cos(turn)
-        var place = Place(blade: [0.97, -0.07, -0.41], up: [-0.88, 0.48, 0.03], trunk: 8)
-            .mixed(Place(blade: [1.02, -0.09, 0.25], up: [-0.74, 0.44, -0.51], trunk: 19), 0.5 + 0.5 * sin(turn))
+        var place = Place(blade: [0.94, -0.06, -0.40], up: [-0.77, 0.63, 0.03], trunk: 7)
+            .mixed(Place(blade: [1.00, -0.08, 0.25], up: [-0.64, 0.55, -0.53], trunk: 22), 0.5 + 0.5 * sin(turn))
         place.blade.y -= 0.24 * press
         place.up.y += 0.20 * press
         return place.facing([0, -cos(a), sin(a)])

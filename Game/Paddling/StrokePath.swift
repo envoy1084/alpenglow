@@ -93,71 +93,71 @@ struct StrokePath {
     static let touring = StrokePath(
         keys: [
             // Where the other side's stroke leaves this blade.
-            Key(at: 0, blade: [0.70, 0.47, -0.97], up: [-0.80, 0.10, 0.59], face: [0, 0, 1], trunk: -33),
-            Key(at: 0.11, blade: [0.74, 0.32, -0.95], up: [-0.76, 0.26, 0.59], face: [0, 0, 1], trunk: -36),
-            Key(at: 0.185, blade: [0.74, 0.13, -0.88], up: [-0.73, 0.43, 0.53], face: [0, -0.1, 1], trunk: -36),
+            Key(at: 0, blade: [0.74, 0.47, -0.90], up: [-0.87, 0.10, 0.49], face: [0, 0, 1], trunk: -26),
+            Key(at: 0.11, blade: [0.76, 0.32, -0.91], up: [-0.82, 0.27, 0.50], face: [0, 0, 1], trunk: -29),
+            Key(at: 0.185, blade: [0.74, 0.13, -0.86], up: [-0.76, 0.45, 0.46], face: [0, -0.1, 1], trunk: -29),
             // The blade already travels aft at the boat's own speed when it touches, so it spears in cleanly.
-            Key(at: 0.24, blade: [0.73, -0.01, -0.80], up: [-0.70, 0.56, 0.44], face: [0, 0, 1], trunk: -34),
-            Key(at: 0.31, blade: [0.75, -0.13, -0.64], up: [-0.70, 0.66, 0.27], face: [0, 0, 1], trunk: -27),
+            Key(at: 0.24, blade: [0.73, -0.01, -0.79], up: [-0.72, 0.58, 0.39], face: [0, 0, 1], trunk: -27),
+            Key(at: 0.31, blade: [0.74, -0.12, -0.63], up: [-0.70, 0.67, 0.23], face: [0, 0, 1], trunk: -21),
             Key(at: 0.47, blade: [0.81, -0.15, -0.20], up: [-0.71, 0.67, -0.22], face: [0, 0, 1], trunk: 0),
             Key(
-                at: 0.61, blade: [0.81, -0.04, 0.11], up: [-0.62, 0.56, -0.55], face: [-0.05, 0.1, 1], trunk: 22),
+                at: 0.61, blade: [0.82, -0.04, 0.10], up: [-0.64, 0.55, -0.54], face: [-0.05, 0.1, 1], trunk: 18),
             // Beside the hip the blade leaves edge first: its face holds no water on the way up and out.
             Key(
-                at: 0.7, blade: [0.82, 0.12, 0.21], up: [-0.64, 0.40, -0.66], face: [-0.38, 0.32, 0.88], trunk: 28),
-            Key(at: 0.82, blade: [0.78, 0.34, 0.19], up: [-0.71, 0.18, -0.69], face: [-0.1, 0.2, 1], trunk: 31),
-            Key(at: 1, blade: [0.72, 0.64, 0.09], up: [-0.80, -0.10, -0.59], face: [0, 0, 1], trunk: 33),
+                at: 0.7, blade: [0.84, 0.10, 0.19], up: [-0.66, 0.39, -0.64], face: [-0.38, 0.32, 0.88], trunk: 23),
+            Key(at: 0.82, blade: [0.85, 0.34, 0.10], up: [-0.78, 0.18, -0.60], face: [-0.1, 0.2, 1], trunk: 25),
+            Key(at: 1, blade: [0.80, 0.65, -0.03], up: [-0.87, -0.10, -0.49], face: [0, 0, 1], trunk: 26),
         ], wet: 0.235...0.68, seconds: 1.05)
 
     /// High angle: the shaft at about 60 degrees, the top hand at the eyes, the blade close and drifting out.
     static let racing = StrokePath(
         keys: [
             // Where the other side's stroke leaves this blade.
-            Key(at: 0, blade: [0.64, 0.53, -1.03], up: [-0.75, 0.12, 0.65], face: [0, 0, 1], trunk: -40),
-            Key(at: 0.11, blade: [0.65, 0.37, -1.03], up: [-0.68, 0.28, 0.67], face: [0, 0, 1], trunk: -44),
-            Key(at: 0.185, blade: [0.64, 0.14, -0.97], up: [-0.63, 0.47, 0.62], face: [0, -0.1, 1], trunk: -44),
+            Key(at: 0, blade: [0.69, 0.53, -0.96], up: [-0.82, 0.12, 0.56], face: [0, 0, 1], trunk: -32),
+            Key(at: 0.11, blade: [0.68, 0.36, -0.99], up: [-0.75, 0.30, 0.59], face: [0, 0, 1], trunk: -36),
+            Key(at: 0.185, blade: [0.64, 0.14, -0.95], up: [-0.66, 0.50, 0.56], face: [0, -0.1, 1], trunk: -36),
             // The blade already travels aft at the boat's own speed when it touches, so it spears in cleanly.
-            Key(at: 0.24, blade: [0.60, -0.02, -0.89], up: [-0.58, 0.61, 0.54], face: [0, 0, 1], trunk: -42),
-            Key(at: 0.31, blade: [0.60, -0.17, -0.72], up: [-0.57, 0.74, 0.36], face: [0, 0, 1], trunk: -33),
+            Key(at: 0.24, blade: [0.60, -0.02, -0.88], up: [-0.59, 0.64, 0.49], face: [0, 0, 1], trunk: -34),
+            Key(at: 0.31, blade: [0.59, -0.17, -0.71], up: [-0.56, 0.76, 0.32], face: [0, 0, 1], trunk: -26),
             Key(at: 0.47, blade: [0.68, -0.22, -0.25], up: [-0.58, 0.79, -0.17], face: [0, 0, 1], trunk: 0),
             Key(
-                at: 0.61, blade: [0.72, -0.08, 0.11], up: [-0.52, 0.65, -0.55], face: [-0.05, 0.1, 1], trunk: 28),
+                at: 0.61, blade: [0.73, -0.09, 0.10], up: [-0.54, 0.64, -0.54], face: [-0.05, 0.1, 1], trunk: 22),
             // Beside the hip the blade leaves edge first: its face holds no water on the way up and out.
             Key(
-                at: 0.7, blade: [0.77, 0.12, 0.23], up: [-0.57, 0.44, -0.69], face: [-0.38, 0.32, 0.88], trunk: 35),
-            Key(at: 0.82, blade: [0.75, 0.40, 0.21], up: [-0.67, 0.20, -0.72], face: [-0.1, 0.2, 1], trunk: 39),
-            Key(at: 1, blade: [0.69, 0.74, 0.14], up: [-0.75, -0.12, -0.65], face: [0, 0, 1], trunk: 40),
+                at: 0.7, blade: [0.79, 0.10, 0.20], up: [-0.61, 0.44, -0.67], face: [-0.38, 0.32, 0.88], trunk: 28),
+            Key(at: 0.82, blade: [0.84, 0.39, 0.10], up: [-0.76, 0.20, -0.62], face: [-0.1, 0.2, 1], trunk: 31),
+            Key(at: 1, blade: [0.77, 0.75, 0.03], up: [-0.82, -0.12, -0.56], face: [0, 0, 1], trunk: 32),
         ], wet: 0.235...0.68, seconds: 1.05)
 
     /// Shaft low, blade out wide, from bow to stern.
     static let sweep = StrokePath(
         keys: [
-            Key(at: 0, blade: [0.62, 0.27, -0.85], up: [-0.79, 0.36, 0.50], face: [0.7, 0, 0.6], trunk: -38),
-            Key(at: 0.10, blade: [0.52, 0.02, -0.86], up: [-0.55, 0.68, 0.49], face: [0.8, 0, 0.5], trunk: -40),
+            Key(at: 0, blade: [0.62, 0.27, -0.85], up: [-0.78, 0.40, 0.48], face: [0.7, 0, 0.6], trunk: -38),
+            Key(at: 0.10, blade: [0.52, 0.03, -0.85], up: [-0.54, 0.69, 0.48], face: [0.8, 0, 0.5], trunk: -38),
             Key(
-                at: 0.26, blade: [0.77, -0.07, -0.64], up: [-0.77, 0.59, 0.24], face: [0.5, 0, 0.8], trunk: -21),
-            Key(at: 0.42, blade: [1.01, -0.08, -0.17], up: [-0.86, 0.47, -0.16], face: [0, 0, 1], trunk: 7),
+                at: 0.26, blade: [0.76, -0.07, -0.64], up: [-0.76, 0.61, 0.22], face: [0.5, 0, 0.8], trunk: -20),
+            Key(at: 0.42, blade: [1.00, -0.08, -0.17], up: [-0.84, 0.52, -0.18], face: [0, 0, 1], trunk: 8),
             Key(
-                at: 0.60, blade: [0.93, -0.09, 0.43], up: [-0.63, 0.45, -0.64], face: [-0.5, 0, 0.8], trunk: 38),
+                at: 0.60, blade: [0.93, -0.09, 0.43], up: [-0.60, 0.49, -0.64], face: [-0.5, 0, 0.8], trunk: 39),
             Key(
-                at: 0.72, blade: [0.68, -0.05, 0.75], up: [-0.39, 0.45, -0.80], face: [-0.8, 0, 0.5], trunk: 53),
+                at: 0.72, blade: [0.68, -0.05, 0.75], up: [-0.34, 0.47, -0.81], face: [-0.8, 0, 0.5], trunk: 53),
             Key(
-                at: 0.82, blade: [0.74, 0.20, 0.72], up: [-0.53, 0.29, -0.80], face: [-0.4, 0.2, 0.8], trunk: 48),
-            Key(at: 1, blade: [0.91, 0.46, 0.14], up: [-0.95, 0.05, -0.31], face: [0, 0, 1], trunk: 26),
+                at: 0.82, blade: [0.74, 0.20, 0.72], up: [-0.49, 0.27, -0.83], face: [-0.4, 0.2, 0.8], trunk: 48),
+            Key(at: 1, blade: [0.92, 0.46, 0.14], up: [-0.91, 0.04, -0.41], face: [0, 0, 1], trunk: 28),
         ], wet: 0.10...0.74, seconds: 1.7)
 
     static let draw = StrokePath(
         keys: [
-            Key(at: 0, blade: [1.06, 0.12, -0.03], up: [-0.86, 0.48, -0.12], face: [-1, -0.2, 0], trunk: 38),
+            Key(at: 0, blade: [1.06, 0.12, -0.03], up: [-0.78, 0.60, -0.18], face: [-1, -0.2, 0], trunk: 38),
             Key(
-                at: 0.14, blade: [1.04, -0.16, -0.02], up: [-0.73, 0.63, -0.22], face: [-1, -0.2, 0], trunk: 36),
-            Key(at: 0.40, blade: [0.71, -0.30, -0.03], up: [-0.49, 0.86, -0.16], face: [-1, 0, 0], trunk: 41),
-            Key(at: 0.56, blade: [0.54, -0.31, -0.01], up: [-0.30, 0.94, -0.14], face: [-1, 0, 0.1], trunk: 38),
+                at: 0.14, blade: [1.00, -0.15, -0.01], up: [-0.65, 0.72, -0.23], face: [-1, -0.2, 0], trunk: 33),
+            Key(at: 0.40, blade: [0.71, -0.30, -0.03], up: [-0.43, 0.89, -0.15], face: [-1, 0, 0], trunk: 41),
+            Key(at: 0.56, blade: [0.54, -0.31, -0.01], up: [-0.28, 0.94, -0.17], face: [-1, 0, 0.1], trunk: 38),
             // Turn the blade a quarter and slice it back out under water.
-            Key(at: 0.66, blade: [0.56, -0.31, 0.01], up: [-0.32, 0.94, -0.14], face: [-0.1, 0, 1], trunk: 38),
-            Key(at: 0.90, blade: [0.99, -0.18, -0.02], up: [-0.71, 0.66, -0.22], face: [-0.1, 0, 1], trunk: 36),
+            Key(at: 0.66, blade: [0.56, -0.31, 0.01], up: [-0.32, 0.93, -0.17], face: [-0.1, 0, 1], trunk: 38),
+            Key(at: 0.90, blade: [0.96, -0.17, -0.01], up: [-0.65, 0.72, -0.24], face: [-0.1, 0, 1], trunk: 33),
             // Ends where the pull starts, so a held draw goes round and round.
-            Key(at: 1, blade: [1.04, -0.16, -0.02], up: [-0.73, 0.63, -0.22], face: [-1, -0.2, 0], trunk: 36),
+            Key(at: 1, blade: [1.00, -0.15, -0.01], up: [-0.65, 0.72, -0.23], face: [-1, -0.2, 0], trunk: 33),
         ], wet: 0.05...1, seconds: 1.5, again: 0.14)
 
     static let reverse = touring.reversed
@@ -165,12 +165,12 @@ struct StrokePath {
     /// Short jab beside the hip on the back face. Alternated, it stops the boat within a few strokes.
     static let stop = StrokePath(
         keys: [
-            Key(at: 0, blade: [0.85, 0.30, 0.34], up: [-0.83, 0.23, -0.51], face: [0, 0, 1], trunk: 34),
-            Key(at: 0.14, blade: [0.81, 0.04, 0.36], up: [-0.73, 0.46, -0.51], face: [0, 0, 1], trunk: 34),
-            Key(at: 0.28, blade: [0.80, -0.15, 0.24], up: [-0.65, 0.65, -0.40], face: [0, 0, 1], trunk: 29),
-            Key(at: 0.60, blade: [0.79, -0.16, -0.14], up: [-0.70, 0.70, -0.14], face: [0, 0, 1], trunk: 12),
-            Key(at: 0.76, blade: [0.83, 0.08, -0.24], up: [-0.89, 0.46, 0.04], face: [0, 0, 1], trunk: 2),
-            Key(at: 1, blade: [0.88, 0.46, -0.20], up: [-1.00, 0.02, 0.02], face: [0, 0, 1], trunk: -8),
+            Key(at: 0, blade: [0.86, 0.30, 0.33], up: [-0.71, 0.16, -0.68], face: [0, 0, 1], trunk: 37),
+            Key(at: 0.14, blade: [0.81, 0.04, 0.36], up: [-0.66, 0.43, -0.61], face: [0, 0, 1], trunk: 33),
+            Key(at: 0.28, blade: [0.80, -0.15, 0.24], up: [-0.57, 0.69, -0.46], face: [0, 0, 1], trunk: 29),
+            Key(at: 0.60, blade: [0.79, -0.16, -0.14], up: [-0.68, 0.72, -0.16], face: [0, 0, 1], trunk: 12),
+            Key(at: 0.76, blade: [0.83, 0.08, -0.24], up: [-0.88, 0.47, -0.08], face: [0, 0, 1], trunk: 2),
+            Key(at: 1, blade: [0.89, 0.46, -0.21], up: [-0.99, -0.01, -0.16], face: [0, 0, 1], trunk: -6),
         ], wet: 0.14...0.74, seconds: 0.9)
     static let reverseSweep = sweep.reversed
 }

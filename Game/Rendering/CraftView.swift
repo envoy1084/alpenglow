@@ -26,13 +26,14 @@ final class CraftView {
     }
 
     /// Matrices are relative to the eye, so far shores do not cost precision near the camera. The kayak comes first.
-    /// `dusk` is how bright a lamp on board burns, 0 to 1.
-    func objects(_ kayak: Kayak, deck: DeckWater, eye: V3, dusk: Float, moved: Bool) -> [ModelRenderer.Placed] {
+    /// `held` is where the hands have the paddle. `dusk` is how bright a lamp on board burns, 0 to 1.
+    func objects(_ kayak: Kayak, held: PaddlePose, deck: DeckWater, eye: V3, dusk: Float, moved: Bool)
+        -> [ModelRenderer.Placed]
+    {
         let outfit = kayak.outfit
         let aboard = Set(outfit.gear.map(\.part))
         let boat = translation(kayak.position) * Matrix(kayak.attitude)
-        let pose = kayak.paddler.pose
-        let shaft = boat * translation(pose.centre) * Matrix(pose.rotation)
+        let shaft = boat * translation(held.centre) * Matrix(held.rotation)
         let present = (hull: boat, paddle: shaft)
         let before = moved ? last ?? present : present
         last = present

@@ -16,10 +16,11 @@ kernel void halveScene(texture2d<float> color [[texture(0)]], depth2d<float> dep
     float z = depth.read(p);
     away.write(z > 0. ? .05 / z : 0., at);
     // The sun's sparkle on water and wet skin is far too bright to light a neighbour evenly.
-    float3 c = color.read(p).rgb;
+    float4 scene = color.read(p);
+    float3 c = scene.rgb;
     float limit = luminance(f.sunlight.rgb) * .30 + .02;
     c *= limit / (limit + max(0., luminance(c) - limit * .5));
-    small.write(float4(c, 1.), at);
+    small.write(float4(c, scene.a), at);
 }
 
 inline float3 placeAt(float2 uv, float away, constant Frame &f) {
@@ -109,9 +110,13 @@ kernel void gatherNear(texture2d<float> small [[texture(0)]], texture2d<float> a
             float2 spot = (q.xy / q.w - f.jitter.xy) * float2(.5, -.5) + .5;
             if (any(spot < 0.) || any(spot > 1.))
                 break;
-            float past = q.w - away.read(uint2(spot * size)).x;
+            uint2 cell = uint2(spot * size);
+            float past = q.w - away.read(cell).x;
             if (past > .003 + .003 * d && past < .05 + .008 * d) {
-                sun = 0.;
+                // A small bird can be thinner than the depth tolerance. Its negative
+                // alpha gives the thickness in metres, so the shadow tapers behind it.
+                float thickness = -small.read(cell).a;
+                sun = thickness > 0. ? smoothstep(.35 * thickness, thickness, past) : 0.;
                 break;
             }
         }

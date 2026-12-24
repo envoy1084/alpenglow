@@ -91,6 +91,9 @@ struct Paddler {
         path(stroke).map { min(1, max(0, (phase - $0.wet.lowerBound) / ($0.wet.upperBound - $0.wet.lowerBound))) }
     }
 
+    /// Going through a stroke, not holding the paddle still.
+    var isStroking: Bool { path(stroke) != nil }
+
     private func path(_ stroke: Stroke) -> StrokePath? {
         switch stroke {
         case .forward: return .touring

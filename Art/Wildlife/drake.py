@@ -33,6 +33,9 @@ def breeding_drake(spec, speculum):
                 a = np.linspace(-1.3, 3.15, 6 if bird.level else 15)
                 radius = .020 - .004 * i
                 curve = np.array([side(-.198 - .018 * i + radius * np.cos(t), .084 + radius * np.sin(t), x * (.005 + .006 * i)) for t in a])
+                if "contour" in spec:
+                    curve[:, 1] = .072 + (.014 - .003 * i) * np.sin(a)
+                    curve[:, 2] = .199 + .014 * i - (.014 - .003 * i) * np.cos(a)
                 curve[0] = side(-.150, .052, x * .006)
                 width = np.stack([np.full_like(a, .005), .002 * np.sin(a), -.002 * np.cos(a)], -1)
                 edges = np.stack([curve - width, curve + width], 1)

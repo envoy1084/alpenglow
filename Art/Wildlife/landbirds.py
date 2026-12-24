@@ -6,6 +6,8 @@ The origin is the middle of the body. The legs hang down as they stand.
 import numpy as np
 
 import birds as part
+import herons
+import wagtails
 from birds import B
 from patterns import cloud, mix, ramp, rgb
 from plumage import WHITE, blank, contour, crest, down, painter, plume
@@ -81,9 +83,11 @@ def finch():
 
 def wagtail():
     grey, coal = rgb("8D9298"), BLACK * 1.3
-    spec = perching(.088, seed=33, tail=dict(length=.078, width=.010, outer=True, spread=.07), wing=dict(above=rgb("4A4B4D"), span=.110), eye=scale((.530, .492, .033), .088))
+    spec = perching(.088, seed=33, close=wagtails.profile, tail=dict(length=.078, width=.010, outer=True, spread=.07), wing=dict(above=rgb("4A4B4D"), span=.110), eye=scale((.530, .492, .033), .088))
 
     def color(t, silk, m):
+        if "contour" in spec:
+            return wagtails.colour(t, silk, m)
         c = mix(grey, WHITE, ramp(1.1, 1.5, m["turn"]))
         bib = ramp(.012, .022, m["f"]) * ramp(1.5, 1.9, m["turn"]) * ramp(1.05, .9, m["head"])
         c = mix(c, coal, bib)
@@ -130,10 +134,26 @@ def chough():
     return spec, painter(spec, coat(spec, (.011, .006, .004), .0006, color, .48))
 
 
+def hooded_gull(s):
+    s.update(contour=.016, soft=.006, eye=(.109, .099, .0041), iris=rgb("2E1E19"),
+             head=[(.093, .095, .025, .96), (.109, .095, .019, .94), (.121, .090, .011, .95)])
+    s["bill"].update(root=(.118, .091), way=(1, -.16), length=.044, rough=.46,
+                     shape=[(0, .005, .006, -.001, -.005), (.36, .0033, .0038, -.0008, -.0043),
+                            (.84, .0024, .0024, -.0007, -.0028), (1, .0005, -.001, -.002, -.0025)])
+    s["fold"].update(layers=[], tips=(-.066, .004), rise=-.06, reach=.161)
+    s["tail"].update(roll=.39, cup=.065, spread=.36)
+    s["wing"].update(finger=.91, narrow=.206, secondary=.208,
+                     coverts={1: (part.BODY, part.COVERT, part.BODY), -1: (part.FLANK, part.SOFT, part.FLANK)})
+    s["cells"][part.PRIMARY] = plume(rgb("929BA7"), half=rgb("4B4B4E"), edge=WHITE * .93,
+                                     band=.94, tip=BLACK, tip_at=.92, vane=.28, point=3)
+    s["cells"][part.OUTER] = plume(WHITE, half=rgb("C2C7CF"), tip=BLACK, tip_at=.88, vane=.29, point=3)
+    s["cells"][part.SOFT] = plume(WHITE * .85, edge=WHITE, band=.90, fine=.08)
+
+
 def gull():
     """Black-headed gull in its brown summer hood."""
     grey, hood = rgb("A2AAB4"), rgb("2B1A14")
-    spec = perching(.205, seed=41, cell=.0052, soft=.010,
+    spec = perching(.205, seed=41, close=hooded_gull, cell=.0052, soft=.010,
                     bill=dict(length=.038, color=rgb("8E1C16"), way=(1, -.12), root=scale((.595, .448), .205)),
                     eye=scale((.525, .488, .023), .205), lid=WHITE * .9,
                     leg=dict(color=rgb("9C2018"), toe=.040, web=1, thick=.0035, joints=[scale(j, .205) for j in ((-.06, -.14, .10), (-.14, -.32, .11), (-.03, -.56, .11))]),
@@ -145,6 +165,13 @@ def gull():
         c = mix(grey, WHITE, ramp(.95, 1.25, m["turn"] + ramp(-.05, -.09, m["f"]) * 2))
         c = mix(c, WHITE, ramp(.1, .4, m["neck"]))
         ef, eu, _ = spec["eye"]
+        if "contour" in spec:
+            f, y = m["f"], m["y"] + (silk - .5) * .004
+            cap = ramp(.061, .067, y + .28 * (f - .092)) * ramp(.063, .071, f)
+            c = mix(c, rgb("342421"), cap)
+            rim = np.hypot((f - ef) / .0069, (y - eu) / .0059)
+            arcs = np.exp(-((rim - 1) / .18)**2) * ramp(.002, .004, np.abs(y - eu))
+            return mix(c, WHITE, arcs)
         edge = m["head"] + (m["f"] - ef) * 12 + ramp(eu, eu - .03, m["y"]) * .35
         c = mix(c, hood, ramp(.30, .55, edge))
         rim = np.hypot((m["f"] - ef + .003) / .0085, (m["y"] - eu) / .0075)
@@ -190,7 +217,7 @@ def kite():
 def heron():
     grey, pale = rgb("505863"), np.array([.40, .40, .38])
     spec = dict(
-        cell=.0072, soft=.012, seed=47, iris=rgb("D9B52A"), pupil=.45,
+        cell=.0072, soft=.012, seed=47, close=herons.profile, iris=rgb("D9B52A"), pupil=.45,
         body=[(-.215, -.075, .020, 1.2), (-.155, -.050, .050, 1.10), (-.040, .000, .096, 1.01), (.075, .065, .088, .95), (.120, .125, .050, .85)],
         neck=[(.162, .173, .033, .85), (.165, .228, .023, .85), (.113, .274, .019, .85), (.060, .324, .017, .85), (.067, .389, .0155, .85), (.115, .433, .019, .88)],
         head=[(.150, .455, .0260, .84), (.185, .457, .0205, .82), (.212, .453, .0120, .85)],
@@ -218,6 +245,9 @@ def heron():
         ef, eu, _ = spec["eye"]
         c = mix(c, WHITE, m["head"])
         brow = m["head"] * np.exp(-(((m["y"] - eu - .0105 - (ef - m["f"]) * .02) / .0055) ** 2)) * ramp(ef + .012, ef - .004, m["f"])
+        if "contour" in spec:
+            brow = m["head"] * ramp(.464, .473, m["y"] + .33 * (ef - m["f"]) + (silk - .5) * .006)
+            brow *= ramp(.202, .182, m["f"]) * ramp(.002, .012, m["x"])
         return mix(c, ink, np.clip(brow * 1.4, 0, 1))
 
     def extras(bird):

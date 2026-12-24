@@ -3,6 +3,10 @@
 import numpy as np
 
 import birds as part
+import coots
+import grebes
+import mallards
+import swan as mute
 from birds import B, Bird
 from patterns import cloud, mix, noise, ramp, rgb
 from plumage import WHITE, blank, contour, crest, down, painter, plume, web
@@ -58,6 +62,8 @@ def mallard_skin(spec):
         c = mix(c, dark * (0.8 + streak[:, None] * 0.6), np.maximum(crown * 0.85, line * 0.9))
         throat = on_head * ramp(eu - 0.018, eu - 0.028, y)
         c = mix(c, rgb("8F7354"), throat * 0.8)
+        if "contour" in spec:
+            c = c * [.81, .93, 1.14] + (.015 * streak)[:, None]
         c *= (0.84 + 0.32 * tiles.barbs())[:, None]
         look["color"] = c
         look["height"] = tiles.height * np.interp(s, [0, n, h], [0.0012, 0.0005, 0.0002]) + streak * 0.0003 * (1 - body)
@@ -76,10 +82,12 @@ def mallard(drake, eclipse=False):
             c = mix(rgb("9A9430"), rgb("6F7A2C"), cloud(place * 160))
         else:
             c = mix(rgb("C0713A"), rgb("33291E"), ramp(0.42, 0.62, cloud(place * 130)) * ramp(0.95, 0.75, along) * (np.sin(turn) > -0.1))
+            if "contour" in spec:
+                c = mix(c, rgb("312727"), ramp(.05, .66, np.sin(turn)) * ramp(.96, .56, along))
         return mix(c, rgb("1C1712"), ramp(0.93, 0.96, along))
 
     spec = dict(
-        cell=.0038, soft=.0046, seed=3 + drake,
+        cell=.0038, soft=.0046, seed=3 + drake, close=mallards.adult,
         body=[(-.185, .052, .016, 1.5), (-.125, .044, .044, 1.38), (-.05, .030, .068, 1.24), (.045, .014, .070, 1.18), (.105, .017, .071, 1.10)],
         neck=[(.129, .066, .035, 1.0), (.132, .092, .024, .94), (.132, .117, .024, .92), (.144, .142, .030, .93)],
         head=[(.165, .162, .035, .88), (.185, .157, .026, .88), (.200, .150, .0135, .96)],
@@ -121,7 +129,7 @@ def speculum(u, v):
 def duckling():
     yellow, brown = rgb("B0955A"), rgb("3B2C1D")
     spec = dict(
-        cell=.0021, soft=.0030, seed=5,
+        cell=.0021, soft=.0030, seed=5, close=mallards.chick,
         body=[(-.056, .022, .010, 1.2), (-.035, .018, .024, 1.18), (0, .013, .030, 1.1), (.028, .018, .024, 1.05)],
         neck=[(.036, .036, .0170, 1), (.042, .050, .0132, 1), (.045, .062, .0118, 1), (.048, .073, .0126, .96)],
         head=[(.053, .0870, .0196, .94), (.0645, .0840, .0138, .92), (.071, .0808, .0070, 1)],
@@ -145,6 +153,8 @@ def duckling():
         c = mix(c, rgb("D2B25C"), face * .8)
         line = np.exp(-(((y - .0893 - (f - .06) * .05) / .0021) ** 2))
         c = mix(c, brown * .7, np.maximum(line, ramp(.0968, .0995, y)) * face * .95)
+        if "contour" in spec:
+            c = mallards.markings(f, y, fluff)
         look = blank(t, yellow, .9)
         look["color"] = c * (.6 + .8 * fluff)[:, None]
         look["height"] = fluff * .0009
@@ -159,7 +169,7 @@ def duckling():
 
 def grebe(winter=False):
     spec = dict(
-        cell=.0037, soft=.004, seed=8, iris=rgb("B0200E"), pupil=.36,
+        cell=.0037, soft=.004, seed=8, close=grebes.profile, iris=rgb("B0200E"), pupil=.36,
         body=[(-.200, .014, .017, 1.5), (-.135, .013, .041, 1.45), (-.04, .010, .064, 1.36), (.045, .003, .059, 1.25), (.095, .012, .042, 1.10)],
         neck=[(.110, .045, .0265, .98), (.109, .085, .0185, .92), (.096, .116, .016, .9), (.084, .148, .019, .9), (.086, .178, .023, .9)],
         head=[(.108, .201, .028, .84), (.132, .201, .020, .78), (.149, .197, .011, .85)],
@@ -187,6 +197,8 @@ def grebe(winter=False):
         body = ramp(n + .045, n + .01, s)
         back = mix(rgb("4D4038"), dark, ramp(.8, .4, tiles.rim)) * (0.8 + .4 * tiles.id)[:, None]
         flank = mix(rust, rgb("B98F68"), ramp(.35, .75, cloud(np.stack([s * 60, turn * 5], -1), 2)))
+        if "contour" in spec:
+            flank = mix(flank, rgb("9C9B97") if winter else rgb("402F28"), .76)
         c = mix(back, flank, ramp(.028, .012, y + (tiles.id - .5) * .012))
         c = mix(c, WHITE, ramp(.0, -.02, y))
         c = mix(c, WHITE * .97, ramp(.075, .10, f + (1.7 - turn) * -.03) * ramp(1.0, 1.5, turn))
@@ -242,7 +254,7 @@ def grebe(winter=False):
 def coot():
     ivory = np.array([.78, .74, .68])
     spec = dict(
-        cell=.0036, soft=.007, seed=12, iris=rgb("8E1210"), pupil=.55,
+        cell=.0036, soft=.007, seed=12, close=coots.profile, iris=rgb("8E1210"), pupil=.55,
         body=[(-.150, .040, .012, 1.3), (-.105, .042, .038, 1.3), (-.035, .032, .062, 1.2), (.040, .020, .060, 1.12), (.080, .030, .042, 1.05)],
         neck=[(.100, .062, .0285, 1), (.107, .092, .0215, .95), (.109, .116, .0205, .92)],
         head=[(.118, .138, .0215, .88), (.133, .137, .0165, .84), (.140, .134, .0110, .9)],
@@ -285,7 +297,7 @@ def coot():
 def swan():
     cream = np.array([.65, .62, .57])
     spec = dict(
-        cell=.009, soft=.013, seed=21, pupil=.95,
+        cell=.009, soft=.013, seed=21, pupil=.95, close=mute.profile,
         body=[(-.430, .135, .035, 1.4), (-.320, .115, .110, 1.32), (-.120, .085, .180, 1.18), (.120, .060, .180, 1.12), (.260, .080, .125, 1.05)],
         neck=[(.34, .175, .072, .98), (.325, .285, .050, .94), (.318, .390, .038, .92), (.303, .490, .034, .92), (.278, .590, .033, .92), (.305, .660, .039, .92)],
         head=[(.350, .688, .0435, .86), (.392, .670, .028, .82), (.410, .660, .020, .9)],
@@ -312,6 +324,9 @@ def swan():
         c = mix(c, rgb("D8B98A"), ramp(h - .20, h + .02, s) * .66 * silk)
         ef, eu, _ = spec["eye"]
         lore = ramp(.030, .024, np.abs(y - (.672 + (f - .40) * -.70)) + np.maximum(0, (ef - .002) - f) * 2.5) * ramp(h, h + .02, s)
+        if "contour" in spec:
+            bridge = np.abs(y - (.576 - (f - ef) * .83))
+            lore = ramp(.016, .003, bridge - (f - ef) * .39) * ramp(ef - .009, ef, f)
         c = mix(c, BLACK, lore)
         look["color"] = c
         look["height"] = tiles.height * np.interp(s, [0, n, h], [.0022, .0010, .0004]) + silk * .0008

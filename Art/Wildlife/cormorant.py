@@ -1,5 +1,7 @@
 """Great cormorant. Resting upright with the weight over the feet and tail below the pile top."""
 
+import numpy as np
+
 import birds as part
 from landbirds import coat
 from patterns import mix, ramp, rgb
@@ -10,7 +12,7 @@ def cormorant():
     carbon, bronze, black = rgb("181F23"), rgb("332F2B"), rgb("121416")
     amber, bone = rgb("BF7216"), rgb("AD9B77")
     spec = dict(
-        cell=.0052, soft=.006, seed=61, iris=rgb("498C79"), pupil=.57,
+        cell=.0052, soft=.006, seed=61, close=profile, iris=rgb("498C79"), pupil=.57,
         body=[(-.149, -.136, .029, 1.18), (-.108, -.09, .061, 1.2), (-.027, -.022, .097, 1.06),
               (.052, .061, .101, .99), (.100, .146, .071, .98)],
         neck=[(.110, .193, .042, .94), (.076, .251, .032, .88), (.063, .309, .029, .86), (.087, .351, .036, .91)],
@@ -36,6 +38,12 @@ def cormorant():
     def color(tiles, silk, m):
         y, f = m["y"] + (silk - .5) * .008, m["f"]
         c = mix(carbon, bronze, ramp(.91, .25, m["turn"]) * (1 - m["neck"]))
+        if "contour" in spec:
+            # A pale crescent surrounds the yellow gular pouch. Leave the crown and eye dark.
+            corner = np.hypot((f - .145) / .043, (y - .350 - .2 * (f - .145)) / .016)
+            c = mix(c, rgb("B29B7D"), ramp(1.20, .81, corner) * (.68 + .32 * silk))
+            gape = np.hypot((f - .158) / .029, (y - .355 - .36 * (f - .158)) / .008)
+            return mix(c, rgb("B57914"), ramp(1.18, .68, gape))
         chin = ramp(.102, .130, f) * ramp(.322, .341, y) * ramp(.38, .355, y)
         c = mix(c, rgb("C8BFA5"), chin)
         return mix(c, amber, ramp(.119, .138, f) * ramp(.326, .352, y) * ramp(.372, .364, y))
@@ -46,3 +54,30 @@ def cormorant():
                      primary, scale, web(black)]
     return spec, painter(spec, coat(spec, (.018, .005, .0026), .00096, color, .52,
                                     shine=lambda m: (.14 + .08 * m["neck"]) * (1 - m["head"])))
+
+
+def profile(s):
+    s.update(contour=.031, eye=(.139, .366, .0058),
+             neck=[(.104, .188, .046, .96), (.067, .246, .036, .91),
+                   (.053, .302, .032, .89), (.079, .345, .035, .93)],
+             head=[(.111, .363, .038, .91), (.145, .364, .025, .86), (.171, .360, .012, .92)])
+    s["bill"].update(root=(.154, .359), length=.112, way=(1, .164), rough=.48)
+    s["fold"]["layers"] = []
+    s["tail"].update(roll=.65, cup=.14)
+    # The bronze belongs to the back of the wing. The camera on the pile sees the underwing too.
+    s["wing"].update(above=rgb("282729"), below=rgb("1E2024"), thick=1.05, finger=.51,
+                     secondary=.145, inner=.76, narrow=.175, curl=-.084,
+                     leading=[(0, .11), (.14, .20), (.27, .14), (.37, .05), (.46, -.038),
+                              (.51, -.006), (.58, .095), (.69, .15), (.83, .06)],
+                     coverts={1: (part.BODY, part.COVERT, part.TERTIAL),
+                              -1: (part.FLANK, part.CREST, part.FLANK)})
+    ink = rgb("101115")
+    s["cells"][part.BODY] = plume(rgb("302F2E"), edge=ink, band=.78, fine=.18, split=.58)
+    s["cells"][part.COVERT] = plume(rgb("2A2929"), edge=ink, band=.83, fine=.16)
+    s["cells"][part.TERTIAL] = plume(rgb("282729"), edge=ink, band=.89, fine=.16)
+    s["cells"][part.FLANK] = plume(rgb("25252A"), edge=ink, band=.79, fine=.16)
+    s["cells"][part.CREST] = plume(rgb("242329"), edge=ink, band=.83, fine=.19)
+    s["cells"][part.PRIMARY] = plume(rgb("16161A"), half=rgb("232329"), vane=.29,
+                                     point=1.8, edge=ink, band=.92, fine=.19, split=.42)
+    s["cells"][part.SECONDARY] = plume(rgb("292629"), half=rgb("1A1B20"), dark=rgb("302E32"),
+                                       edge=ink, band=.83, fine=.20, split=.51)
