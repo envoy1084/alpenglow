@@ -193,7 +193,7 @@ paddler:
 	$(BLENDER) $(KAYAK_SOURCES)/assets/kayak/blender/Kayak.blend --python Art/Paddler/extract.py -- kayak $(PADDLER)
 	$(PYTHON) Art/Paddler/body.py $(PADDLER)
 	$(PYTHON) Art/Paddler/shirt.py $(PADDLER)
-	$(BLENDER) --python Art/Paddler/drape.py -- $(PADDLER)
+	for run in 0 1 2; do $(BLENDER) --python Art/Paddler/drape.py -- $(PADDLER) $$run || exit 1; done
 	$(PYTHON) Art/Paddler/assemble.py $(PADDLER)
 	$(PYTHON) Art/Paddler/cloth_maps.py
 	$(PYTHON) Art/Paddler/hand_maps.py $(PADDLER)
