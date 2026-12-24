@@ -231,7 +231,7 @@ inline Shaded paint(LeafIn in, bool wood, constant Frame &f, constant float *cov
     a.coherence = 1.;
     if (!leaf) {
         // Weathered bark is greyer than the scans, which were taken of dry wood in full sun.
-        a.albedo = mix(luminance(a.albedo) * float3(1.02, 1., .96), a.albedo, .62);
+        a.albedo = mix(luminance(a.albedo) * float3(.98, 1., .95), a.albedo, .40) * .82;
         // Moss climbs the shaded, damp side of the trunk.
         float moss =
             saturate(brokenNoise(in.uv * float2(3., 5.)) * 1.7 - .45 - in.light.z * 1.6 - a.normal.z * .25);

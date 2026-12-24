@@ -224,7 +224,8 @@ fragment Shaded paintGround(GroundIn in [[stage_in]], constant Frame &f [[buffer
     float sheen = .04;
     // From afar the floor of a wood is as dark as its leaves, and walls keep the look of rock.
     float near = smoothstep(1500., 500., range) * (1. - max(bare, on.wood) * smoothstep(150., 450., range)),
-          roof = overhung(at, survey, cover, fallsCover) * (1. - .85 * upright), beside = lakeside(world.y);
+          leafage = overhung(at, survey, cover, fallsCover), roof = leafage * (1. - .85 * upright),
+          beside = lakeside(world.y);
     if (near > 0.) {
         // Each block of four pixels takes one of the three faces a slope could be painted from. The upscaler
         // blends them.
@@ -249,7 +250,8 @@ fragment Shaded paintGround(GroundIn in [[stage_in]], constant Frame &f [[buffer
         ground.relief.xy *= 1. - silt * .7;
         ground.roughness = mix(ground.roughness, mix(.25, .5, on.wood), wet * step(0., world.y));
         // Light under leaves has lost its blue.
-        ground.color *= mix(float3(1.), float3(1.12, 1.08, .70), max(roof * (1. - .6 * beside), .8 * on.mist));
+        ground.color *= mix(float3(1.), float3(1.12, 1.08, .70),
+                            max(max(roof * (1. - .6 * beside), leafage * upright), .8 * on.mist));
         s.albedo = mix(s.albedo, ground.color, near);
         // Soil, litter, turf and moss swallow the light that bare stone or a film of water would mirror.
         float hard = saturate(max(max(on.cliff * (1. - on.earth), on.beach), wet));

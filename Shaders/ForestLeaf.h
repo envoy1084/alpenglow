@@ -54,7 +54,8 @@ inline LeafIn leafVertex(TreeVertex v, Seen one, Plant p, Kind k, constant Frame
     out.layer = v.tag.y;
     out.light = half3(float(v.tag.x) / 255., seeOut(float4(v.view) / 255., t.in(f.sun.xyz)),
                       float(v.place.y) / k.height);
-    out.tint = half3(isLeaf(v.tag.y) ? leafTint(p, k, float(v.tag.w) / 255.) : barkTint(limb));
+    out.tint = half3(isLeaf(v.tag.y) ? leafTint(p, k, float(v.tag.w) / 255.)
+                                     : barkTint(limb, k.conifer, float(v.place.y) / k.height));
     if (p.bank == 2 && isLeaf(v.tag.y)) {
         float fresh = float(v.tag.w) / 255.;
         out.tint *= mix(half3(.69h, .81h, 1.11h), half3(1.45h, 1.10h, .85h), half(fresh));

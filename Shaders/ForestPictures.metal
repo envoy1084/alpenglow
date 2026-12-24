@@ -31,7 +31,7 @@ vertex SitterPoint sit(uint id [[vertex_id]], const device TreeVertex *points [[
     // Limb by limb variation is painted in, tree by tree variation comes later.
     out.color = v.tag.y < firstBark
                     ? mix(float3(.86, .95, 1.10), float3(1.14, 1.05, .90), float(v.tag.w) / 255.)
-                    : barkTint(float(v.tag.z) / 255.);
+                    : barkTint(float(v.tag.z) / 255., k.conifer, v.place.y / k.height);
     return out;
 }
 
