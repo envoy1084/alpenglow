@@ -37,4 +37,12 @@ The Makefile runs `Art/Structures/surveyed.py` before the lake bake. Once the la
 
 The game checks distance to each local bounding box. The closest walls carry separate panels of relief. Keep the panel files next to the model that names them. Each skin has a second `.far` file containing the mip levels up to 512 px. The camera brings the larger maps into memory with the close mesh.
 
+Run `make pack-models` after a partial rebuild. The waterfront bake runs it automatically. It drops relief panels on ordinary houses outside the 11 m viewing range of connected water, with an extra metre for waves and survey spacing. It keeps all panels on landmarks and boat sheds.
+
+A model with `deflated` in its AMDL header has a raw DEFLATE body. Each block stores the byte planes of the differences between adjacent rows of 32-bit words. The loader restores the original vertices, indices and dressing before upload. Distant models and walkable decks stay readable by the forest and crowd bakes.
+
 The [Poly Haven licence](https://polyhaven.com/license) covers the CC0 scans listed above. The close log walls use the 4K Weathered Brown Planks scan. Rough Wood supplies the grain under the paint. The scripts generate end grain, leaf veins, pits in metal and worn paint. The structures bake uses the same embreex package as the people bake for shadows in the joinery.
+
+Between 24 and 30 m the close shell gives up its pixels to the next level. Shadows and reflections use the distant shell once.
+
+Keep `Assets/Lake/Basin.png` for the building survey. The app ships the converted `Basin.ktx` and omits the original photograph.

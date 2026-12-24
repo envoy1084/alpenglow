@@ -1,12 +1,10 @@
 """Everything along the shore with words or a flag on it, painted on one sheet. The texts are this game's own."""
 
 import numpy as np
-from PIL import Image, ImageDraw, ImageFont
-from scipy.ndimage import zoom
 
 SIZE = 2048
 YELLOW, BLACK, WHITE, BLUE, RED = (238, 176, 6), (22, 22, 24), (236, 236, 230), (18, 58, 120), (196, 22, 26)
-SAGE, GOLD = (132, 158, 140), (186, 146, 60)
+ENAMEL, GOLD = (214, 213, 208), (186, 146, 60)
 # Left, top, width, height in pixels.
 SHEET = {
     "iseltwald": (0, 0, 1024, 192), "giessbach": (1024, 0, 1024, 192),
@@ -14,14 +12,22 @@ SHEET = {
     "arm0": (720, 200, 660, 150), "arm1": (720, 358, 660, 150), "arm2": (720, 516, 660, 150),
     "arm3": (720, 674, 660, 150), "place": (720, 832, 420, 150),
     "flag": (1400, 200, 640, 640), "gauge": (1960, 860, 80, 1180),
-    "ship": (0, 1210, 1024, 128), "scroll": (0, 1346, 1024, 160),
+    "ship": (0, 1210, 1024, 128),
     "private": (720, 1000, 420, 190), "bathing": (1160, 860, 420, 190),
     "number": (1160, 1060, 420, 110), "map": (0, 1516, 700, 520), "blaze": (1600, 860, 340, 170),
     "dial": (1400, 1200, 300, 300),
 }
 
 
+NAMES = ("Linde", "Moos", "Fluh", "Elva", "Silber", "Flosse")
+for i, name in enumerate(NAMES):
+    SHEET[name] = (730 + (i % 2) * 606, 1520 + (i // 2) * 170, 588, 136)
+
+
+# Blender needs the sheet coordinates but has no image processing packages.
 def font(size, bold=False):
+    from PIL import ImageFont
+
     return ImageFont.truetype("/System/Library/Fonts/HelveticaNeue.ttc", size, index=1 if bold else 0)
 
 
@@ -32,6 +38,8 @@ def spot(name):
 
 
 def plate(name, ground):
+    from PIL import Image, ImageDraw
+
     x, y, w, h = SHEET[name]
     image = Image.new("RGB", (w, h), ground)
     return image, ImageDraw.Draw(image)
@@ -94,21 +102,6 @@ def gauge():
     return image
 
 
-def scroll():
-    """Gilt leaves at the bow."""
-    image, pen = plate("scroll", SAGE)
-    for i in range(9):
-        x, r = 60 + i * 104, 52 - i * 3.6
-        for t in np.linspace(0, 1, 26):
-            a = t * 5.2 + (np.pi if i % 2 else 0)
-            q = r * (1 - 0.75 * t)
-            px, py = x + q * np.cos(a), 80 + q * np.sin(a)
-            w = 7 - 4 * t
-            pen.ellipse((px - w, py - w, px + w, py + w), fill=GOLD)
-        pen.line((x, 80 + (r if i % 2 else -r), x + 104, 80 + (r if i % 2 else -r) * 0.7), fill=GOLD, width=7)
-    return image
-
-
 def survey():
     image, pen = plate("map", (214, 226, 205))
     pen.rectangle((0, 0, 700, 60), fill=BLUE)
@@ -130,8 +123,11 @@ def private(name, lines):
 
 
 def signs(flat):
+    from PIL import Image
+    from scipy.ndimage import zoom
+
     sheet = Image.new("RGB", (SIZE, SIZE), (150, 150, 146))
-    ship, pen = plate("ship", SAGE)
+    ship, pen = plate("ship", ENAMEL)
     pen.text((512, 64), "·  LÖTSCHBERG  ·", (150, 28, 24), font(104, True), "mm")
     place, pen = plate("place", WHITE)
     pen.text((210, 48), "Iseltwald", BLACK, font(50, True), "mm")
@@ -148,7 +144,7 @@ def signs(flat):
     pen.line((150, 150, 190, 48), fill=BLACK, width=10)
     pages = {
         "iseltwald": station("iseltwald", "Iseltwald"), "giessbach": station("giessbach", "Giessbach See"),
-        "timetable": timetable(), "flag": flag(), "gauge": gauge(), "ship": ship, "scroll": scroll(),
+        "timetable": timetable(), "flag": flag(), "gauge": gauge(), "ship": ship,
         "place": place, "number": number, "blaze": blaze, "dial": dial, "map": survey(),
         "arm0": arm("arm0", [("Bönigen", "2 h"), ("Interlaken Ost", "2 h 40 min")]),
         "arm1": arm("arm1", [("Giessbach", "1 h 30 min"), ("Brienz", "2 h 50 min"), ("Uferweg", "")]),
@@ -157,6 +153,11 @@ def signs(flat):
         "private": private("private", ["Privatsteg", "Kein Zutritt"]),
         "bathing": private("bathing", ["Badeplatz", "Auf eigene Gefahr"]),
     }
+    for name in NAMES:
+        board, pen = plate(name, (23, 45, 58))
+        pen.rounded_rectangle((7, 7, 580, 128), radius=12, outline=GOLD, width=5)
+        pen.text((294, 65), name.upper(), (247, 225, 151), font(82, True), "mm")
+        pages[name] = board
     for name, image in pages.items():
         sheet.paste(image, SHEET[name][:2])
     color = np.asarray(sheet, np.float32) / 255

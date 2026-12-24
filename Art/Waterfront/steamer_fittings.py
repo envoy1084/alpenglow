@@ -4,9 +4,11 @@ import numpy as np
 
 from mesh import shift, spin, unit
 
-WHITE, GREEN = (0.92, 0.93, 0.90), (0.42, 0.50, 0.41)
+WHITE = (0.95, 0.94, 0.91)
 BRASS, OAK = (0.74, 0.45, 0.17), (0.94, 0.56, 0.39)
 DARK, RED = (0.05, 0.055, 0.06), (0.33, 0.03, 0.025)
+WATERLINE = .216
+BOW_LEADS = -24.86, -19.4
 
 
 def rivets(m, base, normal, tint, radius=0.016):
@@ -31,7 +33,21 @@ def rivets(m, base, normal, tint, radius=0.016):
     band = np.stack([i, j, j + sides, i, j + sides, i + sides], 1).reshape(-1, 3)
     faces = np.vstack([band, band + sides, band + 2 * sides, np.stack([i + 36, j + 36, i * 0 + 48], 1)])
     faces = faces + np.arange(len(base))[:, None, None] * p.shape[1]
-    m.add("Paint", p.reshape(-1, 3), nf.reshape(-1, 3), p[..., [2, 1]].reshape(-1, 2), faces, tint)
+    m.add("Enamel", p.reshape(-1, 3), nf.reshape(-1, 3), p[..., [2, 1]].reshape(-1, 2), faces, tint)
+
+
+def transom(m, hull):
+    """Edge fasteners and the butt strap where the two stern plates meet."""
+    z = hull.length / 2
+    half = hull.point(1, np.linspace(0, 1, 90))
+    y = np.arange(.971, 2.01, .077)
+    edge = np.interp(y, half[:, 1], half[:, 0]) - .042
+    for sign in (-1, 1):
+        rivets(m, np.stack([sign * edge, y, np.full_like(y, z)], 1), [0, 0, 1], WHITE, .015)
+    m.box("Enamel", 0, 1.46, z + .004, .838, .123, .012, WHITE, .003)
+    x = np.linspace(-.351, .351, 10)
+    for height in (1.433, 1.487):
+        rivets(m, np.stack([x, np.full_like(x, height), np.full_like(x, z + .01)], 1), [0, 0, 1], WHITE, .014)
 
 
 def plating(m, hull, sign):
@@ -39,7 +55,8 @@ def plating(m, hull, sign):
     def surface(z, r, depth):
         s = np.asarray(z) / (hull.length / 2)
         low, top = hull.keel(s), hull.sheer(s)
-        y = 0.173 + (top - 0.207) * r
+        base = np.maximum(WATERLINE + .013, low + .018)
+        y = base + (top - base - 0.034) * r
         t = 2 / np.pi * np.arccos(np.clip((top - y) / (top - low), 0, 1) ** (1 / (2 - hull.full)))
         points = hull.point(s, t)
         points[..., 0] = (points[..., 0] + depth) * sign
@@ -52,19 +69,21 @@ def plating(m, hull, sign):
         base = surface(z, r, depth)
         across = surface(z + 0.015, r, depth) - base
         upward = surface(z, r + 0.006, depth) - base
-        rivets(m, base[visible], unit(np.cross(upward, across))[visible] * sign, GREEN, 0.0145)
+        rivets(m, base[visible], unit(np.cross(upward, across))[visible] * sign, WHITE, 0.0145)
 
     for k in range(3):
         edges = np.arange(-26.95 + k * 0.92, 26.69, 3.39)
-        edges = np.r_[-26.95, edges[edges > -26.95], 26.71]
+        edges = np.r_[-26.95, edges[edges > -26.95], 27.30]
         for a, b in zip(edges, edges[1:]):
             z = np.linspace(a + 0.002, b - 0.002, max(4, round((b - a) / 0.21)))
             r = (k + np.array([0, 0.03, 0.12, 0.4, 0.7, 0.96, 1])[:, None]) / 3
             depth = np.array([0.006, 0.016, 0.013, 0.012, 0.01, 0.009, 0.005])[:, None]
-            m.grid("Paint", surface(z, r, depth), GREEN, flip=sign < 0)
+            points = surface(z, r, depth)
+            # The course narrows around the stern. Keep the enamel at metre scale across plate boundaries.
+            m.grid("Enamel", points, WHITE, points[..., [2, 1]], flip=sign < 0)
             if b - a > 0.3:
                 row(np.full(7, a + 0.038), (k + np.linspace(0.16, 0.86, 7)) / 3, 0.012)
-        z = np.arange(-26.89, 26.63, 0.083)
+        z = np.arange(-26.89, 27.27, 0.083)
         for band, depth in ((0.079, 0.014), (0.935, 0.009)):
             row(z, np.full_like(z, (k + band) / 3), depth)
 
@@ -141,6 +160,21 @@ def bridge_gear(m, deck):
             m.tube("Paint", [[1.502 * s, 8.57, z + k] for k in (-0.42, 0.19)], 0.015, 8, DARK)
 
 
+def scrollwork(m, sign, edge, sheer):
+    """Gilt relief follows the curved bulwark. A flat painted panel cuts through the bow."""
+    def vine(z, rise, radius):
+        points = np.stack([sign * (edge(z) + .006), sheer(z) + .65 + rise, z], 1)
+        m.tube("SteelZinc", points, radius, 7, BRASS)
+
+    vine(np.linspace(-24.45, -20.63, 28), 0, .014)
+    t = np.linspace(0, 1, 28)
+    angle = 1.84 * np.pi * t
+    for i, start in enumerate(np.linspace(-24.23, -20.87, 8)):
+        r = .179 - i * .011
+        curl = r * (1 - .76 * t)
+        vine(start + curl * np.sin(angle), (-1)**i * (r - curl * np.cos(angle)), .019 - .011 * t)
+
+
 def wale(m, edge, sheer):
     """Riveted upper strake. The handrail follows its sheer, with oval fairleads fore and aft."""
     for s in (-1, 1):
@@ -149,11 +183,12 @@ def wale(m, edge, sheer):
         n = unit(np.stack([s * np.ones_like(z), z * 0, -np.gradient(x, z)], 1))
         for y in (0.075, 1.041):
             p = np.stack([s * (x + 0.003), sheer(z) + y, z], 1)
-            rivets(m, p, n, (0.25, 0.33, 0.24), 0.016)
-        for place in (-25.6, -24.86, -19.4, 17.23, 24.2, 24.96):
+            rivets(m, p, n, WHITE, 0.016)
+        scrollwork(m, s, edge, sheer)
+        for place in (-25.6, *BOW_LEADS, 17.23, 24.2, 24.96):
             slope = (edge(place + 0.1) - edge(place - 0.1)) / 0.2
             with m.at(shift(s * (edge(place) + 0.014), sheer(place) + 0.61, place),
-                      spin(s * (90 - np.degrees(np.arctan(slope))))):
+                      spin(s * (90 + np.degrees(np.arctan(slope))))):
                 angle = np.linspace(0, 2 * np.pi, 33)
                 rim = np.stack([0.231 * np.cos(angle), 0.096 * np.sin(angle), 0 * angle], 1)
                 m.disc("Paint", rim[:-1], [0, 0, 1], DARK)
@@ -170,7 +205,7 @@ def wale(m, edge, sheer):
 
 
 def falls(m, s, z, deck):
-    """Twin blocks, tackle and securing straps of the lifeboat."""
+    """Twin blocks and tackle of the lifeboat."""
     for end in (-1, 1):
         x, at = s * 5.32, z + end * 2.2
         for y in (deck + 1.84, deck + 2.34):
@@ -184,7 +219,3 @@ def falls(m, s, z, deck):
         m.lathe_at("Paint", p, [(0.18, 0.02), (0.18, 0.068), (0.12, 0.092), (0.069, 0.41)], 22, WHITE)
         for y in (0.48, 1.53):
             m.lathe_at("SteelZinc", p, [(0.063, y), (0.069, y + 0.014), (0.069, y + 0.061), (0.055, y + 0.068)], 20)
-        at = z + 1.2 * end
-        path = [[s * (5.35 + delta), deck + 1.35 + h, at] for delta, h in
-                ((-0.69, 0.19), (-0.48, 0.41), (0, 0.698), (0.48, 0.41), (0.69, 0.19))]
-        m.rope(path, 0.022, OAK)

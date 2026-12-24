@@ -15,7 +15,7 @@ from atlas import BOARDS, PILE, WALL
 SCALE = dict(Deck=2.0, Siding=2.0, Timber=0.8, Concrete=2.7, Paint=1.2, SteelZinc=0.4, Rust=0.8, Canvas=0.5,
              Bark=0.7, Window=1.0, Ends=1.0, Tile=1.3, Rope=1.0)
 
-SHADED = ("Deck", "Siding", "Wall", "Concrete")
+SHADED = ("Varnish", "Deck", "Siding", "Wall", "Concrete")
 
 
 def unit(v):

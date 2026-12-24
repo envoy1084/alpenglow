@@ -2,6 +2,7 @@
 
 import numpy as np
 
+import paddleboard
 from fittings import ZINC, bollard, cleat, coil, ladder, ring, sag
 from lettering import spot
 from mesh import shift, spin
@@ -119,6 +120,8 @@ def rental(m):
             m.tube("Deck", [[x, 0.02, -0.18], [x + 0.03, 1.72, 0.09]], 0.02, 8, (1.25, 1.0, 0.7), scale=2)
             m.box("Paint", x + 0.036, 1.98, 0.13, 0.13, 0.56, 0.016, ((0.6, 0.05, 0.04), (0.05, 0.16, 0.45))[i % 2])
     crate(m, 1.55, deck, -3.1)
+    with m.at(shift(1.12, deck + .004, -8.0)):
+        paddleboard.board(m)
 
 
 def crate(m, x, y, z):
