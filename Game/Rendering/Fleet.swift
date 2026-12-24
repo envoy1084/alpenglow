@@ -30,7 +30,7 @@ final class Fleet {
         steamer = try pair("Lotschberg")
     }
 
-    func objects(_ scene: Scene, moved: Bool) throws -> [ModelRenderer.Placed] {
+    func objects(_ scene: Scene, sides: ViewSides, moved: Bool) throws -> [ModelRenderer.Placed] {
         let eye = scene.eye.position
         var items: [(pair: Pair, place: Matrix, wet: Float)] = []
         for body in scene.moorings.bodies {
@@ -71,7 +71,7 @@ final class Fleet {
                     model = mid
                 }
             }
-            if gap < 42 {
+            if gap < 42, sides.sees(middle - eye, reach: far.reach + 4 + range * 0.35) {
                 wanted.insert(item.pair.name)
                 if let near = try shelf.model(item.pair.name, waiting: jumped && gap < 30), gap < 30 {
                     model = near
@@ -89,7 +89,7 @@ final class Fleet {
         // The rivet rows, deck seams and wheelhouse fittings do not affect the steamer's silhouette.
         let aboard = simd_make_float3((shift * course).inverse.columns.3)
         let away = length(aboard - simd_clamp(aboard, [-6, 0, -28], [6, 9, 28]))
-        if away < 42 {
+        if away < 42, sides.sees(simd_make_float3((shift * course).columns.3), reach: steamer.far.reach + 14) {
             let name = "LotschbergDetail"
             wanted.insert(name)
             if let detail = try shelf.model(name, waiting: jumped && away < 30), away < 30 {
