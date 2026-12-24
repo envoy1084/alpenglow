@@ -7,7 +7,8 @@
   { "title": "Rocks, plants and materials", "lines": [
     "Scans and photographs from Poly Haven by Amal Kumar, Charlotte Baglioni, colormass, Dario Barresi, Dimitrios Savva, Greg Zaal, Jenelle van Heerden, Kless Gyzen, Rico Cilliers and Rob Tuytel",
     "Scans from BlenderKit by Ardis mari, Calvin Serrano, Dennis Hafemann, EB Adventure Photoscans, Matthew Ames and REAL SCANS" ] },
-  { "title": "The paddler", "lines": ["Sculpted from the Human Base Meshes by Blender Studio", "An invented person"] },
+  { "title": "The paddler", "lines": ["An original character based on Human Base Meshes 1.4.1 by Blender Studio, CC0",
+    "https://download.blender.org/demo/asset-bundles/human-base-meshes/human-base-meshes-bundle-v1.4.1.zip"] },
   { "title": "Sound", "lines": [
     "Music composed for this game, played with samples by Versilian Studios",
     "Recordings by florianreichelt, FractalStudios, jackthemurray, thoschi, kvgarlic and stephan, Wikimedia Commons",

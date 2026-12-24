@@ -69,6 +69,7 @@ struct Body {
         sheet.update(dt, kayak)
         turns[Skeleton.Extra.deck.index] = simd_quatf(angle: sheet.tilt, axis: [0, 0, 1])
         places[Skeleton.Extra.deck.index] = skeleton[.deck] + V3(0, sheet.rise, 0)
+        skeleton.secondary(&turns, &places, face, paddler)
         for bone in 0..<Skeleton.count {
             bones[bone] = translation(places[bone]) * Matrix(turns[bone]) * translation(-skeleton.joints[bone])
         }

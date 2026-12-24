@@ -21,40 +21,56 @@ final class PersonRenderer {
         case cloth, hard, hair, eye, steel, sheet
     }
 
-    private struct Part: Decodable {
-        let look: String
-        let start, count: Int
+    /// The two quaternions encode one rigid transform. Even with helpers the palette fits in setVertexBytes.
+    private struct Joint {
+        var real: V4
+        var dual: V4
+
+        init(_ matrix: Matrix) {
+            let rotation = simd_quatf(matrix).normalized
+            let offset = simd_quatf(real: 0, imag: simd_make_float3(matrix.columns.3))
+            real = rotation.vector
+            dual = (offset * rotation).vector * 0.5
+        }
     }
 
-    private static let head: Set = ["Face", "Cap", "Peak", "Hair", "Brows", "Eye", "Teeth"]
+    private struct Part: Decodable {
+        let look: String
+        let start, count, level: Int
+    }
+
+    private static let head: Set = ["Face", "Cap", "Peak", "Hair", "Brows", "Eye", "Teeth", "Beard", "Tear"]
     /// Seen from inside, the head would fill the view.
     private static let headRoom: Float = 0.30
 
     private let mesh: IndexedMesh
-    private let parts: [(name: String, look: Look, weave: MTLTexture, color: MTLTexture, triangles: Range<Int>)]
+    private let parts:
+        [(name: String, level: Int, look: Look, weave: MTLTexture, color: MTLTexture, triangles: Range<Int>)]
     private let paint, cast: MTLRenderPipelineState
-    private let device: MTLDevice
-    private var now: [Matrix] = []
-    private var before: [Matrix] = []
+    private let pores, diffusion: MTLTexture
+    private var level = 0
+    private var now: [Joint] = []
+    private var before: [Joint] = []
     private var inside = false
     /// How wet all of them is, and the clock that moves the water.
     private var water = SIMD2<Float>.zero
     private var last: [Matrix]?
+    private var sleeve = V4.zero
+    private var previousSleeve = V4.zero
 
     init(_ device: MTLDevice, _ library: MTLLibrary, assets: URL) throws {
         struct Head: Decodable {
             let vertices, indices: Int
             let parts: [Part]
         }
-        self.device = device
         let file = try PersonFile(assets.appendingPathComponent("Models/Paddler.person"))
         let head = try JSONDecoder().decode(Head.self, from: file.header)
         mesh = try file.data.withUnsafeBytes { raw in
-            let middle = file.body + head.vertices * 40
+            let middle = file.body + head.vertices * 48
             return try IndexedMesh(
                 device: device, name: "Paddler",
                 vertices: UnsafeRawBufferPointer(rebasing: raw[file.body..<middle]),
-                stride: 40,
+                stride: 48,
                 triangles: UnsafeRawBufferPointer(rebasing: raw[middle..<(middle + head.indices * 4)]).bindMemory(
                     to: UInt32.self))
         }
@@ -64,13 +80,15 @@ final class PersonRenderer {
                 assets.appendingPathComponent("Skins/Paddler_\(name).\(color ? "color" : "surface").ktx"),
                 color: color)
         }
+        pores = try map("Pores", color: false)
+        diffusion = try map("Diffusion", color: false)
         let skin = try map("Skin", color: true)
         var maps: [String: MTLTexture] = [:]
         parts = try head.parts.map { part in
             let (look, name) = Self.look(part.look)
             let weave = try maps[name] ?? map(name, color: false)
             maps[name] = weave
-            return (part.look, look, weave, skin, (part.start / 3)..<((part.start + part.count) / 3))
+            return (part.look, part.level, look, weave, skin, (part.start / 3)..<((part.start + part.count) / 3))
         }
         paint = try library.pipeline("placePerson", "paintPerson") {
             $0.colorAttachments[1].pixelFormat = .rg16Float
@@ -104,10 +122,13 @@ final class PersonRenderer {
         switch name {
         case "Face", "Hands": return plain(.skin, 0xFFFFFF, 0.46, "Skin")
         case "Jacket":
-            return cloth(0x3E6C86, 0x25323D, "Ripstop", repeats: 9, roughness: 0.86, fuzz: 0.05, weave: 0.22)
-        case "Vest": return cloth(0xD99A22, 0xD99A22, "Cordura", repeats: 16, roughness: 0.78)
-        case "VestSide": return cloth(0x33373C, 0x33373C, "Cordura", repeats: 16, roughness: 0.8)
+            return cloth(0xC85018, 0x914022, "Ripstop", repeats: 9, roughness: 0.77, fuzz: 0.08, weave: 0.36)
+        case "Vest": return cloth(0x253F51, 0x1C3044, "Cordura", repeats: 16, roughness: 0.78)
+        case "VestSide": return cloth(0x15232B, 0x15232B, "Cordura", repeats: 16, roughness: 0.8)
         case "Piping", "Webbing", "Zip": return cloth(0x1F2124, 0x1F2124, "Webbing", repeats: 40, roughness: 0.66)
+        case "Trousers": return cloth(0x273338, 0x141B22, "Ripstop", repeats: 12)
+        case "Shoe": return cloth(0x24282A, 0x141718, "Jersey", repeats: 22)
+        case "Reflector": return cloth(0xC9CEC3, 0x858E94, "Webbing", repeats: 32, roughness: 0.38)
         case "Loop": return cloth(0xC23A22, 0xC23A22, "Webbing", repeats: 40, roughness: 0.66)
         case "Neoprene":
             var (look, map) = cloth(
@@ -115,29 +136,41 @@ final class PersonRenderer {
             look.color.w = Kind.sheet.rawValue
             return (look, map)
         case "Cuff": return cloth(0x24272C, 0x24272C, "Jersey", repeats: 20, roughness: 0.8, fuzz: 0.2)
-        case "Cap": return cloth(0xB9AE97, 0xB9AE97, "Twill", repeats: 26, roughness: 0.88, fuzz: 0.16)
-        case "Peak": return cloth(0x3B4B5A, 0x3B4B5A, "Twill", repeats: 26, roughness: 0.88, fuzz: 0.16)
+        case "Cap": return cloth(0x4A595C, 0x4A595C, "Twill", repeats: 26, roughness: 0.88, fuzz: 0.16)
+        case "Peak": return cloth(0x28393E, 0x28393E, "Twill", repeats: 26, roughness: 0.88, fuzz: 0.16)
+        case "Tear": return plain(.hard, 0x985053, 0.12, "Skin")
+        case "Beard": return plain(.hair, 0x473328, 0.6, "Hair")
         case "Hair": return plain(.hair, 0x3A2C22, 0.42, "Hair")
         case "Brows": return plain(.hair, 0x54402F, 0.5, "Hair")
         case "Eye": return plain(.eye, 0xFFFFFF, 0.08, "Skin")
         case "Steel": return plain(.steel, 0xB8BABD, 0.32, "Jersey")
-        case "Teeth": return plain(.hard, 0xDDD6C8, 0.3, "Jersey")
+        case "Teeth": return plain(.hard, 0x8C7865, 0.45, "Jersey")
         default: return plain(.hard, 0x1C1E21, name == "Rubber" ? 0.5 : 0.42, "Jersey")
         }
     }
 
     /// `bones` are in kayak axes and `boat` takes those to metres from the eye.
-    func pose(_ body: Body, boat: ModelRenderer.Placed, time: Float, moved: Bool) {
+    func pose(_ body: Body, boat: ModelRenderer.Placed, time: Float, fov: Float, moved: Bool) {
         let old = moved ? last ?? body.bones : body.bones
-        now = body.bones.map { boat.now * $0 }
-        before = old.map { boat.before * $0 }
+        now = body.bones.map { Joint(boat.now * $0) }
+        before = old.map { Joint(boat.before * $0) }
+        let correction = body.sleeveCorrection
+        previousSleeve = moved && last != nil ? sleeve : correction
+        sleeve = correction
         last = body.bones
         water = SIMD2(body.soaked, time)
-        inside = length(simd_make_float3(boat.now * V4(body.eyes, 1))) < Self.headRoom
+        let distance = length(simd_make_float3(boat.now * V4(body.eyes, 1)))
+        inside = distance < Self.headRoom
+        // Choose by projected size so a long lens can still see the eyes. Leave a band at each
+        // threshold so the rise and fall of the kayak alone cannot switch levels every wave.
+        let halfHeight = distance * tan(fov * .pi / 360)
+        let near: Float = level == 0 ? 1.7 : 1.5
+        let far: Float = level == 2 ? 5.8 : 6.4
+        level = halfHeight < near ? 0 : (halfHeight < far ? 1 : 2)
     }
 
-    private func bind(_ encoder: MTLRenderCommandEncoder, _ matrices: [Matrix], at slot: Int) {
-        matrices.withUnsafeBytes { encoder.setVertexBytes($0.baseAddress!, length: $0.count, index: slot) }
+    private func bind(_ encoder: MTLRenderCommandEncoder, _ joints: [Joint], at slot: Int) {
+        joints.withUnsafeBytes { encoder.setVertexBytes($0.baseAddress!, length: $0.count, index: slot) }
     }
 
     func draw(
@@ -147,12 +180,17 @@ final class PersonRenderer {
         encoder.setCullMode(.none)
         encoder.setFragmentBuffer(sky.ambient, offset: 0, index: 3)
         bind(encoder, now, at: 5)
+        encoder.set(sleeve, at: 8)
         bind(encoder, before, at: 6)
+        encoder.set(previousSleeve, at: 9)
         encoder.set(water, at: 7)
         for (index, texture) in [sky.sky, sky.air, ridges, shadows.map].enumerated() {
             encoder.setFragmentTexture(texture, index: 2 + index)
         }
-        for part in parts where mirror || !inside || !Self.head.contains(part.name) {
+        encoder.setFragmentTexture(pores, index: 6)
+        encoder.setFragmentTexture(diffusion, index: 7)
+        let detail = mirror ? max(1, level) : level
+        for part in parts where part.level == detail && (mirror || !inside || !Self.head.contains(part.name)) {
             encoder.set(part.look, at: 2)
             encoder.setFragmentTexture(part.color, index: 0)
             encoder.setFragmentTexture(part.weave, index: 1)
@@ -164,6 +202,7 @@ final class PersonRenderer {
         encoder.setRenderPipelineState(cast)
         encoder.setCullMode(.none)
         bind(encoder, now, at: 5)
-        for part in parts where part.name != "Brows" { mesh.draw(encoder, triangles: part.triangles) }
+        encoder.set(sleeve, at: 8)
+        for part in parts where part.level == max(1, level) { mesh.draw(encoder, triangles: part.triangles) }
     }
 }
