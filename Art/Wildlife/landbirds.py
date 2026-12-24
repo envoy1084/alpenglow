@@ -159,17 +159,18 @@ def gull():
 
 
 def kite():
-    """Black kite: long wings with fingers, a shallow fork in the tail it steers with."""
-    dark, warm, pale = rgb("2C2019"), rgb("523A2A"), rgb("7C6A58")
+    """Red kite. Long pale hands with black fingers and a deep fork in the rust tail."""
+    dark, warm, pale = rgb("372115"), rgb("A2582C"), rgb("B9B4A8")
     spec = perching(.30, seed=43, cell=.0080, soft=.014,
                     bill=dict(length=.036, color=rgb("24211F"), way=(1, -.35), rough=.3,
                               paint=lambda a, r, p: mix(rgb("22201E"), rgb("C9A640"), ramp(.42, .30, a)),
                               shape=[(0, .0085, .0125, -.003, -.009), (.4, .0070, .0100, -.003, -.009), (.75, .0042, .0050, -.004, -.0085), (1, .0008, -.010, -.0125, -.0126)]),
                     eye=scale((.530, .492, .024), .30), iris=rgb("8A6A35"), pupil=.5,
                     leg=dict(color=rgb("D0AE48"), toe=.055, thick=.0055, thigh=.028, joints=[scale(j, .30) for j in ((-.12, -.14, .10), (-.22, -.30, .11), (-.10, -.44, .11))]),
-                    tail=dict(length=.265, width=.048, spread=.26, fork=.26, count=12, base=.020),
-                    wing=dict(span=.70, chord=.215, bend=.075, thick=1.0, narrow=.165, sweep=1.40, curl=-.10, tip=[(0, .24), (.45, .38), (.75, .44), (1, .36)],
-                              above=rgb("443325"), below=rgb("3E2D22"), rim=pale, rimmed=.45, outer=.45, secondaries=14))
+                    tail=dict(length=.224, width=.054, spread=.32, fork=.55, count=12, base=.020),
+                    wing=dict(span=.792, chord=.245, bend=.075, thick=1.0, narrow=.165, sweep=1.40, curl=-.10, tip=[(0, .24), (.45, .38), (.75, .44), (1, .36)],
+                              above=rgb("693E2B"), below=warm, rim=pale, rimmed=.29, outer=.56, secondaries=14,
+                              paint=lambda c, r, a, top: mix(c, WHITE, (~top) * ramp(.5, .59, r) * ramp(.86, .73, r) * ramp(.86, .55, a))))
 
     def color(t, silk, m):
         c = mix(warm, dark, ramp(.75, .3, t.rim) * .8) * (.8 + .4 * t.id)[:, None]
@@ -181,7 +182,7 @@ def kite():
     barred = dict(bars=8, bar=rgb("241A14"))
     spec["cells"] = [plume(warm, dark=dark, edge=pale, band=.88), plume(warm, dark=dark), plume(rgb("3A2B21"), edge=rgb("5E4C3C"), band=.9), plume(dark, edge=warm),
                      # Inner primaries carry the pale window under the hand.
-                     plume(rgb("8B7862"), **barred, vane=.35), plume(rgb("453427"), **barred), plume(rgb("6A4E38"), **barred, edge=pale, band=.95), *[plume(dark)] * 3,
+                     plume(WHITE * .70, tip=dark, tip_at=.76, vane=.35), plume(rgb("453427"), **barred), plume(rgb("B36130"), edge=warm * .7, band=.95), *[plume(dark)] * 3,
                      plume(rgb("231A15"), vane=.30, point=4, half=rgb("33261D")), plume(warm)]
     return spec, painter(spec, coat(spec, (.017, .009, .006), .0009, color))
 

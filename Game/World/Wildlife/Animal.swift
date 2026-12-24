@@ -5,7 +5,7 @@ import simd
 enum AnimalKind: String, CaseIterable {
     case whitefish, brienzlig, perch, roach, bleak, dace, bullhead, trout, pike, burbot, minnow, char, chub
     case mallard, duckling, coot, grebe, swan, goosander, sawbillChick, tufted, heron, cormorant
-    case gull, kite, swallow, wagtail, finch, chough
+    case gull, kite, swallow, wagtail, finch, chough, raven, goldenEagle, cragMartin, alpineSwift, kingfisher
     case cow, goat, chamois
     case dragonfly, butterfly
 }

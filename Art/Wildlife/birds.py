@@ -280,7 +280,8 @@ class Bird:
         given = np.broadcast_to([*bones, 0], (len(r), len(a), 4))
         weights = np.broadcast_to(np.pad(share, ((0, 0), (0, 1)))[:, None], given.shape)
         coord = np.stack(np.broadcast_arrays(r[:, None], a[None]), -1)
-        order = slice(None) if x > 0 else slice(None, None, -1)
+        # The rings start at the trailing edge. Mesh.grid crosses the ring tangent with the span.
+        order = slice(None) if x < 0 else slice(None, None, -1)
         self.mesh.grid(points[:, order], 0, WING, coord[:, order], closed=True, bones=given, weights=weights)
 
         up = np.array([0.0, 1, 0])

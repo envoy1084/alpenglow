@@ -4,12 +4,13 @@ import sys
 
 import atlas
 import divers
+import flightbirds
 import landbirds
 import waterfowl
 from birds import Bird
 from cormorant import cormorant
 
-SPECIES = waterfowl.SPECIES | landbirds.SPECIES | divers.SPECIES | dict(Cormorant=cormorant)
+SPECIES = waterfowl.SPECIES | landbirds.SPECIES | flightbirds.SPECIES | divers.SPECIES | dict(Cormorant=cormorant)
 
 
 def main(names):

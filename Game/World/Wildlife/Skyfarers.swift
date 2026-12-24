@@ -114,7 +114,12 @@ final class Skyfarers: Band {
             var spot = seed.around(SIMD2(home.x, home.z), 45)
             if around.lake.height(spot.x, spot.y) > 0.5 { spot = SIMD2(home.x, home.z) }
             // Most of the time it hunts low. Now and then it climbs over the trees.
-            let high = seed.chance(0.75) ? seed.between(0.18, 1.2) : seed.between(3, ceiling)
+            let high: Float
+            if kind == .kingfisher {
+                high = seed.between(0.35, ceiling)
+            } else {
+                high = seed.chance(0.75) ? seed.between(0.18, 1.2) : seed.between(3, ceiling)
+            }
             birds[i].goal = V3(spot.x, high, spot.y)
         }
         birds[i].flight.fly(dt, to: birds[i].goal, wings, seed: &seed)

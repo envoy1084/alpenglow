@@ -29,6 +29,7 @@ final class WildlifeRenderer {
     private struct Species {
         let far: AnimalModel
         let outline: IndexedMesh?
+        let reflectance: Float
         var near: AnimalModel?
         let rig: AnimalRig
         /// Light let through feathers or fins, fish (+1) or bird (-1), rim strength.
@@ -97,8 +98,17 @@ final class WildlifeRenderer {
             case .grazer: V4(0.1, 0, 1.6, 0)
             case .insect: V4(0.7, 0, 0, 0)
             }
+        let reflectance: Float =
+            switch creature.kind {
+            case .swan, .gull: 0.6
+            case .heron, .goosander, .grebe: 0.22
+            case .chough, .raven, .cormorant, .coot: 0.018
+            case .goldenEagle, .kite, .tufted: 0.057
+            default: 0.096
+            }
         let made = Species(
-            far: far, outline: outline, near: insect ? far : nil, rig: AnimalRig(far), finish: finish)
+            far: far, outline: outline, reflectance: reflectance, near: insect ? far : nil, rig: AnimalRig(far),
+            finish: finish)
         species[creature.model] = made
         return made
     }
@@ -173,7 +183,7 @@ final class WildlifeRenderer {
                 let share = simd_smoothstep(60, 66, distance)
                 append(
                     instance, to: creature.model + "Outline", model: kind.far, kind: kind, outline: outline,
-                    coverage: share, white: creature.kind == .swan || creature.kind == .gull)
+                    coverage: share)
                 if share < 1 {
                     append(
                         instance, to: creature.model + "Far", model: kind.far, kind: kind, coverage: -share,
@@ -191,12 +201,12 @@ final class WildlifeRenderer {
 
     private func append(
         _ instance: Instance, to name: String, model: AnimalModel, kind: Species, outline: IndexedMesh? = nil,
-        coverage: Float = 1, white: Bool = false, shadow: Bool = false, secondary: Bool = false
+        coverage: Float = 1, shadow: Bool = false, secondary: Bool = false
     ) {
         var item = instance
         item.coverage = coverage
         var finish = kind.finish
-        if outline != nil { finish.w = white ? 0.6 : 0.096 }
+        if outline != nil { finish.w = kind.reflectance }
         let key = name + (secondary ? "Blend" : "")
         if batches[key] == nil {
             batches[key] = Batch(

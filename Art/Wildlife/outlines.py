@@ -25,7 +25,15 @@ def build(name, spec):
     body = spec["body"]
     tail = spec["tail"]
     f, u, r, width = max(body, key=lambda p: p[2])
-    rear = side(*tail["root"]) + side(-tail["length"] * .80, tail.get("rise", 0) * tail["length"])
+    rear = side(*tail["root"])
+    # Keep the fork of a red kite and the wedge of a raven when the flight feathers disappear.
+    fan, fork, rise = tail["spread"], tail.get("fork", 0), tail.get("rise", 0)
+    edge = tail["length"] * (1 + .5 * fork)
+    centre = rear + unit(side(-1, rise)) * tail["length"] * (1 - .5 * fork)
+    for x in (-1, 1):
+        root = rear + side(0, 0, x * tail["base"])
+        outer = root + unit(side(-np.cos(fan), rise, x * np.sin(fan))) * edge
+        patch([rear, root, outer, centre], B["tail"], [(0, 1, 2), (0, 2, 3)])
     front = side(body[-1][0] + body[-1][2], body[-1][1])
     patch([front, rear, side(f, u + r), side(f, u, r * width), side(f, u - r), side(f, u, -r * width)],
           [0, B["tail"], 0, 0, 0, 0],
@@ -50,9 +58,15 @@ def build(name, spec):
         arm, hand = B["arm" + tag], B["hand" + tag]
         root = side(f, u, x * out)
         wrist = side(f + wing["bend"], u, x * (out + .46 * span))
-        end = side(f - .18 * chord, u, x * (out + span * 1.05))
-        patch([root, root + side(-chord, 0), wrist, wrist + side(-chord, 0), end],
-              [arm, arm, hand, hand, hand], [(0, 1, 2), (1, 2, 3), (2, 3, 4)])
+        tips = []
+        for t in (1, .72, .27):
+            angle = wing.get("sweep", 1.35) * t ** .85 + .10
+            length = span * np.interp(t, *zip(*wing["tip"]))
+            reach = out + span * (.48 + .24 * t) + length * np.sin(angle)
+            tips.append(side(f + wing["bend"] * (1 - .5 * t) - length * np.cos(angle), u, x * reach))
+        patch([root, root + side(-chord, 0), wrist, wrist + side(-chord, 0), *tips],
+              [arm, arm, hand, hand, hand, hand, hand],
+              [(0, 1, 2), (1, 2, 3), (2, 3, 4), (3, 4, 5), (3, 5, 6)])
     table, faces = mesh.merged()
     atlas.write(name + "Outline", table, faces, np.zeros((mesh.count, 2)), [], {})
 

@@ -84,10 +84,18 @@ struct Settler {
         bands += rafts(&seed, spot)
         if coast || !wet.isEmpty && seed.chance(0.25) {
             if seed.chance(0.30), let p = spot(0.3, 60) {
+                let count = seed.pick(3...7)
+                var flock = seed
+                let species: (AnimalKind, String, WingHabit) =
+                    switch flock.pick(0...4) {
+                    case 0, 1: (.cragMartin, "CragMartin", .martin)
+                    case 2: (.alpineSwift, "AlpineSwift", .swift)
+                    default: (.swallow, "Swallow", .swallow)
+                    }
                 bands.append(
                     Skyfarers(
-                        .swallow, model: "Swallow", .swallow, .skim, count: seed.pick(3...7), at: V3(p.x, 0, p.z),
-                        ceiling: 9, range: 160, seed: seed))
+                        species.0, model: species.1, species.2, .skim, count: count, at: V3(p.x, 0, p.z),
+                        ceiling: 9, range: 160, seed: flock))
             }
             if seed.chance(0.14), let p = spot(0.5, 200) {
                 bands.append(
@@ -99,6 +107,12 @@ struct Settler {
         }
         if coast { bands += bank(&seed, wet, dry) }
         bands += land(&seed, dry, coast)
+        if coast, seed.chance(0.08), let p = spot(1, 10) {
+            bands.append(
+                Skyfarers(
+                    .kingfisher, model: "Kingfisher", .kingfisher, .skim, count: 1, at: V3(p.x, 0, p.z),
+                    ceiling: 1.2, range: 100, seed: seed))
+        }
         return bands
     }
 
@@ -269,11 +283,13 @@ struct Settler {
             return V3(p.x, lake.height(p.x, p.y), p.y)
         }
         if let slope = spots.first(where: { $0.y > 10 && $0.y < 160 }), seed.chance(0.75) {
+            let count = seed.pick(1...3)
+            var thermal = seed
+            let ravens = thermal.chance(0.38)
             bands.append(
                 Skyfarers(
-                    .kite, model: "Kite", .kite, .soar, count: seed.pick(1...3), at: slope + V3(0, 30, 0),
-                    ceiling: 110,
-                    range: 900, seed: seed))
+                    ravens ? .raven : .kite, model: ravens ? "Raven" : "Kite", ravens ? .raven : .kite,
+                    .soar, count: count, at: slope + V3(0, 30, 0), ceiling: 110, range: 900, seed: thermal))
         }
         if let crag = spots.first(where: { $0.y > 250 && lake.normal($0.x, $0.z).y < 0.75 }) {
             bands.append(
@@ -281,6 +297,13 @@ struct Settler {
                     .chough, model: "Chough", .chough, .soar, count: seed.pick(6...14), at: crag + V3(0, 40, 0),
                     ceiling: 90,
                     range: 1100, seed: seed))
+            var ridge = seed
+            if ridge.chance(0.18) {
+                bands.append(
+                    Skyfarers(
+                        .goldenEagle, model: "GoldenEagle", .eagle, .soar, count: 1, at: crag + V3(0, 90, 0),
+                        ceiling: 175, range: 1400, seed: ridge))
+            }
             // Steeper ground is drawn as broken rock that the survey height does not follow.
             let ledge = spots.first {
                 $0.y > 150 && $0.y < 700 && (0.88..<0.96).contains(lake.normal($0.x, $0.z).y)
