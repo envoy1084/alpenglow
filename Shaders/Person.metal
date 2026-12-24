@@ -318,7 +318,8 @@ fragment Shaded paintPerson(PersonIn in [[stage_in]], constant Frame &f [[buffer
     if (kind == skinKind) {
         float4 m = map.sample(smooth_, in.uv, bias(rebuilt));
         float4 skin = color.sample(smooth_, in.uv, bias(rebuilt));
-        transmission = mix(skin.a, in.more.z, .54);
+        // Four millimetres of flesh let a third of the red through: ears and the edges of fingers, not a whole hand.
+        transmission = powr(in.more.z, 2.2) * smoothstep(.02, .12, skin.a);
         float3 pore = pores.sample(tiled, in.uv * 23., bias(rebuilt)).xyz;
         s.albedo = skin.rgb;
         float2 slope = (m.xy * 2. - 1.) * float2(1., -1.) + .32 * (pore.xy * 2. - 1.);
@@ -445,7 +446,10 @@ fragment Shaded paintPerson(PersonIn in [[stage_in]], constant Frame &f [[buffer
         k.toEye = toEye;
         k.smoothNormal = smoothNormal;
         k.cast = cast;
-        k.behind = farShadow(world, ridges).x;
+        // The sun that comes out on this side went in a few centimetres farther up its rays.
+        k.behind = transmission < .03 ? 0.
+                                      : farShadow(world, ridges).x *
+                                            nearShadow(in.offset + f.sun.xyz * .045, 0., in.clip.xy, f, shadow);
         k.wet = wet;
         k.transmission = transmission;
         k.curvature = saturate(turn / max(.00001, metres * 160.));

@@ -30,8 +30,8 @@ inline float3 skinShade(Surface s, SkinLight k, constant Frame &f, device const 
         float3 n = normalize(mix(s.normal, k.smoothNormal, float3(.80, .45, .20)[i]));
         angle[i] = diffusion.sample(smooth_, float2(dot(n, l) * .5 + .5, k.curvature), level(0))[i];
     }
-    // It also creeps into the edge of a shadow.
-    float3 reach = powr(float3(max(k.cast, 1e-4)), float3(.76, .95, 1.));
+    // It also creeps into the edge of a shadow, by millimetres. Most half shade is a leaf's or a wave's and stays white.
+    float3 reach = powr(float3(max(k.cast, 1e-4)), float3(.92, .985, 1.));
     float3 c = s.albedo / pi * sun * angle * reach * skinEdge(lh, nh);
     // Hollows are lit by the skin around them, which is why they are warm and never grey.
     float3 ambient = skylight(normalize(mix(s.normal, k.smoothNormal, .5)), sh);
@@ -53,7 +53,7 @@ inline float3 skinShade(Surface s, SkinLight k, constant Frame &f, device const 
 
     // Ears glow with the sun behind them.
     float through = saturate(dot(-k.smoothNormal, l) * .7 + .3) * saturate(dot(-k.toEye, l) * .6 + .4);
-    c += sun * float3(.42, .075, .028) * k.transmission * through * k.behind * .20;
+    c += sun * float3(.42, .10, .045) * k.transmission * through * k.behind * .17;
     c += skylight(-k.smoothNormal, sh) * float3(.05, .009, .004) * k.transmission;
     return c;
 }
