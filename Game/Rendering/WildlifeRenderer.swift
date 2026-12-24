@@ -32,7 +32,7 @@ final class WildlifeRenderer {
         let outlineColor: V4
         var near: AnimalModel?
         let rig: AnimalRig
-        /// Light let through feathers or fins, fish (+1) or bird (-1), rim strength.
+        /// Transmission, fish (+1) or bird (-1), rim strength, optional negative contact thickness.
         let finish: V4
     }
 
@@ -94,7 +94,7 @@ final class WildlifeRenderer {
         let finish: V4 =
             switch creature.gesture {
             case .fish: V4(0.8, 1, 0, 0)
-            case .bird: V4(0.35, -1, 0.8, 0)
+            case .bird: V4(0.35, -1, 0.8, creature.kind == .wagtail ? -0.041 : 0)
             case .grazer: V4(0.1, 0, 1.6, 0)
             case .insect: V4(0.7, 0, 0, 0)
             }
@@ -244,7 +244,7 @@ final class WildlifeRenderer {
                 encoder.setFragmentBytes($0.baseAddress!, length: $0.count, index: 2)
             }
             drawInstances(
-                encoder, batch, of: mirror && batch.finish.w == 0 ? model.mesh : batch.mesh, batch.instances.count)
+                encoder, batch, of: mirror && batch.finish.w <= 0 ? model.mesh : batch.mesh, batch.instances.count)
         }
     }
 

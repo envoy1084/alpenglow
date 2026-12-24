@@ -317,7 +317,9 @@ fragment Shaded paintAnimal(AnimalIn in [[stage_in]], bool front [[front_facing]
              (f.sunlight.rgb * sun * saturate(dot(-toEye, f.sun.xyz) + .35) + skylight(s.normal, sh) * .4) / pi;
     }
     Shaded out;
-    out.color = float4(depth > 0. ? c : throughAir(c, in.offset, air), 1.);
+    // Near uses the depth of a small bird's breast to bound its contact shadow.
+    float thickness = kind.w < 0. ? kind.w * (tag == 2. || tag == 3. ? .32 : 1.) : 1.;
+    out.color = float4(depth > 0. ? c : throughAir(c, in.offset, air), thickness);
     out.motion = screenMotion(f.clip * float4(in.offset, 1.), in.before, f);
     return out;
 }
