@@ -61,6 +61,9 @@ kernel void findPlants(uint id [[thread_position_in_grid]], constant Frame &f [[
     float along = dot(sight.depth.xyz, middle);
     if (along < sight.span.x - reach || along > sight.span.y + reach)
         return;
+    // What stands farther up the sun's rays comes from the next wider map.
+    if (along > sight.depth.w)
+        return;
     // Project the measured height. Changing detail must never move its own threshold.
     float size = length(float2(k.radius * t.scale.x, p.height * .5)) + .3;
     float away = max(length(t.offset + float3(0., p.height * .5, 0.)) - size * .5, .1) * sight.lens;
@@ -75,7 +78,7 @@ kernel void findPlants(uint id [[thread_position_in_grid]], constant Frame &f [[
     // Leaves are the same size on every tree, so only the coarser levels go by how large the tree is.
     float4 near = sight.near * mix(1., clamp(p.height / 24., .26, 1.35), float4(0., .5, 1., 1.));
     // Bank trees have no picture. Keep the shadow cascade's own mesh level.
-    int level = !shore && along > sight.depth.w ? meshLevels : int(sight.far.y);
+    int level = int(sight.far.y);
     int last = shore ? min(int(sight.far.z), meshLevels - 1) : int(sight.far.z);
     while (level < last && away > near[level])
         ++level;

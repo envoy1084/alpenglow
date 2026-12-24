@@ -60,7 +60,7 @@ final class Renderer {
         terrain = try TerrainRenderer(
             device, library, lake: lake, assets: lake.folder.deletingLastPathComponent(), queue: setup)
         water = try WaterRenderer(device, library, cells: quality.waterCells)
-        shadows = try ShadowMaps(device, texels: quality.shadowTexels)
+        shadows = try ShadowMaps(device, library, texels: quality.shadowTexels)
         lens = try LensStage(device, library, output: output)
         temporal = TemporalImage(device)
         models = try ModelRenderer(device, library, assets: lake.folder.deletingLastPathComponent())
@@ -97,7 +97,7 @@ final class Renderer {
     func adopt(_ quality: GraphicsQuality) throws {
         guard quality != self.quality else { return }
         if quality.shadowTexels != self.quality.shadowTexels {
-            shadows = try ShadowMaps(device, texels: quality.shadowTexels)
+            shadows = try ShadowMaps(device, library, texels: quality.shadowTexels)
         }
         if quality.mirrorShare != self.quality.mirrorShare { color = nil }
         if quality.waterCells != self.quality.waterCells { try water.remesh(device, cells: quality.waterCells) }

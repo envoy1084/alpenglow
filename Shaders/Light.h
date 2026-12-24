@@ -133,8 +133,7 @@ inline float lakeside(float height) {
 inline float3 leafLight(float roof, float height, constant Frame &f, device const float4 *sh) {
     float side = lakeside(height);
     return roof / pi *
-           (mix(float3(.030, .046, .010), float3(.036, .042, .024), side) * f.sunlight.rgb *
-                saturate(f.sun.y) +
+           (mix(float3(.030, .046, .010), float3(.036, .042, .024), side) * f.sunlight.rgb * saturate(f.sun.y) +
             mix(float3(.14, .19, .08), float3(.17, .19, .16), side) * skylight(float3(0., 1., 0.), sh));
 }
 

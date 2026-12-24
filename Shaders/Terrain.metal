@@ -245,8 +245,7 @@ fragment Shaded paintGround(GroundIn in [[stage_in]], constant Frame &f [[buffer
         ground.relief.xy *= 1. - silt * .7;
         ground.roughness = mix(ground.roughness, mix(.25, .5, on.wood), wet * step(0., world.y));
         // Light under leaves has lost its blue.
-        ground.color *= mix(float3(1.), float3(1.12, 1.08, .70),
-                            max(roof * (1. - .6 * beside), .8 * on.mist));
+        ground.color *= mix(float3(1.), float3(1.12, 1.08, .70), max(roof * (1. - .6 * beside), .8 * on.mist));
         s.albedo = mix(s.albedo, ground.color, near);
         s.roughness = mix(s.roughness, ground.roughness, near);
         float3 u = side == 0 ? float3(0., 0., 1.) : float3(1., 0., 0.),

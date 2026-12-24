@@ -11,8 +11,8 @@ final class ForestRenderer {
         var planes = (V4.zero, V4.zero, V4.zero, V4.zero)
         var near: V4
         var far: V4
-        /// Towards the sun, and between which two distances along it a tree still matters. Beyond the fourth
-        /// number its picture will do.
+        /// Towards the sun, and between which two distances along it a tree still matters. The next wider map
+        /// holds what lies beyond the fourth number.
         var depth = V4(0, 0, 0, .infinity)
         var span = SIMD2<Float>(-1, 1)
         /// How much larger this view shows things than the one the distances are for.
@@ -31,8 +31,6 @@ final class ForestRenderer {
     private static let pictureLevel = Float(Forest.levels)
     /// Squares of shadow fine enough to show single leaves. In the wider ones a texel is larger than a picture's.
     private static let meshShadows = 2
-    /// Metres up the sun's rays after which the sun's own width has blurred a shadow by a hand's breadth.
-    private static let blurred: Float = 26
     private static let scene = 0
     private static let mirror = 1
     private static let shadow = 2
@@ -116,7 +114,7 @@ final class ForestRenderer {
             switch index {
             case Self.scene: entries = room
             case Self.mirror: entries = coarse
-            default: entries = 2 * forest.count
+            default: entries = index < Self.shadow + Self.meshShadows ? forest.count : 2 * forest.count
             }
             guard let draws = device.makeBuffer(length: blank.length, options: .storageModePrivate),
                 let seen = device.makeBuffer(length: entries * 8, options: .storageModePrivate)
@@ -203,11 +201,11 @@ final class ForestRenderer {
         for (index, view) in shadows.enumerated() {
             let level = index < Self.meshShadows ? Float(index + 2) : Self.pictureLevel
             let sun = simd_make_float3(view.sun)
-            let coarse = dot(simd_make_float3(view.centre), sun) + view.centre.w + Self.blurred
+            let near = dot(simd_make_float3(view.centre), sun) + ShadowMaps.near(index)
             sights.append(
                 Sight(
                     planes: Self.sides(view), near: .zero, far: V4(0, level, level, 0),
-                    depth: V4(sun, coarse), span: Self.casting(view), share: share))
+                    depth: V4(sun, near), span: Self.casting(view), share: share))
         }
         guard let blit = command.makeBlitCommandEncoder() else { throw MetalFailure.encoding("tree draws") }
         func needed(_ index: Int) -> Bool {
@@ -324,9 +322,10 @@ final class ForestRenderer {
             cover.withUnsafeBytes { encoder.setFragmentBytes($0.baseAddress!, length: $0.count, index: 1) }
             encoder.setFragmentTexture(leaves, index: 0)
             drawMeshes(encoder, finding, levels: (index + 2)..<(index + 3))
+        } else {
+            encoder.setRenderPipelineState(castCard)
+            encoder.setFragmentTextures([pictures.colors, pictures.reliefs])
+            drawPictures(encoder, finding)
         }
-        encoder.setRenderPipelineState(castCard)
-        encoder.setFragmentTextures([pictures.colors, pictures.reliefs])
-        drawPictures(encoder, finding)
     }
 }
