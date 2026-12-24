@@ -5,56 +5,22 @@ Panels are drawn flat, as (metres round the trunk from the breastbone, height), 
 
 import numpy as np
 from hands import unit
-from scipy.ndimage import gaussian_filter, maximum_filter1d
-from shapes import Piece, block, distance, join, noise, resample, ribbon, smooth_outline, soften, tube
+from scipy.ndimage import gaussian_filter, gaussian_filter1d
+from scipy.spatial import cKDTree
+from shapes import (
+    Piece,
+    block,
+    distance,
+    join,
+    noise,
+    resample,
+    ribbon,
+    smooth_outline,
+    soften,
+    tube,
+)
 
 GIRTH = 0.150  # metres round per radian
-
-
-class Trunk:
-    """Distance from a line up the middle of the trunk to whatever is worn, by angle and height."""
-
-    LOW, HIGH = 0.16, 0.64
-
-    def __init__(self, place, ease):
-        heights = np.linspace(self.LOW, self.HIGH, 97)
-        near = place[(place[:, 1] > 0.24) & (place[:, 1] < 0.5)]
-        ys = np.linspace(0.25, 0.49, 9)
-        mids = [np.ptp(near[abs(near[:, 1] - y) < 0.012][:, 2]) / 2 + near[abs(near[:, 1] - y) < 0.012][:, 2].min()
-                for y in ys]
-        self.line = np.polyfit(ys, mids, 1)
-        angle = np.arctan2(place[:, 0], -(place[:, 2] - np.polyval(self.line, place[:, 1])))
-        away = np.hypot(place[:, 0], place[:, 2] - np.polyval(self.line, place[:, 1]))
-        table = np.zeros((97, 180))
-        row = np.clip(np.round((place[:, 1] - self.LOW) / (self.HIGH - self.LOW) * 96).astype(int), 0, 96)
-        column = np.floor((angle + np.pi) / (2 * np.pi) * 180).astype(int) % 180
-        np.maximum.at(table, (row, column), away)
-        for _ in range(12):
-            table = np.where(table > 0, table, np.maximum(np.roll(table, 1, 1), np.roll(table, -1, 1)))
-            table[1:] = np.where(table[1:] > 0, table[1:], table[:-1])
-        # Foam bridges the hollows of the chest and spine.
-        table = maximum_filter1d(table, 11, axis=1, mode="wrap")
-        self.table = gaussian_filter(table, (3, 5), mode=("nearest", "wrap")) + ease
-        self.heights = heights
-
-    def radius(self, angle, height):
-        c = (angle + np.pi) / (2 * np.pi) * 180 - 0.5
-        r = np.clip((height - self.LOW) / (self.HIGH - self.LOW) * 96, 0, 95.999)
-        c0, r0 = np.floor(c).astype(int), np.floor(r).astype(int)
-        s, t = c - c0, r - r0
-        g = self.table
-        top = g[r0 + 1, c0 % 180] * (1 - s) + g[r0 + 1, (c0 + 1) % 180] * s
-        return (g[r0, c0 % 180] * (1 - s) + g[r0, (c0 + 1) % 180] * s) * (1 - t) + top * t
-
-    def wrap(self, flat, lift):
-        """From (round, height) and a lift off the surface to a place in the kayak."""
-        angle, height = flat[:, 0] / GIRTH, flat[:, 1]
-        r = self.radius(angle, height) + lift
-        return np.stack([np.sin(angle) * r, height, np.polyval(self.line, height) - np.cos(angle) * r], 1)
-
-    def out(self, flat):
-        angle = flat[:, 0] / GIRTH
-        return np.stack([np.sin(angle), np.zeros(len(flat)), -np.cos(angle)], 1)
 
 
 class Pad:
@@ -124,34 +90,50 @@ def buckle(trunk, flat, lift, size=(0.044, 0.034)):
         block("Plastic", centre + right * w * 0.16, axes, (w * 0.52, h * 0.86, 0.0095), 0.35),
         block("Plastic", centre - right * w * 0.22, axes, (w * 0.40, h * 0.70, 0.0085), 0.35),
         block("Plastic", centre + right * w * 0.46, axes, (0.006, h, 0.0080), 0.4),
-        block("Plastic", centre - right * w * 0.46, axes, (0.006, h, 0.0080), 0.4)]
+        block("Plastic", centre - right * w * 0.46, axes, (0.006, h, 0.0080), 0.4),
+    ]
     for s in (-1, 1):
-        parts.append(block("Plastic", centre + axes[1] * s * h * 0.42 + right * w * 0.05, axes,
-                           (w * 0.42, 0.006, 0.0070), 0.5))
+        parts.append(
+            block("Plastic", centre + axes[1] * s * h * 0.42 + right * w * 0.05, axes, (w * 0.42, 0.006, 0.0070), 0.5)
+        )
     return join(parts)
 
 
-FRONT = [(0.007, 0.292), (0.150, 0.300), (0.172, 0.335), (0.158, 0.395), (0.132, 0.440), (0.118, 0.490), (0.116, 0.545),
-         (0.062, 0.548), (0.050, 0.505), (0.030, 0.478), (0.007, 0.470)]
+FRONT = [
+    (0.007, 0.296),
+    (0.143, 0.300),
+    (0.164, 0.335),
+    (0.147, 0.395),
+    (0.121, 0.450),
+    (0.108, 0.505),
+    (0.116, 0.562),
+    (0.072, 0.566),
+    (0.054, 0.528),
+    (0.030, 0.507),
+    (0.007, 0.502),
+]
 FLANK = [(0.176, 0.312), (0.286, 0.308), (0.286, 0.385), (0.255, 0.402), (0.215, 0.402), (0.180, 0.385)]
-HALF_BACK = [(0.372, 0.562), (0.350, 0.505), (0.325, 0.430), (0.294, 0.392), (0.292, 0.303)]
+HALF_BACK = [(0.365, 0.577), (0.342, 0.505), (0.320, 0.430), (0.294, 0.392), (0.292, 0.303)]
 POCKET = [(0.030, 0.318), (0.132, 0.322), (0.136, 0.395), (0.034, 0.400)]
 FLAP = [(0.026, 0.378), (0.142, 0.374), (0.140, 0.414), (0.030, 0.416)]
 RADIO = [(0.066, 0.428), (0.112, 0.428), (0.106, 0.512), (0.070, 0.512)]
 
 
-def build(body, jacket):
-    trunk = Trunk(body, 0.013)
+def build(trunk, shirt):
     cloth, trim, straps, hard = [], [], [], []
-    back = Pad(np.vstack([HALF_BACK, np.asarray(HALF_BACK)[::-1] * [-1, 1] + [2 * np.pi * GIRTH, 0]]), 0.030, 0.026, seed=7)
+    shell = cKDTree(shirt.place)
+    back = Pad(
+        np.vstack([HALF_BACK, np.asarray(HALF_BACK)[::-1] * [-1, 1] + [2 * np.pi * GIRTH, 0]]), 0.024, 0.028, seed=7
+    )
     pads = {}
     for s in (1, -1):
-        def side(outline):
+
+        def side(outline, s=s):
             return outline if s > 0 else mirrored(outline)
 
-        front = Pad(side(FRONT), 0.036, 0.024, seed=3 + s)
+        front = Pad(side(FRONT), 0.028, 0.020, seed=3 + s)
         flank = Pad(side(FLANK), 0.016, 0.016, seed=13 + s)
-        pocket = Pad(side(POCKET), 0.017, 0.010, front, seed=23 + s)
+        pocket = Pad(side(POCKET), 0.012, 0.012, front, seed=23 + s)
         flap = Pad(side(FLAP), 0.0045, 0.004, pocket, seed=33 + s, pucker=0.0006)
         pads[s] = front, flank, pocket, flap
         cloth += [front.piece(trunk, "Vest"), pocket.piece(trunk, "Vest", 0.004)]
@@ -162,9 +144,12 @@ def build(body, jacket):
             trim.append(radio.piping(trunk, "Piping"))
         trim += [p.piping(trunk, "Piping") for p in (front, flank, pocket, flap)]
         for h in (0.335, 0.378):
-            def over(flat, pads=(front, flank)):
-                return np.maximum.reduce([p.top(flat) for p in pads] + [back.top(flat * [s, 1]) if s > 0 else back.top(
-                    flat + [2 * np.pi * GIRTH, 0])])
+
+            def over(flat, pads=(front, flank), s=s):
+                return np.maximum.reduce(
+                    [p.top(flat) for p in pads]
+                    + [back.top(flat * [s, 1]) if s > 0 else back.top(flat + [2 * np.pi * GIRTH, 0])]
+                )
 
             line = np.array([(s * 0.150, h), (s * 0.310, h - 0.003)])
             straps.append(strap(trunk, line, over, 0.020))
@@ -173,50 +158,112 @@ def build(body, jacket):
         flat = np.array([[s * 0.084, 0.390]])
         hard.append(buckle(trunk, flat[0], flap.top(flat)[0], (0.022, 0.018)))
         # Shoulder straps: a padded band sewn on top of the front panel and of the back.
-        rows = np.linspace(0.486, 0.556, 8)
-        flat = np.stack([np.full(8, s * 0.088), rows], 1)
-        a = trunk.wrap(flat, np.maximum(front.top(flat), 0.012) + 0.003)
-        rows = rows[::-1] + 0.012
-        flat = np.stack([np.full(8, s * (np.pi * GIRTH - 0.090)), rows], 1)
-        b = trunk.wrap(flat, np.maximum(back.top(flat * [s, 1] if s > 0 else flat + [2 * np.pi * GIRTH, 0]), 0.012) + 0.003)
-        t = np.linspace(0, 1, 24)[1:-1, None]
-        flat = a[-1] * (1 - t) + b[0] * t
-        near = np.linalg.norm(jacket[None, :, [0, 2]] - flat[:, None, [0, 2]], axis=2) < 0.018
-        near &= jacket[None, :, 1] > 0.5
-        flat, near = flat[near.any(1)], near[near.any(1)]
-        crown = np.array([jacket[n][:, 1].max() for n in near]) + 0.007
-        path = np.vstack([a, np.c_[flat[:, 0], crown, flat[:, 2]], b])
-        path = resample(soften(resample(path, 0.006), 14), 0.006)
-        ahead = unit(np.gradient(path, axis=0))
-        out = unit(np.cross(np.cross(ahead, [0.0, 1.0, 0.0]), ahead) + 0.0)
-        out = np.where(np.abs(ahead[:, 1:2]) > 0.8, unit(path - [0, 0.40, path[:, 2].mean()]), out)
-        # Shoulders slope, and the band lies flat on them.
-        out = unit(soften(out + (1 - np.abs(ahead[:, 1:2])) * [s * 0.4, 0, 0], 20))
-        band = ribbon("VestSide", path, out, 0.050, 0.010, 0.45, sides=10)
-        band.tags["shoulder"] = True
-        web = ribbon("Webbing", path[2:-2] + out[2:-2] * 0.0075, out[2:-2], 0.022, 0.0022, sides=6)
-        web.tags["shoulder"] = True
-        trim.append(band)
-        straps.append(web)
-        k = 13
+        path, out = harness(trunk, front, back, s)
+        # The strap rests on the garment even as the scapula raises the shoulder.
+        for _ in range(6):
+            _, sample = shell.query(path, k=30)
+            top = np.mean(shirt.place[sample], axis=1)
+            blend = np.clip((path[:, 1] - 0.545) / 0.032, 0, 1)[:, None]
+            gap = np.sum((top - path) * out, axis=1, keepdims=True)
+            path = soften(path + out * (gap + 0.007) * blend, 8)
+            ahead = unit(np.gradient(path, axis=0))
+            out = unit(np.cross(ahead, [1, 0, 0]) + [s * 0.31, 0, 0])
+        _, sample = shell.query(path, k=30)
+        # The pad, tape and webbing bend together. Separate nearest-point weights on the
+        # outer strap and its lining let them shear through one another in a high brace.
+        weights = trunk.weights(path)
+        weights += blend * (shirt.weights[sample].mean(1) - weights)
+        weights = gaussian_filter1d(weights, 4, axis=0)
+        layers = [
+            ("VestSide", 0, len(path), 0.0, 0.046, 0.013),
+            ("Webbing", 2, len(path) - 2, 0.0076, 0.022, 0.0025),
+            ("Reflector", 15, 23, 0.0090, 0.018, 0.0012),
+        ]
+        for look, first, end, lift, width, depth in layers:
+            line = path[first:end] + out[first:end] * lift
+            piece = ribbon(look, line, out[first:end], width, depth, 0.39, sides=8)
+            # Ribbon closes each end with one additional row.
+            rows = np.pad(weights[first:end], ((1, 1), (0, 0)), mode="edge")
+            piece.weights = np.repeat(rows, len(piece.place) // len(rows), axis=0)
+            straps.append(piece)
+        k = 10
         axes = np.stack([unit(np.cross(ahead[k], out[k])), ahead[k], out[k]])
         lock = block("Plastic", path[k] + out[k] * 0.0085, axes, (0.032, 0.026, 0.006), 0.35)
-        lock.tags["shoulder"] = True
+
+        lock.weights = np.broadcast_to(weights[k], (len(lock.place), len(weights[k])))
         hard.append(lock)
     cloth.append(back.piece(trunk, "Vest", 0.0055))
     trim.append(back.piping(trunk, "Piping"))
+    # Rescue tab and two long strips of reflective tape sewn to the back panel.
+    centre = np.pi * GIRTH
+    for sign in (-1, 1):
+        tape = np.array([(centre + sign * 0.073, 0.492), (centre + sign * 0.067, 0.540)])
+        straps.append(strap(trunk, tape, back.top, 0.018, 0.0012, "Reflector"))
+    tab = np.array([(centre - 0.045, 0.459), (centre, 0.456), (centre + 0.045, 0.459)])
+    straps.append(strap(trunk, tab, back.top, 0.020))
+    # A zip guard covers the back pocket. Its seam catches light across the top of the foam.
+    flap = Pad(
+        [[centre - 0.083, 0.393], [centre + 0.083, 0.393], [centre + 0.079, 0.436], [centre - 0.079, 0.436]],
+        0.007,
+        0.008,
+        back,
+        seed=12,
+    )
+    trim.extend([flap.piece(trunk, "VestSide"), flap.piping(trunk, "Piping")])
+    for height in (0.342, 0.375):
+        belt = np.array([(centre - 0.160, height), (centre + 0.160, height)])
+        straps.append(strap(trunk, belt, back.top, 0.018))
 
     def front_top(flat):
         return np.maximum(pads[1][0].top(flat), pads[-1][0].top(flat))
 
     # The zip runs between the front panels, with a belt across.
-    zip_line = np.array([(0, 0.296), (0, 0.468)])
+    zip_line = np.array([(0, 0.296), (0, 0.502)])
     straps.append(strap(trunk, zip_line, lambda f: np.full(len(f), 0.0235), 0.018, 0.003, "Zip"))
-    pull = trunk.wrap(np.array([[0.0, 0.452]]), np.array([0.029]))[0]
+    pull = trunk.wrap(np.array([[0.0, 0.486]]), np.array([0.029]))[0]
     hard.append(block("Steel", pull, np.eye(3) * [-1, 1, -1], (0.007, 0.012, 0.005), 0.5))
     hard.append(tube("Webbing", pull + np.linspace(0, 1, 6)[:, None] * [0.001, -0.032, -0.003], 0.0016))
     belt = np.array([(-0.160, 0.308), (0.160, 0.308)])
     straps.append(strap(trunk, belt, lambda f: gaussian_filter(front_top(f), 5), 0.025))
     middle = np.array([[0.0, 0.308]])
     hard.append(buckle(trunk, middle[0], 0.0275, (0.056, 0.036)))
-    return cloth + trim + straps + hard, trunk
+    pieces = cloth + trim + straps + hard
+    for piece in pieces:
+        if piece.weights is not None:
+            continue
+        piece.weights = trunk.weights(piece.place)
+        if piece.place[:, 1].max() > 0.56:
+            _, near = shell.query(piece.place, k=8)
+            follow = np.clip((piece.place[:, 1] - 0.54) / 0.05, 0, 1)[:, None]
+            piece.weights += follow * (shirt.weights[near].mean(1) - piece.weights)
+    return pieces
+
+
+def harness(trunk, front, back, sign):
+    """One strap crosses a shoulder at constant distance from the neck, over both foam panels."""
+    height = np.linspace(0.504, 0.624, 54)
+    theta = np.full_like(height, 0.68)
+    for _ in range(8):
+        theta = np.arcsin(np.clip(0.091 / trunk.radius(theta, height), 0, 1))
+
+    def strap_side(panel, a, reverse):
+        flat = np.stack([a * GIRTH, height], 1)
+        sample = flat.copy()
+        if reverse and sign < 0:
+            sample[:, 0] += 2 * np.pi * GIRTH
+        # Sink the sewn end into the foam. The centreline bends out around the neck seal.
+        end = np.clip((height - 0.504) / 0.025, 0, 1)
+        lift = gaussian_filter(panel.top(sample), 4) + 0.006 * end
+        path = trunk.wrap(flat, lift)
+        neck = np.clip((height - 0.53) / 0.08, 0, 1)
+        path[:, 0] += neck * (sign * 0.104 - path[:, 0])
+        return path
+
+    chest = strap_side(front, sign * theta, False)
+    spine = strap_side(back, sign * (np.pi - theta), True)[::-1]
+    bridge = np.linspace(chest[-1], spine[0], 24)[1:-1]
+    bridge[:, 1] += 0.009 * np.sin(np.linspace(0, np.pi, len(bridge)))
+    path = resample(soften(np.vstack([chest, bridge, spine]), 20), 0.0045)
+    tangent = unit(np.gradient(path, axis=0))
+    out = unit(np.cross(tangent, [1, 0, 0]) + [sign * 0.35, 0, 0])
+    return path, out

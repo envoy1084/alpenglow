@@ -69,6 +69,7 @@ struct Body {
         sheet.update(dt, kayak)
         turns[Skeleton.Extra.deck.index] = simd_quatf(angle: sheet.tilt, axis: [0, 0, 1])
         places[Skeleton.Extra.deck.index] = skeleton[.deck] + V3(0, sheet.rise, 0)
+        skeleton.secondary(&turns, &places, paddler)
         for bone in 0..<Skeleton.count {
             bones[bone] = translation(places[bone]) * Matrix(turns[bone]) * translation(-skeleton.joints[bone])
         }
@@ -131,10 +132,6 @@ struct Body {
         let gaze =
             simd_quatf(angle: face.gaze.x, axis: [0, 1, 0]) * simd_quatf(angle: face.gaze.y, axis: [1, 0, 0])
         for eye in [Skeleton.Extra.leftEye, .rightEye] { set(eye, gaze) }
-        for lid in [Skeleton.Extra.leftLid, .rightLid] {
-            set(lid, simd_quatf(angle: -0.62 * face.shut, axis: [1, 0, 0]))
-        }
-        set(.jaw, simd_quatf(angle: -face.jaw, axis: [1, 0, 0]))
     }
 
     private func solver(_ side: Side) -> ArmSolver {

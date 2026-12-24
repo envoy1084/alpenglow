@@ -6,7 +6,9 @@
    0.0,
    2895.678
   ],
-  "heading": 0
+  "heading": 0,
+  "farOnly": false,
+  "medium": true
  },
  {
   "model": "Boathouse789",
@@ -15,7 +17,9 @@
    0.0,
    1829.957
   ],
-  "heading": 0
+  "heading": 0,
+  "farOnly": false,
+  "medium": true
  },
  {
   "model": "Boathouse1154",
@@ -24,7 +28,9 @@
    0.0,
    1845.697
   ],
-  "heading": 0
+  "heading": 0,
+  "farOnly": false,
+  "medium": true
  },
  {
   "model": "Boathouse2118",
@@ -33,7 +39,9 @@
    0.0,
    2864.658
   ],
-  "heading": 0
+  "heading": 0,
+  "farOnly": false,
+  "medium": true
  },
  {
   "model": "Boathouse2676",
@@ -42,7 +50,9 @@
    0.0,
    1874.899
   ],
-  "heading": 0
+  "heading": 0,
+  "farOnly": false,
+  "medium": true
  },
  {
   "model": "Boathouse3068",
@@ -51,7 +61,9 @@
    0.0,
    2680.803
   ],
-  "heading": 0
+  "heading": 0,
+  "farOnly": false,
+  "medium": true
  },
  {
   "model": "Boathouse3348",
@@ -60,7 +72,9 @@
    0.0,
    2552.85
   ],
-  "heading": 0
+  "heading": 0,
+  "farOnly": false,
+  "medium": true
  },
  {
   "model": "Boathouse3710",
@@ -69,7 +83,9 @@
    0.0,
    -2198.324
   ],
-  "heading": 0
+  "heading": 0,
+  "farOnly": false,
+  "medium": true
  },
  {
   "model": "Boathouse5356",
@@ -78,7 +94,9 @@
    0.0,
    -1361.192
   ],
-  "heading": 0
+  "heading": 0,
+  "farOnly": false,
+  "medium": true
  },
  {
   "model": "Boathouse5473",
@@ -87,7 +105,9 @@
    0.0,
    -82.161
   ],
-  "heading": 0
+  "heading": 0,
+  "farOnly": false,
+  "medium": true
  },
  {
   "model": "Boathouse5739",
@@ -96,6 +116,8 @@
    0.0,
    -1352.639
   ],
-  "heading": 0
+  "heading": 0,
+  "farOnly": false,
+  "medium": true
  }
 ]

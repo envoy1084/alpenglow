@@ -15,15 +15,15 @@ struct Skeleton {
         case shoulder, upper, elbow, forearm, hand
     }
 
-    /// Eyes, lids and jaw ride on the head, the spray deck on the hull.
+    /// The eyes ride on the head, the spray deck on the hull.
     enum Extra: Int, CaseIterable {
         case leftEye = 0
-        case rightEye, leftLid, rightLid, jaw, deck
+        case rightEye, deck
 
         var index: Int { Trunk.allCases.count + 2 * Arm.allCases.count + rawValue }
     }
 
-    static let count = Trunk.allCases.count + 2 * Arm.allCases.count + Extra.allCases.count
+    static let count = Extra.deck.index + 1 + 2 * Secondary.allCases.count
     /// Middle of the shaft in the built pose.
     static let shaft = V3(0, 0.49, -0.40)
 
@@ -57,7 +57,8 @@ struct Skeleton {
     subscript(_ side: Side, _ bone: Arm) -> V3 { joints[Self.index(side, bone)] }
 }
 
-/// The container Art/Paddler/assemble.py writes: a JSON header, then vertices, then indices.
+/// The container Art/Paddler/assemble.py writes: a JSON header, vertices, indices, and how each
+/// expression moves the first vertices.
 struct PersonFile {
     let data: Data
     let header: Data

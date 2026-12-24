@@ -5,6 +5,7 @@ heading, hue, brightness, how far up neighbours close it in, width and two spare
 canopy height over the whole basin, 6 m a texel, 40 m at white.
 """
 
+import struct
 import sys
 from pathlib import Path
 
@@ -23,7 +24,8 @@ import grow  # noqa: E402
 OUT = grow.OUT
 KIND = {name: i for i, name in enumerate(grow.KINDS)}
 # Crown radius over height, as grown.
-WIDE = {"Spruce": 0.16, "Beech": 0.24, "Maple": 0.27, "Ash": 0.23}
+WIDE = {"Spruce": 0.16, "Beech": 0.24, "Maple": 0.27, "Ash": 0.23, "Fir": 0.16, "Larch": 0.17,
+        "Willow": 0.43, "Alder": 0.31, "Snag": 0.12, "Lime": 0.22, "Whitebeam": 0.25, "Yew": 0.36}
 # Past the grove the canopy is part of the ground. Separate trees stand in it out to here.
 REACH = 4600.0
 # The Giessbach is visited up close, so the wood around it is as thick as at home, and the ground as finely drawn.
@@ -49,20 +51,40 @@ def pick(rng, count, choices):
     return np.array([KIND[n] for n in names])[rng.choice(len(names), count, p=odds)]
 
 
-def species(rng, conifer, height, wet, stand, edge=0.0):
+def species(rng, conifer, height, wet, stand, altitude, edge=0.0):
     """`wet` is 1 at the lake. `stand` drifts slowly, so kinds gather in groups. At the `edge` of a wood trees keep their
     lower limbs."""
     n = len(height)
     beech = pick(rng, n, {"BeechA": 3, "BeechB": 3, "BeechC": 2})
-    mixed = pick(rng, n, {"MapleA": 3, "MapleB": 2, "AshA": 3, "AshB": 2})
-    broad = np.where(rng.random(n) < np.clip(0.34 + 0.25 * stand + 0.35 * wet, 0.08, 0.9), mixed, beech)
-    skirted = pick(rng, n, {"BeechC": 4, "MapleB": 3, "AshB": 3})
+    # The lower slopes have lime woods interspersed with beech and sycamore.
+    # Ash is uncommon. A light-coloured crown in the survey need not be ash.
+    high = np.clip((altitude - 380) / 450, 0, 1)
+    maple = pick(rng, n, {"MapleA": 3, "MapleB": 2, "MapleC": 1, "MapleD": 1})
+    lime = pick(rng, n, {"LimeA": 3, "LimeB": 3, "LimeC": 2, "LimeD": 1})
+    mixed = np.where(rng.random(n) < (0.54 - 0.43 * high), lime, maple)
+    broad = np.where(rng.random(n) < np.clip(0.39 + 0.22 * stand + 0.23 * wet, 0.14, 0.85), mixed, beech)
+    skirted = pick(rng, n, {"BeechC": 12, "MapleB": 4, "LimeB": 4, "LimeC": 2})
     broad = np.where(rng.random(n) < edge, skirted, broad)
-    broad = np.where(height < 9, pick(rng, n, {"BeechYoung": 4, "HazelA": 2, "AshB": 1}), broad)
+    ash = pick(rng, n, {"AshA": 3, "AshB": 2, "AshC": 2, "AshD": 1})
+    broad = np.where(rng.random(n) < 0.015 * (1 - high), ash, broad)
+    broad = np.where(height < 9, pick(rng, n, {"BeechYoung": 4, "HazelA": 2, "LimeD": 1}), broad)
+    white = pick(rng, n, {"WhitebeamA": 2, "WhitebeamB": 2, "WhitebeamC": 2, "WhitebeamD": 1})
+    broad = np.where((height < 15) & (rng.random(n) < 0.13 + edge * 0.15), white, broad)
     spruce = pick(rng, n, {"SpruceA": 3, "SpruceB": 3, "SpruceC": 2})
     spruce = np.where(rng.random(n) < edge, KIND["SpruceB"], spruce)
     spruce = np.where(height < 11, KIND["SpruceYoung"], spruce)
-    return np.where(conifer, spruce, broad)
+    fir = pick(rng, n, {"FirA": 3, "FirB": 3, "FirC": 2, "FirD": 2})
+    larch = pick(rng, n, {"LarchA": 3, "LarchB": 3, "LarchC": 2, "LarchD": 2})
+    spruce = np.where((height > 12) & (rng.random(n) < 0.16 + 0.26 * high), fir, spruce)
+    spruce = np.where(rng.random(n) < 0.23 * high, larch, spruce)
+    kind = np.where(conifer | (rng.random(n) < high * 0.75), spruce, broad)
+    yew = pick(rng, n, {"YewA": 2, "YewB": 2, "YewC": 2, "YewD": 1})
+    kind = np.where((height < 13) & (altitude < 550) & (rng.random(n) < 0.06), yew, kind)
+    water = pick(rng, n, {"AlderA": 3, "AlderB": 2, "AlderC": 3, "AlderD": 2,
+                           "WillowA": 2, "WillowB": 2, "WillowC": 2, "WillowD": 1})
+    kind = np.where((height < 17) & (rng.random(n) < wet**2 * 0.72), water, kind)
+    dead = (height > 13) & (rng.random(n) < 0.016)
+    return np.where(dead, pick(rng, n, {"SnagA": 1, "SnagB": 1}), kind)
 
 
 def record(rng, x, y, z, height, kind, closed, heading=None, light=None):
@@ -133,11 +155,12 @@ def crowns(rng, g, stand):
     cone = np.concatenate([conifer, np.where(rng.random(len(near)) < 0.75, conifer[kin], rng.random(len(near)) < 0.3)])
     # The survey takes a slim spruce among broad crowns for one of them. In photographs they stand out singly.
     lone = ~cone & (high > 15) & (g.at(g.shore, ax, az) > 12) & (rng.random(len(cone)) < 0.16)
-    cone, high = cone | lone, np.where(lone, high * rng.uniform(1.04, 1.24, len(high)), high)
+    # A change in inferred species must not move a measured tip.
+    cone |= lone
     wet = np.clip(1 - g.at(g.shore, ax, az) / 40, 0, 1)
     # Light reaches the foot of trees by the lake and wherever the canopy around them is broken.
     edge = np.clip(1.25 - g.at(g.shore, ax, az) / 45, 0, 1) + np.clip(1.1 - g.at(g.mean, ax, az) / (0.55 * high), 0, 0.8)
-    kind = species(rng, cone, high, wet, g.at(stand, ax, az), np.clip(edge, 0.12, 0.95))
+    kind = species(rng, cone, high, wet, g.at(stand, ax, az), g.at(g.ground, ax, az), np.clip(edge, 0.12, 0.95))
     print("seen", len(x), "added", len(near), flush=True)
     return record(rng, ax, g.at(g.ground, ax, az), az, high, kind, g.at(g.mean, ax, az) / high)
 
@@ -151,7 +174,7 @@ def understorey(rng, g):
     parts = []
     for mask, area, low, high, mix in [
         (wood & near & (steep < 1.9), 26, 1.4, 6.5,
-         {"BeechYoung": 4, "HazelA": 3, "HazelB": 3, "Thicket": 4, "SpruceYoung": 1.6}),
+         {"BeechYoung": 4, "HazelA": 2, "HazelB": 2, "HazelC": 2, "Thicket": 4, "SpruceYoung": 1.6}),
         ((g.canopy > 1.0) & (g.canopy < 5) & g.green, 14, None, None, {"HazelA": 3, "HazelB": 3, "Thicket": 2, "BeechYoung": 1}),
         # Slopes near the lake show their floor between the trunks.
         (wood & (g.shore < 26), 9, 0.9, 4.5, {"HazelA": 3, "HazelB": 4, "Thicket": 6, "BeechYoung": 2}),
@@ -173,9 +196,9 @@ def bank(rng, g):
     drift = noise((SIZE, SIZE), 9, rng) + 0.7 * noise((SIZE, SIZE), 26, rng)
     parts = []
     for near, far, area, low, high, mix in [
-        (0.1, 1.5, 1.7, 2.2, 7.5, {"Overhang": 9, "HazelA": 2, "HazelB": 1}),
-        (0.1, 1.2, 0.8, 0.5, 1.9, {"Thicket": 6, "HazelB": 2}),
-        (1.2, 4.5, 6.0, 5.0, 12.0, {"BeechYoung": 3, "AshB": 3, "HazelA": 2, "BeechC": 2}),
+        (0.1, 1.5, 4.8, 2.2, 7.5, {"Overhang": 3, "WillowD": 3, "WillowB": 2, "HazelA": 1, "AlderD": 2}),
+        (0.1, 1.2, 1.9, 0.5, 1.9, {"Thicket": 6, "HazelB": 2}),
+        (1.2, 4.5, 9.0, 5.0, 12.0, {"AlderB": 3, "AlderA": 2, "WillowA": 2, "WillowC": 1, "BeechYoung": 2}),
     ]:
         x, z = g.scatter(rng, wood & (g.shore > near) & (g.shore < far), area)
         full = g.at(drift, x, z) + rng.normal(0, 0.45, len(x))
@@ -211,22 +234,40 @@ def beyond(rng, stand):
     reach = np.minimum(np.hypot(x, z), bake.GROVE + np.maximum(0, there - FALLS_WOOD))
     reach[np.hypot(x, z) < bake.GROVE] = 0
     odds = np.interp(reach, [bake.GROVE - 60, bake.GROVE, 2400, REACH], [0, 0.95, 0.62, 0.22]) * (reach < REACH)
-    # The distant ground is drawn coarsely and cuts off sharp crests, where trees would be left in the air.
-    crest = ground - ndimage.uniform_filter(ground, 15)
-    odds[(crest > 7) & (there > FALLS_FINE)] = 0
-    parts = []
+    # Keep measured trees by the falls. The six metre grid only fills the gaps there.
+    seen = np.fromfile(OUT.parent / "Lake/Falls.trees", "<f4").reshape(-1, 8)
+    fx, fy, fz, fh, fc = seen[:, :5].T
+    wet = np.clip(1 - fy / 12, 0, 1)
+    kind = species(rng, fc > 0.5, fh, wet, rng.normal(size=len(fh)), fy)
+    parts = [record(rng, fx, fy, fz, fh, kind, np.full(len(fx), 0.62))]
+    gap = np.ones_like(odds, bool)
+    gap[cell(fz, spacing, size), cell(fx, spacing, size)] = False
+    odds[~gap & (there < FALLS_FINE)] = 0
+    # The coarse grid can put a tree three metres under the lake beside the falls.
+    # Read the same carved ravine as the game for the roots of infill trees.
+    raw = (OUT.parent / "Lake/Falls.height").read_bytes()
+    n, step, low, span = struct.unpack_from("<Ifff", raw, 4)
+    ravine = np.frombuffer(raw, "<u2", offset=20).reshape(n, n) / 65535 * span + low
     for _ in range(3):
         j, i = np.nonzero((canopy > 6) & (rng.random(canopy.shape) < odds * 0.5))
         px = (i + rng.random(len(i)) - size / 2) * spacing
         pz = (j + rng.random(len(j)) - size / 2) * spacing
-        high = canopy[j, i] * rng.uniform(1.0, 1.32, len(i)) + 5
+        high = canopy[j, i] * rng.uniform(.94, 1.15, len(i)) + 4
         dark = luma[j, i] + 0.05 * rng.normal(size=len(i)) < np.quantile(luma[canopy > 6], 0.22)
         # Slim spruces stand singly among the broad crowns and rise over them.
         lone = ~dark & (rng.random(len(i)) < 0.15)
-        dark, high = dark | lone, np.where(lone, high * rng.uniform(1.05, 1.3, len(i)), high)
+        dark |= lone
+        high = np.where(lone, high * rng.uniform(1.03, 1.16, len(i)), high)
+        # Keep the tallest estimates within the same 50 m envelope as the measured crowns.
+        high = np.where(high > 36, 36 + 14 * np.tanh((high - 36) / 14), high)
+        fine = there[j, i] < FALLS_FINE
+        foot = ground[j, i] - 3
+        coords = np.stack([pz[fine] - FALLS[1], px[fine] - FALLS[0]]) / step + n / 2 - .5
+        foot[fine] = ndimage.map_coordinates(ravine, coords, order=1)
+        keep = ~fine | (foot > .06)
         drift = stand[(j // 2) % len(stand), (i // 2) % len(stand)]
-        kind = species(rng, dark, np.maximum(high, 12), np.zeros(len(i)), drift)
-        parts.append(record(rng, px, ground[j, i] - 3, pz, high, kind, np.full(len(i), 0.7)))
+        kind = species(rng, dark, np.maximum(high, 12), np.zeros(len(i)), drift, ground[j, i])
+        parts.append(record(rng, px, foot, pz, high, kind, np.full(len(i), 0.7))[keep])
     parts = np.concatenate(parts)
     print("beyond", len(parts), flush=True)
     return parts
@@ -238,6 +279,9 @@ def main():
     stand = noise((SIZE, SIZE), 70, rng)
     plants = np.concatenate([crowns(rng, grove, stand), understorey(rng, grove), bank(rng, grove), beyond(rng, stand)])
     plants = clearings.clear(plants, WIDE, REACH + 100)
+    # Neighbouring threads in findPlants should see the same hillside and take the same path.
+    tile = np.floor(plants["place"][:, [0, 2]] / 32).astype(int)
+    plants = plants[np.argsort(tile[:, 0] * 1024 + tile[:, 1], kind="stable")]
     plants.tofile(OUT / "Plants.bin")
     print("Plants.bin", len(plants), "plants", {n: int((plants["kind"] == k).sum()) for n, k in KIND.items()})
 

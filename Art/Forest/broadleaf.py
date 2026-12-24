@@ -1,30 +1,42 @@
-"""Broadleaved trees and shrubs: a crown of separate clumps, limbs that grow to reach them, leaves on their skins."""
+"""Broadleaved trees and shrubs: a crown of layered sprays on limbs grown towards the light."""
 
 import numpy as np
 
-from foliage import TWIG, UP, Mesh, unit
+from scipy.spatial import cKDTree
 
-# At each level: share of the sprays kept and how much larger they are. The first is grown twig by twig.
-DETAIL = [(0.36, 1.25), (1.0, 1.0), (0.50, 1.38), (0.19, 2.10)]
+from foliage import ASH, MAPLE, TWIG, UP, WILLOW, YEW, Mesh, unit
+
+# Number of side shoots kept. Leave the longest shoot on each fork at every level.
+DETAIL = [(0.54, 1.12), (1., 1.), (0.40, 1.52), (0.15, 2.3)]
 
 
 def clumps(rng, low, height, spread, size, lean, skirt):
-    """Centres and radii of the clumps. `skirt` is how wide the crown still is at its foot."""
-    turns = rng.uniform(0, 2 * np.pi, 3)
-    found = []
-    for _ in range(9000):
-        t, a = rng.uniform(0.0, 1.0), rng.uniform(0, 2 * np.pi)
-        wide = skirt + (1 - skirt) * np.clip(t / 0.38, 0, 1) ** 0.8 if t < 0.38 else (1 - ((t - 0.38) / 0.66) ** 2) ** 0.62
-        # A few great limbs carry domes of their own.
-        dome = 1 + 0.24 * np.sin(2 * a + turns[0]) * (0.4 + t) + 0.20 * np.sin(3 * a + turns[1] + 6 * t) \
-            + 0.16 * np.sin(5 * a + turns[2] - 9 * t) + rng.normal(0, 0.09)
-        out = rng.uniform(0.25, 1.0) ** 0.5
-        r = size * rng.choice([0.55, 0.8, 1.05, 1.4], p=[0.3, 0.3, 0.25, 0.15]) * rng.uniform(0.9, 1.1) * (0.75 + 0.25 * out)
-        reach = max(0, spread * wide * dome * out - r * 0.6)
-        spot = np.array([np.cos(a) * reach + lean * t**0.7, low + t * (height - low - r * 0.7) + r * 0.2, np.sin(a) * reach])
-        if all(np.linalg.norm((spot - q) * [1, 1.0, 1]) > (r + s) * 0.78 for q, s in found):
-            found.append((spot, r))
-    return found
+    """Crowns grow in uneven storeys. Several flat sprays share each limb, with air between limbs."""
+    crown = height - low
+    n = round(crown / size * 2.45)
+    spin = rng.uniform(0, np.pi * 2)
+    bend = rng.normal(0, spread * 0.19, 2)
+    for i in range(n):
+        t = (i + rng.random()) / n
+        a = spin + i * 2.4 + rng.normal(0, 0.32)
+        way = np.array([np.cos(a), 0, np.sin(a)])
+        side = np.cross(way, UP)
+        centre = np.array([lean * t**0.78 + bend[0] * t, low + t * crown, bend[1] * t])
+        wide = min(1, skirt + (1 - skirt) * t * 4) * (1 - t**2.3)**0.70
+        reach = spread * wide * rng.uniform(0.59, 1.17)
+        if np.cos(a - spin) > 0.55:
+            reach *= 0.69
+        pitch = rng.uniform(-0.24, 0.16) + 0.33 * t
+        hue = rng.random()
+        # The forks spread sideways to catch the sun. A few reach up above their neighbours.
+        for j in range(int(rng.integers(5, 9))):
+            out = rng.uniform(0.37, 0.97) if j else 1.
+            # Break up the upper edge. Only the leader reaches full height.
+            r = size * rng.uniform(0.53, 1.04) * min(1., 0.46 + wide)
+            point = centre + reach * (out * (way + UP * pitch) + side * rng.normal(0, 0.26))
+            tip = height - r * (0.45 + abs(np.sin(a * 1.7)) * 1.34)
+            point[1] = min(tip, max(low + r * 0.55, point[1] + rng.normal(0, r * 0.64)))
+            yield point, r, way, hue
 
 
 def limbs(rng, points, low, height, stems, step, lean):
@@ -46,8 +58,7 @@ def limbs(rng, points, low, height, stems, step, lean):
         if not len(left):
             break
         tree = np.array(nodes)
-        gap = np.linalg.norm(left[:, None] - tree[None], axis=2)
-        near = gap.argmin(1)
+        near = cKDTree(tree).query(left)[1]
         for node in np.unique(near):
             pull = left[near == node] - tree[node]
             way = (pull / np.linalg.norm(pull, axis=1, keepdims=True)).mean(0)
@@ -55,7 +66,7 @@ def limbs(rng, points, low, height, stems, step, lean):
             way = unit(unit(way) + unit(back) * 0.55 + UP * 0.10 + rng.normal(0, 0.12, 3))
             nodes.append(tree[node] + way * step)
             parent.append(int(node))
-        gap = np.linalg.norm(left[:, None] - np.array(nodes)[None], axis=2).min(1)
+        gap = cKDTree(nodes).query(left)[0]
         left = left[gap > step * 1.3]
     return np.array(nodes), np.array(parent)
 
@@ -68,9 +79,10 @@ def wood(mesh, nodes, parent, level, height, stems, bark):
         if parent[i] >= 0:
             flow[parent[i]] += flow[i]
     # Forest trees are about a fiftieth as thick as they are tall.
-    girth = np.log(height * (0.0105 if stems == 1 else 0.0065) / thin) / np.log(flow[0] / flow.min())
+    girth = np.log(height * (0.0105 if stems == 1 else 0.0065) / thin) / np.log(flow.max() / flow.min())
     radius = thin * (flow / flow.min()) ** girth
     # Each chain runs from a fork along its thickest child.
+    anchors = np.zeros(len(nodes), bool)
     heavy = {}
     for i, p in enumerate(parent):
         if p >= 0 and (p not in heavy or radius[i] > radius[heavy[p]]):
@@ -82,23 +94,40 @@ def wood(mesh, nodes, parent, level, height, stems, bark):
         while chain[-1] in heavy:
             chain.append(heavy[chain[-1]])
         thick = radius[chain[min(1, len(chain) - 1)]]
-        if len(chain) < 2 or thick < [0.0078, 0.010, 0.036, 0.09][level]:
+        if len(chain) < 2 or thick < [0.007, 0.014, 0.029, 0.064][level]:
             continue
+        anchors[chain] = True
         r = radius[chain].copy()
         r[0] = min(r[0], r[1] * 1.25) * (1.45 if p < 0 else 1)
         sides = max(3, int(np.clip(thick * 60, 4, 16) * [1.5, 1, 0.7, 0.5][level]))
+        if p < 0:
+            foot = nodes[chain[0]]
+            for angle in np.arange(5) * 1.256 + foot[0]:
+                way = np.array([np.cos(angle), 0, np.sin(angle)])
+                root = foot + way * r[0]
+                mesh.tube([foot + UP * r[0], root, root + (way * 2.1 - UP) * r[0]],
+                          r[0] * np.array([0.65, 0.5, 0.11]), max(3, sides // 2), bark)
         mesh.tube(nodes[chain], r, sides, bark, 0.15 if thick > 0.1 else 0.5, turns=max(1, round(thick * 5)))
+    return nodes[anchors] if anchors.any() else nodes
 
 
-def shoot(mesh, rng, nodes, place, aim, face, length, layer, bark, hue):
+def shoot(mesh, rng, limb, place, aim, face, length, layer, bark, hue):
     """A thin branchlet that leaves the nearest limb and carries single twigs left and right."""
     root = place - aim * length * 0.5
-    limb = nodes[np.linalg.norm(nodes - root, axis=1).argmin()]
     s = np.linspace(0, 1, 3)[:, None]
     stem = root + aim * length * s - UP * 0.16 * length * s * s + rng.normal(0, 0.012, (3, 3)) * (s > 0)
-    if np.linalg.norm(root - limb) < 1.2:
-        stem = np.concatenate([[limb], stem])
-    mesh.tube(stem, np.linspace(0.0050, 0.0022, len(stem)), 3, bark, 0.8)
+    # The shoots bend at their joints. A straight tube from every twig to the fork
+    # made a fan of long, bare spokes when looking up through the lower crown.
+    gap = np.linalg.norm(root - limb)
+    # Turn into the new shoot gradually. Leave a wider collar where the shoot forks.
+    t = np.arange(3 if gap > 0.45 else 2, dtype=float)[:, None]
+    t /= len(t)
+    joint = root - aim * min(gap * 0.45, 0.24) + face * min(gap * 0.17, 0.10)
+    curve = limb * (1 - t)**2 + joint * 2 * (1 - t) * t + root * t**2
+    stem = np.concatenate([curve, stem])
+    radii = np.linspace(0.0047, 0.0017, len(stem))
+    radii[0] *= 1.55
+    mesh.tube(stem, radii, 3, bark, 0.8)
     stem = stem[-3:]
     across = unit(np.cross(aim, face))
     gap = TWIG[layer][0] * 0.36
@@ -115,30 +144,52 @@ def shoot(mesh, rng, nodes, place, aim, face, length, layer, bark, hue):
 
 def broadleaf(seed, level, height, layer, bark, bole, spread, stems=1, spray=0.50, size=1.25, step=0.45, lean=0.0,
               skirt=0.45, dense=1.0):
-    shape, dress = np.random.default_rng(seed), np.random.default_rng(seed + 1000)
-    mesh = Mesh()
+    shape = np.random.default_rng(seed)
+    mesh = Mesh(level == 0)
     low = height * bole
     keep, grow = DETAIL[level]
-    tufts = clumps(shape, low, height, spread, size, lean, skirt)
-    points = np.concatenate([spot + shape.normal(0, 0.42 * r, (9, 3)) for spot, r in tufts])
+    if layer in (MAPLE, ASH):
+        spread *= 1.20
+        skirt = max(skirt, 0.62)
+    tufts = list(clumps(shape, low, height, spread, size, lean, skirt))
+    points = np.concatenate([spot + shape.normal(0, 0.35 * r, (5, 3)) for spot, r, _, _ in tufts])
     nodes, parent = limbs(shape, points, low, height, stems, step, lean)
-    wood(mesh, nodes, parent, level, height, stems, bark)
-    middle = np.array([lean * 0.4, low + (height - low) * 0.35, 0])
-    for spot, r in tufts:
-        hue = shape.random()
-        out = unit((spot - middle) * [1, 0.7, 1])
-        # A single twig is nearly as large as a whole spray of a shrub.
-        share = keep * (0.6 if level == 0 and spray < 0.45 else 1.0)
-        count = dense * 30 * (r / spray) ** 2 * 0.62 * share
-        for _ in range(int(count) + (dress.random() < count % 1)):
-            # Leaves spread over the outer and upper skin of a clump, in loose layers.
-            skin = unit(dress.normal(size=3) + out * 0.65 + UP * 0.30)
-            place = spot + skin * r * [1, 0.95, 1] * dress.uniform(0.45, 1.15)
-            aim = unit(skin * [1, 0.4, 1] + dress.normal(0, 0.45, 3) - UP * 0.10)
-            face = unit(UP * 0.50 + skin * 0.75 + dress.normal(0, 0.42, 3))
-            long = spray * dress.uniform(0.75, 1.25) * grow
+    anchors = wood(mesh, nodes, parent, level, height, stems, bark)
+    tree = cKDTree(anchors)
+    for group, (spot, r, out, hue) in enumerate(tufts, 1):
+        mesh.group = group
+        # Give every level the same anchors and angles, including the end of each bough.
+        dress = np.random.default_rng(seed * 10000 + group)
+        fine = np.random.default_rng(seed * 10000 + group + 5000)
+        share = keep * (0.65 if level == 0 and spray < 0.45 else 1.0)
+        count = max(2, round(dense * (14.0 if layer in (WILLOW, ASH) else 10.0) * (r / spray)**2 * share))
+        side = np.cross(out, UP)
+        slope = dress.uniform(-0.35, 0.42)
+        for i in range(count):
+            skin = unit(dress.normal(size=3) + out * 0.85 + UP * 0.25)
+            reach = 1.16 if i == 0 else dress.uniform(0.30, 1.1)
+            # A fork carries a fan, not a sphere. Scatter the shoots along and across
+            # the branch, with the terminal shoot reaching beyond the rest.
+            along = 1.42 if i == 0 else dress.uniform(-0.78, 1.17)
+            width = dress.normal(0, 0.44) * (1. - 0.43 * max(0, along))
+            lift = slope * along + dress.normal(0, 0.26 if layer == ASH else 0.19)
+            place = spot + r * ((out * along + side * width) * reach + UP * lift)
+            aim = unit(skin * [1, 0.45, 1] + dress.normal(0, 0.36, 3) - UP * (1.6 if layer == WILLOW else 0.13))
+            face = unit(UP * 0.43 + skin * 0.59 + dress.normal(0, 0.64, 3))
+            long = spray * dress.uniform(0.72, 1.26) * grow
+            shade = np.clip(hue * 0.67 + reach * 0.3 + dress.normal(0, 0.12), 0, 1)
+            root = place - aim * long * 0.5
             if level == 0:
-                shoot(mesh, dress, nodes, place, aim, face, long, layer, bark, hue)
-                continue
-            mesh.spray(place - aim * long * 0.5, aim, face, long, long, layer, 0.18, np.clip(hue + dress.normal(0, 0.10), 0, 1))
+                limb = anchors[tree.query(root)[1]]
+                shoot(mesh, fine, limb, place, aim, face, long, layer, bark, shade)
+            else:
+                # Attach to wood surviving this level. A twig must still project outwards when
+                # the nearest retained fork lies beyond it. Limit the stretch of the leaves.
+                anchor = anchors[tree.query(root)[1]]
+                pull = anchor - root
+                root += pull * min(1, 0.92 * long / max(np.linalg.norm(pull), 0.01))
+                spoke = place + aim * long * 0.5 - root
+                length = np.clip(np.linalg.norm(spoke), 0.70 * long, 1.42 * long)
+                mesh.spray(root, spoke, face, length, long, layer,
+                           0.31 if layer == WILLOW else 0.07 if layer == YEW else 0.14, shade)
     return mesh, height, size

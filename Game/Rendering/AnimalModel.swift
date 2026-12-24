@@ -26,6 +26,20 @@ struct AnimalModel {
     let facts: [String: Float]
 
     init(_ textures: TextureLibrary, folder: URL, name: String) throws {
+        let (head, geometry) = try Self.read(textures.device, folder: folder, name: name)
+        mesh = geometry
+        color = try textures.load(folder.appendingPathComponent(name + ".color.ktx"), color: true)
+        surface = try textures.load(folder.appendingPathComponent(name + ".surface.ktx"), color: false)
+        bones = head.bones
+        reach = head.reach
+        facts = head.facts
+    }
+
+    static func outline(_ device: MTLDevice, folder: URL, name: String) throws -> IndexedMesh {
+        try read(device, folder: folder, name: name + "Outline").1
+    }
+
+    private static func read(_ device: MTLDevice, folder: URL, name: String) throws -> (Head, IndexedMesh) {
         let url = folder.appendingPathComponent(name + ".animal")
         guard let data = try? Data(contentsOf: url, options: .alwaysMapped), data.prefix(4) == Data("ANML".utf8)
         else { throw BuildError.resource("\(url.lastPathComponent) is missing. Run Art/Wildlife.") }
@@ -33,18 +47,14 @@ struct AnimalModel {
         let head = try JSONDecoder().decode(Head.self, from: data[8..<(8 + length)])
         let start = 8 + length
         let middle = start + head.vertices * 32
-        mesh = try data.withUnsafeBytes { raw in
+        let mesh = try data.withUnsafeBytes { raw in
             try IndexedMesh(
-                device: textures.device, name: name,
+                device: device, name: name,
                 vertices: UnsafeRawBufferPointer(rebasing: raw[start..<middle]),
                 stride: 32,
                 triangles: UnsafeRawBufferPointer(rebasing: raw[middle..<(middle + head.indices * 4)]).bindMemory(
                     to: UInt32.self))
         }
-        color = try textures.load(folder.appendingPathComponent(name + ".color.ktx"), color: true)
-        surface = try textures.load(folder.appendingPathComponent(name + ".surface.ktx"), color: false)
-        bones = head.bones
-        reach = head.reach
-        facts = head.facts
+        return (head, mesh)
     }
 }

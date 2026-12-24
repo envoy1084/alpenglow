@@ -6,8 +6,8 @@ import simd
 /// Clouds painted over a panorama a slice at a time, and the shade they throw over the basin.
 /// Two finished paintings drift with the wind and blend while the next is made.
 final class CloudLayer {
-    private static let slices = 256
-    private static let shadeSlices = 16
+    private static let slices = 512
+    private static let shadeSlices = 32
     private let vapour, cumulus, cast: MTLComputePipelineState
     /// Tiling noise: soft masses, puffs, fine puffs.
     let volume: MTLTexture

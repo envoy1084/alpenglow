@@ -12,6 +12,12 @@ BLUE, HEMP = (0.12, 0.25, 0.55), (0.9, 0.85, 0.72)
 
 def planks(m, x0, x1, z0, z1, top, bearers, width=0.148, gap=0.012, thick=0.045, along="x"):
     """Boards across the walk between z0 and z1 (far to near), screwed to the bearers at the given places."""
+    if m.far:
+        centre = (x0 + x1) / 2, (z0 + z1) / 2
+        size = abs(x0 - x1), abs(z0 - z1)
+        (x, z), (w, d) = (centre, size) if along == "x" else (centre[::-1], size[::-1])
+        m.box("Deck", x, top - thick / 2, z, w, thick, d, bevel=0)
+        return
     at = min(z0, z1) + width / 2
     while at < max(z0, z1) - width / 3:
         wide = width + m.rng.normal(0, 0.003)
@@ -32,6 +38,12 @@ def bent(m, z, xs, r, top, low, cap=0.9):
     """A row of piles with a pair of bolted cross beams under the deck."""
     for x in xs:
         m.pile(x, z, r, low, top)
+        if not m.far and top > cap + 0.16:
+            # Hot-dipped bands prevent the exposed ends splitting around their fasteners.
+            m.lathe_at(ZINC, (x, top - 0.11, z), [(r * f, y) for f, y in
+                       ((0.97, 0), (1.046, 0.004), (1.054, 0.043), (0.975, 0.046))], 34)
+            for s in (-1, 1):
+                m.bolt(x + s * r * 1.026, top - 0.087, z, 0.008, "x" if s > 0 else "-x", skin=ZINC)
     y = cap - 0.045 - 0.15 - 0.09
     for side in (-1, 1):
         m.box("Timber", (xs[0] + xs[-1]) / 2, y, z + side * (r + 0.035), xs[-1] - xs[0] + 0.5, 0.18, 0.07, UNDER)

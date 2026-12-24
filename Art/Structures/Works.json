@@ -6,7 +6,8 @@
    16.556,
    -1995.425
   ],
-  "heading": 0
+  "heading": 0,
+  "farOnly": false
  },
  {
   "model": "Funicular2",
@@ -15,7 +16,8 @@
    30.319,
    -2001.275
   ],
-  "heading": 0
+  "heading": 0,
+  "farOnly": true
  },
  {
   "model": "Funicular3",
@@ -24,7 +26,8 @@
    43.081,
    -2007.125
   ],
-  "heading": 0
+  "heading": 0,
+  "farOnly": true
  },
  {
   "model": "Funicular4",
@@ -33,7 +36,8 @@
    54.844,
    -2012.975
   ],
-  "heading": 0
+  "heading": 0,
+  "farOnly": true
  },
  {
   "model": "Funicular5",
@@ -42,7 +46,8 @@
    65.606,
    -2018.825
   ],
-  "heading": 0
+  "heading": 0,
+  "farOnly": true
  },
  {
   "model": "Funicular6",
@@ -51,7 +56,8 @@
    75.369,
    -2024.675
   ],
-  "heading": 0
+  "heading": 0,
+  "farOnly": true
  },
  {
   "model": "Funicular7",
@@ -60,7 +66,8 @@
    84.131,
    -2030.525
   ],
-  "heading": 0
+  "heading": 0,
+  "farOnly": true
  },
  {
   "model": "Funicular8",
@@ -69,7 +76,8 @@
    91.894,
    -2036.375
   ],
-  "heading": 0
+  "heading": 0,
+  "farOnly": true
  },
  {
   "model": "RoadWall1",
@@ -78,7 +86,8 @@
    -0.0,
    461.2
   ],
-  "heading": 0
+  "heading": 0,
+  "farOnly": false
  },
  {
   "model": "RoadWall2",
@@ -87,7 +96,8 @@
    -0.0,
    471.3
   ],
-  "heading": 0
+  "heading": 0,
+  "farOnly": false
  },
  {
   "model": "RoadWall3",
@@ -96,16 +106,8 @@
    -0.0,
    462.4
   ],
-  "heading": 0
- },
- {
-  "model": "GiessbachBridge1",
-  "position": [
-   3714.0,
-   115.4,
-   -1980.0
-  ],
-  "heading": 0
+  "heading": 0,
+  "farOnly": false
  },
  {
   "model": "FunicularCar1",
@@ -114,7 +116,9 @@
    47.669,
    -2009.348
   ],
-  "heading": 0
+  "heading": 0,
+  "farOnly": true,
+  "medium": true
  },
  {
   "model": "FunicularCar2",
@@ -123,6 +127,18 @@
    71.777,
    -2022.452
   ],
-  "heading": 0
+  "heading": 0,
+  "farOnly": true,
+  "medium": true
+ },
+ {
+  "model": "GiessbachBridge1",
+  "position": [
+   3714.0,
+   115.4,
+   -1980.0
+  ],
+  "heading": 0,
+  "farOnly": true
  }
 ]

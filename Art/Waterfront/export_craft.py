@@ -2,7 +2,7 @@
 
 blender -b --disable-autoexec RowingBoats.blend --python Art/Waterfront/export_craft.py -- boats
 blender -b --disable-autoexec DeckStates.blend --python Art/Waterfront/export_craft.py -- gear
-Bake their textures first: Art/Models/skins.py ~/Projects/kayak-ue5/assets/boats/textures T_Boats_ 1024, and T_Gear_.
+Bake their textures first: Art/Models/skins.py ~/Projects/kayak-ue5/assets/boats/textures T_Boats_ 2048, and T_Gear_.
 """
 
 import re
@@ -37,10 +37,10 @@ MOORED = r"SM_RowingBoat_{}_(?!QuayRing|MooringLine)"
 # Model, scene, what to keep, share of the triangles kept near and far.
 JOBS = {
     "boats": [
-        ("RowLake", "Lake_Moored", MOORED.format("Lake"), 0.26, 0.022),
-        ("RowClassic", "Classic_Moored", MOORED.format("Classic"), 0.26, 0.022),
+        ("RowLake", "Lake_Moored", MOORED.format("Lake"), 0.9, 0.022),
+        ("RowClassic", "Classic_Moored", MOORED.format("Classic"), 0.9, 0.022),
         ("RowLakeCovered", "Lake_Covered",
-         r"Lake_(Keel|Transom|Strake|Rail|Cove|Brass|BowEye|SternEye|Rivets|Decks|Tarp|Ties|Fender)", 0.26, 0.03),
+         r"Lake_(Keel|Transom|Strake|Rail|Cove|Brass|BowEye|SternEye|Rivets|Decks|Tarp|Ties|Fender)", 0.9, 0.03),
     ],
     # The bungees come along because they stretch over what they hold.
     "gear": [("DeckGear", "Attached", r"Gear_(?!MapCase_Window)|SK_Kayak_Bungee", 0.20, 0.015)],

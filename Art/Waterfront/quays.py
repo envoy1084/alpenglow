@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from fittings import bollard, ladder, ring
+from fittings import bollard, ring
 from lettering import spot
 from mesh import shift, spin
 
@@ -29,6 +29,8 @@ def face(m, x0, x1, top, bottom=-2.0, deep=0.5):
     height = y + m.place[1, 3]
     uv = np.stack([-(x + m.place[0, 3] * 0.37) / 3.6, (1.6 - height) / 3.6], 2)
     m.grid("Wall", np.stack([x, y, z], 2), uv=uv, flip=False)
+    if m.wear is not None:
+        m.wear.stone(m.place, x, y, z, uv)
     m.solid((x0 + x1) / 2, (top + bottom) / 2, deep / 2, x1 - x0, top - bottom, deep)
 
 
@@ -42,6 +44,18 @@ def wall(m):
         for x in (-2.1, 2.3):
             ring(m, x, 0.92, 0.02)
     m.box("Concrete", 0, top - 0.10, 1.35, 8, 0.12, 1.8, (0.8, 0.8, 0.78), 0)
+
+
+def pier(m):
+    """Dressed stone at the change of direction between two lengths of quay."""
+    m.box("Wall", 0, -0.26, 0.32, 1.32, 3.52, 1.16, (0.78, 0.78, 0.74), 0.015)
+    m.box("Concrete", 0, 1.565, 0.32, 1.46, 0.186, 1.28, COPING, 0.025)
+    if not m.far:
+        for i in range(9):
+            y = 1.478 - 0.247 * (i + 0.5)
+            width = 1.36 + m.rng.uniform(-0.014, 0.014)
+            m.box("Wall", 0, y, 0.21, width, 0.242, 0.998, m.rng.uniform(0.91, 1.13), 0.012)
+    m.solid(0, -0.2, 0.31, 1.36, 3.64, 1.2)
 
 
 def steps(m):

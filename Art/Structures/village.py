@@ -16,6 +16,7 @@ import surveyed
 import terrace
 import vehicles
 import village_places as places
+from access import CLOSE, Water
 from build import MODELS, ROOT, place, publish, save
 from house import House, style_of
 from mesh import Mesh, unit
@@ -209,26 +210,35 @@ class Village:
 
     def write(self):
         cells = defaultdict(list)
-        for thing in self.things:
-            cells[int(thing[0] // CELL), int(thing[2] // CELL)].append(thing)
+        points = np.array([thing[:3] for thing in self.things])
+        away = Water(self.ground).distances(points[:, [0, 2]], points[:, 1])
+        for thing, distance in zip(self.things, away):
+            cells[int(thing[0] // CELL), int(thing[2] // CELL)].append((*thing, distance < CLOSE))
         out = []
         for k, ((i, j), things) in enumerate(sorted(cells.items())):
             middle = np.array([(i + 0.5) * CELL, 0, (j + 0.5) * CELL])
-            for near in (True, False):
+            close = any(t[-1] for t in things)
+            row = place(f"Dressing{k}", middle, farOnly=not close)
+            for near in (True, False) if close else (False,):
                 mesh = Mesh(k)
-                for x, y, z, heading, draw, small in things:
-                    if small and not near:
+                for x, y, z, heading, draw, small, accessible in things:
+                    fine = near and accessible
+                    if small and not fine:
                         continue
                     if heading is None:
-                        draw(mesh, middle, near)
+                        draw(mesh, middle, fine)
                     else:
-                        draw(Spot(mesh, np.array([x, y, z]) - middle, heading, near))
+                        draw(Spot(mesh, np.array([x, y, z]) - middle, heading, fine))
+                if near and mesh.blocks:
+                    # Small items vanish from the far mesh. Its bounds may miss an entire row of fencing.
+                    points = np.concatenate([b[0] for parts in mesh.blocks.values() for b in parts])
+                    row["bounds"] = dict(low=points.min(0).tolist(), high=points.max(0).tolist())
                 if not set(mesh.blocks) - {"Built_Leaf"}:
                     # Every place needs a distant version, even one that shows nothing, and something to bake shade from.
                     mesh.box("Built_Paint", [0, -5, 0], np.eye(3), (0, 0, 0), (0.01, 0.01, 0.01))
                 mesh.shade(min(t[1] for t in things) - 0.05)
                 save(mesh, f"Dressing{k}" + ("" if near else "Far"))
-            out.append(place(f"Dressing{k}", middle))
+            out.append(row)
         return out
 
 

@@ -92,12 +92,14 @@ struct AnimalRig {
         let back = rising * 0.55 + g.sweep
         let twist = -cos(g.beat) * min(0.5, g.swing * 0.35)
         turns[first] =
-            Self.roll(side * arm) * rotation(side * -(back * 0.30), [0, 1, 0]) * Self.pitch(-twist * 0.3)
+            Self.roll(side * arm) * rotation(side * -(back * 0.30), [0, 1, 0])
+            * Self.pitch(g.dry * 1.17 - twist * 0.3)
             * scaled(max(0.001, g.open))
         turns[first + 1] =
             Self.roll(side * (hand * 0.35 - rising * 0.35)) * rotation(side * back * 0.55, [0, 1, 0])
         turns[first + 2] =
-            Self.roll(side * hand * 0.75) * rotation(side * -(back * 1.15), [0, 1, 0]) * Self.pitch(-twist)
+            Self.roll(side * hand * 0.75) * rotation(side * -(back * 1.15 + g.dry * 0.64), [0, 1, 0])
+            * Self.pitch(-twist)
     }
 
     /// Bones: body, neck, neckTop, head, jaw, tail, then upper, lower and foot of each leg from front left.

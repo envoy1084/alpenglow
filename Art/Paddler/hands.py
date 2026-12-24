@@ -8,10 +8,15 @@ from scipy.optimize import least_squares
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import dijkstra
 
-SHAFT = 0.0150
+SHAFT = 0.0145
 # Bone lengths from the tip back to the knuckle, thumb first, for a hand 0.19 m long.
-BONES = {"thumb": (0.031, 0.036, 0.046), "index": (0.025, 0.026, 0.047), "middle": (0.026, 0.031, 0.052),
-         "ring": (0.026, 0.029, 0.048), "little": (0.023, 0.021, 0.039)}
+BONES = {
+    "thumb": (0.031, 0.036, 0.046),
+    "index": (0.025, 0.026, 0.047),
+    "middle": (0.026, 0.031, 0.052),
+    "ring": (0.026, 0.029, 0.048),
+    "little": (0.023, 0.021, 0.039),
+}
 REST = {"index": (0.9, 1.35, 0.6), "middle": (0.95, 1.4, 0.6), "ring": (1.0, 1.4, 0.6), "little": (1.0, 1.3, 0.6)}
 
 
@@ -47,8 +52,9 @@ class Finger:
         at = np.cumsum(self.lengths)
         # Joints from the knuckle outwards, then the tip.
         self.joints = np.array([[np.interp(d, along, line[:, k]) for k in range(3)] for d in (*at[::-1], 0)])
-        self.radius = np.array([np.linalg.norm(place[abs(walk - r) < 0.003] - c, axis=1).mean()
-                                for r, c in zip(rings, centre)])
+        self.radius = np.array(
+            [np.linalg.norm(place[abs(walk - r) < 0.003] - c, axis=1).mean() for r, c in zip(rings, centre)]
+        )
         self.girth = np.array([self.radius[-1], self.radius[len(rings) // 2], self.radius[1]])
 
 
@@ -129,7 +135,7 @@ class Hand:
             thumb = finger.name == "thumb"
             rest = np.array([0.5, 0.0, 0.0, 0.5, 0.5]) if thumb else np.array([*REST[finger.name], 0.0])
 
-            def cost(angles):
+            def cost(angles, finger=finger, thumb=thumb, rest=rest):
                 _, p = self.chain(finger, angles)
                 samples = np.concatenate([p[:-1] * (1 - s) + p[1:] * s for s in (0.5, 0.8)])
                 girth = np.tile(finger.girth, 2) * 0.90
@@ -137,7 +143,9 @@ class Hand:
                 if not thumb:
                     # Closed fingers lie side by side, square to the shaft.
                     drift = (p[1:] - self.centre) @ self.axis - self.lanes[finger.name]
-                    return np.r_[gap[[1, 2, 4, 5]], np.minimum(gap[[0, 3]], 0) * 1.5, drift / 0.004, (angles - rest) * 0.6]
+                    return np.r_[
+                        gap[[1, 2, 4, 5]], np.minimum(gap[[0, 3]], 0) * 1.5, drift / 0.004, (angles - rest) * 0.6
+                    ]
                 # The thumb lies across the far side of the shaft, over the first joint of the index finger.
                 index = self.index_places
                 goal = (index[2] + index[3]) / 2
@@ -149,11 +157,29 @@ class Hand:
 
             low = [-1.6, -1.2, -1.2, -0.2, -0.2] if thumb else [0, 0, 0, -0.5]
             high = [1.6, 1.2, 1.2, 1.2, 1.2] if thumb else [1.6, 1.9, 1.3, 0.5]
-            best = min((least_squares(cost, np.clip(rest + d, low, high), bounds=(low, high))
-                        for d in (0, 0.25, -0.25, 0.5)), key=lambda r: r.cost)
+            best = min(
+                (least_squares(cost, np.clip(rest + d, low, high), bounds=(low, high)) for d in (0, 0.25, -0.25, 0.5)),
+                key=lambda r: r.cost,
+            )
             self.angles.append(best.x)
             if finger.name == "index":
                 self.index_places = self.chain(finger, best.x)[1]
+        return self
+
+    def slender(self):
+        """Take the baby fat off the fingers: narrower between the joints, so the knuckles stand out."""
+        share = self.weights()
+        move = np.zeros_like(self.place)
+        for f, finger in enumerate(self.fingers):
+            for k in range(3):
+                a, d = finger.joints[k], finger.joints[k + 1] - finger.joints[k]
+                along = (self.place - a) @ d / (d @ d)
+                radial = self.place - a - np.outer(along, d)
+                between = np.exp(-(((along - 0.5) / 0.26) ** 2))
+                thin = (0.075 + 0.075 * between) * (0.6 if finger.name == "thumb" else 1)
+                move -= radial * (thin * share[:, 1 + 3 * f + k])[:, None]
+            finger.girth = finger.girth * (0.95 if finger.name == "thumb" else 0.90)
+        self.place = self.place + move
         return self
 
     def solve(self):
@@ -192,7 +218,8 @@ class Hand:
                 share[0] = share[0] * np.clip(1.4 - reach[mine, f] / 0.026, 0, 1)
             a, b, c = share[0], share[0] * share[1], share[0] * share[1] * share[2]
             out[np.ix_(np.nonzero(mine)[0], [0, 1 + 3 * f, 2 + 3 * f, 3 + 3 * f])] = np.stack(
-                [1 - a, a - b, b - c, c], 1)
+                [1 - a, a - b, b - c, c], 1
+            )
         e = edges(self.quads)
         link = coo_matrix((np.ones(2 * len(e)), (np.r_[e[:, 0], e[:, 1]], np.r_[e[:, 1], e[:, 0]])), (n, n)).tocsr()
         link = link.multiply(1 / np.maximum(1, link.sum(1))).tocsr()
@@ -200,9 +227,8 @@ class Hand:
             out = 0.5 * out + 0.5 * (link @ out)
         return out / out.sum(1, keepdims=True)
 
-    def grip(self):
+    def grip(self, share):
         """The hand closed on the shaft, still at the end of the hanging arm."""
-        share = self.weights()
         result = self.place * share[:, :1]
         for f, (finger, angles) in enumerate(zip(self.fingers, self.angles)):
             turns, places = self.chain(finger, angles)
@@ -216,3 +242,23 @@ class Hand:
         inside = away < SHAFT + 0.0002
         result[inside] += flat[inside] * ((SHAFT + 0.0002) / away[inside] - 1)[:, None]
         return result
+
+
+def shaft_contact(place, faces, centre):
+    """Project whole edges, including quad diagonals. A chord between two good vertices can cut the shaft."""
+    yz = place[:, 1:] - centre[1:]
+    edges = np.stack([faces, np.roll(faces, 1, axis=1)], -1).reshape(-1, 2)
+    if faces.shape[1] == 4:
+        edges = np.vstack([edges, faces[:, [0, 2]]])
+    for _ in range(5):
+        points = yz[edges]
+        start, ray = points[:, 0], points[:, 1] - points[:, 0]
+        share = np.clip(-(start * ray).sum(1) / np.maximum((ray * ray).sum(1), 1e-16), 0, 1)
+        radius = np.linalg.norm(start + ray * share[:, None], axis=1)
+        scale = np.ones(len(yz))
+        # Allow 0.35 mm of motion while the fingers relax.
+        np.maximum.at(scale, edges.ravel(), np.repeat((SHAFT + 0.00035) / radius, 2))
+        yz *= scale[:, None]
+        if scale.max() < 1.00001:
+            break
+    place[:, 1:] = yz + centre[1:]

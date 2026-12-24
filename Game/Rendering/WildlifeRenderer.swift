@@ -14,6 +14,7 @@ final class WildlifeRenderer {
         var swim = V4.zero
         var swimBefore = V4.zero
         var hinge = V4.zero
+        var coverage: Float = 1
     }
 
     /// First three rows of a matrix. Mirrors `Bone` in the shader.
@@ -26,13 +27,17 @@ final class WildlifeRenderer {
     }
 
     private struct Species {
-        let near, far: AnimalModel
+        let far: AnimalModel
+        let outline: IndexedMesh?
+        let outlineColor: V4
+        var near: AnimalModel?
         let rig: AnimalRig
-        /// Light let through feathers or fins, fish or not, brightness of loose hair at the outline.
+        /// Light let through feathers or fins, fish (+1) or bird (-1), rim strength.
         let finish: V4
     }
 
     private struct Batch {
+        let mesh: IndexedMesh
         let model: AnimalModel
         /// Good enough for shadows and reflections.
         let far: AnimalModel
@@ -77,17 +82,37 @@ final class WildlifeRenderer {
 
     private func load(_ creature: Creature) throws -> Species {
         if let known = species[creature.model] { return known }
-        let near = try AnimalModel(textures, folder: folder, name: creature.model)
+        let insect: Bool
+        if case .insect = creature.gesture { insect = true } else { insect = false }
+        let far = try AnimalModel(textures, folder: folder, name: creature.model + (insect ? "" : "Far"))
+        let outline: IndexedMesh?
+        if case .bird = creature.gesture {
+            outline = try AnimalModel.outline(textures.device, folder: folder, name: creature.model)
+        } else {
+            outline = nil
+        }
         let finish: V4 =
             switch creature.gesture {
             case .fish: V4(0.8, 1, 0, 0)
-            case .bird: V4(0.35, 0, 0.8, 0)
+            case .bird: V4(0.35, -1, 0.8, 0)
             case .grazer: V4(0.1, 0, 1.6, 0)
             case .insect: V4(0.7, 0, 0, 0)
             }
+        // Linear plumage averages. The silhouette has no UVs. Keep the colour through the handover.
+        let outlineColor: V4 =
+            switch creature.kind {
+            case .swan, .gull: V4(0.81, 0.78, 0.73, 1)
+            case .heron, .goosander, .grebe: V4(0.22, 0.22, 0.22, 1)
+            case .chough, .raven, .cormorant, .coot: V4(0.018, 0.018, 0.021, 1)
+            case .goldenEagle: V4(0.08, 0.055, 0.041, 1)
+            case .kite: V4(0.27, 0.15, 0.083, 1)
+            case .tufted: V4(0.068, 0.058, 0.052, 1)
+            case .mallard, .duckling, .sawbillChick: V4(0.32, 0.21, 0.12, 1)
+            default: V4(0.096, 0.096, 0.096, 1)
+            }
         let made = Species(
-            near: near, far: (try? AnimalModel(textures, folder: folder, name: creature.model + "Far")) ?? near,
-            rig: AnimalRig(near), finish: finish)
+            far: far, outline: outline, outlineColor: outlineColor, near: insect ? far : nil, rig: AnimalRig(far),
+            finish: finish)
         species[creature.model] = made
         return made
     }
@@ -105,11 +130,23 @@ final class WildlifeRenderer {
         for creature in creatures {
             let offset = creature.position - eye
             let distance = length(offset)
-            let kind = try load(creature)
-            let reach = kind.near.reach * creature.scale
+            // The contrast of a fish through six metres of summer water is below the lake's own scatter.
+            if case .fish = creature.gesture, distance > 60 || (eye.y > 0 && creature.position.y < -6) { continue }
+            var kind = try load(creature)
+            let reach = kind.far.reach * creature.scale
             guard reach / max(distance, 0.1) > pixel * 0.8 else { continue }
             // Things behind still show in the lake and throw shadows when they are close.
             guard dot(offset, forward) > -reach - 12 || distance < 25 else { continue }
+            let detailed: Bool
+            if case .grazer = creature.gesture {
+                detailed = distance < reach * 55 + 1
+            } else {
+                detailed = distance < 17
+            }
+            if detailed, kind.near == nil {
+                kind.near = try AnimalModel(textures, folder: folder, name: creature.model)
+                species[creature.model] = kind
+            }
             let place = translation(offset) * Matrix(creature.attitude) * scaled(creature.scale)
             let bones = kind.rig.pose(creature.gesture).map { place * $0 }
             guard used + bones.count * 2 <= Self.paletteSize else { break }
@@ -117,8 +154,11 @@ final class WildlifeRenderer {
             var hinge = V4.zero
             if case .fish(let g) = creature.gesture {
                 swim = V4(g.phase, g.strength, g.bend, g.fins)
-                let facts = kind.near.facts
+                let facts = kind.far.facts
                 hinge = V4(facts["finX"] ?? 0, facts["finY"] ?? 0, facts["finZ"] ?? 0, facts["length"] ?? 1)
+            }
+            if case .bird(let g) = creature.gesture, g.open > 0.01 {
+                swim = V4(g.beat, g.swing, g.open, kind.far.facts["span"] ?? 0)
             }
             // Poses are remembered in world places. `frame.previous` takes them relative to this frame's eye.
             let world = bones.map { translation(eye) * $0 }
@@ -127,27 +167,61 @@ final class WildlifeRenderer {
             for (i, bone) in bones.enumerated() { rows[used + i] = Rows(bone) }
             for (i, bone) in older.enumerated() { rows[used + bones.count + i] = Rows(bone) }
             remembered[creature.id] = Memory(bones: world, swim: swim)
-            let close = distance < reach * 55 + 1
-            let name = creature.model + (close ? "" : "Far")
-            var batch =
-                batches[name]
-                ?? Batch(
-                    model: close ? kind.near : kind.far, far: kind.far, finish: kind.finish,
-                    dry: kind.finish.y == 0)
             let instance = Instance(
                 now: UInt32(used), before: UInt32(used + bones.count), look: creature.look, swim: swim,
                 swimBefore: last?.swim ?? swim, hinge: hinge)
             used += bones.count * 2
-            if distance < 60 + reach * 20 {
-                // Those that cast shadows come first.
-                batch.instances.insert(instance, at: 0)
-                batch.shadows += 1
+            // Complementary screen-door masks meet without a gap. Only one level casts a shadow
+            // or appears in the reflection, where the light mesh is enough even at arm's length.
+            let detailedShare = detailed ? 1 - simd_smoothstep(15, 17, distance) : 0
+            if detailed, let near = kind.near, kind.outline != nil || hinge.w > 0 {
+                append(
+                    instance, to: creature.model, model: near, kind: kind, coverage: detailedShare,
+                    shadow: true)
+                if detailedShare < 1 {
+                    append(
+                        instance, to: creature.model + "Far", model: kind.far, kind: kind,
+                        coverage: -detailedShare, secondary: true)
+                }
+            } else if let outline = kind.outline, distance >= 60 {
+                let share = simd_smoothstep(60, 66, distance)
+                append(
+                    instance, to: creature.model + "Outline", model: kind.far, kind: kind, outline: outline,
+                    coverage: share)
+                if share < 1 {
+                    append(
+                        instance, to: creature.model + "Far", model: kind.far, kind: kind, coverage: -share,
+                        secondary: true)
+                }
             } else {
-                batch.instances.append(instance)
+                append(
+                    instance, to: creature.model + (detailed ? "" : "Far"),
+                    model: detailed ? kind.near ?? kind.far : kind.far, kind: kind,
+                    shadow: distance < 60 + reach * 20)
             }
-            batches[name] = batch
         }
         memory = remembered
+    }
+
+    private func append(
+        _ instance: Instance, to name: String, model: AnimalModel, kind: Species, outline: IndexedMesh? = nil,
+        coverage: Float = 1, shadow: Bool = false, secondary: Bool = false
+    ) {
+        var item = instance
+        item.coverage = coverage
+        let finish = outline == nil ? kind.finish : kind.outlineColor
+        let key = name + (secondary ? "Blend" : "")
+        if batches[key] == nil {
+            batches[key] = Batch(
+                mesh: outline ?? model.mesh, model: model, far: kind.far, finish: finish,
+                dry: kind.finish.y <= 0 && !secondary)
+        }
+        if shadow {
+            batches[key]!.instances.insert(item, at: 0)
+            batches[key]!.shadows += 1
+        } else {
+            batches[key]!.instances.append(item)
+        }
     }
 
     private func scaled(_ s: Float) -> Matrix { Matrix(diagonal: [s, s, s, 1]) }
@@ -169,7 +243,8 @@ final class WildlifeRenderer {
             withUnsafeBytes(of: batch.finish) {
                 encoder.setFragmentBytes($0.baseAddress!, length: $0.count, index: 2)
             }
-            drawInstances(encoder, batch, of: model, batch.instances.count)
+            drawInstances(
+                encoder, batch, of: mirror && batch.finish.w == 0 ? model.mesh : batch.mesh, batch.instances.count)
         }
     }
 
@@ -177,12 +252,12 @@ final class WildlifeRenderer {
         encoder.setRenderPipelineState(cast)
         encoder.setCullMode(.none)
         encoder.setVertexBuffer(palette, offset: 0, index: 5)
-        for batch in batches.values { drawInstances(encoder, batch, of: batch.far, batch.shadows) }
+        for batch in batches.values { drawInstances(encoder, batch, of: batch.far.mesh, batch.shadows) }
     }
 
     /// Inline constants hold 4 KB, so long batches go in pieces.
     private func drawInstances(
-        _ encoder: MTLRenderCommandEncoder, _ batch: Batch, of model: AnimalModel, _ count: Int
+        _ encoder: MTLRenderCommandEncoder, _ batch: Batch, of mesh: IndexedMesh, _ count: Int
     ) {
         let most = 4096 / MemoryLayout<Instance>.stride
         for start in stride(from: 0, to: count, by: most) {
@@ -191,7 +266,7 @@ final class WildlifeRenderer {
                 encoder.setVertexBytes(
                     $0.baseAddress! + start, length: some * MemoryLayout<Instance>.stride, index: 2)
             }
-            model.mesh.draw(encoder, instances: some)
+            mesh.draw(encoder, instances: some)
         }
     }
 }

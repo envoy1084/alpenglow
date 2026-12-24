@@ -228,7 +228,8 @@ final class Renderer {
         lantern.prepare(
             scene.lantern, swell: scene.swell, eye: scene.eye.position, time: scene.time,
             weather: scene.weather, moved: frame.forward.w > 0)
-        person.pose(scene.body, boat: craftObjects[0], time: scene.time, moved: frame.forward.w > 0)
+        person.pose(
+            scene.body, boat: craftObjects[0], time: scene.time, fov: scene.eye.fov, moved: frame.forward.w > 0)
         try farShore.prepare(scene.farShore, scene.weather, eye: scene.eye.position)
         let command = try frames.submit(presenting: drawable) { command, slot in
             try wildlife.prepare(scene.wildlife.creatures, frame: frame, index: slot)
@@ -236,7 +237,7 @@ final class Renderer {
             try terrain.update(command, frame)
             try sky.fillAir(command, frame, terrain: terrain)
             try sky.clouds.shade(command, frame, terrain: terrain, whole: whole)
-            try scatter.update(command, frame, terrain: terrain)
+            try scatter.update(command, frame, terrain: terrain, craft: craftObjects)
             try water.update(
                 command, frame, swell: scene.swell, hull: craft.hull(scene.kayak), contact: contact,
                 solids: scene.moorings.standing(near: scene.kayak.position, within: 10), terrain: terrain)
@@ -275,6 +276,7 @@ final class Renderer {
                 backdrop(encoder, frame: frame)
                 farShore.drawAir(encoder, frame, sky: sky, terrain: terrain, shadows: shadows, mirror: false)
             }
+            try forest.depths.capture(command, depth: depth)
             try water.copyScene(command, color: color, depth: depth)
             try command.render("Lake", color: color, depth: depth, secondary: motion, keeping: true) { encoder in
                 encoder.setDepthStencilState(solid)
@@ -322,7 +324,7 @@ final class Renderer {
         encoder.set(frame, at: 0)
         encoder.setFragmentTexture(water.caustics.map, index: CausticMap.slot)
         near.bind(encoder)
-        forest.draw(encoder, sky: sky, shadows: shadows, ridges: terrain.ridges, mirror: mirror)
+        forest.draw(encoder, frame, sky: sky, shadows: shadows, ridges: terrain.ridges, mirror: mirror)
         terrain.draw(encoder, frame, sky: sky, shadows: shadows, mirror: mirror)
         models.draw(
             encoder, objects, sky: sky, shadows: shadows, ridges: terrain.ridges, view: frame.clip,

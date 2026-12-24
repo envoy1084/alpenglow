@@ -113,10 +113,17 @@ def walls(line, stairs):
     shore = [max(dry[max(0, 8 * i - 8) : 8 * i + 9]) for i in range(count + 1)]
     points = points + water * (np.array(shore) + 0.4)[:, None]
     out = []
+    end = None
     for i, (a, b) in enumerate(zip(points, points[1:])):
         front = water[i] + water[i + 1]
         front = front - (b - a) * (front @ (b - a)) / ((b - a) @ (b - a))
         front /= np.linalg.norm(front)
+        # The survey follows the bends of the bank. Some spans leave daylight between eight-metre sections.
+        along = (b - a) / np.linalg.norm(b - a)
+        start = (a + b) / 2 - 4 * along
+        if end is not None and (start - end) @ along > 0:
+            out.append(("QuayPier", *((start + end) / 2), heading(*water[i]), 0, None))
+        end = start + 8 * along
         # A stair head stands out into the lake.
         place = (a + b) / 2 + front * (3.0 if i in stairs else 0)
         out.append(("QuaySteps" if i in stairs else "QuayWall", *place, heading(*front), 0, None))

@@ -1,39 +1,41 @@
-"""How much sky each point of the dressed paddler sees, and how thin the flesh is behind it.
-
-blender -b --python Art/Paddler/shade.py -- FOLDER    reads dressed.npz, writes open.npy and thin.npy
-"""
-
-import sys
-from pathlib import Path
+"""Short-range occlusion and subsurface transmission for the dressed paddler."""
 
 import numpy as np
-from mathutils import Vector
-from mathutils.bvhtree import BVHTree
+from embreex.mesh_construction import TriangleMesh
+from embreex.rtcore_scene import EmbreeScene
+from hands import unit
 
-folder = Path(sys.argv[-1])
-data = np.load(folder / "dressed.npz")
-place, normal = data["place"], data["normals"]
-tree = BVHTree.FromPolygons(place.tolist(), data["triangles"].tolist())
-RAYS, REACH = 40, 0.55
-k = np.arange(RAYS) + 0.5
-turn = np.pi * (1 + 5**0.5) * k
-high = np.sqrt(1 - k / RAYS)
-fan = np.stack([np.cos(turn) * np.sqrt(k / RAYS), np.sin(turn) * np.sqrt(k / RAYS), high], 1)
-open_, thin = np.ones(len(place), np.float32), np.zeros(len(place), np.float32)
-for i, (p, n) in enumerate(zip(place, normal)):
-    a = np.cross(n, [0, 1, 0] if abs(n[1]) < 0.9 else [1, 0, 0])
-    a /= np.linalg.norm(a)
-    rays = fan @ np.stack([a, np.cross(n, a), n])
-    start = Vector(p + n * 0.0012)
-    seen = 0.0
-    for d in rays:
-        hit = tree.ray_cast(start, Vector(d), REACH)[3]
-        seen += 1 if hit is None else min(1, hit / REACH) ** 1.5
-    open_[i] = seen / RAYS
-    # Of the head only the ears let light through. Behind lids and lips lie hollows in the mesh, not air.
-    if data["flesh"][i] and (p[1] < 0.6 or abs(p[0]) > 0.070):
-        deep = tree.ray_cast(Vector(p - n * 0.0004), Vector(-n), 0.03)[3]
-        thin[i] = 0 if deep is None else max(0, 1 - deep / 0.013)
-np.save(folder / "open.npy", open_)
-np.save(folder / "thin.npy", thin)
-print("SHADE", open_.mean(), thin.mean())
+
+def bake(looks):
+    scene = EmbreeScene()
+    for look, piece in looks.items():
+        if look not in ("Hair", "Brows", "Lashes", "Tear", "Beard", "Down"):
+            TriangleMesh(scene, piece.place[piece.triangles].astype(np.float32))
+    for look, piece in looks.items():
+        place, normal = piece.place, piece.tags["normals"]
+        if look in ("Hair", "Brows", "Lashes", "Eye", "Tear", "Beard", "Down"):
+            piece.tags["open"] = np.full(len(place), 1 if look in ("Eye", "Tear") else 0.73)
+            continue
+        a = unit(np.cross(normal, np.where(np.abs(normal[:, 1:2]) < 0.9, [[0, 1.0, 0]], [[1.0, 0, 0]])))
+        b = np.cross(normal, a)
+        amount = np.zeros(len(place))
+        count = 48 if look in ("Face", "Scalp", "Hands", "Arms") else 24
+        start = (place + normal * 0.00065).astype(np.float32)
+        for k in np.arange(count) + 0.5:
+            angle = np.pi * (1 + np.sqrt(5)) * k
+            ray = np.sqrt(k / count) * (a * np.cos(angle) + b * np.sin(angle)) + normal * np.sqrt(1 - k / count)
+            reach = np.full(len(place), 0.175, np.float32)
+            hit = scene.run(start, ray.astype(np.float32), reach, query="DISTANCE")
+            amount += np.clip(hit / 0.175, 0, 1) ** 0.85
+        piece.tags["open"] = np.maximum(0.14, amount / count)
+        if look in ("Teeth", "Gums"):
+            piece.tags["open"] *= 0.22
+        if look in ("Face", "Scalp", "Hands", "Arms"):
+            start = (place - normal * 0.00024).astype(np.float32)
+            depth = scene.run(
+                start, -normal.astype(np.float32), np.full(len(place), 0.035, np.float32), query="DISTANCE"
+            )
+            thin = np.exp(-np.maximum(depth, 0) / 0.009)
+            if look not in ("Hands", "Arms"):
+                thin *= np.clip((abs(place[:, 0]) - 0.062) / 0.013, 0, 1)
+            piece.tags["thin"] = thin

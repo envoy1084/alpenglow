@@ -23,7 +23,7 @@ BAKES := $(shell find Assets -type f ! -name 'Basin.png' ! -name '.DS_Store' 2>/
 # A fast build for daily work: only what changed is compiled, and the assets are linked instead of copied.
 DEV := $(OUT)/Dev.app/Contents
 
-.PHONY: dev app run engine format lint test check assets waterfront paddler people
+.PHONY: dev app run engine format lint test check assets forest waterfront paddler people wildlife
 dev: $(DEV)/MacOS/Alpenglow $(OUT)/Alpenglow.metallib
 	@mkdir -p $(DEV)/Resources
 	@cp App/Info.plist $(DEV)/
@@ -108,15 +108,24 @@ check: lint test app
 #   KAYAK_SOURCES  the kayak and paddle project
 #   KAYAK_ASSETS   the material library
 #   BODY_MESHES    human_base_meshes_bundle.blend, from the zip named in Art/Paddler/SOURCES.md
+#   ICT_FACE       FaceXModel of ICT-FaceKit, and MAKEHUMAN, a folder with MakeHuman's base mesh and skins.
+#                  Art/Paddler/SOURCES.md says where both come from
 PYTHON ?= research/scratchpad/venv/bin/python
 KAYAK_SOURCES ?= $(HOME)/Projects/kayak-ue5
 KAYAK_ASSETS ?= $(HOME)/Projects/kayak-assets
 BODY_MESHES ?= research/scratchpad/paddler/human_base_meshes_bundle.blend
 PADDLER := research/scratchpad/paddler
 PEOPLE := research/scratchpad/people
-export KAYAK_ASSETS
+ICT_FACE ?= research/scratchpad/human/ict/FaceXModel
+MAKEHUMAN ?= research/scratchpad/human/mh
+export KAYAK_ASSETS ICT_FACE MAKEHUMAN
 BLENDER := blender -b --disable-autoexec --python-exit-code 1
 EXPORT := --python Art/Models/export_model.py --
+
+forest:
+	$(PYTHON) Art/Forest/scans.py
+	$(PYTHON) Art/Forest/leaves.py
+	$(PYTHON) Art/Forest/grow.py
 
 assets:
 	mkdir -p Assets/Models
@@ -135,20 +144,18 @@ assets:
 	$(PYTHON) Art/Materials/ground.py
 	$(BLENDER) --python Art/Shore/extract.py
 	$(PYTHON) Art/Shore/stock.py
+	$(PYTHON) Art/Shore/limestone.py
 	$(PYTHON) Art/Shore/herbs.py
 	$(PYTHON) Art/Shore/ferns.py
+	$(PYTHON) Art/Shore/margin.py
 	$(PYTHON) Art/Shore/masonry.py
 	$(PYTHON) Art/Shore/water.py
 	$(PYTHON) Art/Structures/skins.py
 	$(PYTHON) Art/Structures/build.py
 	$(PYTHON) Art/Structures/village.py
 	$(PYTHON) Art/Structures/pylons.py
-	$(PYTHON) Art/Forest/leaves.py
-	$(PYTHON) Art/Forest/grow.py
-	$(PYTHON) Art/Wildlife/build_birds.py
-	$(PYTHON) Art/Wildlife/fish.py
-	$(PYTHON) Art/Wildlife/grazers.py
-	$(PYTHON) Art/Wildlife/insects.py
+	$(MAKE) forest
+	$(MAKE) wildlife
 	$(PYTHON) Art/Sound/clips.py
 	$(PYTHON) Art/Sound/score.py
 	$(PYTHON) Art/Sound/bars.py
@@ -162,13 +169,20 @@ assets:
 		Assets/Models/Kayak.hull
 	$(MAKE) waterfront paddler people
 
+wildlife:
+	$(PYTHON) Art/Wildlife/build_birds.py
+	$(PYTHON) Art/Wildlife/outlines.py
+	$(PYTHON) Art/Wildlife/fish.py
+	$(PYTHON) Art/Wildlife/grazers.py
+	$(PYTHON) Art/Wildlife/insects.py
+
 # Jetties, boathouses, boats and the steamer, then the forest around all that is built and the shore
 # plants in its shade. Reads the baked lake.
 waterfront:
 	mkdir -p Assets/Models Assets/Skins
 	$(PYTHON) Art/Waterfront/fetch.py
 	$(PYTHON) Art/Waterfront/bake_skins.py
-	$(PYTHON) Art/Models/skins.py $(KAYAK_SOURCES)/assets/boats/textures T_Boats_ 1024
+	$(PYTHON) Art/Models/skins.py $(KAYAK_SOURCES)/assets/boats/textures T_Boats_ 2048
 	$(PYTHON) Art/Models/skins.py $(KAYAK_SOURCES)/assets/gear/textures T_Gear_
 	$(BLENDER) $(KAYAK_SOURCES)/assets/boats/blender/RowingBoats.blend --python Art/Waterfront/export_craft.py -- boats
 	$(BLENDER) $(KAYAK_SOURCES)/assets/gear/blender/DeckStates.blend --python Art/Waterfront/export_craft.py -- gear
@@ -183,15 +197,13 @@ paddler:
 	mkdir -p $(PADDLER) Assets/Models Assets/Skins
 	$(BLENDER) $(BODY_MESHES) --python Art/Paddler/extract.py -- body $(PADDLER)
 	$(BLENDER) $(KAYAK_SOURCES)/assets/kayak/blender/Kayak.blend --python Art/Paddler/extract.py -- kayak $(PADDLER)
-	$(PYTHON) Art/Paddler/body.py stand $(PADDLER)
-	$(BLENDER) --python Art/Paddler/heat.py -- $(PADDLER)
-	$(PYTHON) Art/Paddler/body.py seat $(PADDLER)
-	$(BLENDER) --python Art/Paddler/drape.py -- $(PADDLER)
-	$(PYTHON) Art/Paddler/assemble.py $(PADDLER)
-	$(BLENDER) --python Art/Paddler/shade.py -- $(PADDLER)
+	$(PYTHON) Art/Paddler/body.py $(PADDLER)
+	$(PYTHON) Art/Paddler/shirt.py $(PADDLER)
+	for run in 0 1 2; do $(BLENDER) --python Art/Paddler/drape.py -- $(PADDLER) $$run || exit 1; done
 	$(PYTHON) Art/Paddler/assemble.py $(PADDLER)
 	$(PYTHON) Art/Paddler/cloth_maps.py
-	$(PYTHON) Art/Paddler/skin_maps.py $(PADDLER)
+	$(PYTHON) Art/Paddler/hand_maps.py $(PADDLER)
+	$(PYTHON) Art/Paddler/face_maps.py $(PADDLER)
 
 # The people around the lake, and where they stand. Reads the waterfront and the kayak that `paddler` extracts.
 people:
