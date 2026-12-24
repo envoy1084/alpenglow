@@ -11,7 +11,7 @@ final class WaterRenderer {
     private let place, paint: MTLRenderPipelineState
     private let cover: MTLDepthStencilState
     private var grid: TerrainClipmap
-    private let slope, ripples, leans, ripple, square: MTLTexture
+    private let slope, ripples, leans, chop, ripple: MTLTexture
     /// Sideways and upward shift of the swell, and the foam on its crests.
     let shape: MTLTexture
     let wake: WakeField
@@ -51,8 +51,8 @@ final class WaterRenderer {
         slope = try device.computeTarget(.rgba16Float, 512, 512, label: "Swell slope", mipmaps: true)
         ripples = try device.computeTarget(.rgba32Float, n, n, label: "Ripple spectrum")
         leans = try device.computeTarget(.rgba32Float, n, n, label: "Ripple lean")
-        ripple = try device.computeTarget(.rgba16Float, n, n, label: "Ripple slope", mipmaps: true)
-        square = try device.computeTarget(.rgba16Float, n, n, label: "Ripple slope squared", mipmaps: true)
+        chop = try device.computeTarget(.rgba16Float, n, n, label: "Chop slope and its square", mipmaps: true)
+        ripple = try device.computeTarget(.rgba16Float, n, n, label: "Ripple slope and its square", mipmaps: true)
         wake = try WakeField(device, library)
         caustics = try CausticMap(device, library)
         spray = try SprayRenderer(device, library)
@@ -78,15 +78,15 @@ final class WaterRenderer {
                 encoder.transform(rows, points: Self.ripplePoints, signals: 2)
                 encoder.transform(columns, points: Self.ripplePoints, signals: 2)
             }
-            encoder.setTextures([ripples, leans, ripple, square])
-            encoder.run(store, over: ripple)
+            encoder.setTextures([ripples, leans, chop, ripple])
+            encoder.run(store, over: chop)
         }
-        try command.mipmaps(shape, slope, ripple, square)
+        try command.mipmaps(shape, slope, chop, ripple)
         try spray.update(command, frame, spouts: contact.spouts, shape: shape, wake: wake, share: sprayShare)
         try wake.advance(
             command, frame, hull: hull, contact: contact, solids: solids, swell: shape, terrain: terrain)
         swirls = contact.swirls
-        try caustics.update(command, frame, waves: [slope, ripple, square, wake.shape, wake.trail])
+        try caustics.update(command, frame, waves: [slope, chop, ripple, wake.shape, wake.trail])
     }
 
     func remesh(_ device: MTLDevice, cells: Int) throws {
@@ -138,7 +138,7 @@ final class WaterRenderer {
         encoder.set(Int32(swirls.count), at: 7)
         encoder.setFragmentBuffer(sky.ambient, offset: 0, index: 3)
         encoder.setFragmentTextures([
-            slope, wake.shape, ripple, square, mirror, behind, bed, sky.sky, sky.air, terrain.ridges, shadows.map,
+            slope, wake.shape, chop, ripple, mirror, behind, bed, sky.sky, sky.air, terrain.ridges, shadows.map,
             wake.trail, terrain.basin, terrain.shore, shape, mirrorDepth, terrain.falls,
         ])
         encoder.setFragmentTexture(hull.grid, index: HullField.slot)

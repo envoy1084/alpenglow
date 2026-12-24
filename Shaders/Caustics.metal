@@ -4,13 +4,13 @@
 // Each cell of the surface sends its share of sunlight down along the ray its slope bends.
 // Where rays cross, light piles up.
 kernel void bendSunlight(constant Frame &f [[buffer(0)]], device atomic_uint *light [[buffer(1)]],
-                         texture2d<float> swell [[texture(0)]], texture2d<float> ripple [[texture(1)]],
-                         texture2d<float> square [[texture(2)]], texture2d<float> wake [[texture(3)]],
+                         texture2d<float> swell [[texture(0)]], texture2d<float> chop [[texture(1)]],
+                         texture2d<float> ripple [[texture(2)]], texture2d<float> wake [[texture(3)]],
                          texture2d<float> trail [[texture(4)]], uint2 at [[thread_position_in_grid]]) {
     float cell = causticSpan / float(causticCells);
     float2 p = causticCentre(f) + (float2(at) + .5 - float(causticCells / 2)) * cell;
     float2 slope =
-        waterFacets(p, float2(cell, 0.), float2(0., cell), 0., wakeAt(p, f, trail).y, f, swell, ripple, square)
+        waterFacets(p, float2(cell, 0.), float2(0., cell), 0., wakeAt(p, f, trail).y, f, swell, chop, ripple)
             .slope +
         wakeAt(p, f, wake).yz;
     for (int k = 0; k < 3; ++k) {

@@ -192,7 +192,7 @@ fragment Shaded paintWater(float4 pixel [[position]], WaterPlace in, constant Fr
                            constant Survey &survey [[buffer(2)]], device const float4 *sh [[buffer(3)]],
                            constant Swirl *swirls [[buffer(6)]], constant int &whirls [[buffer(7)]],
                            texture2d<float> swell [[texture(0)]], texture2d<float> wake [[texture(1)]],
-                           texture2d<float> ripple [[texture(2)]], texture2d<float> square [[texture(3)]],
+                           texture2d<float> chop [[texture(2)]], texture2d<float> ripple [[texture(3)]],
                            texture2d<float> mirror [[texture(4)]], texture2d<float> behind [[texture(5)]],
                            depth2d<float> bed [[texture(6)]], texture2d<float> sky [[texture(7)]],
                            texture3d<float> air [[texture(8)]], texture2d<float> ridges [[texture(9)]],
@@ -216,8 +216,8 @@ fragment Shaded paintWater(float4 pixel [[position]], WaterPlace in, constant Fr
     float4 w = wakeAt(at, f, wake), drift = wakeAt(at, f, trail);
     // The temporal upscaler rebuilds detail finer than one pixel of this picture, so let some of it through.
     const float keen = .6;
-    Facets s = waterFacets(at, in.footprint.xy * keen, in.footprint.zw * keen, range, drift.y, f, swell, ripple,
-                           square);
+    Facets s =
+        waterFacets(at, in.footprint.xy * keen, in.footprint.zw * keen, range, drift.y, f, swell, chop, ripple);
     Wash wash = washAt(at, f);
     float foam = saturate(drift.x + wash.foam);
     float2 slope = s.slope + w.yz + wash.slope;
