@@ -1,6 +1,6 @@
-"""Paint the hands, and make the pores and the diffusion table that all skin shares.
+"""Paint the hands and arms, and make the pores and the diffusion table that all skin shares.
 
-python Art/Paddler/hand_maps.py FOLDER    writes Assets/Skins/Paddler_Hands.*.ktx, Pores and Diffusion
+python Art/Paddler/hand_maps.py FOLDER    writes Assets/Skins/Paddler_Hands.*.ktx, Arms, Pores and Diffusion
 
 Made from noise and from places on the body. The left hand has the left half of the texture, the right hand the right half.
 """
@@ -8,34 +8,43 @@ Made from noise and from places on the body. The left hand has the left half of 
 import sys
 from pathlib import Path
 
+import arms
 import numpy as np
-from assemble import hands_layout
+import shirt
+import skeleton as sk
 from complexion import MEAN
 from PIL import Image
 from pigment import OUT, chart, compress, enlarged, grain, slopes, tint, write
 from portrait import smooth_normals
+from scipy.ndimage import gaussian_filter
 from shapes import noise
 from skeleton import step
 
 SIDE = 4096
 
 
-def paint(folder):
-    seated = np.load(folder / "seated.npz")
-    rng = np.random.default_rng(11)
+def paint(figure, column, nails):
+    """Colour, slopes, roughness, hollows and transmission of the hands or the arms."""
+    rng = np.random.default_rng(11 + column)
     low = SIDE // 2
-    standing = seated["standing"]
-    quads, uv = hands_layout(seated)
-    fields = chart(np.c_[standing, smooth_normals(standing, seated["quads"])], quads, uv, low)
-    q, n = fields[..., :3], fields[..., 3:]
+    quads, uv = arms.layout(figure.quads, figure.uv, figure.tile, column)
+    fields = np.c_[figure.rest, smooth_normals(figure.rest, figure.quads), figure.along]
+    fields = chart(fields, quads, uv, low)
+    q, n, along = fields[..., :3], fields[..., 3:6], fields[..., 6]
 
-    def cloud(size, seed):
-        return noise(q.reshape(-1, 3), size, seed).reshape(low, low)
+    def cloud(size, seed, points=None):
+        return noise((q if points is None else points).reshape(-1, 3), size, seed).reshape(low, low)
 
-    blood = 0.16 + 0.11 * cloud(0.022, 1) + 0.12 * cloud(0.007, 2) + 0.05 * cloud(0.0025, 3)
-    pigment = 0.10 + 0.05 * cloud(0.030, 4) + 0.02 * cloud(0.006, 5)
+    blood = 0.02 + 0.13 * cloud(0.022, 1) + 0.13 * cloud(0.007, 2) + 0.05 * cloud(0.0025, 3)
+    pigment = 0.13 + 0.07 * cloud(0.030, 4) + 0.04 * cloud(0.006, 5)
+    # Summers on the water: the outside of the forearm is tanned, the inside and the skin under the sleeve are not.
+    outside = step(-0.7, 0.6, np.sign(q[..., 0]) * n[..., 0] + 0.4 * n[..., 2])
+    pigment += 0.16 * outside * step(0.19, 0.34, along) - 0.07 * step(0.24, 0.17, along)
+    # The elbow is rough and red.
+    elbow = np.exp(-(((along - sk.UPPER_LENGTH) / 0.026) ** 2)) * step(0.1, 0.8, n[..., 2])
+    blood += 0.22 * elbow * (1 + 0.5 * cloud(0.004, 8))
     nail, rim, folds = np.zeros((low, low)), np.zeros((low, low)), np.zeros((low, low))
-    for middle, ahead, out, second, last in seated["nails"]:
+    for middle, ahead, out, second, last in nails:
         d = q - middle
         a, o = d @ ahead, d @ out
         b = np.linalg.norm(d - a[..., None] * ahead - o[..., None] * out, axis=-1)
@@ -50,24 +59,31 @@ def paint(folder):
             folds = np.maximum(folds, near * step(0.0, 0.5, n @ out))
         blood += 0.18 * np.exp(-((np.linalg.norm(q - middle, axis=-1) / 0.012) ** 2))
     # Redder at knuckles and tips, with pale veins.
-    blood += folds * 0.24 + rim * 0.18
-    pigment += folds * 0.10
-    veins = np.exp(-(((cloud(0.017, 21) + 0.35 * cloud(0.008, 22)) / 0.07) ** 2)) * (1 - nail)
+    blood += folds * 0.30 + rim * 0.18
+    pigment += folds * 0.16
+    # Veins branch over the back of the hand and run long down the forearm.
+    branching = cloud(0.017, 21) + 0.35 * cloud(0.008, 22)
+    long = q * [1, 0.34, 1]
+    running = cloud(0.023, 23, long) + 0.25 * cloud(0.010, 24, long)
+    share = step(0.60, 0.54, along)
+    veins = np.exp(-(((branching + (running - branching) * share) / 0.07) ** 2)) * (1 - nail)
+    veins *= 1 - share * (1 - 0.8 * step(0.20, 0.36, along))
     color = MEAN * 1.02 * tint(blood * (1 - 0.6 * nail), pigment * (1 - 0.6 * nail))
-    color *= 1 - veins[..., None] * np.array([0.11, 0.055, 0.02])
+    color *= 1 - veins[..., None] * np.array([0.075, 0.030, 0.005])
 
     color = np.stack([enlarged(color[..., k]) for k in range(3)], -1)
-    nail, folds, fingers = map(enlarged, (nail, folds, step(0.912, 0.840, q[..., 1])))
+    nail, folds, fingers, raised = map(enlarged, (nail, folds, step(0.912, 0.840, q[..., 1]), veins * share))
     freckle = step(2.0, 2.6, grain(rng, 4.0, SIDE)) * (1 - nail)
     color *= 1 - freckle[..., None] * np.array([0.16, 0.24, 0.30])
     pore = np.minimum(grain(rng, 1.7, SIDE) + 0.6, 0) * 0.55
     net = -np.abs(grain(rng, (1.1, 4.0), SIDE)) * 0.48 - np.abs(grain(rng, (4.0, 1.1), SIDE)) * 0.48
     height = pore + net + grain(rng, 7, SIDE) * 0.72
     creased = -np.abs(grain(rng, (1.3, 16), SIDE)) - np.abs(grain(rng, (16, 1.3), SIDE))
-    height = (height + folds * creased * 1.3) * (1 - 0.93 * nail)
+    height += 9 * gaussian_filter(raised, 7)
+    height = (height + folds * creased * 2.4) * (1 - 0.93 * nail)
     color *= (1 + 0.06 * np.clip(height / 1.5, -1.5, 1))[..., None]
-    rough = 0.58 - 0.24 * nail + 0.035 * grain(rng, 24, SIDE)
-    return color, slopes(height, 0.36), rough, np.clip(1 + 0.10 * np.minimum(height, 0), 0.6, 1), 0.07 + 0.48 * fingers
+    rough = 0.62 - 0.24 * nail + 0.035 * grain(rng, 24, SIDE)
+    return color, slopes(height, 0.46), rough, np.clip(1 + 0.12 * np.minimum(height, 0), 0.6, 1), 0.07 + 0.48 * fingers
 
 
 def microstructure():
@@ -100,7 +116,10 @@ def main(folder):
     for name, values in (("Pores", microstructure()), ("Diffusion", diffusion())):
         pixels = np.rint(255 * np.clip(values, 0, 1)).astype(np.uint8)
         compress(Image.fromarray(pixels), OUT / f"Paddler_{name}.surface.ktx", False)
-    write("Hands", *paint(folder), preview=folder / "hands.jpg")
+    figure = shirt.load(folder)
+    nails = np.load(folder / "seated.npz")["nails"]
+    write("Hands", *paint(figure, arms.HAND, nails), preview=folder / "hands.jpg")
+    write("Arms", *paint(figure, arms.ARM, []), preview=folder / "arms.jpg")
 
 
 if __name__ == "__main__":

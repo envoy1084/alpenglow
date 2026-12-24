@@ -93,23 +93,28 @@ def gable(m, half, eave, ridge, z0, z1, over=0.45, barge=True):
         m.grid("Tile", points, uv=np.stack(np.broadcast_arrays(u + 0.01 + t / np.pi * 0.09, v + np.array([[0.01], [0.11]])), 2))
 
 
-def boarded(m, a, b, low, high, top=None, tint=(1, 1, 1), width=0.17, gap=0.004, battens=True, hole=None):
+def boarded(m, a, b, low, high, top=None, tint=(1, 1, 1), width=0.17, gap=0.004, battens=True, holes=()):
     """Upright boards with cover strips from a to b (XZ), outside to the right of a → b.
 
-    `top` gives the height at a place 0..1 along it, for gables. `hole` is (from, to, sill, head) in metres.
+    `top` gives the height at a place 0..1 along it, for gables. Holes are (from, to, sill, head) in metres.
     """
     a, b = np.asarray(a, float), np.asarray(b, float)
     length = np.linalg.norm(b - a)
     turn = np.degrees(np.arctan2(-(b - a)[1], (b - a)[0]))
-    count = round(length / width) if not m.far else max(2, round(length / 0.9))
-    wide = length / count
+    # Make a board joint at each jamb. Otherwise the size of the opening depends on the board pitch.
+    cuts = sorted([0, length, *(x for hole in holes for x in hole[:2])])
     with m.at(shift(a[0], 0, a[1]), spin(turn)):
-        for i in range(count):
-            x = (i + 0.5) * wide
+        boards = []
+        for start, end in zip(cuts, cuts[1:]):
+            count = max(1, round((end - start) / width)) if not m.far else max(2, round((end - start) / 0.9))
+            wide = (end - start) / count
+            boards.extend((start + (i + 0.5) * wide, wide) for i in range(count))
+        for x, wide in boards:
             peak = high if top is None else top(x / length)
             spans = [(low + m.rng.uniform(-0.015, 0.015), peak)]
-            if hole and hole[0] < x < hole[1]:
-                spans = [(low, hole[2]), (hole[3], peak)]
+            for start, end, sill, head in holes:
+                if start < x < end:
+                    spans = [(low, sill), (head, peak)]
             shade = np.array(tint) * m.rng.uniform(0.82, 1.14)
             for bottom, end in spans:
                 if end - bottom > 0.03:

@@ -4,11 +4,22 @@ import Foundation
 import Metal
 import simd
 
+/// Only models that still use a skin keep its textures alive.
+final class ModelSkin {
+    let color, surface: MTLTexture
+
+    init(_ textures: TextureLibrary, _ base: URL) throws {
+        color = try textures.load(base.appendingPathExtension("color.ktx"), color: true)
+        surface = try textures.load(base.appendingPathExtension("surface.ktx"), color: false)
+    }
+}
+
 /// A baked model: one vertex block and named parts, each with its own texture set. See Art/Models/export_model.py.
 struct Model {
     struct Part {
         let name: String
         let skin: String
+        let maps: ModelSkin?
         let tint: V3
         let origin: V3
         let triangles: Range<Int>
@@ -19,8 +30,28 @@ struct Model {
     /// Centre and radius of a sphere around it.
     let middle: V3
     let reach: Float
+    struct Bounds: Decodable {
+        let low, high: V3
+
+        func distance(to eye: V3) -> Float {
+            length(eye - simd_clamp(eye, low, high))
+        }
+    }
+    let bounds: Bounds
     /// Tint, occlusion and wear of each vertex, for buildings. See Shaders/Structures.metal.
     let dressing: MTLBuffer?
+
+    struct Panel: Decodable {
+        let name: String
+        let low, high, normal: V3
+
+        func distanceToFace(_ eye: V3) -> Float {
+            let away = eye - (low + high) / 2
+            if dot(away, normal) < -0.25 { return .infinity }
+            return length(eye - simd_clamp(eye, low, high))
+        }
+    }
+    let panels: [Panel]
 
     private struct Head: Decodable {
         struct Part: Decodable {
@@ -31,15 +62,17 @@ struct Model {
         let vertices, indices: Int
         let parts: [Part]
         let dressed: Bool?
+        let panels: [Panel]?
     }
 
-    init(_ device: MTLDevice, _ url: URL) throws {
+    init(_ device: MTLDevice, _ url: URL, skin: ((String) throws -> ModelSkin)? = nil) throws {
         guard let data = try? Data(contentsOf: url, options: .alwaysMapped), data.prefix(4) == Data("AMDL".utf8)
         else {
             throw BuildError.resource("\(url.lastPathComponent) is missing. Run make assets.")
         }
         let length = Int(data.withUnsafeBytes { $0.loadUnaligned(fromByteOffset: 4, as: UInt32.self) })
         let head = try JSONDecoder().decode(Head.self, from: data[8..<(8 + length)])
+        panels = head.panels ?? []
         let start = 8 + length
         let middle = start + head.vertices * 24
         mesh = try data.withUnsafeBytes { raw in
@@ -70,10 +103,12 @@ struct Model {
             }
         }
         self.middle = (low + high) / 2
-        reach = simd_length(high - low) / 2
-        parts = head.parts.map {
+        bounds = Bounds(low: low, high: high)
+        reach = simd_length((high - low) / 2)
+        parts = try head.parts.map {
             Part(
-                name: $0.name, skin: $0.skin, tint: V3($0.tint[0], $0.tint[1], $0.tint[2]),
+                name: $0.name, skin: $0.skin, maps: try skin?($0.skin),
+                tint: V3($0.tint[0], $0.tint[1], $0.tint[2]),
                 origin: V3($0.origin[0], $0.origin[1], $0.origin[2]),
                 triangles: ($0.start / 3)..<(($0.start + $0.count) / 3))
         }

@@ -166,6 +166,22 @@ class Hand:
                 self.index_places = self.chain(finger, best.x)[1]
         return self
 
+    def slender(self):
+        """Take the baby fat off the fingers: narrower between the joints, so the knuckles stand out."""
+        share = self.weights()
+        move = np.zeros_like(self.place)
+        for f, finger in enumerate(self.fingers):
+            for k in range(3):
+                a, d = finger.joints[k], finger.joints[k + 1] - finger.joints[k]
+                along = (self.place - a) @ d / (d @ d)
+                radial = self.place - a - np.outer(along, d)
+                between = np.exp(-(((along - 0.5) / 0.26) ** 2))
+                thin = (0.075 + 0.075 * between) * (0.6 if finger.name == "thumb" else 1)
+                move -= radial * (thin * share[:, 1 + 3 * f + k])[:, None]
+            finger.girth = finger.girth * (0.95 if finger.name == "thumb" else 0.90)
+        self.place = self.place + move
+        return self
+
     def solve(self):
         # The index finger first: the thumb rests on it.
         self.fingers.append(self.fingers.pop(0))

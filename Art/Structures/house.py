@@ -5,7 +5,9 @@ from dataclasses import dataclass, replace
 import numpy as np
 import shapely
 
+import cladding
 import joinery
+import relief
 import roofing
 from joinery import CREAM, Wall
 from mesh import Mesh, WHITE, swatch
@@ -109,6 +111,7 @@ def spread(width, pitch, item, pairs):
 class House:
     def __init__(self, building, ground, style, near):
         self.building, self.style, self.near = building, style, near
+        self.fine = near and style.roof.fine
         self.mesh = Mesh(building.number)
         x, _, z = building.centre
         self.ground = lambda u, v: ground.height(u + x, v + z)
@@ -120,9 +123,15 @@ class House:
     def build(self):
         gables = self.gables()
         for plane in self.building.walls:
-            self.furnish(Wall(self.mesh, plane, self.near), plane is gables)
+            wall = Wall(self.mesh, plane, self.near)
+            wall.fine = self.fine
+            if self.fine and wall.shape.area > 0.8:
+                wall.detail = Mesh(self.building.number)
+            self.furnish(wall, plane is gables)
+            if wall.detail is not None:
+                relief.panels(wall)
         for piece in self.building.roofs:
-            roofing.roof(self.mesh, self.building, piece, self.style.roof, self.near, self.building.foot)
+            roofing.roof(self.mesh, self.building, piece, self.style.roof, self.near, self.building.foot, self.ground)
         for k in range(self.style.chimneys if len(self.building.roofs) > 1 else 0):
             self.chimney(k)
         return self.mesh
@@ -219,7 +228,7 @@ class House:
         whole = shape
         for hole in wall.holes:
             shape = shape.difference(hole)
-        spacing = 1.3 if self.near else 6
+        spacing = 0.55 if self.fine else 6
         base_top = self.level + style.base_high
         zones = [(style.base, foot - 1, base_top, 0.05 if self.near else 0.02), (style.lower, base_top, lower_top, 0.0),
                  (style.upper, lower_top, top + 1, 0.0)]
@@ -227,14 +236,18 @@ class House:
             part = shape.intersection(shapely.box(a - 1, low, b + 1, high)) if high > low else None
             if part is None or part.is_empty:
                 continue
-            mesh.sheet(skin, part, wall.at(0, 0, out), wall.u, UP, spacing, tint=tint, grime=0.7 if low < foot else 0.45,
-                       moss=0.35 if low < foot else 0.0)
+            if self.near and style.roof.fine and skin in cladding.BOARDS:
+                cladding.boards(wall, part, skin, tint, low, self.building.number + int(abs(a * 100)))
+                continue
+            finish = dict(tint=tint, grime=0.7 if low < foot else 0.45, moss=0.35 if low < foot else 0.0)
+            mesh.sheet(skin, part, wall.at(0, 0, out), wall.u, UP, spacing, **finish)
+            relief.surface(wall, part, wall.at(0, 0, out), wall.u, UP, skin, **finish)
         if self.near and base_top > foot:
             self.ledge(wall, whole, base_top, "Built_Limestone", (0.85, 0.85, 0.85), 0.05, 0.075)
         if style.upper[0] != style.lower[0] and lower_top < top - 0.4:
             self.ledge(wall, whole, lower_top, "Built_Beam", style.trim, 0.2, 0.07)
-        if self.near and style.upper[0] == "Built_Log" and top > lower_top + 1:
-            self.log_ends(wall, whole, lower_top)
+        if self.fine and style.upper[0] == "Built_Log" and top > lower_top + 1:
+            cladding.log_ends(wall, whole.intersection(shapely.box(a, lower_top, b, top)), lower_top, style.trim)
         for k in range(1, 9) if style.belts else ():
             self.ledge(wall, whole, self.level + 0.25 + style.storey * k, "Built_Paint", style.belts, 0.26, 0.045)
         if style.corners:
@@ -248,15 +261,6 @@ class House:
         for part in shapely.get_parts(line):
             if not part.is_empty and part.bounds[2] - part.bounds[0] > 0.3:
                 wall.box(skin, (part.bounds[0] - deep, part.bounds[2] + deep), (height - high / 2, height + high / 2), (0, deep), tint=tint, grime=0.3)
-
-    def log_ends(self, wall, whole, lower_top):
-        """Crossed log heads at the corners, the mark of a block-built house."""
-        a, _, b, top = whole.intersection(shapely.box(-1e4, lower_top, 1e4, 1e4)).bounds
-        for y in np.arange(lower_top + 0.12, top, 0.2):
-            for u, side in ((a, -1), (b, 1)):
-                if whole.distance(shapely.Point(u, y + 0.1)) < 0.05:
-                    ends = sorted((u - side * 0.02, u + side * 0.17))
-                    wall.box("Built_Beam", ends, (y + 0.01, y + 0.185), (-0.17, 0.0), "", tint=self.style.trim)
 
     def flue(self, k):
         """The slope a chimney stands on, where it leaves the roof, and how high it rises. Nothing if there is no room."""
@@ -282,8 +286,12 @@ class House:
         mesh = self.mesh
         mesh.box("Built_Plaster", p, axes, (-0.32, -0.7, -0.3), (0.32, high, 0.3), "-v", tint=(1.2, 1.15, 1.05), grime=0.8, moss=0.1)
         mesh.box("Built_Limestone", p, axes, (-0.42, high, -0.4), (0.42, high + 0.08, 0.4), tint=(0.8, 0.8, 0.8), moss=0.3)
-        if self.near:
-            mesh.box("Built_Metal", p, axes, (-0.36, -0.36, -0.34), (0.36, 0.22, 0.34), "-v", tint=(0.3, 0.2, 0.15))
+        if self.fine:
+            # The apron follows the pitched tiles, with upstands against the masonry.
+            pitch = np.stack([piece.u, piece.v, piece.n])
+            run = 0.44 / piece.n[1]
+            for wide, reach, rise in ((0.46, run, 0.066), (0.355, 0.34 / piece.n[1], 0.21)):
+                mesh.box("Built_Metal", p, pitch, (-wide, -reach, -0.015), (wide, reach, rise), "-w", tint=(0.26, 0.18, 0.14))
             for x in (-0.3, 0.22):
                 for z in (-0.28, 0.2):
                     mesh.box("Built_Limestone", p, axes, (x, high + 0.08, z), (x + 0.08, high + 0.3, z + 0.08), tint=(0.7, 0.7, 0.7))

@@ -76,29 +76,3 @@ extension Skeleton {
         }
     }
 }
-
-extension Body {
-    /// Signed metres along the jacket normal. Coefficients fit the enclosed volumes of 125 mm
-    /// neighbourhoods of each joint, measured on the dressed rig through 145 degrees of flexion.
-    var sleeveCorrection: V4 {
-        var corrections = V4.zero
-        let down = turns[Skeleton.Trunk.chest.rawValue].act([0, -1, 0])
-        func angle(_ a: V3, _ b: V3) -> Float {
-            acos(max(-1, min(1, dot(normalize(a), normalize(b)))))
-        }
-        for side in Side.allCases {
-            let shoulder = Skeleton.index(side, .shoulder)
-            let elbow = Skeleton.index(side, .elbow)
-            let wrist = Skeleton.index(side, .hand)
-            let upper = places[elbow] - places[shoulder]
-            let lower = places[wrist] - places[elbow]
-            let built = skeleton.joints
-            let arm = built[elbow] - built[shoulder]
-            let bend = angle(upper, lower) - angle(arm, built[wrist] - built[elbow])
-            let lift = min(2.1, angle(upper, down)) - angle(arm, [0, -1, 0])
-            corrections[2 * side.rawValue] = 0.0055 * lift
-            corrections[2 * side.rawValue + 1] = 0.0028 * bend
-        }
-        return corrections
-    }
-}

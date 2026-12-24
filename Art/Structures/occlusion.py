@@ -59,3 +59,28 @@ def bake(meshes, points, normals, ground):
         seen[live] += clear * facing[live]
         weight[live] += facing[live]
     return np.clip(seen / np.maximum(weight, 1e-6), 0.04, 1)
+
+
+def joinery(meshes, points, normals, ground):
+    """Resolve centimetre-scale contact shadows inside reveals and below eaves."""
+    from embreex.mesh_construction import TriangleMesh
+    from embreex.rtcore_scene import EmbreeScene
+
+    scene = EmbreeScene()
+    TriangleMesh(scene, np.concatenate([p[f] for p, f in meshes]))
+    start = points + 0.0025 * normals
+    seen = np.zeros(len(points), np.float32)
+    weight = np.zeros_like(seen)
+    # Rays share a direction, so a continuous board gives the same answer at a joint.
+    for way in directions(56).astype(np.float32):
+        facing = normals @ way
+        live = np.flatnonzero(facing > 0.03)
+        if not len(live):
+            continue
+        limit = np.full(len(live), 6, np.float32)
+        hit = scene.run(start[live], np.broadcast_to(way, (len(live), 3)).copy(), limit, query="DISTANCE")
+        if way[1] < 0:
+            hit = np.minimum(hit, np.maximum(0.0, (ground - start[live, 1]) / way[1]))
+        seen[live] += facing[live] * np.minimum(1, (hit / 6) ** 0.48)
+        weight[live] += facing[live]
+    return np.clip(seen / np.maximum(weight, 1e-6), 0.08, 1)

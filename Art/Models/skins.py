@@ -4,6 +4,7 @@ python Art/Models/skins.py FOLDER PREFIX [SIZE]    e.g. ~/Projects/kayak-ue5/ass
 """
 
 import re
+import struct
 import subprocess
 import sys
 import tempfile
@@ -32,6 +33,26 @@ def compress_layers(strip, target, color):
         compress(strip.crop((0, k * strip.width, strip.width, (k + 1) * strip.width)), f"{target}.{k}.ktx", color, True)
 
 
+def distant(name):
+    """Keep the 512 px and smaller levels of the same ASTC chain for the permanent far model."""
+    for kind in ("color", "surface"):
+        source = (OUT / f"{name}.{kind}.ktx").read_bytes()
+        # KTX 1, one compressed square image per level. Preserve the converter's metadata.
+        width, height, depth, layers, faces, levels, extra = struct.unpack_from("<7I", source, 36)
+        if source[:12] != b"\xabKTX 11\xbb\r\n\x1a\n" or depth or layers or faces != 1:
+            raise ValueError(f"Expected a single KTX 1 map for {name}")
+        offset = 64 + extra
+        header = bytearray(source[:offset])
+        while max(width, height) > 512 and levels > 1:
+            length, = struct.unpack_from("<I", source, offset)
+            offset += 4 + ((length + 3) & ~3)
+            width, height = max(1, width // 2), max(1, height // 2)
+            levels -= 1
+        struct.pack_into("<II", header, 36, width, height)
+        struct.pack_into("<I", header, 56, levels)
+        (OUT / f"{name}.far.{kind}.ktx").write_bytes(header + source[offset:])
+
+
 def main(folder, prefix, size="2048"):
     OUT.mkdir(parents=True, exist_ok=True)
     for base in sorted(Path(folder).expanduser().glob(f"{prefix}*_BC*.png")):
@@ -47,6 +68,8 @@ def main(folder, prefix, size="2048"):
         # The sources point green down (DirectX). The game points it up.
         packed = np.dstack([normal[..., 0], 255 - normal[..., 1], orm[..., 1], orm[..., 0]])
         compress(Image.fromarray(packed, "RGBA"), OUT / f"{name}.surface.ktx", False)
+        if name.startswith("Boats_"):
+            distant(name)
         print(name, side, "metal", round(float(orm[..., 2].mean() / 255), 2), flush=True)
 
 

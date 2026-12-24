@@ -43,29 +43,44 @@ def moved(place, shapes, quads):
     return still, np.stack([smooth_normals(place + shapes[:, k], quads) - still for k in range(shapes.shape[1])], 1)
 
 
-def neck_fit(place):
-    """The neck gasket squeezes the neck under its top edge. The rest of the bust stays out of sight."""
-    band = step(0.668, 0.640, place[:, 1])
-    out = place.copy()
-    out[:, 0] *= 1 - 0.24 * band
-    out[:, 2] += (0.074 - out[:, 2]) * 0.24 * band
-    return out
+class Collar:
+    """Leads the neck of the model into the shirt: flat against the body that wears it, and moving with it."""
+
+    def __init__(self, figure, inside):
+        self.place, self.weights = figure.pose() - sk.LIFT, figure.weights
+        self.normals = smooth_normals(self.place, figure.quads)
+        self.inside, self.tree = inside, cKDTree(self.place)
+
+    def near(self, place):
+        apart, at = self.tree.query(place)
+        return at, np.where(apart < 0.04, self.inside[at], -1.0)
+
+    def fit(self, place):
+        at, inside = self.near(place)
+        n = self.normals[at]
+        above = ((place - self.place[at]) * n).sum(1, keepdims=True)
+        return place - n * (above + 0.003) * (step(-0.045, 0.002, inside) * step(0.662, 0.625, place[:, 1]))[:, None]
+
+    def follow(self, place):
+        at, inside = self.near(place)
+        share = step(-0.040, 0.004, inside)[:, None]
+        return follow_neck(place) * (1 - share) + self.weights[at] * share
 
 
-def skin(visage):
+def skin(visage, collar):
     place, shapes, quads, uv = visage.part((0, vs.BACK[1]))
     count = 4 * (vs.FACE[1] - vs.FACE[0])
-    fitted = neck_fit(place)
+    fitted = collar.fit(place)
     normals, turns = moved(fitted, shapes, quads)
     middle = fitted[quads].mean(1)
-    kept = (fitted[quads][:, :, 1].min(1) > 0.632) & (middle[:, 1] < cap_line(middle[:, 2]) + 0.03)
+    kept = (collar.near(fitted)[1][quads] < 0.060).any(1) & (middle[:, 1] < cap_line(middle[:, 2]) + 0.03)
     pieces = []
     for look, mine, shift in (("Face", np.arange(len(quads)) < count, 0), ("Scalp", np.arange(len(quads)) >= count, 1)):
         rows = mine & kept
         piece, ids = corner_cut(fitted, quads[rows], uv[rows] - [shift, 0], look)
         piece.tags["normals"] = normals[ids]
         piece.tags["shapes"], piece.tags["turns"] = shapes[ids], turns[ids]
-        piece.weights = follow_neck(piece.place)
+        piece.weights = collar.follow(piece.place)
         pieces.append(piece)
     return pieces
 
@@ -245,10 +260,10 @@ def hair(pieces, ear, rng):
     return cards_
 
 
-def build(eyes, rng):
+def build(eyes, collar, rng):
     """Every piece above the collar, in the rig's own frame. Those that carry shapes come first."""
     visage = vs.Visage(eyes)
-    face, back = skin(visage)
+    face, back = skin(visage, collar)
     skull = Skull(np.vstack([face.place, back.place]))
     ear = ear_middle(visage)
     moving = [

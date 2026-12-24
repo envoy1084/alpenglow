@@ -45,7 +45,7 @@ def octahedral(n):
     return np.round(flat * 32767).astype("<i2")
 
 
-def write_model(path, groups):
+def write_model(path, groups, panels=()):
     """`groups` maps (part, origin, skin, tint) to pieces of (vertices, triangles). Returns triangles and draws."""
     parts, blocks, indices, base, start = [], [], [], 0, 0
     for (name, origin, skin, tint), pieces in sorted(groups.items()):
@@ -59,7 +59,10 @@ def write_model(path, groups):
         parts.append(dict(name=name, skin=skin, tint=tint, origin=origin, start=start, count=len(indices[-1])))
         base += offset
         start += len(indices[-1])
-    head = json.dumps(dict(vertices=base, indices=start, parts=parts)).encode()
+    header = dict(vertices=base, indices=start, parts=parts)
+    if panels:
+        header["panels"] = panels
+    head = json.dumps(header).encode()
     head += b" " * (-(8 + len(head)) % 16)
     with open(path, "wb") as sink:
         sink.write(b"AMDL" + struct.pack("<I", len(head)) + head)
@@ -77,6 +80,7 @@ class Mesh:
         self.place = np.eye(4)
         self.part = ("", (0.0, 0.0, 0.0))
         self.groups = {}
+        self.wear = None
         # Boxes the kayak can bump into: centre, half size, degrees about +Y.
         self.solids = []
 
@@ -182,10 +186,15 @@ class Mesh:
                     for sz in (-1, 1):
                         faces += [index[(sx, sy, sz, axis)] for axis in range(3)]
         points = np.array(corners)
-        uvs = self.wood(points, normals, half, skin, board)
+        uvs = self.wood(points, normals, half, skin, board, y)
         self.add(skin, points + [x, y, z], normals, uvs, faces, tint)
+        if self.wear is not None and board is not None and skin in ("Deck", "Siding"):
+            axis = 1 if skin == "Deck" else 2
+            if axis == np.argmin(half) and inner.min() > 0:
+                face = slice(8 * axis + 4, 8 * axis + 8)
+                self.wear.plank(self.place, skin, points[face] + [x, y, z], uvs[face], tint)
 
-    def wood(self, points, normals, half, skin, board):
+    def wood(self, points, normals, half, skin, board, y):
         scale = SCALE.get(skin, 1)
         axis = np.argmax(np.abs(normals), 1)
         grain = int(np.argmax(half))
@@ -204,7 +213,8 @@ class Mesh:
             return np.stack([u / scale + start, (v + int(board) % BOARDS) / BOARDS], 1)
         if skin == "Wall":
             # Courses stay level and weed stays at the waterline.
-            height = points[:, 1] + self.place[1, 3]
+            u = np.where(axis == 0, points[:, 2], points[:, 0])
+            height = np.where(axis == 1, points[:, 2], points[:, 1] + y + self.place[1, 3])
             return np.stack([u / (WALL[1] - WALL[0]) + start, (WALL[1] - height) / (WALL[1] - WALL[0])], 1)
         return np.stack([u, v], 1) / scale + [start, self.rng.uniform(0, 1)]
 
@@ -298,14 +308,19 @@ class Mesh:
 
     def pile(self, x, z, r, low, high, tint=(1, 1, 1), cap="Ends", solid=True):
         """A driven tree trunk, slightly bent and out of true. Heights are above the lake."""
-        rng, rows = self.rng, 3 if self.far else 9
-        sides = 7 if self.far else 18
+        rng, rows = self.rng, 3 if self.far else 34
+        sides = 7 if self.far else 36
         y = np.linspace(low, high - 0.012, rows)
         a = np.linspace(0, 2 * np.pi, sides + 1)
         lobes = 1 + sum(rng.normal(0, 0.014) * np.cos(k * a + rng.uniform(0, 6)) for k in (2, 3, 5))
         taper = r * (1.04 - 0.05 * (y - low) / (high - low))
         lean = rng.normal(0, 0.008, 2)
         ring = (taper[:, None] * lobes)
+        if not self.far:
+            # Growth checks follow the grain. Around the waterline wear is rounded and uneven.
+            cracks = np.maximum(0, np.cos(11 * a + 1.3 * np.sin(3 * a))) ** 12
+            tide = np.exp(-((y[:, None] + 0.058 * np.sin(a * 5)) / 0.18) ** 2)
+            ring *= 1 - 0.025 * cracks - tide * (0.021 + 0.016 * np.cos(6 * a))
         points = np.stack([x + ring * np.cos(a) + lean[0] * (y - high)[:, None], np.repeat(y[:, None], sides + 1, 1),
                            z + ring * np.sin(a) + lean[1] * (y - high)[:, None]], 2)
         u = a / (2 * np.pi) * max(0.35, 2 * np.pi * r / 0.9) + rng.uniform(0, 1)
@@ -353,4 +368,5 @@ class Mesh:
                               (r * 0.7, r), (0, r * 1.05)], 10)
 
     def save(self, path):
-        return write_model(path, self.groups)
+        panels = self.wear.save(path) if self.wear else []
+        return write_model(path, self.groups, panels)

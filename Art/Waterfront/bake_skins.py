@@ -14,10 +14,10 @@ from PIL import Image
 from scipy.ndimage import gaussian_filter, zoom
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "Models"))
-from atlas import BOARDS, PILE, WALL  # noqa: E402
+from atlas import BOARDS, DECK, PILE, SIDING, WALL  # noqa: E402
 from fetch import CACHE  # noqa: E402
 from lettering import signs  # noqa: E402
-from skins import OUT, compress  # noqa: E402
+from skins import OUT, compress, distant  # noqa: E402
 
 
 
@@ -59,6 +59,7 @@ def save(name, color, surface):
     pixels = lambda a: Image.fromarray((np.clip(a, 0, 1) * 255 + 0.5).astype(np.uint8))  # noqa: E731
     compress(pixels(color), OUT / f"{name}.color.ktx", True)
     compress(pixels(surface), OUT / f"{name}.surface.ktx", False)
+    distant(name)
     print(name, color.shape[:2], np.round(color.mean((0, 1)), 3), flush=True)
 
 
@@ -81,19 +82,11 @@ def boards(sources, size=2048):
 
 
 def deck():
-    pale = [(0.215, 0.338), (0.338, 0.485), (0.485, 0.638), (0.638, 0.794), (0.794, 0.918)]
-    dark = [(0.2, 0.398), (0.402, 0.6), (0.604, 0.796)]
-    save("Shore_Deck", *boards(
-        [("brown_planks_09", False, a, b, 0.12 + 0.12 * i, 0.80 - 0.02 * i) for i, (a, b) in enumerate(pale)]
-        + [("wood_planks_grey", True, 1 - b, 1 - a, 0.1, 1.5) for a, b in dark]))
+    save("Shore_Deck", *boards(DECK))
 
 
 def siding():
-    old = [(0.024, 0.162), (0.162, 0.309), (0.309, 0.456), (0.456, 0.597), (0.597, 0.738), (0.738, 0.876)]
-    save("Shore_Siding", *boards(
-        [("old_planks_02", True, 1 - b, 1 - a, 0.05, 0.86 + 0.07 * (i % 3)) for i, (a, b) in enumerate(old)]
-        + [("weathered_brown_planks", False, 0.195, 0.262, 0.3, 1.0),
-           ("weathered_brown_planks", False, 0.350, 0.417, 0.3, 0.92)]))
+    save("Shore_Siding", *boards(SIDING))
 
 
 def timber():
@@ -159,12 +152,12 @@ def wall():
 def concrete():
     color, surface = photo("concrete_wall_008")
     stain = noise(color.shape[:2], 120, 41)[..., None]
-    save("Shore_Concrete", (grey(color, 0.6, 0.86) * (0.78 + 0.3 * stain))[::2, ::2], surface[::2, ::2])
+    save("Shore_Concrete", grey(color, 0.6, 0.86) * (0.78 + 0.3 * stain), surface)
 
 
 def tiles():
     """Eight by eight clay tiles, each with its own fire, dust and lichen."""
-    size, rng = 1024, np.random.default_rng(3)
+    size, rng = 2048, np.random.default_rng(3)
     grain, broad = noise((size, size), 3, 51), noise((size, size), 26, 52)
     clay = np.array([[0.30, 0.19, 0.145], [0.34, 0.215, 0.155], [0.245, 0.175, 0.145], [0.28, 0.21, 0.175],
                      [0.39, 0.24, 0.165]])
@@ -185,35 +178,39 @@ def flat(relief, strength, roughness, open_=1.0):
 
 def paint():
     """White paint with rain streaks down V. A tint gives it its colour."""
-    shape = (1024, 1024)
-    streak = gaussian_filter(np.random.default_rng(61).standard_normal(shape), (90, 2.2), mode="wrap")
+    shape = (2048, 2048)
+    streak = gaussian_filter(np.random.default_rng(61).standard_normal(shape), (164, 3.4), mode="wrap")
     streak = np.clip(0.5 + streak / streak.std() * 0.22, 0, 1)
     broad, fine = noise(shape, 60, 62), noise(shape, 4, 63)
-    level = 0.86 - 0.10 * streak * broad - 0.05 * fine * broad
-    save("Shore_Paint", level[..., None] * [1, 0.995, 0.975], flat(fine * 0.5 + broad * 4, 0.25, 0.3 + 0.22 * broad))
+    pores = noise(shape, 1.4, 65, 2)
+    pits = np.clip((0.24 - pores) * 7 * streak * broad, 0, 1)
+    level = 0.86 - 0.12 * streak * broad - 0.05 * fine * broad - 0.15 * pits
+    save("Shore_Paint", level[..., None] * [1, 0.995, 0.975], flat(fine * 0.6 + broad * 5 - pits * 2, 0.29, 0.26 + 0.22 * broad + 0.32 * pits))
 
 
 def zinc():
     """Galvanised steel gone dull."""
-    shape = (512, 512)
+    from scipy.spatial import cKDTree
+
+    size = 2048
+    shape = (size, size)
     rng = np.random.default_rng(71)
-    seeds, tone = rng.uniform(0, 512, (420, 2)), rng.uniform(0, 1, 420)
-    y, x = np.mgrid[:512, :512]
-    near, flake = np.full(shape, 1e9), np.zeros(shape)
-    for (a, b), t in zip(seeds, tone):
-        away = np.minimum(abs(y - a), 512 - abs(y - a)) ** 2 + np.minimum(abs(x - b), 512 - abs(x - b)) ** 2
-        flake = np.where(away < near, t, flake)
-        near = np.minimum(near, away)
-    broad = noise(shape, 40, 72)
-    level = 0.50 + 0.07 * flake - 0.10 * broad
-    save("Shore_SteelZinc", level[..., None] * [0.97, 1.0, 1.02], flat(broad * 2, 0.4, 0.42 + 0.1 * flake + 0.14 * broad))
+    seeds = rng.uniform(0, size, (12500, 2))
+    y, x = np.indices(shape)
+    # Periodic Voronoi cells conserve the spangle across tile boundaries.
+    index = cKDTree(seeds, boxsize=size).query(np.stack([y, x], 2))[1]
+    flake = rng.random(len(seeds))[index]
+    broad = noise(shape, 54, 72)
+    patina = broad * noise(shape, 13, 73)
+    level = 0.50 + 0.095 * flake - 0.09 * broad - 0.11 * patina
+    save("Shore_SteelZinc", level[..., None] * [0.97, 1.0, 1.02], flat(broad * 2 + 0.12 * flake - patina, 0.4, 0.34 + 0.17 * flake + 0.25 * broad))
 
 
 def rust():
     color, surface = photo("rusty_metal_02")
     stain = np.clip((color[..., 0] - color[..., 2]) * 1.6, 0, 1)[..., None]
     dark = np.array([0.13, 0.095, 0.075]) * (0.7 + 0.7 * color[..., 1:2])
-    save("Shore_Rust", (dark + (color * [0.42, 0.36, 0.4] - dark) * stain)[::2, ::2], surface[::2, ::2])
+    save("Shore_Rust", dark + (color * [0.42, 0.36, 0.4] - dark) * stain, surface)
 
 
 def canvas():
@@ -221,7 +218,7 @@ def canvas():
     tone = color @ [0.3, 0.59, 0.11]
     fold = noise(tone.shape, 130, 81)
     level = tone / tone.mean() * 0.72 * (0.86 + 0.24 * fold)
-    save("Shore_Canvas", np.repeat(level[::2, ::2, None], 3, 2), surface[::2, ::2])
+    save("Shore_Canvas", np.repeat(level[..., None], 3, 2), surface)
 
 
 def rope():
@@ -254,8 +251,8 @@ def ends():
 
 
 def window():
-    shape = (256, 256)
-    dirt = noise(shape, 30, 97)
+    shape = (1024, 1024)
+    dirt = noise(shape, 45, 97) + 0.16 * noise(shape, 3, 98)
     save("Shore_Window", (0.02 + 0.03 * dirt)[..., None] * [0.9, 1, 1], flat(dirt * 3, 0.3, 0.07 + 0.08 * dirt))
 
 

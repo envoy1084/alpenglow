@@ -9,7 +9,7 @@ struct PersonVertex {
     packed_uchar4 bones[2];
     packed_uchar4 weights[2];
     float seam;         // metres to the nearest sewn edge, negative on the other panel
-    packed_uchar4 open; // sky seen, transmission, correction index and strength
+    packed_uchar4 open; // sky seen, transmission, two unused
 };
 
 // Mirrors `PersonRenderer.Look` in Swift.
@@ -19,7 +19,7 @@ struct Look {
     float4 finish; // roughness, weave repeats per metre, fuzz, wet line
 };
 
-enum Kind { skinKind, clothKind, hardKind, hairKind, eyeKind, steelKind, sheetKind };
+enum Kind { skinKind, clothKind, hardKind, hairKind, eyeKind, steelKind, sheetKind, knitKind };
 
 struct PersonPoint {
     float4 clip [[position]];
@@ -72,10 +72,6 @@ inline float3 moveJoint(Joint q, float3 p) {
     return orient(q, p) + 2. * (q.real.w * q.dual.xyz - q.dual.w * q.real.xyz + cross(q.real.xyz, q.dual.xyz));
 }
 
-inline float3 corrected(const device PersonVertex &v, float4 sleeve) {
-    return float3(v.place) + unfold(short2(v.normal)) * (sleeve[v.open.z] * float(v.open.w) / 255.);
-}
-
 constant uint expressionShapes = 11;
 
 struct ShapeOffset {
@@ -115,18 +111,47 @@ inline void express(uint id, thread float3 &p, thread float3 &n, const device Sh
     }
 }
 
+constant uint poseKeys = 8;
+
+// Mirrors `PersonRenderer.Folds` in Swift.
+struct Folds {
+    float4 near[4]; // how near the left arm is to each key pose, then the right arm
+    uint start, count;
+    float reach;
+};
+
+// Folds of cloth and the shape of a bent arm, blended between the key poses of the arm on that side.
+inline void fold(uint id, thread float3 &p, thread float3 &n, const device ShapeOffset *offsets,
+                 constant Folds &folds) {
+    uint row = id - folds.start;
+    if (id < folds.start || row >= folds.count)
+        return;
+    float right = smoothstep(-.06, .06, p.x);
+    for (uint k = 0; k < poseKeys; ++k) {
+        float w = mix(folds.near[k / 4][k % 4], folds.near[2 + k / 4][k % 4], right);
+        if (w < .004)
+            continue;
+        const device ShapeOffset &o = offsets[row * poseKeys + k];
+        p += float3(short3(o.place)) * (w * folds.reach / 32767.);
+        n += float3(char4(o.normal).xyz) * (w * 2. / 127.);
+    }
+}
+
 vertex PersonPoint placePerson(uint id [[vertex_id]], constant Frame &f [[buffer(0)]],
                                const device PersonVertex *points [[buffer(1)]],
                                constant Joint *now [[buffer(5)]], constant Joint *before [[buffer(6)]],
-                               constant float4 &sleeve [[buffer(8)]], constant float4 &oldSleeve [[buffer(9)]],
+                               constant Folds &folds [[buffer(8)]], constant Folds &oldFolds [[buffer(9)]],
                                const device ShapeOffset *offsets [[buffer(10)]],
                                constant Expression &expression [[buffer(11)]],
-                               constant Expression &oldExpression [[buffer(12)]]) {
+                               constant Expression &oldExpression [[buffer(12)]],
+                               const device ShapeOffset *creases [[buffer(13)]]) {
     const device PersonVertex &v = points[id];
-    float3 p = corrected(v, sleeve), old = corrected(v, oldSleeve);
+    float3 p = v.place, old = p;
     float3 n = unfold(short2(v.normal)), ignored = n;
     express(id, p, n, offsets, expression);
     express(id, old, ignored, offsets, oldExpression);
+    fold(id, p, n, creases, folds);
+    fold(id, old, ignored, creases, oldFolds);
     Joint m = skinned(v, now);
     PersonPoint out;
     out.offset = moveJoint(m, p);
@@ -141,8 +166,11 @@ vertex PersonPoint placePerson(uint id [[vertex_id]], constant Frame &f [[buffer
 
 vertex float4 castPerson(uint id [[vertex_id]], const device PersonVertex *points [[buffer(1)]],
                          constant ShadowView &view [[buffer(4)]], constant Joint *now [[buffer(5)]],
-                         constant float4 &sleeve [[buffer(8)]]) {
-    float3 q = moveJoint(skinned(points[id], now), corrected(points[id], sleeve)) - view.centre.xyz;
+                         constant Folds &folds [[buffer(8)]],
+                         const device ShapeOffset *creases [[buffer(13)]]) {
+    float3 p = points[id].place, n = 0.;
+    fold(id, p, n, creases, folds);
+    float3 q = moveJoint(skinned(points[id], now), p) - view.centre.xyz;
     return onShadow(q, view);
 }
 
@@ -280,7 +308,7 @@ fragment Shaded paintPerson(PersonIn in [[stage_in]], constant Frame &f [[buffer
         float side = smoothstep(-.0008 - pixel * .5, .0008 + pixel * .5, seam);
         s.albedo = mix(look.trim.rgb, look.color.rgb, side);
         s.roughness = clamp(s.roughness * mix(.85, 1.1, m.z), .05, 1.);
-        if (kind == clothKind || kind == sheetKind) {
+        if (kind == clothKind || kind == sheetKind || kind == knitKind) {
             // A folded edge, a groove, and a row of stitches beside it.
             float away = abs(seam), near = saturate(1.5 - pixel / .0012);
             float groove = exp(-away * away / 6e-7);
@@ -297,6 +325,12 @@ fragment Shaded paintPerson(PersonIn in [[stage_in]], constant Frame &f [[buffer
             s.albedo += float3(.008, .007, .006) * salt * near * (.35 + .65 * row);
             s.roughness = min(1., s.roughness + .05 * salt * near);
             s.open *= mix(.7, 1., m.w);
+            if (kind == knitKind) {
+                // Mottled yarn: pale and dark fibres lie side by side along each course.
+                float yarn = valueNoise(in.uv * float2(420., 2100.)) - .5 +
+                             .6 * (valueNoise(in.uv * float2(150., 900.) + 7.) - .5);
+                s.albedo *= 1. + .55 * yarn * saturate(1.6 - pixel / .0012);
+            }
         } else {
             s.metal = kind == steelKind ? 1. : 0.;
         }
@@ -316,7 +350,12 @@ fragment Shaded paintPerson(PersonIn in [[stage_in]], constant Frame &f [[buffer
         s.normal = relief(s.normal, t, b.slope);
         s.albedo *= mix(1., .55, beads);
     }
-    if (kind == clothKind)
+    if (kind == knitKind) {
+        // Knitwear drinks drops. They leave dark spots that never shine.
+        wet = max(wet, drops * .7);
+        drops = 0.;
+    }
+    if (kind == clothKind || kind == knitKind)
         s.albedo *= mix(1., .52, wet);
     else if (kind == hairKind)
         s.albedo *= mix(1., .55, water.x);
@@ -329,7 +368,9 @@ fragment Shaded paintPerson(PersonIn in [[stage_in]], constant Frame &f [[buffer
         s.roughness = mix(s.roughness, .22, wet * .7);
         drops = max(drops, b.cover);
     }
-    wet = max(wet * (kind == clothKind || kind == sheetKind ? .28 : .5),
+    wet = max(wet * (kind == knitKind                         ? .06
+                     : kind == clothKind || kind == sheetKind ? .28
+                                                              : .5),
               kind == hairKind || kind == eyeKind ? 0. : max(drops * .5, beads));
     s.coat = max(s.coat, wet);
     fuzz *= 1. - wet;
