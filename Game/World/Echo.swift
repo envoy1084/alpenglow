@@ -21,25 +21,35 @@ struct Echo {
     /// and its drag and trim already allow for them.
     private static let memory: Float = 2.5
     private static let highest: Float = 0.15
+    /// A frame can follow the last one by microseconds. The water still takes this long to reach a new height, or its
+    /// speed would throw the boat off the lake.
+    private static let quickest: Float = 1.0 / 60
 
     private var reading = Reading()
     private var steady = [Float](repeating: 0, count: Echo.along * Echo.across)
     private var heights = [Float](repeating: 0, count: Echo.along * Echo.across)
     private var rises = [Float](repeating: 0, count: Echo.along * Echo.across)
+    /// Seconds until the heights reach the newest reading. The next one may be late.
+    private var left: Float = 0
 
-    /// Glides to a new reading over the next `dt` seconds.
+    /// Glides to a new reading over the next `dt` seconds, and stays there.
     mutating func hear(_ new: Reading, over dt: Float) {
         guard dt > 0 else { return }
         reading = new
+        left = max(dt, Self.quickest)
         for i in heights.indices {
             steady[i] += (new.heights[i] - steady[i]) * (1 - exp(-dt / Self.memory))
             let goal = min(Self.highest, max(-Self.highest, new.heights[i] - steady[i]))
-            rises[i] = (goal - heights[i]) / dt
+            rises[i] = (goal - heights[i]) / left
         }
     }
 
     mutating func advance(_ dt: Float) {
-        for i in heights.indices { heights[i] += rises[i] * dt }
+        guard left > 0 else { return }
+        let share = min(dt, left)
+        for i in heights.indices { heights[i] += rises[i] * share }
+        left -= dt
+        if left <= 0 { rises = [Float](repeating: 0, count: rises.count) }
     }
 
     func add(to surface: inout Swell.Surface, _ x: Float, _ z: Float) {

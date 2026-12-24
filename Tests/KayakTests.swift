@@ -147,6 +147,16 @@ enum Trials {
         swell.advance(1.0 / 240)
         let jump = (0..<200).map { abs(swell.surface(Float($0) * 3.7, 0).height - still[$0]) }.max()!
         check("lake keeps its shape when the wind shifts", jump * 100, 0...0.3, "cm")
+        // Two frames can follow each other in microseconds after a hitch.
+        let hitch = try calm()
+        run(hitch, 1)
+        var reading = Echo.Reading()
+        reading.middle = SIMD2(hitch.kayak.position.x, hitch.kayak.position.z)
+        reading.heights = [Float](repeating: 0.05, count: reading.heights.count)
+        hitch.hear(reading, over: 1e-5)
+        var tossed: Float = 0
+        run(hitch, 1) { _ in tossed = max(tossed, abs(hitch.kayak.position.y)) }
+        check("a short frame does not throw the boat", tossed * 100, 0...12, "cm")
         let traffic = try calm().farShore.traffic
         check("trains neither jump nor speed", topSpeed(of: traffic), 15...21, "m/s")
     }
