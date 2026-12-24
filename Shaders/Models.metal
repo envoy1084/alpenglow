@@ -1,4 +1,5 @@
 #include "Caustics.h"
+#include "Droplets.h"
 #include "Near.h"
 #include "Models.h"
 
@@ -100,11 +101,22 @@ fragment Shaded paintModel(ModelIn in [[stage_in]], bool front [[front_facing]],
     bool held = item.finish.y < 0. && item.finish.y > -5.;
     float dry = held ? -item.finish.y - abs(dot(in.offset - item.now[3].xyz, normalize(item.now[0].xyz)))
                      : world.y - item.finish.y;
-    dry -= (brokenNoise(in.uv * 37.) - .5) * .05;
+    bool shell = item.paint.w > 0.;
+    dry -= ((shell ? brokenNoise(float2(aboard.z * 7., aboard.y * 3. + f.eye.w * .35)) : brokenNoise(in.uv * 37.)) - .5) *
+           .05;
     float wet = smoothstep(.03, -.03, held ? min(dry, world.y) : dry);
     // Beads cling above the edge of the film.
-    float beads = smoothstep(.70, .78, valueNoise(in.uv * 610.)) * smoothstep(.12, 0., dry);
-    wet = max(wet, beads);
+    if (shell) {
+        float3 up = (f.boat * float4(n, 0.)).xyz;
+        bool flank = abs(up.x) > .6;
+        float2 on = flank ? aboard.zy : aboard.xz;
+        float3 drop = length(in.offset) < 5. ? dropletsOn(on, .75 * smoothstep(.16, .0, dry), length(in.offset) * f.up.w) : 0.;
+        drop.z *= 1. - wet;
+        float3 lean = flank ? float3(0., drop.y, drop.x) : float3(drop.x, 0., drop.y);
+        s.normal = normalize(s.normal + (float4(lean, 0.) * f.boat).xyz * drop.z);
+        wet = max(wet, drop.z);
+    } else
+        wet = max(wet, smoothstep(.70, .78, valueNoise(in.uv * 610.)) * smoothstep(.12, 0., dry));
     // Splash remains on the bottom boards between the ribs.
     if (item.finish.x < 0. && world.y < .20) {
         float pooled = smoothstep(.38, .67, brokenNoise(in.uv * 7.)) * smoothstep(.20, .065, world.y);
@@ -150,7 +162,7 @@ fragment Shaded paintModel(ModelIn in [[stage_in]], bool front [[front_facing]],
          farShadow(world, ridges).x;
     if (world.y < 0.)
         c *= exp(float3(.30, .115, .105) * world.y);
-    float3 bounce = float3(.020, .092, .100) / pi *
+    float3 bounce = float3(.028, .066, .070) / pi *
                     (f.sunlight.rgb * saturate(f.sun.y) * .9 + skylight(float3(0., 1., 0.), sh));
     bounce *= exp(-max(0., world.y));
     if (enamel) {

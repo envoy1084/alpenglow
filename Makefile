@@ -209,6 +209,7 @@ paddler:
 	mkdir -p $(PADDLER) Assets/Models Assets/Skins
 	$(BLENDER) $(BODY_MESHES) --python Art/Paddler/extract.py -- body $(PADDLER)
 	$(BLENDER) $(KAYAK_SOURCES)/assets/kayak/blender/Kayak.blend --python Art/Paddler/extract.py -- kayak $(PADDLER)
+	$(PYTHON) Art/Models/hull_field.py $(PADDLER)/kayak.npz Assets/Models/Kayak.field
 	$(PYTHON) Art/Paddler/body.py $(PADDLER)
 	$(PYTHON) Art/Paddler/shirt.py $(PADDLER)
 	for run in 0 1 2; do $(BLENDER) --python Art/Paddler/drape.py -- $(PADDLER) $$run || exit 1; done

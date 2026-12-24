@@ -20,10 +20,11 @@ final class WaterRenderer {
     private(set) var bed: MTLTexture?
     /// Where the picture is lake, for the temporal rebuild.
     private(set) var restless: MTLTexture?
+    private(set) var hull: HullField
     private var swirls: [WakeField.Swirl] = []
     private let mark: MTLComputePipelineState
 
-    init(_ device: MTLDevice, _ library: MTLLibrary, cells: Int) throws {
+    init(_ device: MTLDevice, _ library: MTLLibrary, hull: HullField, cells: Int) throws {
         let n = Self.ripplePoints
         raise = try library.kernel("raiseSwell")
         seed = try library.kernel("seedRipples")
@@ -34,6 +35,7 @@ final class WaterRenderer {
         paint = try library.pipeline("raiseWater", "paintWater") {
             $0.colorAttachments[1].pixelFormat = .rg16Float
         }
+        self.hull = hull
         grid = try Self.surface(device, cells: cells)
         shape = try device.computeTarget(.rgba16Float, 512, 512, label: "Swell", mipmaps: true)
         slope = try device.computeTarget(.rgba16Float, 512, 512, label: "Swell slope", mipmaps: true)
@@ -48,8 +50,9 @@ final class WaterRenderer {
 
     func update(
         _ command: MTLCommandBuffer, _ frame: Frame, swell: Swell, hull: WakeField.Hull, contact: WaterContact,
-        solids: [Obstacle], terrain: TerrainRenderer, sprayShare: Float
+        solids: [Obstacle], terrain: TerrainRenderer, sprayShare: Float, outfit: Outfit
     ) throws {
+        self.hull.wear(outfit)
         try command.compute("Waves") { encoder in
             let waves = swell.packed
             encoder.setList(waves, at: 0)
@@ -123,6 +126,8 @@ final class WaterRenderer {
             slope, wake.shape, ripple, square, mirror, behind, bed, sky.sky, sky.air, terrain.ridges, shadows.map,
             wake.trail, terrain.basin, terrain.shore, shape, mirrorDepth, terrain.falls,
         ])
+        encoder.setFragmentTexture(hull.grid, index: HullField.slot)
+        encoder.set(hull.look, at: 8)
         encoder.setFragmentTexture(caustics.map, index: CausticMap.slot)
         let eye = simd_make_float3(frame.eye)
         let sides = ViewSides(frame.clip)
