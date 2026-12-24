@@ -128,7 +128,7 @@ def outline(kind, u, v):
     # Secondary veins curve towards the tip, in alternate pairs from the midrib.
     wave = (u - a * (tilt + 0.38 * a) + 0.008 * np.sin(22 * u + 3 * s)) * count + 0.11 * s
     vein = 0.6 * np.exp(-(((wave % 1 - 0.5) / 0.075) ** 2)) * (u > 0.04)
-    vein = np.maximum(vein, np.exp(-((a / 0.013) ** 2)))
+    vein = np.maximum(vein, np.exp(-((a / (0.018 - 0.010 * np.clip(u, 0, 1))) ** 2)))
     return half - a, vein, np.sin(wave * 2 * np.pi) * s * 0.11
 
 
@@ -226,6 +226,12 @@ def broad(kind, seed, close=False):
         if not (30 < reach[0] < DRAW - 30 and 30 < reach[1] < DRAW - 10):
             return
         taken.append(middle)
+        # Slender petioles are visible against the sky on the close twigs.
+        if close:
+            stalk = length * (0.18 if kind in ("lime", "maple") else 0.085)
+            base = spot + np.array([np.cos(angle), np.sin(angle)]) * stalk
+            twigs.append((spot, base, 4.8, 2.9))
+            spot, length = base, length - stalk
         leaves.append((spot, angle, length))
 
     def leaflets(spot, angle, length):

@@ -49,11 +49,20 @@ def smooth_bark(seed):
     broad_, rings, grain = cloud(60, 40), cloud(2.2, 46), cloud(1.2, 2.5)
     lichen = np.clip((cloud(16, 14) + 0.5 * cloud(4, 4)) * 0.9 - 0.75, 0, 1)
     pale = np.clip((cloud(24, 18) + 0.4 * cloud(3, 3)) * 0.9 - 0.8, 0, 1)
-    tone = 1 + 0.10 * broad_ + 0.055 * rings + 0.05 * grain
+    # Pores in young bark stretch into horizontal lenticels as the branch thickens.
+    pores = np.clip(cloud(1.0, 6) - 1.85, 0, 1)
+    scars = np.zeros_like(pores)
+    y, x = np.ogrid[:SIZE, :SIZE]
+    for cx, cy, size in rng.uniform((0, 0, 18), (SIZE, SIZE, 78), (13, 3)):
+        u = ((x - cx + SIZE / 2) % SIZE - SIZE / 2) / size
+        v = ((y - cy + SIZE / 2) % SIZE - SIZE / 2) / size
+        rim = np.hypot(u, (v - 0.32 * u**2) * 1.45)
+        scars += np.exp(-((rim - 0.68) / 0.14)**2) + np.exp(-6 * rim**2)
+    tone = 1 + 0.10 * broad_ + 0.055 * rings + 0.05 * grain - 0.38 * pores - 0.39 * scars
     color = np.array([0.205, 0.205, 0.185])[None, None] * tone[..., None]
     color += (np.array([0.135, 0.165, 0.095]) - color) * (lichen * 0.75)[..., None]
     color += (np.array([0.40, 0.41, 0.37]) - color) * (pale * 0.6)[..., None]
-    height = rings * 0.5 + grain * 0.35 + lichen * 1.6 + broad_
+    height = rings * 0.5 + grain * 0.35 + lichen * 1.6 + broad_ - 2.3 * pores - 2.7 * scars
     slope = lambda axis: np.gradient(np.pad(height, 1, mode="wrap"), axis=axis)[1:-1, 1:-1]
     relief = np.dstack([0.5 - slope(1) * 0.22, 0.5 + slope(0) * 0.22, 0.5 + height * 0.12, 0.78 + lichen * 0.15])
     color = np.dstack([np.clip(color, 0, 1) ** (1 / 2.2), np.ones((SIZE, SIZE))])

@@ -18,13 +18,15 @@ SPRUCE, BEECH, MAPLE, HAZEL, ASH, WILLOW, ALDER, FIR, LARCH, LIME, WHITEBEAM, YE
 # Each spray has a single twig of it, painted for close by, this many layers on.
 CLOSE = 12
 SPRUCE_BARK, BEECH_BARK, MAPLE_BARK, FIR_BARK, ASH_BARK, WILLOW_BARK, HAZEL_BARK, ALDER_BARK, SNAG = range(36, 45)
-# Width in metres, U limits enclosing both twig maps, and their mean covered area.
-# Trimming the empty margins saves fragment work without changing the size or shade of a leaf.
+# Width in metres, U limits enclosing both twig maps, and the covered fractions
+# reported for each by leaves.py. Trim empty margins without stretching the leaves.
 TWIG = {
-    SPRUCE: (0.42, 0.06, 0.89, 0.16), BEECH: (0.30, 0.29, 0.75, 0.14), MAPLE: (0.40, 0.21, 0.75, 0.22),
-    HAZEL: (0.33, 0.28, 0.74, 0.21), ASH: (0.46, 0.16, 1.0, 0.18), WILLOW: (0.38, 0.28, 0.75, 0.08),
-    ALDER: (0.33, 0.28, 0.73, 0.12), FIR: (0.37, 0.01, 0.90, 0.25), LARCH: (0.34, 0.07, 0.88, 0.21),
-    LIME: (0.36, 0.25, 0.73, 0.20), WHITEBEAM: (0.33, 0.32, 0.76, 0.12), YEW: (0.30, 0.13, 0.98, 0.29),
+    SPRUCE: (0.42, 0.06, 0.89, (0.17, 0.15)), BEECH: (0.30, 0.29, 0.75, (0.12, 0.12)),
+    MAPLE: (0.40, 0.21, 0.75, (0.14, 0.20)), HAZEL: (0.33, 0.28, 0.74, (0.20, 0.17)),
+    ASH: (0.46, 0.16, 1.00, (0.18, 0.18)), WILLOW: (0.38, 0.28, 0.75, (0.07, 0.07)),
+    ALDER: (0.33, 0.28, 0.73, (0.11, 0.10)), FIR: (0.37, 0.01, 0.90, (0.20, 0.29)),
+    LARCH: (0.34, 0.07, 0.88, (0.22, 0.20)), LIME: (0.36, 0.25, 0.73, (0.15, 0.13)),
+    WHITEBEAM: (0.33, 0.32, 0.76, (0.10, 0.10)), YEW: (0.30, 0.13, 0.98, (0.26, 0.31)),
 }
 UP = np.array([0.0, 1.0, 0.0])
 RECORD = [("p", "<f4", 3), ("n", "<i2", 2), ("t", "<f2", 2), ("g", "u1", 4), ("s", "u1", 4)]
@@ -179,8 +181,8 @@ class Mesh:
         faces = [[c * 2 + a, c * 2 + b, c * 2 + d] for c in range(2) for a, b, d in ((0, 2, 1), (2, 3, 1))]
         normal = np.concatenate(normal)
         self.middles.append(stem.mean(0))
-        self.areas.append(span * span * coverage)
         variant = 1 + (self.count // 6) % 2
+        self.areas.append(span * span * coverage[variant - 1])
         self.add(np.concatenate(place), normal / np.linalg.norm(normal, axis=1, keepdims=True), np.concatenate(uv),
                  np.tile([0, layer + variant * CLOSE, 1.0, hue], (6, 1)), faces)
 

@@ -82,6 +82,7 @@ def wood(mesh, nodes, parent, level, height, stems, bark):
     girth = np.log(height * (0.0105 if stems == 1 else 0.0065) / thin) / np.log(flow.max() / flow.min())
     radius = thin * (flow / flow.min()) ** girth
     # Each chain runs from a fork along its thickest child.
+    anchors = np.zeros(len(nodes), bool)
     heavy = {}
     for i, p in enumerate(parent):
         if p >= 0 and (p not in heavy or radius[i] > radius[heavy[p]]):
@@ -95,6 +96,7 @@ def wood(mesh, nodes, parent, level, height, stems, bark):
         thick = radius[chain[min(1, len(chain) - 1)]]
         if len(chain) < 2 or thick < [0.007, 0.014, 0.029, 0.064][level]:
             continue
+        anchors[chain] = True
         r = radius[chain].copy()
         r[0] = min(r[0], r[1] * 1.25) * (1.45 if p < 0 else 1)
         sides = max(3, int(np.clip(thick * 60, 4, 16) * [1.5, 1, 0.7, 0.5][level]))
@@ -106,6 +108,7 @@ def wood(mesh, nodes, parent, level, height, stems, bark):
                 mesh.tube([foot + UP * r[0], root, root + (way * 2.1 - UP) * r[0]],
                           r[0] * np.array([0.65, 0.5, 0.11]), max(3, sides // 2), bark)
         mesh.tube(nodes[chain], r, sides, bark, 0.15 if thick > 0.1 else 0.5, turns=max(1, round(thick * 5)))
+    return nodes[anchors] if anchors.any() else nodes
 
 
 def shoot(mesh, rng, limb, place, aim, face, length, layer, bark, hue):
@@ -116,12 +119,15 @@ def shoot(mesh, rng, limb, place, aim, face, length, layer, bark, hue):
     # The shoots bend at their joints. A straight tube from every twig to the fork
     # made a fan of long, bare spokes when looking up through the lower crown.
     gap = np.linalg.norm(root - limb)
-    if gap > 0.24:
-        joint = (limb + root) * 0.5 + (face * 0.08 - aim * 0.11) * gap
-        stem = np.concatenate([[limb, joint], stem])
-    else:
-        stem = np.concatenate([[limb], stem])
-    mesh.tube(stem, np.linspace(0.0050, 0.0022, len(stem)), 3, bark, 0.8)
+    # Turn into the new shoot gradually. Leave a wider collar where the shoot forks.
+    t = np.arange(3 if gap > 0.45 else 2, dtype=float)[:, None]
+    t /= len(t)
+    joint = root - aim * min(gap * 0.45, 0.24) + face * min(gap * 0.17, 0.10)
+    curve = limb * (1 - t)**2 + joint * 2 * (1 - t) * t + root * t**2
+    stem = np.concatenate([curve, stem])
+    radii = np.linspace(0.0047, 0.0017, len(stem))
+    radii[0] *= 1.55
+    mesh.tube(stem, radii, 3, bark, 0.8)
     stem = stem[-3:]
     across = unit(np.cross(aim, face))
     gap = TWIG[layer][0] * 0.36
@@ -148,8 +154,8 @@ def broadleaf(seed, level, height, layer, bark, bole, spread, stems=1, spray=0.5
     tufts = list(clumps(shape, low, height, spread, size, lean, skirt))
     points = np.concatenate([spot + shape.normal(0, 0.35 * r, (5, 3)) for spot, r, _, _ in tufts])
     nodes, parent = limbs(shape, points, low, height, stems, step, lean)
-    wood(mesh, nodes, parent, level, height, stems, bark)
-    tree = cKDTree(nodes)
+    anchors = wood(mesh, nodes, parent, level, height, stems, bark)
+    tree = cKDTree(anchors)
     for group, (spot, r, out, hue) in enumerate(tufts, 1):
         mesh.group = group
         # Give every level the same anchors and angles, including the end of each bough.
@@ -174,15 +180,16 @@ def broadleaf(seed, level, height, layer, bark, bole, spread, stems=1, spray=0.5
             shade = np.clip(hue * 0.67 + reach * 0.3 + dress.normal(0, 0.12), 0, 1)
             root = place - aim * long * 0.5
             if level == 0:
-                limb = nodes[tree.query(root)[1]]
+                limb = anchors[tree.query(root)[1]]
                 shoot(mesh, fine, limb, place, aim, face, long, layer, bark, shade)
             else:
-                # A spray grows out of the nearest limb. Pull a protruding stalk back to meet it.
-                anchor = nodes[tree.query(root)[1]]
+                # Attach to wood surviving this level. A twig must still project outwards when
+                # the nearest retained fork lies beyond it. Limit the stretch of the leaves.
+                anchor = anchors[tree.query(root)[1]]
                 pull = anchor - root
-                reach = np.linalg.norm(pull)
-                root += pull * min(1, 0.60 * long / max(reach, 0.01))
-                tip = place + aim * long * 0.5
-                mesh.spray(root, tip - root, face, np.linalg.norm(tip - root), long, layer,
+                root += pull * min(1, 0.92 * long / max(np.linalg.norm(pull), 0.01))
+                spoke = place + aim * long * 0.5 - root
+                length = np.clip(np.linalg.norm(spoke), 0.70 * long, 1.42 * long)
+                mesh.spray(root, spoke, face, length, long, layer,
                            0.31 if layer == WILLOW else 0.07 if layer == YEW else 0.14, shade)
     return mesh, height, size
