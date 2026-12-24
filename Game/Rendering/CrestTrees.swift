@@ -96,7 +96,7 @@ final class CrestTrees {
         for block in blocks where distance(block.middle, eye) + block.reach > begins && block.isSeen(frame) {
             encoder.setVertexBuffer(spots, offset: block.items.lowerBound * MemoryLayout<V4>.stride, index: 5)
             encoder.drawPrimitives(
-                type: .triangle, vertexStart: 0, vertexCount: 3, instanceCount: block.items.count)
+                type: .triangle, vertexStart: 0, vertexCount: 3 * block.items.count)
         }
     }
 }

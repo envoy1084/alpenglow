@@ -12,12 +12,14 @@ struct Spire {
     float2 lit [[flat]]; // sun past the ridges, open sky
 };
 
-vertex Spire raiseSpire(uint v [[vertex_id]], uint id [[instance_id]], constant Frame &f [[buffer(0)]],
+vertex Spire raiseSpire(uint corner [[vertex_id]], constant Frame &f [[buffer(0)]],
                         constant Survey &survey [[buffer(2)]], device const float4 *spots [[buffer(5)]],
                         texture2d<float> basin [[texture(0)]], texture2d<float> shore [[texture(1)]],
                         texture2d<float> ridges [[texture(3)]], texture2d<float> falls [[texture(4)]],
                         texture2d<float> woods [[texture(5)]]) {
-    float4 spot = spots[id];
+    // One long list: a draw of many small instances takes the GPU longer.
+    uint v = corner % 3;
+    float4 spot = spots[corner / 3];
     float2 at = spot.xz;
     Spire out;
     out.clip = float4(0., 0., -1., 1.);
