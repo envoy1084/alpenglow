@@ -246,18 +246,18 @@ final class Renderer {
         try farShore.prepare(scene.farShore, scene.weather, eye: scene.eye.position)
         let command = try frames.submit(presenting: drawable) { command, slot in
             try wildlife.prepare(scene.wildlife.creatures, frame: frame, index: slot)
-            // What the vertices need comes first, so the GPU can raise them while it works on sky and water.
             var below = frame
             let turn = Matrix([1, 0, 0, 0], [0, -1, 0, 0], [0, 0, 1, 0], [0, -2 * scene.eye.position.y, 0, 1])
             below.clip = fit * frame.clip * turn
             below.air.z = 1
+            // What the vertices need comes first, so the GPU can raise them while it works on sky and water.
+            try terrain.update(command, frame)
+            try sky.clouds.shade(command, frame, terrain: terrain, whole: whole)
             try scatter.update(command, frame, terrain: terrain, craft: craftObjects)
             try forest.find(
                 command, frame, mirror: mirrors ? below : nil, shadows: views, redrawn: shadows.redraws)
             try sky.update(command, frame, weather: scene.weather, whole: whole)
-            try terrain.update(command, frame)
             try sky.fillAir(command, frame, terrain: terrain)
-            try sky.clouds.shade(command, frame, terrain: terrain, whole: whole)
             try water.update(
                 command, frame, swell: scene.swell, hull: craft.hull(scene.kayak), contact: contact,
                 solids: scene.moorings.standing(near: scene.kayak.position, within: 10), terrain: terrain)
@@ -273,6 +273,14 @@ final class Renderer {
                 scatter.castShadows(encoder, index)
             }
 
+            try command.render("Scene", color: color, depth: depth, secondary: motion) { encoder in
+                try solids(encoder, frame, objects, mirror: false)
+                backdrop(encoder, frame: frame)
+                farShore.drawAir(encoder, frame, sky: sky, terrain: terrain, shadows: shadows, mirror: false)
+            }
+            try forest.depths.capture(command, depth: depth)
+            try water.copyScene(command, color: color, depth: depth)
+            // Only the lake needs it, so its vertices can be raised while the GPU paints the scene.
             if mirrors {
                 try command.render("Mirror", color: mirror, depth: mirrorDepth, secondary: mirrorMotion) {
                     encoder in
@@ -285,13 +293,6 @@ final class Renderer {
                 }
                 try command.mipmaps(mirror)
             }
-            try command.render("Scene", color: color, depth: depth, secondary: motion) { encoder in
-                try solids(encoder, frame, objects, mirror: false)
-                backdrop(encoder, frame: frame)
-                farShore.drawAir(encoder, frame, sky: sky, terrain: terrain, shadows: shadows, mirror: false)
-            }
-            try forest.depths.capture(command, depth: depth)
-            try water.copyScene(command, color: color, depth: depth)
             try command.render(
                 "Lake", color: color, depth: depth, secondary: motion, notes: water.places, keeping: true
             ) { encoder in
