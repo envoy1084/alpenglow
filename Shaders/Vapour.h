@@ -1,15 +1,15 @@
 #pragma once
 #include "Sky.h"
 
-// Cumulus lies between these heights above the sea, in kilometres. Cirrus is a thin sheet far above.
-constant float cloudBase = 2.45, cloudTop = 4.6, cirrusHeight = 9.2;
+// Cumulus is this deep above its base, `f.veil.w`, in kilometres. Cirrus is a thin sheet far above.
+constant float cloudDepth = 2.15, cirrusHeight = 9.2;
 constant float cloudLoss = 62.; // extinction of dense cumulus, per kilometre
 
 // Water in the air at p: kilometres from the origin across, altitude separately. A cloud is a rounded
 // profile, solid at heart and thin at the rim, that noise eats into from outside, as in Schneider's Nubis.
 inline float vapour(float3 p, float altitude, bool detail, constant Frame &f, texture3d<float> noise) {
     constexpr sampler wrap(filter::linear, address::repeat);
-    float rise = (altitude - cloudBase) / (cloudTop - cloudBase);
+    float rise = (altitude - f.veil.w) / cloudDepth;
     if (rise <= 0. || rise >= 1.)
         return 0.;
     p.xz -= f.wind.xy * f.wind.w * .001;
@@ -43,9 +43,9 @@ inline float cloudShade(float2 at, float height, constant Frame &f, texture3d<fl
     float3 p = float3(at.x * .001, height * .001 + lakeHeight, at.y * .001);
     float climb = max(f.sun.y, .06), depth = 0.;
     const int steps = 10;
-    float reach = (cloudTop - cloudBase) / climb / float(steps);
+    float reach = cloudDepth / climb / float(steps);
     for (int i = 0; i < steps; ++i) {
-        float t = (cloudBase - p.y) / climb + (float(i) + .5) * reach;
+        float t = (f.veil.w - p.y) / climb + (float(i) + .5) * reach;
         if (t < 0.)
             continue;
         float3 q = p + f.sun.xyz * t;

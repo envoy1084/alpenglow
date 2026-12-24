@@ -78,6 +78,16 @@ inline float3 skylight(float3 n, device const float4 *sh) {
     return max(e, 0.);
 }
 
+// The second glow: dust and ozone high up in the west, still in the sun, light the summits rose once more. The
+// valley lies too deep to see them.
+inline float3 secondGlow(float3 n, float altitude, constant Frame &f, device const float4 *sh) {
+    if (f.veil.y <= 0.)
+        return 0.;
+    float3 west = normalize(float3(f.sun.x, .3, f.sun.z));
+    return float3(5.2, 1.15, 1.7) * luminance(skylight(float3(0., 1., 0.), sh)) * f.veil.y *
+           saturate(dot(n, west)) * smoothstep(700., 1500., altitude);
+}
+
 inline float2 splitSum(float roughness, float view) {
     float4 r = roughness * float4(-1., -.0275, -.572, .022) + float4(1., .0425, 1.04, -.04);
     float a = min(r.x * r.x, exp2(-9.28 * view)) * r.x + r.y;

@@ -30,7 +30,7 @@ struct Weather: Equatable {
     var moonAge: Float = 0.62
 
     /// Stops of compensation. A closed sky is brighter than the land under it, and a camera opens up for the land.
-    var exposure: Float { 0.35 + 0.3 * simd_smoothstep(0.7, 1.15, clouds) - 1.7 * night }
+    var exposure: Float { 0.35 + 0.6 * simd_smoothstep(0.7, 1.15, clouds) - 1.7 * night }
 
     var windDirection: SIMD2<Float> {
         let a = windFrom * .pi / 180
@@ -91,8 +91,33 @@ struct Weather: Equatable {
             : Self.sunPower * 0.0035 * simd_smoothstep(0.17, 0.20, -sun.y)
     }
 
+    /// 1 once the clouds have joined into one roof.
+    var closed: Float { simd_smoothstep(0.85, 1.15, clouds) }
+
     /// Share of the beam left under a sky that has closed. Gaps in open cloud are drawn one by one as shade.
-    var beam: Float { 1 - 0.985 * simd_smoothstep(0.85, 1.15, clouds) }
+    var beam: Float { 1 - closed }
+
+    /// Base of the clouds in kilometres above the sea. Rain cloud hangs below the summits.
+    var cloudBase: Float { 2.45 - 0.75 * simd_smoothstep(0.8, 1.25, clouds) }
+
+    /// Haze as it is now. The wind that runs down the valleys at night leaves a third of it, and it grows again
+    /// until midday.
+    var dust: Float {
+        let day = hour < 12 ? simd_smoothstep(6, 12, hour) : simd_smoothstep(-0.02, 0.08, sun.y)
+        return haze * (0.3 + 0.7 * day)
+    }
+
+    /// Haze that lies in the valley on top of the rest. A warm day lifts it, wind and the cool of evening clear it.
+    var valleyHaze: Float {
+        0.42 * haze * simd_smoothstep(12, 15.5, hour) * simd_smoothstep(0.06, 0.36, sun.y) * (1 - closed)
+            * (1 - simd_smoothstep(4, 9, windSpeed))
+    }
+
+    /// The purple light that comes back to the summits some minutes after they have lost the sun.
+    var secondGlow: Float {
+        simd_smoothstep(0.03, 0.055, -sun.y) * (1 - simd_smoothstep(0.07, 0.1, -sun.y))
+            * (1 - simd_smoothstep(0.5, 0.9, clouds))
+    }
 
     /// Illuminance of the sun above the air. Everything else in the picture is relative to it.
     static let sunPower: Float = 12
@@ -109,15 +134,19 @@ struct Weather: Equatable {
         let origin = V3(0, earth + lake + height, 0)
         let b = dot(origin, sun)
         let reach = -b + sqrt(b * b - length_squared(origin) + 6440 * 6440)
+        let (haze, valley) = (dust, valleyHaze)
         var depth = V3.zero
         var from: Float = 0
         for i in 1...60 {
             let t = reach * pow(Float(i) / 60, 2)
             let altitude = max(0, length(origin + sun * (from + t) * 0.5) - earth)
             let rayleigh = V3(0.005802, 0.013558, 0.0331) * exp(-altitude / 8)
-            let mie = 0.00444 * haze * exp(-max(0, altitude - lake) / 1.2)
-            let ozone = V3(0.0021, 0.001881, 0.00022) * max(0, 1 - abs(altitude - 25) / 15)
-            depth += (rayleigh + V3(repeating: mie) + ozone) * (t - from)
+            let height = max(0, altitude - lake)
+            let dust =
+                haze * exp(-height / 1.2) + valley * simd_smoothstep(-0.8 * 1.3, -0.8 * 0.5, -height)
+            let aerosol = 0.050 * V3(0.816, 1.012, 1.326) * dust
+            let ozone = V3(0.0028, 0.0019, 0.00002) * max(0, 1 - abs(altitude - 25) / 15)
+            depth += (rayleigh + aerosol + ozone) * (t - from)
             from = t
         }
         return V3(exp(-depth.x), exp(-depth.y), exp(-depth.z)) * lightPower
@@ -134,13 +163,13 @@ extension Weather {
         self.init()
         self.hour = hour
         switch kind {
-        case .clear: (windSpeed, clouds, cirrus, haze) = (1.6, 0.02, 0.62, 0.7)
+        case .clear: (windSpeed, clouds, cirrus, haze) = (1.6, 0.02, 0.62, 0.45)
         // The clouds of a summer day build over the ridges and stand highest in the late afternoon.
         case .fair: clouds += 0.19 * simd_smoothstep(15, 18, hour) * (1 - simd_smoothstep(20, 22, hour))
         case .breezy: (windSpeed, clouds, cirrus, haze) = (7.5, 0.62, 0.4, 0.6)
         case .mist: (windSpeed, clouds, cirrus, haze, mist) = (0.6, 0.35, 0.6, 1.1, 0.9)
-        case .overcast: (windSpeed, clouds, cirrus, haze) = (3.4, 1.25, 0, 1.6)
-        case .rain: (windSpeed, clouds, cirrus, haze, mist, rain) = (4.6, 1.3, 0, 3.2, 0.03, 0.8)
+        case .overcast: (windSpeed, clouds, cirrus, haze) = (3.4, 1.25, 0, 0.6)
+        case .rain: (windSpeed, clouds, cirrus, haze, mist, rain) = (4.6, 1.3, 0, 1.4, 0.03, 0.8)
         }
     }
 

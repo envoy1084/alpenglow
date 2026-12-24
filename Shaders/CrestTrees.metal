@@ -58,6 +58,7 @@ fragment Shaded paintSpire(Spire in [[stage_in]], constant Frame &f [[buffer(0)]
     s.leaf = in.leaf * .4;
     s.coat = 0.;
     float3 c = shade(s, toEye, in.lit.x * heightLight(in.offset.y + f.eye.y, f), f, sh, sky);
+    c += s.albedo / pi * secondGlow(s.normal, in.offset.y + f.eye.y, f, sh) * s.open;
     Shaded out;
     out.color = float4(behindClouds(throughAir(c, in.offset, air), in.offset, older, newer, f), 1.);
     out.motion = screenMotion(f.clip * float4(in.offset, 1.), in.before, f);

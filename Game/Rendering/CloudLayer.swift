@@ -53,18 +53,30 @@ final class CloudLayer {
         }
     }
 
-    /// The shade of the same frame comes first: it makes the noise.
-    func paint(
-        _ encoder: MTLComputeCommandEncoder, _ frame: Frame, clear: MTLTexture, ambient: MTLBuffer, whole: Bool
+    /// The painting the picture shows after a cut, for a first look at the light it throws.
+    func sketch(_ encoder: MTLComputeCommandEncoder, clear: MTLTexture, ambient: MTLBuffer) {
+        brush(encoder, over: older, from: 0, width: older.width, clear, ambient)
+    }
+
+    private func brush(
+        _ encoder: MTLComputeCommandEncoder, over target: MTLTexture, from start: Int, width: Int,
+        _ clear: MTLTexture, _ ambient: MTLBuffer
     ) {
-        seeded = true
         encoder.set(brush, at: 0)
         encoder.setBuffer(ambient, offset: 0, index: 2)
+        encoder.set(SIMD2<UInt32>(UInt32(start), 0), at: 1)
+        encoder.setTextures([volume, clear, target])
+        encoder.run(cumulus, over: target, size: MTLSize(width: width, height: target.height, depth: 1))
+    }
+
+    /// The shade of the same frame comes first: it makes the noise.
+    func paint(
+        _ encoder: MTLComputeCommandEncoder, clear: MTLTexture, ambient: MTLBuffer, whole: Bool
+    ) {
+        seeded = true
         for target in whole ? paintings : [paintings[2]] {
             let width = whole ? target.width : target.width / Self.slices
-            encoder.set(SIMD2<UInt32>(whole ? 0 : UInt32(slice * width), 0), at: 1)
-            encoder.setTextures([volume, clear, target])
-            encoder.run(cumulus, over: target, size: MTLSize(width: width, height: target.height, depth: 1))
+            brush(encoder, over: target, from: whole ? 0 : slice * width, width: width, clear, ambient)
         }
         guard !whole else {
             slice = 0

@@ -42,6 +42,12 @@ extension MTLCommandBuffer {
         for texture in textures { encoder.generateMipmaps(for: texture) }
         encoder.endEncoding()
     }
+
+    public func clear(_ buffer: MTLBuffer) throws {
+        guard let encoder = makeBlitCommandEncoder() else { throw MetalFailure.encoding("clear") }
+        encoder.fill(buffer: buffer, range: 0..<buffer.length, value: 0)
+        encoder.endEncoding()
+    }
 }
 
 extension MTLComputeCommandEncoder {

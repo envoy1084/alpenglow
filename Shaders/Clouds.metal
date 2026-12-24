@@ -85,11 +85,11 @@ kernel void bakeClouds(constant Frame &f [[buffer(0)]], constant uint2 &slice [[
     at.x += slice.x;
     float2 uv = (float2(at) + .5) / float2(out.get_width(), out.get_height());
     float3 d = skyDirection(uv * float2(1., .5)), p = float3(0., earth + lakeHeight, 0.);
-    float near = sphere(p, d, earth + cloudBase), far = min(sphere(p, d, earth + cloudTop), 60.);
+    float near = sphere(p, d, earth + f.veil.w), far = min(sphere(p, d, earth + f.veil.w + cloudDepth), 60.);
     float c = dot(d, f.sun.xyz);
     float3 light = 0.;
     float through = 1., weight = 0., depth = 0.;
-    float3 sun = clear.sample(smooth_, transmittanceSpot(cloudBase + .8, f.sun.y)).rgb * f.sunlight.w;
+    float3 sun = clear.sample(smooth_, transmittanceSpot(f.veil.w + .8, f.sun.y)).rgb * f.sunlight.w;
     float3 above = sh[0].rgb * .282095 / pi, below = above * float3(.30, .36, .34);
     float t = near + hash(float2(at) + .37) * .06;
     bool inside = false;
@@ -123,7 +123,7 @@ kernel void bakeClouds(constant Frame &f [[buffer(0)]], constant uint2 &slice [[
             shade += vapour(s, s.y, k < 3, f, noise) * reach;
         }
         shade *= cloudLoss;
-        float rise = saturate((altitude - cloudBase) / (cloudTop - cloudBase));
+        float rise = saturate((altitude - f.veil.w) / cloudDepth);
         // Octaves stand in for light that bounces many times inside the cloud.
         float glow = 0., a = 1., b = 1., e = 1.;
         for (int k = 0; k < 5; ++k, a *= .36, b *= .58, e *= .5) {
@@ -152,6 +152,8 @@ kernel void bakeClouds(constant Frame &f [[buffer(0)]], constant uint2 &slice [[
     Cirrus high = cirrus(p, d, f, noise, clear);
     light += high.light * through;
     through *= high.through;
+    // What has crossed a closed roof is sun and blue sky together: a cool white.
+    light *= mix(float3(1.), float3(.93, 1., 1.13), f.veil.z);
     float low = smoothstep(.0, .02, d.y);
     out.write(float4(light * low, mix(1., through, low)), at);
 }

@@ -43,39 +43,55 @@ final class SkyLight {
         let changed = known != weather
         let all = whole || !seeded
         let fresh = count % 8 == 7
-        try command.compute("Sky") { encoder in
-            encoder.set(frame, at: 0)
-            if changed {
+        if changed {
+            try command.compute("Clear air") { encoder in
+                encoder.set(frame, at: 0)
                 encoder.setTexture(clear, index: 0)
                 encoder.run(transmit, over: clear)
                 encoder.setTexture(scattered, index: 1)
                 encoder.run(many, over: scattered)
             }
-            // The first pass needs skylight before there is a sky, so it runs twice.
-            for _ in 0..<(all ? 2 : 1) {
-                clouds.paint(encoder, frame, clear: clear, ambient: ambient, whole: all)
-                guard all || fresh else { continue }
-                encoder.set(frame, at: 0)
-                encoder.setBuffer(ambient, offset: 0, index: 1)
-                encoder.setTextures([clear, scattered, clouds.older, clouds.newer, sky, blue])
-                encoder.run(view, over: sky)
-                encoder.setBuffer(ambient, offset: 0, index: 1)
-                encoder.setTexture(sky, index: 0)
-                encoder.once(gather)
+        }
+        // Clouds and sky light each other. After a cut two sketches settle that from the dark, or the first clouds
+        // would still wear the light of another hour.
+        if all {
+            try command.clear(ambient)
+            for _ in 0..<2 {
+                try paint(command, frame) { clouds.sketch($0, clear: clear, ambient: ambient) }
             }
         }
-        if all || fresh { try command.mipmaps(sky) }
-        if all {
-            try command.compute("Skylight") { encoder in
-                encoder.setBuffer(ambient, offset: 0, index: 1)
-                encoder.setTexture(sky, index: 0)
-                encoder.once(gather)
-            }
+        let painting = { (encoder: MTLComputeCommandEncoder) in
+            self.clouds.paint(encoder, clear: self.clear, ambient: self.ambient, whole: all)
+        }
+        if all || fresh {
+            try paint(command, frame, painting)
+        } else {
+            try command.compute("Clouds", painting)
         }
         count += 1
         known = weather
         seeded = true
         airIsOld = airIsOld || changed
+    }
+
+    /// Clouds first, then the sky behind them, then the light that both throw on the lake.
+    private func paint(
+        _ command: MTLCommandBuffer, _ frame: Frame, _ clouds: (MTLComputeCommandEncoder) -> Void
+    ) throws {
+        try command.compute("Sky") { encoder in
+            clouds(encoder)
+            encoder.set(frame, at: 0)
+            encoder.setBuffer(ambient, offset: 0, index: 1)
+            encoder.setTextures([clear, scattered, self.clouds.older, self.clouds.newer, sky, blue])
+            encoder.run(view, over: sky)
+        }
+        try command.mipmaps(sky)
+        try command.compute("Skylight") { encoder in
+            encoder.set(frame, at: 0)
+            encoder.setBuffer(ambient, offset: 0, index: 1)
+            encoder.setTexture(sky, index: 0)
+            encoder.once(gather)
+        }
     }
 
     /// Light the air between the eye and the mountains, once their shade is known.

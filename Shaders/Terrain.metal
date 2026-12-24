@@ -319,6 +319,7 @@ fragment Shaded paintGround(Screen screen [[stage_in]], GroundPlace in, constant
     }
     c += s.albedo * (nigh.bounce + lit * rippleLight(world, s.normal, range, f, caustics));
     c += s.albedo * leafLight(roof, world.y, f, sh) * far.x * nigh.open;
+    c += s.albedo / pi * secondGlow(s.normal, world.y, f, sh) * s.open;
     // Light reaching the bed has crossed the water above it. Water.metal takes off the way back.
     if (world.y < 0.)
         c *= exp(float3(.30, .115, .105) * world.y);

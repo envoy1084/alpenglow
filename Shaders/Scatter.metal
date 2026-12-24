@@ -231,7 +231,7 @@ fragment Shaded paintStone(PlantIn in [[stage_in]], constant Frame &f [[buffer(0
     c += s.albedo * leafLight(roof, world.y, f, sh) * corner * map.w * far.x * nigh.open;
     // The lake throws light back up at what hangs over it.
     float3 bounce = float3(.012, .036, .038) / pi *
-                    (f.sunlight.rgb * saturate(f.sun.y) * .9 + skylight(float3(0., 1., 0.), sh));
+                    (f.sunlight.rgb * saturate(f.sun.y) * .9 * far.x + skylight(float3(0., 1., 0.), sh));
     c += s.albedo * bounce * saturate(.5 - .5 * n.y) * smoothstep(5., .5, world.y) * step(0., world.y);
     Shaded out;
     out.color = delivered(c, world, in.offset, air);

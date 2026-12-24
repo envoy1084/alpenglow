@@ -26,6 +26,7 @@ struct Frame {
     var boat = identity
     var steamer = V4.zero
     var wash = V4.zero
+    var veil = V4.zero
     var mirror = identity
 }
 

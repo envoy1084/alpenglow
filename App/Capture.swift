@@ -5,7 +5,7 @@ import Metal
 import simd
 
 /// Draws stills and measures frames without a window:
-/// Alpenglow --capture out.png [--eye x,y,z --look x,y,z --fov 48 | --view 0] [--drive 1] [--after 4] [--hour 17.4]
+/// Alpenglow --capture out.png [--eye x,y,z --look x,y,z --fov 48 | --view 0] [--drive 1] [--after 4] [--hour 17.4] [--day 196]
 /// [--weather clear|fair|breezy|mist|overcast|rain]
 /// [--rain 0] [--shot crane, with --view 3] [--beside x,y,z --at x,y,z]
 /// [--passes] [--script "drive=1:6 slide=1:0.8"] [--place x,z,heading] [--watch grebe --from 2,0.5,3]
@@ -58,9 +58,11 @@ enum Capture {
     static func scene(_ lake: LakeSurvey, resources: URL, around space: FreeSpace? = nil) throws -> Scene {
         let scene = try Scene(lake, assets: resources.appendingPathComponent("Assets"), around: space)
         if let hour = value("hour").flatMap(Float.init) { scene.weather.hour = hour }
+        let day = value("day").flatMap(Float.init) ?? scene.weather.dayOfYear
         if let kind = value("weather").flatMap(Weather.Kind.init) {
             scene.weather = Weather(kind, hour: scene.weather.hour)
         }
+        scene.weather.dayOfYear = day
         if let wind = value("wind").flatMap(Float.init) { scene.weather.windSpeed = wind }
         if let clouds = value("clouds").flatMap(Float.init) { scene.weather.clouds = clouds }
         if let age = value("moon").flatMap(Float.init) { scene.weather.moonAge = age }
