@@ -246,21 +246,22 @@ final class Renderer {
         try farShore.prepare(scene.farShore, scene.weather, eye: scene.eye.position)
         let command = try frames.submit(presenting: drawable) { command, slot in
             try wildlife.prepare(scene.wildlife.creatures, frame: frame, index: slot)
-            try sky.update(command, frame, weather: scene.weather, whole: whole)
-            try terrain.update(command, frame)
-            try sky.fillAir(command, frame, terrain: terrain)
-            try sky.clouds.shade(command, frame, terrain: terrain, whole: whole)
-            try scatter.update(command, frame, terrain: terrain, craft: craftObjects)
-            try water.update(
-                command, frame, swell: scene.swell, hull: craft.hull(scene.kayak), contact: contact,
-                solids: scene.moorings.standing(near: scene.kayak.position, within: 10), terrain: terrain)
-
+            // What the vertices need comes first, so the GPU can raise them while it works on sky and water.
             var below = frame
             let turn = Matrix([1, 0, 0, 0], [0, -1, 0, 0], [0, 0, 1, 0], [0, -2 * scene.eye.position.y, 0, 1])
             below.clip = fit * frame.clip * turn
             below.air.z = 1
+            try scatter.update(command, frame, terrain: terrain, craft: craftObjects)
             try forest.find(
                 command, frame, mirror: mirrors ? below : nil, shadows: views, redrawn: shadows.redraws)
+            try sky.update(command, frame, weather: scene.weather, whole: whole)
+            try terrain.update(command, frame)
+            try sky.fillAir(command, frame, terrain: terrain)
+            try sky.clouds.shade(command, frame, terrain: terrain, whole: whole)
+            try water.update(
+                command, frame, swell: scene.swell, hull: craft.hull(scene.kayak), contact: contact,
+                solids: scene.moorings.standing(near: scene.kayak.position, within: 10), terrain: terrain)
+
             try shadows.draw(command, frame, views: views) { encoder, index in
                 models.castShadows(encoder, objects, view: views[index])
                 if index < 2 {
