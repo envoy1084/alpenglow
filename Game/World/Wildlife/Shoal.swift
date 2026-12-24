@@ -34,6 +34,15 @@ final class Shoal: Band {
         static let bleak = Habit(
             kind: .bleak, model: "Bleak", length: 0.145, cruise: 1.6, burst: 11, spacing: 1.45,
             depth: 0.09...0.65, clearance: 0.12, roam: 12)
+        static let dace = Habit(
+            kind: .dace, model: "Dace", length: 0.18, cruise: 1.35, burst: 10, spacing: 1.5,
+            depth: 0.25...2, clearance: 0.18, roam: 14)
+        static let chub = Habit(
+            kind: .chub, model: "Chub", length: 0.36, cruise: 0.7, burst: 7, spacing: 2,
+            depth: 0.4...3, clearance: 0.26, idle: 0.24, roam: 11)
+        static let char = Habit(
+            kind: .char, model: "Char", length: 0.32, cruise: 0.9, burst: 8, spacing: 3,
+            depth: 2.5...18, clearance: 0.36, roam: 18)
         static let bullhead = Habit(
             kind: .bullhead, model: "Bullhead", length: 0.11, cruise: 0.32, burst: 7, spacing: 4,
             depth: 0.25...6, clearance: 0.015, idle: 0.82, roam: 2)

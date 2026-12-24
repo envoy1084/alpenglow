@@ -91,3 +91,44 @@ def bullhead():
         pectoral=dict(at=(.293, .42), droop=.12, fan=1.14, base=.064, rays=[(0, .123), (.23, .225), (.53, .251), (.83, .218), (1, .115)], out=.62),
         pelvic=dict(at=(.25, .056), droop=.16, fan=.26, base=.016, rays=[(0, .133), (.37, .146), (1, .11)], out=.23),
         cells=[membrane(n, rgb("9F885C"), rgb("E9CF95"), .60, spots=bands) for n in [8, 17, 13, 13, 4, 15]])
+
+
+def dace():
+    """Common dace. A small mouth under the snout and a concave anal fin."""
+    spec = roach()
+    spec.update(
+        length=.18, scales=75, rows=38, eye=(.084, .613, .024), iris=rgb("C7BF96"),
+        mouth=[(0, .34), (.019, .29), (.056, .30)], gill=.211, net=.31, flat=.98,
+        shape=[(0, .014, -.008, .004), (.014, .028, -.020, .017), (.07, .049, -.046, .038),
+               (.138, .068, -.069, .046), (.213, .082, -.083, .050), (.36, .102, -.093, .052),
+               (.47, .098, -.088, .049), (.57, .081, -.071, .040), (.735, .048, -.041, .021),
+               (.821, .041, -.035, .012), (.856, .044, -.038, .006)])
+    spec["fins"][0].update(base=(.454, .553), rays=[(0, .112), (.08, .124), (.44, .074), (1, .036)])
+    spec["fins"][2].update(base=(.645, .724), rays=[(0, .080), (.16, .086), (.61, .040), (1, .033)])
+    spec["pectoral"].update(at=(.222, .28), droop=.31, fan=.43)
+    spec["pelvic"].update(at=(.455, .046))
+    clear, smoke = rgb("868982"), rgb("4C5754")
+    spec["cells"] = [membrane(n, clear if k < ANAL else rgb("9E825E"), smoke, .40)
+                     for k, n in enumerate([10, 1, 19, 11, 9, 14])]
+    return spec
+
+
+def chub():
+    """European chub. Broad head, dark scale pockets and a rounded red anal fin."""
+    spec = roach()
+    spec.update(
+        length=.36, scales=61, rows=33, gill=.212, eye=(.097, .63, .021), iris=rgb("BA9F5C"),
+        mouth=[(0, .49), (.037, .28), (.096, .25)], net=.58, flat=.81,
+        shape=[(0, .014, -.016, .014), (.02, .036, -.038, .029), (.072, .061, -.060, .046),
+               (.135, .078, -.075, .054), (.216, .095, -.094, .060), (.349, .113, -.110, .063),
+               (.483, .112, -.104, .059), (.60, .084, -.078, .044), (.71, .056, -.051, .030),
+               (.819, .048, -.044, .018), (.866, .049, -.046, .007)])
+    spec["fins"][0].update(base=(.462, .565), rays=[(0, .117), (.17, .121), (.6, .072), (1, .037)])
+    spec["fins"][1].update(rays=[(0, .187), (.15, .169), (.5, .125), (.85, .169), (1, .187)])
+    spec["fins"][2].update(base=(.635, .709), rays=[(0, .075), (.28, .087), (.74, .076), (1, .038)])
+    spec["pectoral"].update(at=(.225, .243), droop=.29, fan=.56)
+    spec["pelvic"].update(at=(.469, .04))
+    grey, ray = rgb("5D625C"), rgb("373F3E")
+    spec["cells"][CAUDAL] = membrane(19, grey, ray, .56)
+    spec["cells"][ANAL] = membrane(11, rgb("AC3411"), rgb("98361A"), .69, edge=ray)
+    return spec

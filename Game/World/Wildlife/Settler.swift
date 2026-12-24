@@ -130,6 +130,9 @@ struct Settler {
         shore(.trout, 5, 1...2, 14)
         shore(.minnow, 3, 5...10, 1.5)
         shore(.pike, 2, 1...1, 3.5)
+        shore(.dace, 25, 4...9, 4)
+        shore(.char, 1, 1...1, 22)
+        shore(.chub, 1, 1...2, 5)
         return shoals
     }
 

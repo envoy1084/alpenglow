@@ -3,7 +3,7 @@
 import numpy as np
 
 from fish import ANAL, CAUDAL, DORSAL, PECTORAL, PELVIC, SECOND, membrane
-from shallows import bleak, bullhead, roach
+from shallows import bleak, bullhead, chub, dace, roach
 from patterns import cloud, lattice, mix, noise, ramp, rgb
 
 
@@ -38,13 +38,13 @@ def whitefish():
     clear = np.array([.45, .47, .46])
     dusk = rgb("4A5656")
     return dict(
-        length=.36, scales=86, rows=44, gill=.180, eye=(.075, .60, .0175), iris=(.72, .70, .60), line=lambda s: .56 - .03 * s, net=.20,
+        length=.36, scales=86, rows=44, gill=.180, eye=(.075, .60, .020), iris=(.72, .70, .60), line=lambda s: .56 - .03 * s, net=.40,
         mouth=[(0, .42), (.045, .30)], skin=skin, flat=.90, wide_at=.54,
         shape=[(0, .004, -.010, .001), (.012, .019, -.026, .013), (.05, .036, -.046, .024), (.11, .056, -.064, .034), (.18, .074, -.081, .041),
                (.30, .098, -.100, .047), (.42, .106, -.106, .047), (.55, .094, -.096, .040), (.68, .066, -.070, .027), (.78, .043, -.045, .016), (.845, .036, -.036, .010), (.872, .038, -.038, .006)],
         fins=[dict(cell=DORSAL, base=(.395, .505), rays=[(0, .115), (.15, .118), (.6, .062), (1, .030)], lean=.62, bow=.25),
               dict(cell=SECOND, base=(.700, .728), rays=[(0, .036), (.5, .040), (1, .026)], lean=1.12),
-              dict(cell=CAUDAL, base=None, rays=[(0, .205), (.12, .180), (.5, .075), (.88, .180), (1, .205)], lean=.62, on="tail"),
+              dict(cell=CAUDAL, base=None, rays=[(0, .205), (.12, .180), (.5, .065), (.88, .180), (1, .205)], lean=.62, on="tail"),
               dict(cell=ANAL, base=(.665, .760), rays=[(0, .074), (.2, .076), (.7, .034), (1, .018)], lean=.62, bow=.2, on="bottom")],
         pectoral=dict(at=(.195, .24), droop=.12, fan=.42, base=.028, rays=[(0, .115), (.3, .120), (1, .050)]),
         pelvic=dict(at=(.475, .035), droop=.75, fan=.55, base=.022, rays=[(0, .085), (.4, .086), (1, .045)], out=.30),
@@ -124,6 +124,36 @@ def trout():
                membrane(9, brown * 1.2, ray, .45), membrane(13, brown * 1.2, ray, .42)])
 
 
+def char():
+    """Lake char in summer. Pale spots on a dark back, a forked tail and white leading edges."""
+    spec = trout()
+
+    def skin(s, u, q, seed):
+        c = layered(u, rgb("253D40"), rgb("667575"), rgb("D26A39"), .8, .31)
+        marks = spots(s, u, 55, 10, .59, .19, 77) * ramp(.14, .24, s) * ramp(.17, .36, u)
+        c = mix(c, rgb("D7BE8C"), ramp(.20, .65, marks) * .64)
+        return dict(color=c, shine=ramp(.98, .75, u) * ramp(.27, .48, u) * .4)
+
+    def white(u, v, c, cover):
+        edge = ramp(.16, .10, u)
+        return mix(c, rgb("EEE9D1"), edge), np.maximum(cover, edge)
+
+    spec.update(
+        length=.32, scales=136, rows=72, gill=.201, eye=(.09, .661, .020), iris=rgb("B0A161"),
+        mouth=[(0, .43), (.056, .26), (.122, .27)], skin=skin, net=.12,
+        shape=[(0, .005, -.013, .002), (.021, .021, -.032, .016), (.065, .042, -.052, .030),
+               (.128, .062, -.069, .039), (.201, .078, -.081, .047), (.351, .092, -.096, .049),
+               (.46, .091, -.088, .047), (.585, .079, -.076, .038), (.718, .048, -.050, .024),
+               (.821, .037, -.037, .012), (.87, .041, -.036, .006)])
+    spec["fins"][0].update(base=(.418, .511))
+    spec["fins"][2].update(rays=[(0, .169), (.12, .149), (.5, .096), (.88, .149), (1, .169)])
+    slate, ray = rgb("5A6259"), rgb("41483F")
+    spec["cells"] = [membrane(12, slate, ray, .58), membrane(3, slate, ray, .85),
+                     membrane(19, slate, ray, .54, edge=ray)] + [
+        membrane(n, rgb("B54B25"), rgb("873E26"), .66, spots=white) for n in (11, 9, 13)]
+    return spec
+
+
 def pike():
     """An ambush hunter: duck-billed snout, one dorsal far back, pale bars broken into beans on moss green."""
     def skin(s, u, q, seed):
@@ -161,8 +191,8 @@ def burbot():
     """The lake's only cod: flat head, one chin barbel, long low fins, marbled skin."""
     def skin(s, u, q, seed):
         c = layered(u, rgb("4A3E22"), rgb("8A7740"), rgb("CFC6A4"), .92, .16)
-        marble = cloud(np.stack([s * 26, u * 5.5, np.sign(q[:, 2])], -1), 14, 4)
-        c = mix(c, rgb("1D190E"), ramp(.50, .60, marble) * ramp(.08, .28, u) * .85)
+        marble = cloud(np.stack([s * 51, u * 6.8, np.sign(q[:, 2])], -1), 14, 4)
+        c = mix(c, rgb("1D190E"), ramp(.44, .55, marble) * ramp(.08, .28, u) * .85)
         c = mix(c, rgb("B7A260"), ramp(.40, .32, marble) * ramp(.1, .3, u) * .5)
         return dict(color=c, shine=np.full(len(s), .05))
 
@@ -173,10 +203,10 @@ def burbot():
         return mix(c, rgb("1D190E"), d * .8), np.clip(cover + .2, 0, 1)
 
     return dict(
-        length=.45, scales=220, rows=120, gill=.205, eye=(.072, .84, .0095), iris=(.42, .36, .16), line=lambda s: .62 - .1 * s, net=.05,
+        length=.45, scales=220, rows=120, gill=.205, eye=(.077, .80, .013), iris=(.42, .36, .16), line=lambda s: .62 - .1 * s, net=.05,
         mouth=[(0, .40), (.080, .20)], skin=skin, flat=1.0, wide_at=.45, barbels=[(.02, .045, .06, .030)],
-        shape=[(0, .004, -.010, .004), (.014, .016, -.022, .028), (.05, .032, -.038, .048), (.11, .050, -.052, .060), (.19, .066, -.064, .062),
-               (.30, .070, -.072, .055), (.42, .066, -.068, .044), (.56, .058, -.058, .033), (.70, .048, -.046, .023), (.82, .034, -.032, .013), (.90, .020, -.019, .006), (.925, .014, -.014, .004)],
+        shape=[(0, .004, -.010, .004), (.014, .021, -.030, .032), (.05, .042, -.050, .052), (.11, .066, -.069, .064), (.19, .080, -.081, .064),
+               (.30, .082, -.084, .055), (.42, .071, -.073, .044), (.56, .058, -.058, .033), (.70, .048, -.046, .023), (.82, .034, -.032, .013), (.90, .020, -.019, .006), (.925, .014, -.014, .004)],
         fins=[dict(cell=DORSAL, base=(.335, .425), rays=[(0, .030), (.35, .055), (.8, .042), (1, .020)], lean=.60, bow=.3),
               dict(cell=SECOND, base=(.440, .905), rays=[(0, .030), (.08, .050), (.6, .056), (.92, .050), (1, .030)], lean=.70, bow=.2),
               dict(cell=CAUDAL, base=None, rays=[(0, .066), (.2, .082), (.5, .088), (.8, .082), (1, .066)], lean=1.0, on="tail"),
@@ -213,4 +243,4 @@ def minnow():
 
 
 SPECIES = dict(Whitefish=whitefish, Perch=perch, Trout=trout, Pike=pike, Burbot=burbot, Minnow=minnow,
-               Roach=roach, Bleak=bleak, Bullhead=bullhead)
+               Roach=roach, Bleak=bleak, Bullhead=bullhead, Dace=dace, Chub=chub, Char=char)

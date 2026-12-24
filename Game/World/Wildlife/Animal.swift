@@ -3,7 +3,7 @@ import simd
 
 /// Every kind of animal around the lake in July.
 enum AnimalKind: String, CaseIterable {
-    case whitefish, brienzlig, perch, roach, bleak, bullhead, trout, pike, burbot, minnow
+    case whitefish, brienzlig, perch, roach, bleak, dace, bullhead, trout, pike, burbot, minnow, char, chub
     case mallard, duckling, coot, grebe, swan, goosander, sawbillChick, tufted, heron, cormorant
     case gull, kite, swallow, wagtail, finch, chough
     case cow, goat, chamois
