@@ -166,22 +166,22 @@ class Landing(Station):
                   windows=False, chimneys=0, trim=(0.6, 0.5, 0.42), roof=roofing.Look(tint=(0.76, 0.46, 0.36), moss=0.25))
 
     def __init__(self, building, ground, style, near):
-        # The survey continues the sloping canopy through the boarding hall, less than a metre above the rack.
-        # Cut it at the platform posts while leaving the higher station roof and the outside eaves intact.
+        # Both planes of the ramp canopy extend into the hall in the survey. End them
+        # at the outside wall, including the strip between that wall and the posts.
         side = frame(0)[2]
-        corners = np.array([track(t) + side * d for t, d in
-                            ((START, -2.37), (1.57 / 305, -2.37), (1.57 / 305, 2.37), (START, 2.37))])
+        wall = max((w for w in building.walls if w.n @ side < -0.98), key=lambda w: w.shape.area)
+        line = track([START, 1.57 / 305]) - building.centre
+        rim = line - ((line - wall.origin) @ wall.n)[:, None] * wall.n
+        corners = np.vstack([rim, line[::-1] + side])
         hall = copy(building)
         hall.roofs = []
         for piece in building.roofs:
-            local = corners - building.centre
-            rise = (piece.origin - local) @ piece.n / piece.n[1]
-            cut = shapely.Polygon(piece.flat(local + rise[:, None] * UP))
-            overlap = piece.shape.intersection(cut)
-            if overlap.area > 0.01:
-                points = piece.at(shapely.get_coordinates(overlap)) + building.centre
-                base = track((points[:, 0] - track(0)[0]) / 305)
-                if np.min(points[:, 1] - base[:, 1]) < 3.3:
+            points = piece.at(shapely.get_coordinates(piece.shape))
+            # The station's own eaves overhang the wall by less than a metre.
+            if np.max((points - wall.origin) @ wall.n) > 1:
+                rise = (piece.origin - corners) @ piece.n / piece.n[1]
+                cut = shapely.Polygon(piece.flat(corners + rise[:, None] * UP))
+                if piece.shape.intersects(cut):
                     piece = copy(piece)
                     piece.shape = piece.shape.difference(cut)
             if not piece.shape.is_empty:
@@ -203,6 +203,8 @@ class Landing(Station):
             for left in spread(b - a, 1.15, 0.95, False):
                 if wall.room_for(a + left, 9.35, 0.95, 1.2, 0.08):
                     joinery.window(wall, a + left, 9.35, 0.95, 1.2, replace(style, panes=3))
+                    if self.fine:
+                        self.inner_sash(wall, a + left, 9.35)
             self.surfaces(wall, 8.6, a, b, foot, top)
             return
         # Open sides: posts carry the roof above a wall or a parapet.
@@ -235,3 +237,15 @@ class Landing(Station):
                                    detail=wall.detail)
         cap = shapely.LineString(list(zip(us, rail_at))).buffer(0.09, cap_style="flat").intersection(shapely.box(a, -9, b, 99))
         mesh.prism("Built_Limestone", cap, wall.at(0, 0, -0.35), wall.u, UP, 0.42, tint=(1.3, 1.3, 1.3), grime=0.5, moss=0.4)
+
+    def inner_sash(self, wall, left, sill):
+        # The boarding hall is open to the track. Its windows are seen from both sides.
+        back = -self.style.reveal - 0.02
+        for u in (left, left + 0.475, left + 0.95):
+            wall.box(BEAM, (u - 0.035, u + 0.035), (sill, sill + 1.2), (back - 0.063, back), "", tint=STAIN)
+        for h in (0, 0.4, 0.8, 1.2):
+            r = 0.044 if h in (0, 1.2) else 0.014
+            wall.box(BEAM, (left - 0.031, left + 0.981), (sill + h - r, sill + h + r),
+                     (back - 0.055, back), "", tint=STAIN)
+        wall.box(BEAM, (left - 0.076, left + 1.026), (sill - 0.085, sill - 0.043),
+                 (back - 0.19, back), "", tint=self.style.trim)
