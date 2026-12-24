@@ -1,3 +1,4 @@
+#include "Near.h"
 #include "Light.h"
 #include "Normals.h"
 
@@ -185,7 +186,9 @@ fragment Shaded paintPerson(PersonIn in [[stage_in]], constant Frame &f [[buffer
                             texture2d<float> map [[texture(1)]], texture2d<float> sky [[texture(2)]],
                             texture3d<float> air [[texture(3)]], texture2d<float> ridges [[texture(4)]],
                             depth2d_array<float> shadow [[texture(5)]], texture2d<float> pores [[texture(6)]],
-                            texture2d<float> diffusion [[texture(7)]]) {
+                            texture2d<float> diffusion [[texture(7)]],
+                            texture2d<float> nearLight [[texture(21)]],
+                            texture2d<float> nearPlace [[texture(22)]]) {
     int kind = int(look.color.w + .5);
     float3 toEye = normalize(-in.offset), smoothNormal = normalize(in.normal);
     if (dot(smoothNormal, toEye) < 0.)
@@ -296,6 +299,10 @@ fragment Shaded paintPerson(PersonIn in [[stage_in]], constant Frame &f [[buffer
     // The moving upper lid shades the cornea even when the world shadow texel spans the whole socket.
     if (kind == eyeKind)
         cast *= .62 * smoothstep(.30, -.24, in.uv.y);
+    Near nigh = nearTo(in.before, f, nearLight, nearPlace);
+    s.open *= nigh.open;
+    cast *= nigh.sun;
+    // Shade deep folds while preserving warm light close to the terminator.
     if (kind == skinKind)
         cast *= mix(.4, 1., smoothstep(.08, .61, s.open));
 
@@ -348,6 +355,7 @@ fragment Shaded paintPerson(PersonIn in [[stage_in]], constant Frame &f [[buffer
         c += fuzz * edge * (s.albedo * .6 + .03) *
              (sun * cast * saturate(dot(smoothNormal, l) * .8 + .2) + skylight(smoothNormal, sh) * s.open) * .6;
     }
+    c += s.albedo * nigh.bounce;
     // The lake throws light back up at anything close above it.
     float3 bounce = float3(.058, .076, .078) / pi *
                     (f.sunlight.rgb * saturate(f.sun.y) * .9 + skylight(float3(0., 1., 0.), sh));
