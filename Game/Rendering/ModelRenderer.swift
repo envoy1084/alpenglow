@@ -93,11 +93,12 @@ final class ModelRenderer {
         let local = translation(part.origin) * (placed.moves[part.name] ?? identity)
         let earlier = placed.movesBefore[part.name].map { translation(part.origin) * $0 } ?? local
         let look = Self.finish(part.skin)
+        let foliage: Float = part.skin == "Built_Gallery" ? -1 : part.skin == "Built_Leaf" ? 1 : 0
         let stone = part.skin == "Built_Ashlar" || part.skin == "Built_Rubble"
         return Item(
             now: placed.now * local, before: placed.before * earlier, tint: V4(part.tint, look.metal),
             finish: V4(
-                look.coat, part.skin == "Built_Leaf" ? 1 : placed.model.dressing == nil ? placed.wetLine : 0,
+                look.coat, placed.model.dressing == nil ? placed.wetLine : foliage,
                 placed.relief && placed.model.dressing != nil ? 2 : stone ? -1 : 1, 1),
             glow: V4(repeating: part.name == "Lamp" ? placed.lamp * 14 : 0),
             film: Self.lanes(placed.deck?.film), damp: Self.lanes(placed.deck?.damp))

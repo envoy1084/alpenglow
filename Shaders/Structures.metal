@@ -157,12 +157,15 @@ fragment Shaded paintBuilt(BuiltIn in [[stage_in]], bool front [[front_facing]],
                                                                   : in.uv;
         float4 map = surface.sample(tiled, uv);
         Surface s;
-        s.albedo = color.sample(tiled, uv).rgb * in.tint.rgb;
+        float4 pigment = color.sample(tiled, uv);
+        if (item.finish.y < 0. && pigment.a < .39)
+            discard_fragment();
+        s.albedo = pigment.rgb * in.tint.rgb;
         s.normal = mapNormal(n, in.offset, uv, (map.xy * 2. - 1.) * item.finish.w);
         s.roughness = clamp(map.z, .05, 1.);
         s.metal = item.tint.w;
         s.open = map.w * open;
-        s.leaf = item.finish.y * s.albedo * .7;
+        s.leaf = saturate(item.finish.y) * s.albedo * .7;
         s.coat = 0.;
         // Weather: broad fading, rain streaks below ledges, moss on what stays damp.
         float2 side = float2(world.x + world.z, world.y);

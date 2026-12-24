@@ -2,6 +2,7 @@
 
 import numpy as np
 
+import gallery
 from mesh import Mesh, swatch, unit
 from surveyed import UP
 
@@ -73,8 +74,8 @@ def flower_box(wall, u, v, d, style):
     wall.box("Built_Beam", u, (v, v + 0.17), (d, d + 0.19), "", tint=style.trim, grime=0.45)
     a, b = u
     if not wall.fine:
-        wall.box("Built_Leaf", u, (v + 0.09, v + 0.35), (d + 0.02, d + 0.26), "", tint=swatch("475625"))
-        wall.face("Built_Leaf", u, (v + 0.27, v + 0.33), d + 0.265, tint=swatch("AA242D"))
+        start = float(wall.mesh.random.random())
+        wall.face(gallery.SKIN, u, (v - 0.19, v + 0.43), d + 0.204, gallery.rect(gallery.BLOOMS, (b - a) / 2.6, start))
         return
     wall.box("Built_Beam", (a - 0.01, b + 0.01), (v + 0.135, v + 0.17), (d + 0.19, d + 0.212), tint=style.trim)
     for x in (a + 0.1, b - 0.1):

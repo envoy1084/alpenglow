@@ -10,6 +10,8 @@ import numpy as np
 from PIL import Image
 from scipy.ndimage import gaussian_filter
 
+import gallery
+from joinery import BOARDS
 from scans import SCANS, read
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -152,7 +154,11 @@ def main(names):
         colour, surface = end_grain()
         pack.compress(colour, pack.OUT / "Built_End.color.ktx", True)
         pack.compress(surface, pack.OUT / "Built_End.surface.ktx", False)
-    for name in names or [*SCANS, *PLAIN, "Built_Hedge", "Built_End"]:
+    if not names or gallery.SKIN in names:
+        colour, surface = gallery.atlas(BOARDS[0])
+        pack.compress(colour, pack.OUT / f"{gallery.SKIN}.color.ktx", True, True)
+        pack.compress(surface, pack.OUT / f"{gallery.SKIN}.surface.ktx", False)
+    for name in names or [*SCANS, *PLAIN, "Built_Hedge", "Built_End", gallery.SKIN]:
         pack.distant(name)
 
 

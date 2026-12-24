@@ -3,6 +3,7 @@
 import numpy as np
 import shapely
 
+import gallery
 import relief
 from flower_boxes import flower_box
 from mesh import swatch, unit
@@ -140,7 +141,7 @@ def shutters(wall, u, v, w, h, style):
         if not wall.shape.contains(shapely.box(a - 0.04, v, a + leaf + 0.04, v + h)):
             continue
         if not wall.fine:
-            wall.box("Built_Paint", (a, a + leaf), (v, v + h), (0.0, 0.05), "-w-v", tint=tint, grime=0.2)
+            wall.face(gallery.SKIN, (a, a + leaf), (v, v + h), 0.056, gallery.rect(gallery.LOUVRES, 0.125), tint=tint, grime=0.2)
             continue
         d = (0.03, 0.068)
         s = 0.055
@@ -244,10 +245,7 @@ def balcony(wall, u, v, deep, style, flowers=True, ends=True):
     high = 0.98
     wall.box(wood, u, (v - 0.09, v), (0, deep + 0.05), tint=stain, grime=0.3)
     if not wall.fine:
-        for low, top in ((v + 0.06, v + high),):
-            wall.box(wood, u, (low, top), (deep - 0.03, deep), "", tint=stain, grime=0.3)
-        for x in u if ends else ():
-            wall.box(wood, (x - 0.02, x + 0.02), (v, v + high), (0, deep), "", tint=stain)
+        gallery.railing(wall, u, v, deep, style, ends)
         if flowers:
             flower_box(wall, (a + 0.1, b - 0.1), v + high - 0.24, deep + 0.01, style)
         return
