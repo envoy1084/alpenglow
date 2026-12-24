@@ -19,7 +19,7 @@
   {"name": "Creeper", "sort": "leaf", "reach": 60, "grown": 3000, "sway": 0.05},
   {"name": "Weed", "sort": "leaf", "reach": 30, "grown": 3000, "sway": 0.05, "shadow": false},
   {"name": "Sedge", "sort": "leaf", "reach": 80, "grown": 5000, "sway": 0.20},
-  {"name": "Reed", "sort": "leaf", "reach": 150, "grown": 5000, "sway": 0.07},
+  {"name": "Reed", "sort": "leaf", "reach": 150, "grown": 5000, "sway": 0.035},
   {"name": "Pondweed", "sort": "weed", "reach": 36, "grown": 4000, "sway": 0.16, "shadow": false},
   {"name": "Ivy", "sort": "leaf", "reach": 80, "grown": 4000, "sway": 0.02, "shadow": false},
   {"name": "Litter", "sort": "leaf", "reach": 36, "grown": 9000, "sway": 0.0, "shadow": false},

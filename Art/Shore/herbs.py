@@ -14,6 +14,8 @@ BLADES = [(0, 0, 1, 8), (1, 0, 2, 8), (2, 0, 3, 8), (3, 0, 4, 8)]
 WEEDS = [(4, 0, 5, 8), (5, 0, 6, 8)]
 PLUME = (6, 0, 8, 6)
 STEM = (8, 0, 8.5, 8)
+# Opaque to the rim: the mesh cuts these leaves out, so they do not break into dots where they are a pixel wide.
+REEDS, CANE = [(9, 3.2, 10, 8), (10, 3.2, 11, 8), (11, 3.2, 12, 8)], (12.2, 3.2, 13, 8)
 GREENLEAF, BARK = (13, 8, 16, 12), (12.2, 12.2, 12.8, 15.8)
 IVY = [(9, 0, 12, 3), (12, 0, 15, 3)]
 FALLEN = [(0, 8, 3, 12), (3, 8, 6, 12), (6, 8, 9, 12), (9, 8, 13, 12)]
@@ -32,6 +34,15 @@ def blade(p, cell, base, tip, wave=0.0):
     for s in np.linspace(-0.8, 0.8, 9):
         vein = [(m + h * s, y) for m, h, y in zip(middle, half, t)]
         p.line(cell, vein, p.shade(np.array(tip) * 0.5 + np.array(base) * 0.5 + (14 if s else 40), 7), 4 if s else 9, 170)
+
+
+def reed_leaf(p, cell, base, tip):
+    """A stiff grey-green leaf with fine lines along it and a pale rib."""
+    for y in np.linspace(0, 0.98, 50):
+        p.shape(cell, [(0, y), (1, y), (1, y + 0.03), (0, y + 0.03)], np.array(tip) * (1 - y) + np.array(base) * y)
+    for x in np.linspace(0.02, 0.98, 25):
+        p.line(cell, [(x, 0), (x, 1)], p.shade((np.array(tip) + base) / 2, 7), 4, 160)
+    p.line(cell, [(0.5, 0), (0.5, 1)], np.array(tip) + 34, 8, 200)
 
 
 def oval(p, cell, color, veins, tooth=0.0, wide=0.36):
@@ -80,10 +91,18 @@ def paint():
         blade(p, cell, base, tip)
     for cell in WEEDS:
         blade(p, cell, (66, 74, 26), (96, 104, 40), 0.06)
+    for cell, base, tip in zip(REEDS, [(50, 80, 58), (58, 88, 56), (112, 108, 76)], [(62, 94, 72), (72, 106, 68), (142, 128, 92)]):
+        reed_leaf(p, cell, base, tip)
+    for y in np.linspace(0, 0.98, 50):
+        straw = np.clip((y - 0.55) * 3, 0, 1)
+        p.shape(CANE, [(0, y), (1, y), (1, y + 0.03), (0, y + 0.03)],
+                np.array((78, 102, 64)) * (1 - straw) + np.array((132, 118, 84)) * straw)
+    for y in np.linspace(0.06, 0.94, 8):
+        p.line(CANE, [(0, y), (1, y)], (96, 88, 56), 9)
     for _ in range(420):
         y = p.rng.uniform(0.02, 0.86)
         lean = p.rng.normal(0, 0.16) * (0.35 + y)
-        p.line(PLUME, [(0.5 + lean * 0.1, y + 0.12), (0.5 + lean, y)], p.shade((118, 92, 66), 20), 7)
+        p.line(PLUME, [(0.5 + lean * 0.1, y + 0.12), (0.5 + lean, y)], p.shade((98, 80, 74), 18), 7)
     p.line(PLUME, [(0.5, 0.05), (0.5, 1)], (140, 126, 78), 10)
     p.shape(STEM, [(0, 0), (1, 0), (1, 1), (0, 1)], (120, 126, 66))
     for x in np.linspace(0.05, 0.95, 9):
@@ -118,23 +137,35 @@ def sedge(rng, count, rows, thick):
     return bush.done()
 
 
-def reed(rng, stems, leaves, rows):
+def inside(cell, side=0.14, end=0.02):
+    """The part of an opaque cell whose distant levels never mix with the next cell."""
+    x, y = (cell[2] - cell[0]) * side, (cell[3] - cell[1]) * end
+    return cell[0] + x, cell[1] + y, cell[2] - x, cell[3] - y
+
+
+def reed(rng, stems, leaves, rows, thick):
+    """Common reed: leaves in two ranks up the whole cane, broad near their foot, arching over to a fine tip."""
     bush = Bush()
+    outline = np.interp(np.linspace(0, 1, rows), [0, 0.12, 0.35, 0.7, 1], [0.45, 0.9, 1, 0.66, 0.04])
     for _ in range(stems):
-        root = ring(rng.uniform(0, 6.28)) * rng.uniform(0, 0.32)
-        a, long = rng.uniform(0, 6.28), rng.uniform(1.7, 2.6)
-        spots = arch(root, a, long, 0.05, 0.05, 4)
+        root = ring(rng.uniform(0, 6.28)) * 0.42 * np.sqrt(rng.uniform())
+        a, long = rng.uniform(0, 6.28), rng.uniform(1.5, 2.5)
+        spots = arch(root, a, long, 0.05, 0.07, 4)
         for side in (0, 1.57):
-            bush.strip(spots, [0.012, 0.011, 0.008, 0.005], ring(side + a), STEM)
-        for h in np.linspace(0.25, 0.85, leaves):
-            at = spots[0] + (spots[-1] - spots[0]) * h
-            b = rng.uniform(0, 6.28)
-            blade_ = arch(at, b, rng.uniform(0.35, 0.6), 0.5, rng.uniform(0.3, 0.8), rows)
-            bush.strip(blade_, 0.024 * np.linspace(1, 0.5, rows), np.cross(ring(b), UP), BLADES[rng.integers(0, 2)], UP)
-        if rng.uniform() < 0.6:
+            bush.strip(spots, np.array([0.010, 0.009, 0.007, 0.004]) * thick, ring(side + a), inside(CANE))
+        rank, old = rng.uniform(0, 6.28), rng.uniform() < 0.08
+        for k, h in enumerate(np.linspace(0.22, 0.97, leaves)):
+            foot = np.array([np.interp(h, np.linspace(0, 1, 4), spots[:, i]) for i in range(3)])
+            b = rank + np.pi * (k % 2) + rng.normal(0, 0.45)
+            size = np.interp(h, [0.2, 0.6, 1], [0.8, 1, 0.62]) * rng.uniform(0.85, 1.15)
+            spine = arch(foot, b, 0.52 * size, rng.uniform(0.3, 0.75), rng.uniform(0.15, 0.95), rows)
+            across = np.cross(ring(b), UP) + UP * rng.normal(0, 0.3)
+            withered = old or (h < 0.35 and rng.uniform() < 0.35)
+            bush.strip(spine, 0.034 * size * thick * outline, across, inside(REEDS[2 if withered else rng.integers(0, 2)]), UP)
+        if long > 1.9 and rng.uniform() < 0.45:
             for side in (0, 1.57):
-                tip = [spots[-1] + UP * h + ring(a) * h * h * 2.2 for h in (-0.04, 0.03, 0.10, 0.18, 0.26)]
-                bush.strip(tip, np.full(5, 0.045), ring(side + a), PLUME, cut=np.array([0.12, 0.62, 0.8, 0.55, 0.1]))
+                tip = [spots[-1] + UP * (h - h * h * 1.2) + ring(a) * h * h * 2.0 for h in (-0.04, 0.03, 0.10, 0.18, 0.27)]
+                bush.strip(tip, np.full(5, 0.085), ring(side + a), PLUME, cut=np.array([0.12, 0.62, 0.9, 0.6, 0.1]))
     return bush.done()
 
 
@@ -200,7 +231,7 @@ def climber(seed, runners, spacing, corners, size):
         for k in np.arange(0, length, spacing):
             root = spots[int(k)]
             for side in (-1, 1):
-                if rng.uniform() < 0.12:
+                if rng.uniform() < 0.08:
                     continue
                 old = 1 - 0.55 * k / length
                 stand = np.array([side * rng.uniform(0.01, 0.055), rng.uniform(0.02, 0.085) * old, rng.uniform(-0.03, 0.03)])
@@ -322,7 +353,7 @@ def main():
     paint()
     rng = np.random.default_rng(77)
     stock.write_model("Sedge", [sedge(rng, 46, 6, 1), sedge(rng, 24, 4, 1.7), sedge(rng, 9, 3, 3.6)], "Herbs")
-    stock.write_model("Reed", [reed(rng, 9, 6, 5), reed(rng, 7, 4, 3), reed(rng, 5, 2, 2)], "Herbs")
+    stock.write_model("Reed", [reed(rng, 17, 11, 6, 1), reed(rng, 12, 8, 4, 1.35), reed(rng, 7, 5, 3, 2.4)], "Herbs")
     stock.write_model("Pondweed", [pondweed(rng, 12, 0.05), pondweed(rng, 9, 0.12), pondweed(rng, 5, 0.3)], "Herbs")
     stock.write_model("Ivy", [climber(5, 13, 1, 20, 0.085), climber(5, 13, 1, 5, 0.105), climber(5, 11, 3, 4, 0.19)], "Herbs")
     stock.write_model("Seedling", [seedling(rng, 11, 5, 1), seedling(rng, 9, 4, 1.25), seedling(rng, 7, 2, 2.0)], "Herbs")
