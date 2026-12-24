@@ -2,6 +2,7 @@
 #include "Near.h"
 #include "Normals.h"
 #include "Planted.h"
+#include "Water.h"
 
 // Mirrors `ModelVertex` in Models.metal: the baked model format.
 struct ScanVertex {
@@ -182,16 +183,12 @@ fragment Shaded paintStone(PlantIn in [[stage_in]], constant Frame &f [[buffer(0
     float spots = smoothstep(.70, .73, brokenNoise(side * 9. + 13.) + (map.w - .8) * .2) * dryish *
                   (1. - moss) * float(isStone);
     s.albedo = mix(s.albedo, float3(.30, .30, .22), spots * .4);
-    // A dark band of blue-green algae sits at the waterline. Below it stone wears a coat of green and brown.
-    float band = smoothstep(.62, .22, line) * smoothstep(-.35, .0, line);
-    s.albedo *= mix(1., .55, band * (.5 + grain * .6));
-    float slime = smoothstep(.02, -.35, line) * smoothstep(.25, .7, grain) * .8;
-    s.albedo = mix(s.albedo, float3(.058, .066, .022) * (.7 + map.w * .5), slime);
-    float wet =
-        max(smoothstep(.24 + grain * .16, .07, world.y), max(here.y, f.air.w * mix(1., .5, here.x)) * .95);
-    s.albedo *= mix(1., .40, wet);
-    s.roughness = mix(s.roughness, .30, wet * .7);
-    s.coat = wet * step(0., world.y) * saturate(.4 + n.y * .5) * .8;
+    float wash = line < .5 && line > -.2 && range < 40. ? swashFilm(world.xz, line, f) : 0.;
+    float wet = max(max(smoothstep(.21 + grain * .10, .04, world.y), wash),
+                    max(here.y, f.air.w * mix(1., .5, here.x)) * .95);
+    s.albedo *= washTint(line, grain, map.w - .35) * mix(1., .41, wet * smoothstep(-.65, -.04, world.y));
+    s.roughness = mix(s.roughness, .32, wet * .73);
+    s.coat = wet * smoothstep(-.01, .02, world.y) * saturate(.32 + n.y * .3);
     s.roughness = mix(s.roughness, .95, moss);
     // Soil, leaves and gravel gather against the foot of everything that lies on the bank.
     float foot =
@@ -199,12 +196,12 @@ fragment Shaded paintStone(PlantIn in [[stage_in]], constant Frame &f [[buffer(0
     int layer = world.y < .9 && here.x < 2. ? int(shingle) : here.x > .2 ? int(litter) : int(soil);
     float3 dirt = colors.sample(tiled, side / (layer == shingle ? .9 : 1.9), layer).rgb * mix(1., .5, wet);
     if (range < 60.)
-        s.albedo = mix(s.albedo, dirt, foot * .7);
+        s.albedo = mix(s.albedo, dirt, foot * .42);
     s.normal = n;
     float roof = overhung(world.xz, survey, cover, fallsCover);
     // Light under leaves has lost its blue.
     s.albedo *= mix(float3(1.), float3(1.10, 1.08, .78), roof);
-    float corner = mix(.35, 1., smoothstep(-.05, .45, lift));
+    float corner = mix(.39, 1., smoothstep(-.03, .22, lift));
     s.open *= corner * mix(1., .25, roof);
     float2 far = farShadow(world, ridges);
     s.open *= far.y;
