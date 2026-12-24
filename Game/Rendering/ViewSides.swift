@@ -18,6 +18,9 @@ struct ViewSides {
 
     private init(planes: [V4]) { self.planes = planes }
 
+    /// For a shader.
+    var each: (V4, V4, V4, V4) { (planes[0], planes[1], planes[2], planes[3]) }
+
     func sees(_ middle: V3, reach: Float) -> Bool {
         planes.allSatisfy { dot($0, V4(middle, 1)) > -reach }
     }

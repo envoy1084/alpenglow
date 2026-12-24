@@ -287,7 +287,9 @@ final class Renderer {
             // What the vertices need comes first, so the GPU can raise them while it works on sky and water.
             try terrain.update(command, frame)
             try sky.clouds.shade(command, frame, terrain: terrain, whole: whole)
-            try scatter.update(command, frame, terrain: terrain, craft: craftObjects, reach: quality.groundReach)
+            try scatter.update(
+                command, frame, terrain: terrain, craft: craftObjects, reach: quality.groundReach,
+                mirror: mirrors ? below.clip : nil, shadows: views, redrawn: shadows.redraws)
             try forest.find(
                 command, frame, mirror: mirrors ? below : nil, shadows: views, redrawn: shadows.redraws,
                 ridges: terrain.ridges, quality: quality)
@@ -406,7 +408,7 @@ final class Renderer {
         terrain.place(
             encoder, frame, mirror: mirror, pixel: mirror ? frame.up.w / quality.mirrorShare : frame.up.w)
         forest.draw(encoder, frame, sky: sky, shadows: shadows, ridges: terrain.ridges, mirror: mirror)
-        scatter.draw(encoder, mirror ? .near : .seen, terrain: terrain, sky: sky, shadows: shadows)
+        scatter.draw(encoder, mirror ? .mirror : .seen, terrain: terrain, sky: sky, shadows: shadows)
         wildlife.draw(encoder, sky: sky, shadows: shadows, ridges: terrain.ridges, mirror: mirror)
         lantern.draw(encoder, sky: sky, shadows: shadows, ridges: terrain.ridges)
         farShore.drawSolids(encoder, frame, sky: sky, terrain: terrain, shadows: shadows)
