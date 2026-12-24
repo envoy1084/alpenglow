@@ -6,6 +6,7 @@ The origin is the middle of the body. The legs hang down as they stand.
 import numpy as np
 
 import birds as part
+import herons
 import wagtails
 from birds import B
 from patterns import cloud, mix, ramp, rgb
@@ -193,7 +194,7 @@ def kite():
 def heron():
     grey, pale = rgb("505863"), np.array([.40, .40, .38])
     spec = dict(
-        cell=.0072, soft=.012, seed=47, iris=rgb("D9B52A"), pupil=.45,
+        cell=.0072, soft=.012, seed=47, close=herons.profile, iris=rgb("D9B52A"), pupil=.45,
         body=[(-.215, -.075, .020, 1.2), (-.155, -.050, .050, 1.10), (-.040, .000, .096, 1.01), (.075, .065, .088, .95), (.120, .125, .050, .85)],
         neck=[(.162, .173, .033, .85), (.165, .228, .023, .85), (.113, .274, .019, .85), (.060, .324, .017, .85), (.067, .389, .0155, .85), (.115, .433, .019, .88)],
         head=[(.150, .455, .0260, .84), (.185, .457, .0205, .82), (.212, .453, .0120, .85)],
@@ -221,6 +222,9 @@ def heron():
         ef, eu, _ = spec["eye"]
         c = mix(c, WHITE, m["head"])
         brow = m["head"] * np.exp(-(((m["y"] - eu - .0105 - (ef - m["f"]) * .02) / .0055) ** 2)) * ramp(ef + .012, ef - .004, m["f"])
+        if "contour" in spec:
+            brow = m["head"] * ramp(.464, .473, m["y"] + .33 * (ef - m["f"]) + (silk - .5) * .006)
+            brow *= ramp(.202, .182, m["f"]) * ramp(.002, .012, m["x"])
         return mix(c, ink, np.clip(brow * 1.4, 0, 1))
 
     def extras(bird):
