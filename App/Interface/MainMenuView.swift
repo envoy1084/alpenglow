@@ -93,8 +93,15 @@ struct MainMenuView: View {
 
     private func shades(_ size: CGSize) -> some View {
         VStack(spacing: 0) {
-            LinearGradient(colors: [Palette.ink.opacity(0.5), .clear], startPoint: .top, endPoint: .bottom)
-                .frame(height: 260 * scale)
+            // Dark enough behind the words for white on the brightest sky, and gone before the mountains.
+            LinearGradient(
+                stops: [
+                    .init(color: Palette.ink.opacity(0.64), location: 0),
+                    .init(color: Palette.ink.opacity(0.62), location: 0.32),
+                    .init(color: Palette.ink.opacity(0.28), location: 0.62), .init(color: .clear, location: 1),
+                ], startPoint: .top, endPoint: .bottom
+            )
+            .frame(height: 340 * scale)
             Spacer()
             LinearGradient(colors: [.clear, Palette.ink.opacity(0.74)], startPoint: .top, endPoint: .bottom)
                 .frame(height: 380 * scale)
