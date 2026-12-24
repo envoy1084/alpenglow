@@ -272,8 +272,16 @@ fragment Shaded paintGround(GroundIn in [[stage_in]], constant Frame &f [[buffer
     s.open *= nigh.open;
     lit *= nigh.sun;
     Shaded out;
-    float3 c = shade(s, normalize(-in.offset),
-                     lit * heightLight(world.y, f) * causticSun(world, range, f, caustics), f, sh, sky);
+    float3 sunShare = lit * heightLight(world.y, f) * causticSun(world, range, f, caustics);
+    float3 c = shade(s, normalize(-in.offset), sunShare, f, sh, sky);
+    // Woods and meadows have no surface that could shine under a low sun. Blades and crowns shade each other
+    // instead, and their rims let some of the light through.
+    float crowned = saturate(max(here.x, 1. - bare)) * smoothstep(300., 900., range);
+    if (crowned > 0.) {
+        float along = saturate(dot(normalize(in.offset), f.sun.xyz)), nl = dot(s.normal, f.sun.xyz);
+        float3 sun = f.sunlight.rgb * sunShare * (saturate(nl) + saturate(.25 + nl) * pow(along, 4.) * .5);
+        c = mix(c, s.albedo / pi * (sun + skylight(s.normal, sh) * s.open), crowned);
+    }
     c += s.albedo * (nigh.bounce + lit * rippleLight(world, s.normal, range, f, caustics));
     c += s.albedo * leafLight(roof, world.y, f, sh) * far.x * nigh.open;
     // Light reaching the bed has crossed the water above it. Water.metal takes off the way back.
