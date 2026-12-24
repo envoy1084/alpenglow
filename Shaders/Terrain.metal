@@ -52,7 +52,10 @@ vertex GroundPoint raiseGround(uint id [[vertex_id]], constant Frame &f [[buffer
     out.lift = h;
     out.clip = f.clip * float4(out.offset, 1.);
     out.before = f.previous * float4(out.offset, 1.);
-    out.above[0] = f.air.z > 0. ? h + .02 : 1.;
+    // Cut off at the lake, a far shore would leave a line of bright horizon under it in the mirror, and waves
+    // would smear that. So it goes on down to the level of the mirrored eye.
+    float foot = clamp((length(out.offset.xz) - 25.) * .03, 0., max(0., f.eye.y));
+    out.above[0] = f.air.z > 0. ? h + .02 + foot : 1.;
     return out;
 }
 
