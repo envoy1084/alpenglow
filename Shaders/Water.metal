@@ -125,6 +125,35 @@ inline float3 refracted(float3 offset, float3 toEye, float3 n, float2 uv, float 
     return float3(uv, max(.02, .05 / max(bed.sample(smooth_, uv), 1e-6) - from.w));
 }
 
+// Sun inside the lake along a ray into it, relative to a flat lake in the open. Ripples gather it into beams
+// that lean away from the sun, and the boat cuts its shadow out of them.
+inline float beams(float3 offset, float3 toEye, float3 n, float path, float range, float2 pixel,
+                   constant Frame &f, depth2d_array<float> shadow, texture2d<float> caustics) {
+    constexpr sampler compare(filter::linear, compare_func::greater_equal, address::clamp_to_edge);
+    const int steps = 5;
+    const float thick = waterLoss.g * 1.8;
+    float3 ray = refract(-toEye, n, 1. / 1.333), down = refract(-f.sun.xyz, float3(0., 1., 0.), 1. / 1.333);
+    float start = dither(pixel, f.jitter.w), width = f.cascade[0].w, sum = 0.;
+    // Places are dense where most of the light that comes back is scattered.
+    float whole = 1. - exp(-thick * path), slant = length(ray.xz - down.xz / down.y * ray.y);
+    for (int i = 0; i < steps; ++i) {
+        float left = 1. - whole * (float(i) + start) / float(steps), reach = -log(left) / thick;
+        // Each place stands for a stretch of the ray, so it reads the light spread over that stretch.
+        float seen = max(range, .4 * slant * whole / (thick * float(steps) * left) / f.up.w);
+        float3 p = offset + ray * reach;
+        float depth = max(0., offset.y - p.y);
+        float light =
+            pow(gathered((p + f.eye.xyz).xz + down.xz / down.y * depth, depth, seen, f, caustics), 1.5);
+        float3 q = p - down * (depth / -down.y) + float3(0., .02, 0.) - f.cascade[0].xyz;
+        float2 across = float2(dot(q, f.sunRight.xyz), dot(q, f.sunUp.xyz)) / width;
+        if (max(abs(across.x), abs(across.y)) < .97)
+            light *= shadow.sample_compare(compare, across * float2(.5, -.5) + .5, 0,
+                                           max(0., dot(q, f.sun.xyz) / width * f.sunRight.w + .5));
+        sum += light;
+    }
+    return sum / float(steps);
+}
+
 // The lake from below: the world above squeezed into Snell's window, and the deep mirrored around it.
 inline float3 fromBelow(float3 offset, float3 toEye, float3 n, float3 day, constant Frame &f,
                         texture2d<float> behind, texture2d<float> sky) {
@@ -275,7 +304,13 @@ fragment Shaded paintWater(WaterPoint in [[stage_in]], bool under [[front_facing
     // Light enters the side of a wave that faces the sun and leaves from the side that faces the eye.
     float through = saturate(.5 + world.y * 2.5) * pow(saturate(dot(-toEye.xz, f.sun.xz) * .5 + .5), 2.);
     float sideways = saturate(dot(n.xz, toEye.xz) * 2.2 + .15);
-    float3 body = waterGlow / pi * day * (1. - pass * exp(-waterLoss * depth * .8));
+    float3 inside = day;
+    float close = smoothstep(22., 9., range) * step(.03, f.sun.y);
+    if (close > 0.) {
+        float sun = beams(in.offset, toEye, n, min(path, 9.), range, in.clip.xy, f, shadow, caustics);
+        inside = mix(day, f.sunlight.rgb * saturate(f.sun.y) * far.x * (.2 + .8 * sun) + overcast, close);
+    }
+    float3 body = waterGlow / pi * inside * (1. - pass * exp(-waterLoss * depth * .8));
     body *= .94 + .12 * sideways + .4 * through * sideways;
     // Air beaten into the water makes it milky before it turns white.
     body += day / pi * float3(.05, .12, .12) * smoothstep(0., .7, max(foam, broken * .42));

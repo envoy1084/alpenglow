@@ -1,3 +1,4 @@
+#include "Near.h"
 #include "Light.h"
 #include "Normals.h"
 
@@ -101,7 +102,9 @@ vertex float4 castCrowd(uint id [[vertex_id]], uint who [[instance_id]],
 fragment Shaded paintCrowd(CrowdIn in [[stage_in]], constant Frame &f [[buffer(0)]],
                            device const float4 *sh [[buffer(3)]], texture2d<float> sky [[texture(2)]],
                            texture3d<float> air [[texture(3)]], texture2d<float> ridges [[texture(4)]],
-                           depth2d_array<float> shadow [[texture(5)]]) {
+                           depth2d_array<float> shadow [[texture(5)]],
+                           texture2d<float> nearLight [[texture(21)]],
+                           texture2d<float> nearPlace [[texture(22)]]) {
     float3 toEye = normalize(-in.offset), n = normalize(in.normal), world = in.offset + f.eye.xyz;
     if (dot(n, toEye) < 0.)
         n = normalize(n - dot(n, toEye) * 1.02 * toEye);
@@ -151,7 +154,11 @@ fragment Shaded paintCrowd(CrowdIn in [[stage_in]], constant Frame &f [[buffer(0
         s.albedo *= mix(1., .55, wet);
 
     float cast = farShadow(world, ridges).x * nearShadow(in.offset + n * .01, n, in.clip.xy, f, shadow);
+    Near nigh = nearTo(in.before, f, nearLight, nearPlace);
+    s.open *= nigh.open;
+    cast *= nigh.sun;
     float3 c = shade(s, toEye, cast, f, sh, sky), sun = f.sunlight.rgb;
+    c += s.albedo * nigh.bounce;
     float nl = dot(n, f.sun.xyz), nv = saturate(dot(n, toEye));
     if (skin) {
         const float3 wrap = float3(.16, .06, .035);
