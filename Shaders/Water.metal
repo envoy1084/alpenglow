@@ -1,5 +1,6 @@
 #include "Caustics.h"
 #include "Foam.h"
+#include "Flotsam.h"
 #include "Wash.h"
 #include "Water.h"
 #include "Whirl.h"
@@ -324,6 +325,8 @@ fragment Shaded paintWater(WaterPoint in [[stage_in]], bool under [[front_facing
     // Foam is matt, so the side of a wave that faces the sun is the brighter one.
     float turned = clamp(dot(n, f.sun.xyz) / max(f.sun.y, .25), .45, 1.35);
     c = foamed(c, foam, raft, range * f.up.w, day * mix(1., turned, .7 * lit), sunward);
+    if (range < 13. && ground > -1.35 && f.wind.z < 3.)
+        c = flotsam(c, at, day, ground, range, f);
     // The film of water thins to nothing where it meets stones and the hull.
     float straight = .05 / max(bed.sample(smooth_, uv), 1e-7) - dot(in.offset, normalize(f.forward.xyz));
     float edge = smoothstep(-1., -.27, ground) * smoothstep(40., 26., range);
