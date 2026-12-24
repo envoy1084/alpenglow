@@ -197,8 +197,8 @@ waterfront:
 	$(PYTHON) Art/Waterfront/place.py
 	$(PYTHON) Art/Forest/plant.py
 	$(PYTHON) Art/Forest/shade.py
-	$(MAKE) bank
 	$(PYTHON) Art/Shore/scatter.py
+	$(MAKE) bank
 	$(MAKE) pack-models
 
 pack-models:

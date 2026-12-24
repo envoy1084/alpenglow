@@ -1,19 +1,97 @@
 """Fit the open, low forks to the surveyed bank without moving the distant stand."""
 
+import json
 import sys
 from pathlib import Path
 
 import numpy as np
-from scipy.spatial import cKDTree
+from scipy.spatial import ConvexHull, cKDTree
+from scipy.spatial.transform import Rotation
 
-from bank_trees import FORMS, tree
+from bank_trees import FORMS, growth, tree
 from plant import KIND, OUT, RECORD
 from leaves import bank_blades
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "Shore"))
+from contacts import vertices  # noqa: E402
 from scatter import Heights  # noqa: E402
 
 INDIVIDUALS = ("", "B", "C", "D")
+
+
+def ledges(centres):
+    """Convex bounds of the boulders and walls near the proposed stems."""
+    folder = OUT.parent / "Shore"
+    kinds = json.loads((folder / "kinds.json").read_text())
+    # Scatter.bin stores a position, size and packed rotation before the kind and six dressing bytes.
+    layout = [("p", "<f4", 3), ("s", "<f4"), ("q", "<i2", 4), ("k", "<u2"), ("spare", "V6")]
+    rows = np.fromfile(folder / "Scatter.bin", layout, offset=8)
+    nearby = cKDTree(centres)
+    for i, kind in enumerate(kinds):
+        if kind["sort"] != "rock" or "grown" in kind:
+            continue
+        points = vertices(kind["name"], 0)
+        rocks = rows[rows["k"] == i]
+        rocks = rocks[np.ptp(points[:, 1]) * rocks["s"] > .48]
+        radii = np.linalg.norm(points, axis=1).max() * rocks["s"]
+        # Allow five metres to find another seat and seven for the low fork over the lake.
+        close = nearby.query(rocks["p"][:, ::2])[0] < radii + 12.
+        hull = ConvexHull(points).equations
+        for rock, radius in zip(rocks[close], radii[close]):
+            normals = Rotation.from_quat(rock["q"]).apply(hull[:, :3])
+            yield rock["p"], radius, normals.T, hull[:, 3] * rock["s"]
+
+
+def low_stems(plant):
+    variant, species = divmod(int(plant["kind"]) - len(KIND), len(FORMS))
+    layer, _, height, paths = list(FORMS.values())[species]
+    paths = growth(paths, layer, height, variant)
+    samples = [np.linspace(p[:-1], p[1:], 5, endpoint=False).reshape(-1, 3) for p in paths]
+    points = np.concatenate(samples) * (plant["height"] / height)
+    points[:, ::2] *= .80 + .46 * float(plant["wide"]) / 255.
+    points = points[(points[:, 1] >= .12) & (points[:, 1] < 2.1)]
+    return Rotation.from_euler("y", plant["heading"] * (2 * np.pi / 255)).apply(points)
+
+
+def clear_of_stone(spot, stems, rocks):
+    for centre, radius, normals, offsets in rocks:
+        points = stems + (spot - centre)
+        points = points[np.linalg.norm(points, axis=1) < radius + .16]
+        if len(points) and np.any((points @ normals + offsets).max(axis=1) < .16):
+            return False
+    return True
+
+
+def fit_to_rocks(near, shore):
+    """A dry point on the height survey may still lie inside a boulder added to the bank."""
+    rocks = list(ledges(near["place"][:, ::2]))
+    centres = np.array([r[0][::2] for r in rocks])
+    radii = np.array([r[1] for r in rocks])
+    grid = np.mgrid[-20:21, -20:21].reshape(2, -1).T * .25
+    grid = grid[np.linalg.norm(grid, axis=1) <= 5.]
+    keep = np.ones(len(near), dtype=bool)
+    for index, plant in enumerate(near):
+        foot = plant["place"][::2]
+        stems = low_stems(plant)
+        distance = np.linalg.norm(centres - foot, axis=1) - radii
+        reach = np.linalg.norm(stems[:, ::2], axis=1).max()
+        local = [rocks[i] for i in np.flatnonzero(distance < reach + 5.16)]
+        if clear_of_stone(plant["place"], stems, local):
+            continue
+        # Keep to the same shelf where possible. Never crowd a neighbouring tree to save a shrub.
+        trial = foot + grid
+        height = shore.at(*trial.T) - .09
+        rank = np.linalg.norm(grid, axis=1) + 1.2 * abs(height - plant["place"][1])
+        other = np.delete(near["place"][:, ::2], index, 0)
+        dry = np.flatnonzero((height > .08) & (height < 1.6))
+        for j in dry[np.argsort(rank[dry])]:
+            spot = np.array([trial[j, 0], height[j], trial[j, 1]])
+            if np.linalg.norm(other - trial[j], axis=1).min() >= 3. and clear_of_stone(spot, stems, local):
+                plant["place"] = spot
+                break
+        else:
+            keep[index] = False
+    return near[keep]
 
 
 def place():
@@ -65,7 +143,7 @@ def place():
     near["hue"] = rng.integers(16, 241, len(near))
     near["wide"] = rng.integers(61, 191, len(near))
     near["spare"][:, 0] = 2
-    near = near[near["place"][:, 1] > .04]
+    near = fit_to_rocks(near[near["place"][:, 1] > .04], shore)
     near = near[np.argsort(near["place"][:, 0])]
     np.concatenate([plants, near]).tofile(OUT / "Plants.bin")
     print("near", len(near), "distant", np.count_nonzero(plants["spare"][:, 0]))
