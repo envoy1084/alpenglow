@@ -13,8 +13,8 @@ Eight scans include colour, normals, displacement and roughness. All are [CC0](h
 * [Bark Willow](https://polyhaven.com/a/bark_willow) by Dario Barresi and Dimitrios Savva, Poly Haven.
 * [Moss Wood](https://polyhaven.com/a/moss_wood) by Rob Tuytel, Poly Haven.
 
-Run `Art/Forest/scans.py` to cache the 2K maps listed in the local Poly Haven manifests. The textures are visual matches for the trees here. The scan names identify the source material. Individual species share bark with a similar pattern.
+Run `make forest` from the repository root to fetch and cache the 2K Poly Haven maps and build the models. This target needs the macOS Metal tools, Python, NumPy, SciPy and Pillow. The textures are visual matches for the trees here. The scan names identify the source material. Individual species share bark with a similar pattern.
 
-Run `leaves.py` and `grow.py` from the repository root as in `make assets`. The first builds two arrays of 45 textures at 2048 pixels square and a table of alpha thresholds. The second saves four meshes per tree, with wood first and the same branch order at every level. Each branch has a bounding sphere in tree coordinates. All four levels share shade sampled through the finest crown.
+`leaves.py` builds two arrays of 45 textures at 2048 pixels square and a table of alpha thresholds. `grow.py` saves four meshes per tree, with wood first and the same branch order at every level. Each branch has a bounding sphere in tree coordinates. All four levels share shade sampled through the finest crown.
 
 After the lake and buildings are in place, run `Art/Forest/plant.py`, `Art/Forest/shade.py`, then `Art/Shore/scatter.py`. Start with the cover maps written by the lake bake. Shading adds to the red channel.
