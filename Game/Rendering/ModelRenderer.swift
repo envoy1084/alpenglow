@@ -107,7 +107,7 @@ final class ModelRenderer {
         _ encoder: MTLRenderCommandEncoder, _ objects: [Placed], sky: SkyLight, shadows: ShadowMaps,
         ridges: MTLTexture, view: Matrix, far: Bool
     ) {
-        let sides = Self.sides(view)
+        let sides = ViewSides(view)
         encoder.setCullMode(.none)
         encoder.setFragmentBuffer(sky.ambient, offset: 0, index: 3)
         for (index, texture) in [sky.sky, sky.air, ridges, shadows.map].enumerated() {
@@ -116,8 +116,8 @@ final class ModelRenderer {
         for object in objects {
             if far && object.relief { continue }
             let model = far ? object.far : object.model
-            let middle = object.now * V4(model.middle, 1)
-            guard sides.allSatisfy({ dot($0, middle) > -model.reach }) else { continue }
+            let middle = simd_make_float3(object.now * V4(model.middle, 1))
+            guard sides.sees(middle, reach: model.reach) else { continue }
             encoder.setRenderPipelineState(model.dressing == nil ? paint : paintBuilt)
             encoder.setVertexBuffer(model.dressing, offset: 0, index: 3)
             for part in model.parts {
@@ -128,15 +128,6 @@ final class ModelRenderer {
                 model.mesh.draw(encoder, triangles: part.triangles)
             }
         }
-    }
-
-    /// The four side planes of a view, facing inwards.
-    private static func sides(_ view: Matrix) -> [V4] {
-        let rows = view.transpose
-        return [
-            rows.columns.3 + rows.columns.0, rows.columns.3 - rows.columns.0, rows.columns.3 + rows.columns.1,
-            rows.columns.3 - rows.columns.1,
-        ].map { $0 / length(simd_make_float3($0)) }
     }
 
     func castShadows(_ encoder: MTLRenderCommandEncoder, _ objects: [Placed], view: ShadowMaps.View) {

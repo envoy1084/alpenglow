@@ -24,7 +24,8 @@
     "Rough Block Wall by Rob Tuytel, https://polyhaven.com/a/rough_block_wall",
     "Concrete Wall 008 by Charlotte Baglioni, Dario Barresi, https://polyhaven.com/a/concrete_wall_008",
     "Asphalt 02 by Rob Tuytel, https://polyhaven.com/a/asphalt_02" ] },
-  { "title": "The paddler", "lines": ["Sculpted from the Human Base Meshes by Blender Studio", "An invented person"] },
+  { "title": "The paddler", "lines": ["An original character based on Human Base Meshes 1.4.1 by Blender Studio, CC0",
+    "https://download.blender.org/demo/asset-bundles/human-base-meshes/human-base-meshes-bundle-v1.4.1.zip"] },
   { "title": "Sound", "lines": [
     "Music composed for this game, played with samples by Versilian Studios",
     "Recordings by florianreichelt, FractalStudios, jackthemurray, thoschi, kvgarlic and stephan, Wikimedia Commons",
@@ -32,5 +33,9 @@
   { "title": "Type", "lines": [
     "Jost, The Jost Project Authors, SIL Open Font License 1.1",
     "Newsreader, The Newsreader Project Authors, SIL Open Font License 1.1" ] },
+  { "title": "Ideas this engine learned from", "lines": [
+    "Clouds: the Nubis talks by Andrew Schneider, Guerrilla",
+    "Near light: Lumen by Epic Games, and visibility bitmasks by Olivier Therrien, Yannick Levesque and Guillaume Gilet",
+    "Distant woods and detail: Nanite by Epic Games" ] },
   { "title": "Film response", "lines": ["AgX by Troy Sobotka", "Curve fit by Benjamin Wrensch"] }
 ]

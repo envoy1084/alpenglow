@@ -12,7 +12,7 @@ final class Renderer {
     private let terrain: TerrainRenderer
     private var water: WaterRenderer
     private let library: MTLLibrary
-    private let shadows: ShadowMaps
+    private var shadows: ShadowMaps
     private let lens: LensStage
     private let temporal: TemporalImage
     private let models: ModelRenderer
@@ -37,15 +37,17 @@ final class Renderer {
     private let backdrop: MTLRenderPipelineState
     private let solid, still: MTLDepthStencilState
     let governor: ResolutionGovernor
+    private(set) var quality: GraphicsQuality
     private var color, motion, depth, mirror, mirrorMotion, mirrorDepth: MTLTexture?
     private var last: (matrix: Matrix, eye: V3, shot: Int, time: Float)?
     private var count: Float = 0
 
     init(
         _ device: MTLDevice, resources: URL, lake: LakeSurvey, farShore farShoreLife: FarShoreLife,
-        output: MTLPixelFormat, scale: Float? = nil
+        output: MTLPixelFormat, scale: Float? = nil, quality: GraphicsQuality = GraphicsQuality()
     ) throws {
         self.device = device
+        self.quality = quality
         library = try device.makeLibrary(URL: resources.appendingPathComponent("Alpenglow.metallib"))
         guard let setup = device.makeCommandQueue() else { throw MetalFailure.allocation("setup queue") }
         frames = try FrameQueue(device: device)
@@ -53,7 +55,7 @@ final class Renderer {
         terrain = try TerrainRenderer(
             device, library, lake: lake, assets: lake.folder.deletingLastPathComponent(), queue: setup)
         water = try WaterRenderer(device, library)
-        shadows = try ShadowMaps(device)
+        shadows = try ShadowMaps(device, texels: quality.shadowTexels)
         lens = try LensStage(device, library, output: output)
         temporal = TemporalImage(device)
         models = try ModelRenderer(device, library, assets: lake.folder.deletingLastPathComponent())
@@ -86,6 +88,16 @@ final class Renderer {
         governor = ResolutionGovernor(fixed: scale)
     }
 
+    /// Takes effect with the next frame.
+    func adopt(_ quality: GraphicsQuality) throws {
+        guard quality != self.quality else { return }
+        if quality.shadowTexels != self.quality.shadowTexels {
+            shadows = try ShadowMaps(device, texels: quality.shadowTexels)
+        }
+        if quality.mirrorShare != self.quality.mirrorShare { color = nil }
+        self.quality = quality
+    }
+
     /// Leaves nothing of what was drawn before: no wake, drops on the lens or last picture to build on.
     func forget() throws {
         water = try WaterRenderer(device, library)
@@ -94,7 +106,6 @@ final class Renderer {
         last = nil
     }
 
-    private static let mirrorShare: Float = 0.7
     /// From where the mirror was last drawn.
     private var pictured: (clip: Matrix, eye: V3, jitter: V4)?
 
@@ -103,8 +114,7 @@ final class Renderer {
         color = try device.renderTarget(.rgba16Float, width, height, label: "Scene")
         motion = try device.renderTarget(.rg16Float, width, height, label: "Motion")
         depth = try device.renderTarget(.depth32Float, width, height, label: "Depth")
-        // Waves never let the lake show the finest detail.
-        let (wide, high) = (Int(Float(width) * Self.mirrorShare), Int(Float(height) * Self.mirrorShare))
+        let (wide, high) = (Int(Float(width) * quality.mirrorShare), Int(Float(height) * quality.mirrorShare))
         mirror = try device.renderTarget(.rgba16Float, wide, high, label: "Mirror", mipmaps: true)
         mirrorMotion = try device.renderTarget(
             .rg16Float, wide, high, label: "Mirror motion", transient: true)
@@ -116,7 +126,8 @@ final class Renderer {
     private func compose(_ scene: Scene, dt: Float, elapsed: Float, width: Int, height: Int, output: MTLTexture)
         throws -> Frame
     {
-        let resized = try temporal.prepare(width: width, height: height, output: output)
+        let resized = try temporal.prepare(
+            width: width, height: height, output: output, rebuiltWidth: quality.rebuiltWidth)
         let eye = scene.eye
         let aspect = Float(width) / Float(height)
         let jitter = temporal.jitter(width: width, height: height)
@@ -174,7 +185,7 @@ final class Renderer {
         _ scene: Scene, dt: Float, elapsed: Float? = nil, output: MTLTexture, drawable: CAMetalDrawable? = nil,
         whole: Bool = false
     ) throws -> MTLCommandBuffer {
-        governor.update()
+        governor.update(within: quality.leastScale...quality.mostScale)
         let width = Int(Float(output.width) * governor.fraction / 2) * 2
         let height = Int(Float(output.height) * governor.fraction / 2) * 2
         try allocate(width, height)
@@ -191,10 +202,10 @@ final class Renderer {
         sky.clouds.prepare(&frame, cirrus: scene.weather.cirrus, whole: whole)
         // The mirror and the shade on the bank take turns, each every other frame.
         let anew = frame.forward.w == 0 || whole || pictured == nil
-        let mirrors = anew || Int(count) % 2 == 1
+        let mirrors = anew || Int(count) % quality.mirrorInterval == quality.mirrorInterval - 1
         let views = shadows.prepare(
             &frame, eye: scene.eye.position, forward: scene.eye.forward, focus: scene.kayak.position,
-            bank: anew || Int(count) % 2 == 0)
+            bank: anew || Int(count) % quality.bankShadowInterval == 0)
         let shift = translation([frame.jitter.x, frame.jitter.y, 0])
         let fit =
             shift
@@ -217,7 +228,8 @@ final class Renderer {
         lantern.prepare(
             scene.lantern, swell: scene.swell, eye: scene.eye.position, time: scene.time,
             weather: scene.weather, moved: frame.forward.w > 0)
-        person.pose(scene.body, boat: craftObjects[0], time: scene.time, moved: frame.forward.w > 0)
+        person.pose(
+            scene.body, boat: craftObjects[0], time: scene.time, fov: scene.eye.fov, moved: frame.forward.w > 0)
         try farShore.prepare(scene.farShore, scene.weather, eye: scene.eye.position)
         let command = try frames.submit(presenting: drawable) { command, slot in
             try wildlife.prepare(scene.wildlife.creatures, frame: frame, index: slot)
@@ -269,8 +281,8 @@ final class Renderer {
                 encoder.setDepthStencilState(solid)
                 encoder.set(frame, at: 0)
                 water.draw(
-                    encoder, sky: sky, shadows: shadows, terrain: terrain, mirror: mirror, mirrorDepth: mirrorDepth
-                )
+                    encoder, frame, sky: sky, shadows: shadows, terrain: terrain, mirror: mirror,
+                    mirrorDepth: mirrorDepth)
                 lantern.drawHalo(encoder)
             }
             try streams.drawSpray(
