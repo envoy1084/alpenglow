@@ -9,7 +9,7 @@ import simd
 /// `GraphicsQuality.rebuiltWidth` and the film stage carries it to the panel with a bicubic step.
 final class TemporalImage {
     private let device: MTLDevice
-    private var scaler: MTLFXTemporalScaler?
+    private(set) var scaler: MTLFXTemporalScaler?
     private var phase = 0
     private var offset = SIMD2<Float>.zero
     private(set) var resolved: MTLTexture?

@@ -38,6 +38,8 @@ final class Renderer {
     private let solid, still: MTLDepthStencilState
     let governor: ResolutionGovernor
     private(set) var quality: GraphicsQuality
+    /// Nil where macOS or the GPU cannot make pictures between frames.
+    let smoother: PictureInterpolating?
     private var color, motion, depth, mirror, mirrorMotion, mirrorDepth: MTLTexture?
     private var last: (matrix: Matrix, eye: V3, shot: Int, time: Float)?
     private var count: Float = 0
@@ -78,6 +80,11 @@ final class Renderer {
             device, library, assets: lake.folder.deletingLastPathComponent(), copies: frames.capacity)
         lantern = try LanternRenderer(device, library)
         bokeh = try Bokeh(library)
+        if #available(macOS 26, *), MotionSmoother.isSupported(device) {
+            smoother = try MotionSmoother(library)
+        } else {
+            smoother = nil
+        }
         depths = try DepthsRenderer(device, library)
         fleet = try Fleet(models)
         backdrop = try library.pipeline("fullscreen", "drawSky") {
@@ -183,9 +190,10 @@ final class Renderer {
     }
 
     /// `dt` moves the water and `elapsed` the light meter, which keeps running while the world stands still.
+    /// `middle` also gets the picture halfway from the last frame to this one, if this Mac can make it.
     func draw(
         _ scene: Scene, dt: Float, elapsed: Float? = nil, output: MTLTexture, drawable: CAMetalDrawable? = nil,
-        whole: Bool = false
+        whole: Bool = false, middle: MTLTexture? = nil
     ) throws -> MTLCommandBuffer {
         governor.update(within: quality.leastScale...quality.mostScale)
         let width = Int(Float(output.width) * governor.fraction / 2) * 2
@@ -310,12 +318,27 @@ final class Renderer {
             try motes.draw(
                 command, frame, swarms: scene.wildlife.swarms, over: resolved, depth: depth, sky: sky,
                 shadows: shadows, ridges: terrain.ridges)
+            var between: MTLTexture?
+            if middle != nil, let smoother, let scaler = temporal.scaler {
+                let halfway = try smoother.middle(
+                    command, of: resolved, scaler, eye: scene.eye, passed: dt, isCut: frame.forward.w == 0)
+                // Rain is too fast to follow from one frame to the next, so it falls anew at its own moment.
+                var moment = frame
+                moment.eye.w -= dt / 2
+                try mist.drawRain(command, moment, over: halfway, depth: depth, sky: sky)
+                between = halfway
+            }
             try mist.drawRain(command, frame, over: resolved, depth: depth, sky: sky)
             let focused = try bokeh.apply(
                 command, scene: resolved, depth: depth, lens: scene.optics, fov: scene.eye.fov)
             try lens.measure(command, frame, scene: focused, skylight: sky.ambient)
             try lens.develop(
                 command, frame, scene: focused, grade: scene.grade, motion: motion, output: output)
+            if let between, let middle {
+                let seen = try bokeh.apply(
+                    command, scene: between, depth: depth, lens: scene.optics, fov: scene.eye.fov)
+                try lens.develop(command, frame, scene: seen, grade: scene.grade, motion: motion, output: middle)
+            }
             governor.watch(command)
         }
         return command
