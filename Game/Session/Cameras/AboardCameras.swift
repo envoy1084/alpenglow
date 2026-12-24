@@ -28,6 +28,8 @@ struct SeatedCamera {
     /// How quickly the view follows the bow, as in `Glide`: while it swings with the strokes, and in a real turn.
     private static let following: (swing: Float, turn: Float) = (1.5, 2.2)
 
+    private static let hips = V3(0, 0.08, 0.05)
+
     private var sense = CourseSense()
     private var course: Float?
     private var place: Glide<V3>?
@@ -46,8 +48,10 @@ struct SeatedCamera {
         // Names of all braces end the same way, whatever strokes are added.
         let bracing = kayak.paddler.stroke.rawValue.hasSuffix("Brace") ? kayak.paddler.side.sign : 0
         let lead = min(0.3, max(-0.3, turning * 0.4)) * simd_smoothstep(0.1, 0.8, abs(turning))
+        // Lying back over the rear deck turns the face to the sky, not into the chest.
+        let back = max(0, atan2(subject.eyes.z - Self.hips.z, subject.eyes.y - Self.hips.y) - 0.15)
         let goal = SIMD4(
-            lead * sway, tilt.pitch * 0.12 * sway,
+            lead * sway, tilt.pitch * 0.12 * sway + min(0.7, back * 0.8),
             tilt.rollFelt(0.14 * sway) - (lead * 0.10 + bracing * 0.05) * sway, bracing * sway)
         var head = self.head ?? Glide(goal)
         head.pull(to: goal, speed: SIMD4(2.6, 5, 6, 5), dt)
@@ -57,7 +61,7 @@ struct SeatedCamera {
         place.pull(to: subject.eyes, speed: 14, dt)
         self.place = place
         let turn = simd_quatf(angle: -heading, axis: [0, 1, 0])
-        var spot = kayak.point(place.value)
+        var spot = kayak.point(Self.clear(place.value, of: kayak.paddler.pose))
         spot += turn.act(V3(head.value.w * 0.03, -abs(head.value.w) * 0.02, 0))
         spot += jolt.update(dt, velocity: kayak.pointVelocity(subject.eyes)) * sway
         let gust = Self.gust(subject) * sway
@@ -71,6 +75,20 @@ struct SeatedCamera {
         eye.naked = true
         Handheld.apply(V3(side * gust * 0.0004, 0, side * gust * 0.0008), to: &eye)
         return eye
+    }
+
+    /// The head gives way when a shaft or a blade comes across the face. In kayak axes.
+    private static func clear(_ eyes: V3, of paddle: PaddlePose) -> V3 {
+        let (left, right) = (paddle.blade(.left), paddle.blade(.right))
+        let shaft = right - left
+        let along = min(1.1, max(-0.1, dot(eyes - left, shaft) / length_squared(shaft)))
+        let away = eyes - (left + shaft * along)
+        // Blades are wider than the shaft.
+        let room = mix(Float(0.17), 0.24, t: simd_smoothstep(0.32, 0.42, abs(along - 0.5)))
+        let gap = length(away)
+        guard gap < room else { return eyes }
+        // One that passes right through the eyes pushes them back and up, so they never jump from side to side.
+        return eyes + normalize(away + V3(0, 0.012, 0.035)) * (room - gap)
     }
 
     /// Strong wind comes in gusts that press on the head. Nothing below a fresh breeze.
