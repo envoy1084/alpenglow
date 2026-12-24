@@ -35,19 +35,19 @@ def fender(m, at, anchor):
     """Ribbed vinyl with a reinforced eye. The lanyard ends on the rail."""
     with m.at(shift(*at)):
         steps = 14 if m.far else 36
-        m.lathe("Paint", [(0, -0.246), (0.05, -0.24), (0.085, -0.20), (0.10, -0.14),
-                          (0.10, 0.14), (0.085, 0.20), (0.05, 0.24), (0, 0.246)], steps, CREAM)
+        m.lathe("Paint", [(0, -0.267), (0.05, -0.261), (0.085, -0.221), (0.103, -0.161),
+                          (0.103, 0.161), (0.085, 0.221), (0.05, 0.261), (0, 0.267)], steps, CREAM)
         for sign in (-1, 1):
             with m.at(spin(90 - sign * 90, "x")):
-                m.lathe("Paint", [(0.091, .19), (0.071, .226), (.037, .25), (0, .25)], steps, NAVY)
-                m.tube("Paint", arc(0, .252, 0, .024, -35, 215, 18, "zy"), .013, 9, NAVY)
+                m.lathe("Paint", [(0.091, .211), (0.071, .247), (.037, .271), (0, .271)], steps, NAVY)
+                m.tube("Paint", arc(0, .273, 0, .024, -35, 215, 18, "zy"), .013, 9, NAVY)
         if not m.far:
             for angle in np.linspace(0, 2 * np.pi, 16, endpoint=False):
-                m.tube("Paint", [[.099 * np.cos(angle), y, .099 * np.sin(angle)] for y in (-.148, .148)],
+                m.tube("Paint", [[.102 * np.cos(angle), y, .102 * np.sin(angle)] for y in (-.169, .169)],
                        [.003, .003], 6, CREAM)
         end = np.array(anchor) - at
-        m.rope([[0, .257, 0], [.022, .257, 0], [.018, .287, 0], [0, .304, 0], end], .006, HEMP_LINE)
-        whipping(m, [.002, .301, 0], .012, .028)
+        m.rope([[0, .278, 0], [.022, .278, 0], [.018, .308, 0], [0, .325, 0], end], .006, HEMP_LINE)
+        whipping(m, [.002, .322, 0], .012, .028)
 
 
 def row_fittings(model, groups):

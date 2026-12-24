@@ -88,7 +88,7 @@ def motorboat(m):
     for sign in (-1, 1):
         for place in (-0.25, 0.45):
             p = h.point(place, 0.9)
-            at = np.array([sign * (p[0] + .13), .292, p[2]])
+            at = np.array([sign * (p[0] + .13), .271, p[2]])
             anchor = h.point(place, .97) * [sign, 1, 1]
             fender(m, at, anchor)
             m.tube("Chrome", [anchor, anchor + [.05 * sign, 0, 0]], .019, 12)
@@ -260,7 +260,7 @@ def buoy_yellow(m):
     """A 60 cm buoy that fences off the bathing water."""
     m.ball("Paint", 0, 0.12, 0, 0.30, (0.98, 0.62, 0.02), 16 if m.far else 60)
     mooring_eye(m, .42, .079)
-    m.tube("Paint", arc(0, 0.12, 0, 0.301, 0, 360, 41, "xz"), 0.009, 6, (0.9, 0.55, 0.02), closed=True)
+    m.tube("Paint", arc(0, 0.12, 0, 0.30, 0, 360, 41, "xz"), 0.006, 6, (0.9, 0.55, 0.02), closed=True)
     m.lathe_at("Paint", (0, 0.40, 0), [(0.06, 0), (0.05, 0.05), (0.05, 0.05), (0, 0.05)], 16, BLACK)
     m.tube(ZINC, arc(0, 0.45, 0, 0.04, 0, 180, 11, "xy"), 0.008, 8)
     m.lathe_at("Paint", (0, -0.24, 0), [(0, -0.05), (0.05, -0.04), (0.06, 0.05)], 12, BLACK)
@@ -269,12 +269,12 @@ def buoy_yellow(m):
 def buoy_mooring(m):
     """A white mooring buoy with a blue band and a ring on top."""
     steps = 20 if m.far else 64
-    m.lathe("Paint", [(0, -0.30), (0.08, -0.29), (0.2, -0.16), (0.25, 0.0), (0.255, 0.07)], steps, WHITE)
-    m.lathe("Paint", [(0.255, 0.07), (0.256, 0.10), (0.25, 0.16)], steps, (0.03, 0.10, 0.36))
-    m.lathe("Paint", [(0.25, 0.16), (0.22, 0.25), (0.14, 0.32), (0.06, 0.345), (0, 0.35)], steps, WHITE)
+    m.lathe("Paint", [(0, -0.30), (0.08, -0.29), (0.2, -0.16), (0.246, 0.0), (0.249, 0.07)], steps, WHITE)
+    m.lathe("Paint", [(0.249, 0.07), (0.25, 0.10), (0.246, 0.16)], steps, (0.03, 0.10, 0.36))
+    m.lathe("Paint", [(0.246, 0.16), (0.22, 0.25), (0.14, 0.32), (0.06, 0.345), (0, 0.35)], steps, WHITE)
     mooring_eye(m, .35, .097)
     if not m.far:
-        for y, radius in ((.07, .255), (.16, .25)):
+        for y, radius in ((.07, .249), (.16, .246)):
             m.tube("Paint", arc(0, y, 0, radius, 0, 360, 65, "xz"), .0045, 7, WHITE, closed=True)
         # A round turn through the steel ring and a stopper in its loose end.
         m.rope([[0, .44, 0], [0, .47, .054], [0, .505, .008], [0, .498, -.022], [0, .44, -.034],
