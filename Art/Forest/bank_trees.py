@@ -39,8 +39,9 @@ def roots(mesh, rng, radius, bark, level):
         reach = radius * rng.uniform(5, 10)
         toe = reach * way
         foot = toe - UP * (.27 + .72 * max(0, toe[0]))
-        spots = [UP * radius * 2.1, way * radius, toe * .47 + side * radius - UP * .06, foot, foot - UP * .29]
-        mesh.tube(spots, radius * np.array([.88, .64, .32, .17, .03]), [8, 6, 4, 3][level], bark)
+        knee = toe * .47 + side * radius + UP * (.095 - .3 * toe[0])
+        spots = [UP * radius * 3.4, (way + UP * 1.64) * radius, knee, foot, foot - UP * .29]
+        mesh.tube(spots, radius * np.array([.88, .74, .47, .17, .03]), [8, 6, 4, 3][level], bark)
 
 
 def dress(mesh, rng, stem, layer, hue, level):
@@ -77,6 +78,8 @@ def bough(mesh, rng, base, way, radius, bark, layer, level, dead):
         length = rng.uniform(.32, .68) * (.68 if layer == HAZEL else 1.)
         t = np.linspace(0, 1, 5)[:, None]
         stem = spots[j] + t * (unit(direction) * length - UP * .16 * t + rng.normal(0, .022, (5, 3)))
+        # Below the main lateral the shoots turn up before their leaves meet the lake.
+        stem[:, 1] = np.maximum(.22, stem[:, 1])
         if level == 3:
             mesh.tube(stem[::2], [.006, .003, .0015], 3, bark, .78)
         else:

@@ -165,6 +165,13 @@ inline Choice carpet(Site s) {
         return nothing;
     if (s.lakeside && s.height < 3. && s.wood > .24 && s.luck < .20 && brokenNoise(s.at * 1.4) > .44)
         return {cushion, .65 + .72 * s.size, 1., .014};
+    // Litter collects in pockets between the tufts on sheltered shelves.
+    if (s.lakeside && s.height < 4. && s.wood > .24 && s.wet < .28) {
+        float pocket = brokenNoise(s.at * .65 + 14.);
+        if (s.luck < .22 + .76 * pocket)
+            return {fallenLeaves, .84 + .43 * s.size, 1., .004};
+        return nothing;
+    }
     if (s.wood < .3 && (s.green > .012 || (s.height < 5. && brokenNoise(s.at * .31 + 90.) > .38))) {
         float patch = brokenNoise(s.at * .19 + 60.);
         if (s.second < .10 && patch > .5)
@@ -193,6 +200,10 @@ inline Choice undergrowth(Site s) {
         return s.second < .72 ? Choice{turf, .75 + .5 * s.size, .25, .03, true}
                               : Choice{rootlets, .7 + .7 * s.size, .4, .05, true};
     if (s.lakeside && s.height < 4. && steep < .52 && s.wood + edge > .6) {
+        // Ferns grow together in damp hollows. Leave dry patches open down to the litter.
+        float hollow = brokenNoise(s.at * .58 + 34.);
+        if (s.wood > .24 && hollow > .43 && s.luck < .73 && steep < .43)
+            return {s.second < .73 ? malefern : fernA, .78 + .64 * s.size, .26, .028};
         if (s.second < .30 && clump > .38)
             return {hartstongue, .88 + .24 * s.size, .34, .012};
         if (s.second > .84 && s.height > .48)

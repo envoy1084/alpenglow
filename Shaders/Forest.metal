@@ -158,7 +158,7 @@ vertex LeafPoint placeLeaf(uint id [[vertex_id]], uint instance [[instance_id]],
 // Whether a pixel falls outside the leaves, with their edges spread over jittered frames.
 inline bool cutLeaf(float alpha, float lod, uint layer, float noise, constant float *cover) {
     float a = wholeLeaf(alpha, lod, layer, cover);
-    return (a - .5) / max(fwidth(a), .02) + .5 < noise;
+    return (a - .5) / max(fwidth(a) * .70, .02) + .5 < noise;
 }
 
 inline Shaded paint(LeafIn in, bool wood, constant Frame &f, constant float *cover, const device Plant *plants,
@@ -178,6 +178,10 @@ inline Shaded paint(LeafIn in, bool wood, constant Frame &f, constant float *cov
     float shown = leaf ? smoothstep(.03, .24, across) : 1.;
     // What touches the lens would fill the picture.
     shown *= smoothstep(.45, .85, away);
+    if (notMine(in.share, noise) || (!wood && ((leaf && cut) || fract(noise + .37) >= shown))) {
+        discard_fragment();
+        return {};
+    }
     float4 relief = reliefs.sample(spray, in.uv, in.layer, bias(finer));
     if (wood) {
         float2 dx = dfdx(in.uv), dy = dfdy(in.uv);
@@ -189,11 +193,6 @@ inline Shaded paint(LeafIn in, bool wood, constant Frame &f, constant float *cov
         relief = reliefs.sample(tiled, at, in.layer, gradient2d(dx, dy));
     }
     float3 normal = mapNormal(normalize(float3(in.normal)), in.offset, in.uv, (relief.xy * 2. - 1.) * 1.15);
-    // Most of a spray is empty. Leaving here spares those pixels all that follows.
-    if (notMine(in.share, noise) || (!wood && ((leaf && cut) || fract(noise + .37) >= shown))) {
-        discard_fragment();
-        return {};
-    }
     Foliage a;
     a.albedo = color.rgb * float3(in.tint);
     a.normal = normal;
