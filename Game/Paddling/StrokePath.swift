@@ -96,7 +96,8 @@ struct StrokePath {
             // Where the other side's stroke leaves this blade.
             Key(at: 0, blade: [0.76, 0.44, -0.90], up: [-0.875, 0.08, 0.48], face: [0, 0, 1], trunk: -28),
             Key(at: 0.11, blade: [0.78, 0.32, -0.91], up: [-0.83, 0.24, 0.49], face: [0, 0, 1], trunk: -32),
-            Key(at: 0.185, blade: [0.76, 0.13, -0.89], up: [-0.785, 0.41, 0.445], face: [0, -0.1, 1], trunk: -31),
+            Key(
+                at: 0.185, blade: [0.76, 0.13, -0.89], up: [-0.785, 0.41, 0.445], face: [0, -0.1, 1], trunk: -31),
             // The blade already travels aft at the boat's own speed when it touches, so it spears in cleanly.
             Key(at: 0.24, blade: [0.76, -0.01, -0.79], up: [-0.75, 0.53, 0.39], face: [0, 0, 1], trunk: -30),
             Key(at: 0.31, blade: [0.77, -0.12, -0.63], up: [-0.75, 0.61, 0.23], face: [0, 0, 1], trunk: -23),

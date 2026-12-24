@@ -8,7 +8,7 @@ struct Habits {
     /// Where the head turns besides the way ahead: to the left and up, in radians.
     private(set) var gaze = SIMD2<Float>.zero
     /// How the trunk sits beyond the stroke's plan, as a rotation vector.
-    var seat: V3 { V3(slouch.value, twist.value, side.value) }
+    var seat: V3 { V3(slouch.value, twist.value, side.value) + pastime.seat * calm.value }
 
     private var untilLook: Float = 3
     private var isLooking = false
@@ -19,10 +19,12 @@ struct Habits {
     private var calm = Follow(1)
     private var time: Float = 0
     private var seed = Seed(value: 19)
+    private var pastime = Pastime()
 
     mutating func update(_ dt: Float, _ paddler: Paddler, upset: Bool) {
         time += dt
         calm.pull(to: upset || paddler.stroke != .rest ? 0 : 1, speed: 1.6, dt)
+        pastime.update(dt, free: calm.value > 0.95)
         look(dt, upset: upset)
         shift(dt)
     }
@@ -32,6 +34,10 @@ struct Habits {
         untilLook -= dt
         if upset {
             gaze = .zero
+            return
+        }
+        if let busy = pastime.gaze {
+            gaze = busy
             return
         }
         guard untilLook < 0 else { return }
@@ -72,8 +78,9 @@ struct Habits {
         let sway = V3(drift(0.41, 0), 0.6 + 0.6 * drift(0.53, 1), drift(0.37, 2)) * [0.014, 0.010, 0.012] * calm
         let turn = simd_quatf(
             vector: V3(drift(0.33, 4) * 0.10, drift(0.29, 5) * 0.045, drift(0.47, 6) * 0.035) * calm)
+        let busy = pastime.held(plan, calm)
         return PaddlePose(
-            centre: plan.centre + sway, axis: turn.act(plan.axis), face: turn.act(plan.face),
-            gripShift: plan.gripShift)
+            centre: busy.centre + sway, axis: turn.act(busy.axis), face: turn.act(busy.face),
+            gripShift: busy.gripShift)
     }
 }
