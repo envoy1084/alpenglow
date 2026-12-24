@@ -250,6 +250,12 @@ kernel void growScatter(constant Frame &f [[buffer(0)]], constant Kind *kinds [[
                                   : under(s);
     if (c.kind < 0)
         return;
+    if (c.kind == reed) {
+        // Boats keep a channel clear through the reed bed at the Iseltwald slip.
+        float2 p = s.at - float2(-878., 531.);
+        if (abs(dot(p, float2(.5105, -.8599))) < 2.55 && abs(dot(p, float2(.8599, .5105))) < 8.1)
+            return;
+    }
     float reach = min(field.reach, kinds[c.kind].shape.z);
     float grown = smoothstep(reach, reach * .75, range);
     if (grown <= .05)

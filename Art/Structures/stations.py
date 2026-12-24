@@ -165,6 +165,29 @@ class Landing(Station):
     dress = Style(lower=("Built_Ashlar", (1.75, 1.8, 1.85)), upper=("Built_GreyBoard", (1.5, 1.35, 1.2)), base=("Built_Ashlar", (1.75, 1.8, 1.85)), base_high=0,
                   windows=False, chimneys=0, trim=(0.6, 0.5, 0.42), roof=roofing.Look(tint=(0.76, 0.46, 0.36), moss=0.25))
 
+    def __init__(self, building, ground, style, near):
+        # The survey continues the sloping canopy through the boarding hall, less than a metre above the rack.
+        # Cut it at the platform posts while leaving the higher station roof and the outside eaves intact.
+        side = frame(0)[2]
+        corners = np.array([track(t) + side * d for t, d in
+                            ((START, -2.37), (1.57 / 305, -2.37), (1.57 / 305, 2.37), (START, 2.37))])
+        hall = copy(building)
+        hall.roofs = []
+        for piece in building.roofs:
+            local = corners - building.centre
+            rise = (piece.origin - local) @ piece.n / piece.n[1]
+            cut = shapely.Polygon(piece.flat(local + rise[:, None] * UP))
+            overlap = piece.shape.intersection(cut)
+            if overlap.area > 0.01:
+                points = piece.at(shapely.get_coordinates(overlap)) + building.centre
+                base = track((points[:, 0] - track(0)[0]) / 305)
+                if np.min(points[:, 1] - base[:, 1]) < 3.3:
+                    piece = copy(piece)
+                    piece.shape = piece.shape.difference(cut)
+            if not piece.shape.is_empty:
+                hall.roofs.append(piece)
+        super().__init__(hall, ground, style, near)
+
     def furnish(self, wall, show):
         a, foot, b, top = wall.shape.bounds
         mesh, style = self.mesh, self.style
