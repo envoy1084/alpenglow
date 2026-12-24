@@ -38,7 +38,7 @@ def place():
 
     # The low beech reaches across the little inlet. Leave the pale stones beside the ash exposed.
     # Each tuple gives X, Z, tree, height, and heading in degrees from +X towards -Z.
-    chosen = [(93.7, 217.65, "BankAsh", 7.8, 137), (99.45, 214.58, "BankBeech", 5.65, 105),
+    chosen = [(93.7, 217.65, "BankAsh", 7.8, 137), (100.05, 214.10, "BankBeech", 5.65, 105),
               (103.44, 212.05, "BankHazel", 2.8, 146), (108.81, 207.96, "BankAlder", 6.9, 119),
               (113.7, 206.21, "BankHazel", 3.05, 58), (118.47, 203.67, "BankBeech", 4.15, 154)]
     rng = np.random.default_rng(4167)

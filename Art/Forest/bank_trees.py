@@ -87,7 +87,11 @@ def bough(mesh, rng, base, way, radius, bark, layer, level, dead):
     spots = np.insert(spots, 1, .81 * spots[0] + .19 * spots[1], axis=0)
     r = np.insert(r, 1, 1.18 * r[0])
     r[0] *= .56
-    mesh.tube(spots, r, [6, 5, 4, 3][level], bark, .57)
+    if level == 0:
+        rings = np.linspace(0, 7, 15)
+        mesh.tube(PchipInterpolator(np.arange(8), spots)(rings), np.interp(rings, np.arange(8), r), 7, bark, .57)
+    else:
+        mesh.tube(spots, r, 6 - level, bark, .57)
     hue = rng.uniform(.12, .94)
     for shoot in range(5 if layer in (ASH, HAZEL) or dead else 10):
         j = 3 + shoot % 5
@@ -95,13 +99,17 @@ def bough(mesh, rng, base, way, radius, bark, layer, level, dead):
         direction += UP * rng.uniform(-.54, .32)
         length = rng.uniform(.32, .68) * (.68 if layer == HAZEL else 1.)
         t = np.linspace(0, 1, 5)[:, None]
-        stem = spots[j] + t * (unit(direction) * length - UP * .16 * t + rng.normal(0, .022, (5, 3)))
+        stem = spots[j] + t * (unit(direction) * length - UP * .16 * t + rng.normal(0, .014, (5, 3)))
         # Below the main lateral the shoots turn up before their leaves meet the lake.
         stem[:, 1] = np.maximum(.22, stem[:, 1])
-        if level == 3:
-            mesh.tube(stem[::2], [.006, .003, .0015], 3, bark, .78)
+        if level == 0:
+            rings = np.linspace(0, 4, 9)
+            widths = np.interp(rings, np.arange(5), [.005, .0036, .0026, .0016, .0006])
+            mesh.tube(PchipInterpolator(np.arange(5), stem)(rings), widths, 5, bark, .78)
+        elif level == 3:
+            mesh.tube(stem[::2], [.005, .0026, .0006], 3, bark, .78)
         else:
-            mesh.tube(stem, [.006, .004, .003, .002, .0015], 3, bark, .78)
+            mesh.tube(stem, [.005, .0036, .0026, .0016, .0006], 3, bark, .78)
         if not dead:
             dress(mesh, rng, stem, layer, hue, level)
 

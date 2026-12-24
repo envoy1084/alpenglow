@@ -176,9 +176,10 @@ inline Shaded paint(LeafIn in, bool wood, constant Frame &f, constant float *cov
     float3 plane = normalize(cross(dfdx(in.offset), dfdy(in.offset)));
     float away = length(in.offset), across = abs(dot(plane, in.offset)) / away;
     float shown = leaf ? smoothstep(.03, .24, across) : 1.;
-    // What touches the lens would fill the picture.
+    // Under an overhang the thin stems reach the lens with their leaves.
+    bool fade = !wood || plants[in.plant].bank == 2;
     shown *= smoothstep(.45, .85, away);
-    if (notMine(in.share, noise) || (!wood && ((leaf && cut) || fract(noise + .37) >= shown))) {
+    if (notMine(in.share, noise) || (!wood && leaf && cut) || (fade && fract(noise + .37) >= shown)) {
         discard_fragment();
         return {};
     }
