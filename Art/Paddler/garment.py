@@ -106,14 +106,12 @@ def opened(place, quads, link, rounds=14):
     return place
 
 
-def evened(place, quads, lines, rounds=2):
+def evened(place, quads, lines, link, rim, rounds=2):
     """Takes the jitter of single threads out of a simulated pose. Ribbing and stitched hems lie in smooth curves."""
-    link = linked(quads, len(place))
     for _ in range(rounds):
         for share in (0.5, -0.52):
             place = place + share * (link @ place - place)
     place = opened(place, quads, link)
-    rim = np.unique(border(quads))
     tight = np.maximum(step(0.024, 0.010, lines[:, 0]), 0.8 * step(0.034, 0.008, lines[:, 1]))[:, None]
     # Along the rim only the rim counts, or the hole would grow.
     ring = np.zeros(len(place), bool)
@@ -182,8 +180,10 @@ def build(figure, keys, data, runs):
     band += 0.0010 * step(0.012, 0.0, lines[:, 0])
     band[count:] = 0
 
+    threads = linked(quads, count)
+
     def finished(place):
-        p = hems.fold(evened(place.astype(float), quads, data["lines"]))
+        p = hems.fold(evened(place.astype(float), quads, data["lines"], threads, hems.rim))
         p = p + smooth_normals(p, whole) * band[:, None]
         return p, smooth_normals(p, whole)
 

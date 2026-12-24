@@ -40,8 +40,8 @@ def paint(figure, column, nails, heads):
 
     # Hands are blotchy, arms far less.
     calm = 1 - 0.62 * step(0.60, 0.50, along)
-    blood = 0.02 + (0.13 * cloud(0.022, 1) + 0.13 * cloud(0.007, 2) + 0.05 * cloud(0.0025, 3)) * calm
-    pigment = 0.13 + 0.07 * cloud(0.030, 4) + 0.04 * cloud(0.006, 5)
+    blood = 0.02 + (0.07 * cloud(0.022, 1) + 0.09 * cloud(0.007, 2) + 0.05 * cloud(0.0025, 3)) * calm
+    pigment = 0.13 + 0.03 * cloud(0.030, 4) + 0.04 * cloud(0.006, 5)
     # Summers on the water: the outside of the forearm is tanned, the inside and the skin under the sleeve are not.
     outside = step(-0.7, 0.6, np.sign(q[..., 0]) * n[..., 0] + 0.4 * n[..., 2])
     pigment += 0.16 * outside * step(0.19, 0.34, along) - 0.07 * step(0.24, 0.17, along)

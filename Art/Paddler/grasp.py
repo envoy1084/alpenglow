@@ -147,9 +147,9 @@ class Grasp:
                 touch[1] / 0.002,
                 touch[2] / 0.0006,
                 # The nail looks away from the shaft.
-                (turns[2] @ self.nail - radial) / 0.35,
-                (unit(places[3] - places[2]) - way) / 0.35,
-                (angles - rest) / np.radians([38, 60, 60, 12, 12]),
+                (turns[2] @ self.nail - radial) / 0.90,
+                (unit(places[3] - places[2]) - way) / 0.60,
+                (angles - rest) / np.radians([20, 60, 60, 12, 14]),
             ]
 
         start = [np.array([s, t, u, 0.3, 0.4]) for s in (-0.8, 0, 0.8) for t in (-0.6, 0.3) for u in (-0.5, 0.5)]
