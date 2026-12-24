@@ -236,6 +236,7 @@ def beyond(rng, stand):
     odds = np.interp(reach, [bake.GROVE - 60, bake.GROVE, 2400, REACH], [0, 0.95, 0.62, 0.22]) * (reach < REACH)
     # Keep measured trees by the falls. The six metre grid only fills the gaps there.
     seen = np.fromfile(OUT.parent / "Lake/Falls.trees", "<f4").reshape(-1, 8)
+    seen = seen[seen[:, 1] > 0.12]
     fx, fy, fz, fh, fc = seen[:, :5].T
     wet = np.clip(1 - fy / 12, 0, 1)
     kind = species(rng, fc > 0.5, fh, wet, rng.normal(size=len(fh)), fy)
@@ -243,7 +244,7 @@ def beyond(rng, stand):
     gap = np.ones_like(odds, bool)
     gap[cell(fz, spacing, size), cell(fx, spacing, size)] = False
     odds[~gap & (there < FALLS_FINE)] = 0
-    # The coarse grid can put a tree three metres under the lake beside the falls.
+    # Crowns hang out over the lake, so the canopy survey finds trees where there is only water below.
     # Read the same carved ravine as the game for the roots of infill trees.
     raw = (OUT.parent / "Lake/Falls.height").read_bytes()
     n, step, low, span = struct.unpack_from("<Ifff", raw, 4)
@@ -264,7 +265,7 @@ def beyond(rng, stand):
         foot = ground[j, i] - 3
         coords = np.stack([pz[fine] - FALLS[1], px[fine] - FALLS[0]]) / step + n / 2 - .5
         foot[fine] = ndimage.map_coordinates(ravine, coords, order=1)
-        keep = ~fine | (foot > .06)
+        keep = np.where(fine, foot > .06, ground[j, i] > .4)
         drift = stand[(j // 2) % len(stand), (i // 2) % len(stand)]
         kind = species(rng, dark, np.maximum(high, 12), np.zeros(len(i)), drift, ground[j, i])
         parts.append(record(rng, px, foot, pz, high, kind, np.full(len(i), 0.7))[keep])
