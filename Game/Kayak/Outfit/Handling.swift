@@ -27,10 +27,10 @@ struct Handling: Equatable {
             switch outfit.paddle {
             case .touring: 1
             case .wing: 1.08
-            case .greenland: 0.865
+            case .greenland: 0.90
             }
         // Its blade starts close to the hands, so every centimetre counts for more.
-        let gain: Float = outfit.paddle == .greenland ? 1.3 : 0.86
+        let gain: Float = outfit.paddle == .greenland ? 1.15 : 0.86
         let length = pow(outfit.paddleLength / PaddleKind.usualLength, gain)
         speed = 1.743 * blade * length * pow((Self.mass + load.mass) / Self.mass, -0.36)
         sinkage = load.mass * 0.057

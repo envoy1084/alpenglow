@@ -21,10 +21,11 @@ struct Body {
     private var feel = BoatFeel()
     private var grips = Grips()
     private var sheet = Sheet()
-    private var look: Float = 0
-    private var ahead: Float = 0
-    private var tilt = simd_quatf.still
+    private var habits = Habits()
+    private var gaze = Gaze()
     private var breath: Float = 0
+    /// How far a full chest lifts the shoulders, in metres.
+    private var heave: Float = 0
     /// How the trunk helps the arms: a rotation vector on top of the stroke's own turn and lean, and its rate.
     /// The trunk has weight, so it follows what the arms want and never jerks.
     private(set) var posture = V3.zero
@@ -59,7 +60,9 @@ struct Body {
     mutating func update(_ dt: Float, _ kayak: Kayak, rain: Float) {
         let paddler = kayak.paddler
         breath += dt * 2 * .pi * mix(0.24, 0.62, t: min(1, paddler.effort))
-        balance(dt, kayak)
+        habits.update(dt, paddler, upset: paddler.roll != nil || kayak.needsExit || kayak.under > 0.3)
+        gaze.update(dt, kayak, habits)
+        let held = habits.held(paddler.pose)
 
         // World up as the boat sees it. The paddler sits up straight while the hull rocks under them. In a capsize
         // only the hips decide where the trunk goes.
@@ -70,20 +73,21 @@ struct Body {
             level.z * 0.45 * seated + (paddler.layback + 5) * .pi / 180 - slump, 0,
             -level.x * 0.60 * seated - paddler.lean * .pi / 180)
         let air = sin(breath) * mix(0.006, 0.016, t: min(1, paddler.effort))
+        heave = (0.5 + 0.5 * sin(breath)) * mix(0.004, 0.011, t: min(1, paddler.effort))
         let turn = paddler.trunk * .pi / 180
         winding += ((turn - wound) / max(dt, 0.001) - winding) * min(1, dt * 14)
         wound = turn
         // Reaching for the catch the paddler leans over the forward hip, and comes up again as the trunk unwinds.
         let reaching = paddler.isStroking ? abs(turn) : 0
         reach += (reaching - reach) * min(1, dt * 7)
-        let rest = upright + V3(air - 0.03 * reach, 0, 0.09 * turn * min(1, reach * 4))
-        hold(dt, paddler.pose, turn: turn, rest)
+        let rest = upright + V3(air - 0.03 * reach, 0, 0.09 * turn * min(1, reach * 4)) + habits.seat
+        hold(dt, held, turn: turn, rest)
         head()
-        live(dt, kayak)
+        live(dt, kayak, held)
         let shell = max(0, kayak.under * 3 - 0.5)
         soaked = max(soaked * exp(-dt / 80), min(1, shell), min(0.7, soaked + rain * dt * 0.05))
         face.update(
-            dt, lead: ahead - look, pitch: -0.03, effort: min(1, paddler.effort), breath: sin(breath),
+            dt, lead: gaze.lead, effort: min(1, paddler.effort), breath: sin(breath),
             splashed: kayak.under > 0.3)
         features(level)
         sheet.update(dt, kayak)
@@ -98,14 +102,14 @@ struct Body {
     }
 
     /// Gives the bones their weight: from where the stroke wants them to where muscles and gravity let them be.
-    private mutating func live(_ dt: Float, _ kayak: Kayak) {
+    private mutating func live(_ dt: Float, _ kayak: Kayak, _ held: PaddlePose) {
         feel.update(dt, kayak)
         grips.update(dt, kayak)
         let out = kayak.attitude.inverse
         physique.update(
             dt,
             Physique.Wish(
-                turns: turns, places: places, paddle: kayak.paddler.pose, pull: feel.pull, spin: feel.spin,
+                turns: turns, places: places, paddle: held, pull: feel.pull, spin: feel.spin,
                 spinRate: feel.spinRate, load: kayak.handForce.map { out.act($0) * 0.6 }, grip: grips.tight,
                 wet: grips.wet, under: kayak.under,
                 solid: kayak.paddler.roll == nil && !kayak.needsExit))
@@ -129,16 +133,6 @@ struct Body {
         for side in Side.allCases { arm(dt, side, pose) }
     }
 
-    /// The head leads a turn a little and rides level over chop.
-    private mutating func balance(_ dt: Float, _ kayak: Kayak) {
-        ahead = min(0.75, max(-0.75, kayak.spin.y * 0.75 + kayak.paddler.glance))
-        look += (ahead - look) * min(1, dt * 2.5)
-        let bow = kayak.forward
-        let course = simd_quatf(angle: -atan2(bow.x, -bow.z), axis: [0, 1, 0])
-        let steady = simd_slerp(.still, kayak.attitude.inverse * course, 0.7)
-        tilt = simd_slerp(tilt, steady, min(1, dt * 8))
-    }
-
     /// `stretch` is a rotation vector: ahead or back about X, sideways about Z.
     private mutating func trunk(turn: Float, _ stretch: V3) {
         for (k, bone) in [Skeleton.Trunk.pelvis, .spine, .ribs, .chest].enumerated() {
@@ -156,7 +150,7 @@ struct Body {
 
     private mutating func head() {
         let chest = turns[Skeleton.Trunk.chest.rawValue]
-        let skull = tilt * simd_quatf(angle: look, axis: [0, 1, 0])
+        let skull = gaze.skull
         let neck = Skeleton.Trunk.neck.rawValue
         turns[neck] = simd_slerp(chest, skull, 0.55)
         follow(neck, neck - 1)
@@ -170,9 +164,9 @@ struct Body {
             turns[bone.index] = turns[skull] * turn
             places[bone.index] = places[skull] + turns[skull].act(skeleton[bone] - skeleton[.head])
         }
-        let gaze =
+        let aim =
             simd_quatf(angle: face.gaze.x, axis: [0, 1, 0]) * simd_quatf(angle: face.gaze.y, axis: [1, 0, 0])
-        for eye in [Skeleton.Extra.leftEye, .rightEye] { set(eye, gaze) }
+        for eye in [Skeleton.Extra.leftEye, .rightEye] { set(eye, aim) }
     }
 
     private func solver(_ side: Side) -> ArmSolver {
@@ -193,7 +187,7 @@ struct Body {
         let way = pose.grip(side) - places[joint]
         let arm = solver(side)
         let far = length(way) / (arm.upper + arm.lower + 0.07)
-        let slide = normalize(way) * (0.066 * ease((far - 0.55) / 0.45))
+        let slide = normalize(way) * (0.066 * ease((far - 0.55) / 0.45)) + turns[chest].act([0, heave, 0])
         turns[root] = simd_quatf(vector: cross(bone, slide) / length_squared(bone)) * turns[root]
         follow(joint, root)
     }

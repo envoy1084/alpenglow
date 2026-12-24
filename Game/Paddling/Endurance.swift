@@ -18,9 +18,9 @@ struct Endurance {
     /// What the arms can give now, 0.7 to 1.
     var strength: Float { 0.70 + 0.30 * min(1, reserve * 2.5) }
 
-    mutating func update(_ dt: Float, power: Float, underWater: Bool) {
+    mutating func update(_ dt: Float, power: Float, tires: Bool, underWater: Bool) {
         effort += (power - effort) * min(1, dt * 0.8)
-        let drain = (power - Self.steady) / (1 - Self.steady) / Self.store
+        let drain = !tires ? -1 : (power - Self.steady) / (1 - Self.steady) / Self.store
         reserve = min(1, max(0, reserve - (drain > 0 ? drain : drain * 0.5) * dt))
         breath = underWater ? max(0, breath - dt) : min(Self.fullBreath, breath + dt * 4)
     }

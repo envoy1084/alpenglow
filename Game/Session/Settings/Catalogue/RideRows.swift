@@ -122,10 +122,8 @@ extension SettingRow {
             "Help with strokes", "The paddler braces, edges into turns and holds the course unasked.", "Paddling",
             \.ride.strokeHelp),
         flag("The boat can go over", "Off: it leans far, but always comes back.", "Paddling", \.ride.capsize),
-        // Goes once `Paddler` can be told not to tire.
         flag(
-            "Tiredness", "Hard strokes use up strength, easy ones give it back.", "Paddling", \.ride.tiredness,
-            missing: { _ in "The paddler always tires in this version." }),
+            "Tiredness", "Hard strokes use up strength, easy ones give it back.", "Paddling", \.ride.tiredness),
         percent("Wind", "Share of the wind that the weather brings.", "Lake", \.ride.wind, in: 0...1.5, step: 0.1),
         percent("Waves", "Height of the waves for that wind.", "Lake", \.ride.waves, in: 0...1.5, step: 0.1),
         amount(

@@ -34,10 +34,12 @@ final class Kayak {
     }
     /// Metres by which the middle of a blade stands further out than the strokes think.
     private var extraReach: Float = 0
+    private var cadence: Float = 1
     /// Leaves the person and the paddle out of the picture.
     var unmanned = false
     /// The player chose that the boat cannot go over. It leans and always comes back.
     var staysUpright = false
+    var tires = true
     /// Share of the paddler's trunk under water.
     private(set) var under: Float = 0
     private var hipLoad: Float = 0
@@ -99,6 +101,8 @@ final class Kayak {
         body.windage = outfit.windage
         extraReach =
             (outfit.paddleLength - PaddleKind.usualLength) / 2 + outfit.paddle.blade.reach - PaddlePose.bladeReach
+        cadence =
+            outfit.paddle == .greenland ? 1.12 * pow(PaddleKind.usualLength / outfit.paddleLength, 1.3) : 1
     }
 
     /// Middle of a blade in the boat's axes, for the paddle in use.
@@ -109,10 +113,11 @@ final class Kayak {
     func update(_ dt: Float, _ controls: Controls, scene: Scene) {
         var controls = controls
         if staysUpright { controls.roll = false }
+        controls.tires = tires
         skeg += (controls.skeg - skeg) * min(1, dt * 3)
         let water = WaterPatch(scene.swell, around: self)
         let senses = senses(scene.swell)
-        paddler.update(dt, controls, senses, aboard: crew == .aboard)
+        paddler.update(dt, controls, senses, cadence: cadence, aboard: crew == .aboard)
         updateCrew(dt, controls)
         bilge.update(
             dt, handsFree: crew == .aboard && paddler.stroke == .rest,

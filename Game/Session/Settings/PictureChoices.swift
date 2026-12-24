@@ -33,6 +33,7 @@ extension Scene {
         camera.reduceMotion = settings.reading.reduceMotion
         filmBlur = settings.graphics.depthOfField
         kayak.staysUpright = !settings.ride.capsize
+        kayak.tires = settings.ride.tiredness
         lakeRules = LakeRules(
             wind: settings.ride.wind, waves: settings.ride.waves, current: settings.ride.current,
             wildlife: settings.outing.wildlife, company: settings.outing.company)
