@@ -77,7 +77,9 @@ fragment float4 drawRain(Screen in [[stage_in]], constant Frame &f [[buffer(0)]]
         float off = abs(t.x - place) * cell.x;
         float streak = smoothstep(width + pixel, max(0., width - pixel), off) * min(1., width / pixel);
         float tail = smoothstep(.0, .012, t.y - .3) * smoothstep(.12, .04, t.y - .3);
-        seen += streak * tail * .42;
+        // A drop covers each point of its streak for a small part of the exposure. Few are large enough to show.
+        float large = hash(id * 2.3 + 5.7);
+        seen += streak * tail * (.06 + .24 * large * large * large);
     }
     seen = saturate(seen * smoothstep(0., .25, f.air.w));
     // Drops too far to tell apart hang like a veil.
