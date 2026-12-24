@@ -86,7 +86,7 @@ final class Settlement {
 
     /// What is large enough to see from the eye, far models once their detail is under a pixel or two.
     /// `detail` is how far off close-up models show, against the usual.
-    func objects(eye: V3, lamp: Float, detail: Float) throws -> [ModelRenderer.Placed] {
+    func objects(eye: V3, sides: ViewSides, lamp: Float, detail: Float) throws -> [ModelRenderer.Placed] {
         // After a jump the picture waits for its models. While paddling they arrive before they are due.
         let jumped = lastEye.map { distance($0, eye) > 60 } ?? true
         lastEye = eye
@@ -107,14 +107,23 @@ final class Settlement {
                     let model = try shelf.model(name, waiting: jumped && gap < limit, distant: distant)
                     return gap < limit ? model : nil
                 }
-                let near = try fetch(shown.near, within: shown.closeUp * detail)
+                // Shadows and the lake use the distant shell. Give turns a margin before a close
+                // mesh enters the view, without loading the entire street behind the camera.
+                let ahead = sides.sees(shown.middle - eye, reach: shown.reach + 4 + range * 0.35)
+                let near = ahead ? try fetch(shown.near, within: shown.closeUp * detail) : nil
                 let medium = try fetch(shown.medium, within: 150 * detail, distant: true)
-                result.append(
-                    ModelRenderer.Placed(
-                        model: near ?? medium ?? shown.far, far: shown.far, now: now,
-                        before: now, lamp: lamp, wetLine: shown.wetLine))
+                var placed = ModelRenderer.Placed(
+                    model: near ?? medium ?? shown.far, far: shown.far, now: now,
+                    before: now, lamp: lamp, wetLine: shown.wetLine)
+                // The two shells have different baked shade. Exchange their coverage over the last six metres.
+                if near != nil, shown.closeUp == 30, gap > 24 * detail {
+                    result.append(placed.blend(with: medium ?? shown.far, gap: gap / detail))
+                }
+                result.append(placed)
                 guard let near, !near.panels.isEmpty else { continue }
                 for panel in near.panels {
+                    let centre = simd_make_float3(now * V4((panel.low + panel.high) * 0.5, 1))
+                    guard sides.sees(centre, reach: length(panel.high - panel.low) * 0.5 + 5) else { continue }
                     let gap = panel.distanceToFace(localEye)
                     guard gap < 17 else { continue }
                     wanted.insert(panel.name)

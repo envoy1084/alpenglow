@@ -36,12 +36,33 @@ def boat_in_davits(m, sign, z, deck):
              curve((-1, 0.1), (-0.6, -0.3), (0.6, -0.3), (1, 0.1)), curve((-1, 0.42), (0, 0.22), (1, 0.42)), full=0.55)
     with m.at(shift(sign * 5.35, deck + 1.35, z)):
         h.shell(m, "Paint", WHITE, columns=30, rows=8)
+        h.rim(m, "Deck", (.6, .32, .14), .043, .034, .96)
+        h.transom(m, "Paint", WHITE)
+        h.stem(m, "Paint", WHITE)
+        if not m.far:
+            h.rim(m, "Paint", DARK, .025, .033, .74)
+            for side in (-1, 1):
+                for s in np.linspace(-.77, .77, 10):
+                    p = h.point(s, .93) * [side, 1, 1]
+                    m.rope([p + [0, .07, 0], p + [side*.036, -.05, .054], p + [0, .07, .12]], .006)
         n = 9 if m.far else 40
         s, a = np.meshgrid(np.linspace(-1, 1, n), np.linspace(-1, 1, 15), indexing="ij")
         edge = h.point(s, np.full_like(s, 0.97))
         ridge = 0.45 * (1 - s**2) ** 0.6 + 0.04
         folds = 0.012 * np.sin(s * 40) * np.abs(a)
-        m.grid("Canvas", np.stack([(edge[..., 0] + 0.03) * a, edge[..., 1] + ridge * (1 - np.abs(a) ** 1.6) - 0.08 * a**4 + folds, s * 2.63], 2), (0.9, 0.9, 0.86))
+        cover = np.stack([(edge[..., 0] + .03) * a, edge[..., 1] + ridge * (1 - abs(a)**1.6)
+                          - .08 * a**4 + folds, s * 2.63], 2)
+        m.grid("Canvas", cover, (.9, .9, .86))
+        if not m.far:
+            for i in (10, n - 11):
+                # Fit each gripe over the cover and under the bilge.
+                path = cover[i] + np.stack([a[i] * .019, np.full(15, .021), np.zeros(15)], 1)
+                bilge = h.point(s[i, 0], np.linspace(.91, 0, 15)) + [.041, -.021, 0]
+                sling = np.vstack([path, bilge, bilge[::-1] * [-1, 1, 1], path[0]])
+                m.tube("Canvas", sling, .027, 8, (.31, .21, .12), closed=True)
+                for side in (-1, 1):
+                    m.box("SteelZinc", side * path[-1, 0], path[-1, 1] + .043, path[-1, 2], .032, .087, .09)
+
     for end in (-1, 1):
         path = [[sign * 4.75, deck, z + end * 2.2], [sign * 4.75, deck + 1.7, z + end * 2.2]]
         path += [[sign * (5.15 - 0.4 * np.cos(a)), deck + 1.7 + 0.75 * np.sin(a), z + end * 2.2] for a in np.linspace(0.2, np.pi * 0.62, 9)]
@@ -107,6 +128,10 @@ def railing(m, edge, base, a, b):
         for place in np.arange(a, b, 1.3 if not m.far else 2.6):
             px = sign * max(float(edge(place)) - 0.02, 0)
             m.tube("Paint", [[px, base, place], [px, base + 1.0, place]], 0.022, 6, WHITE)
+            if not m.far:
+                m.lathe_at("Paint", (px, base - .105, place), [(.057, 0), (.057, .13), (.034, .16), (.026, .26)], 12, WHITE)
+                for height in (.20, .46, .72, .964):
+                    m.lathe_at("SteelZinc", (px, base + height, place), [(.026, -.019), (.031, 0), (.026, .019)], 10)
 
 
 def lifebuoy(m, x, y, z, side):
@@ -132,6 +157,10 @@ def bench_row(m, z, half, y):
             m.box("Deck", x, y + dy, z, wide, 0.09, 0.022, (1.0, 0.6, 0.34), board=5)
         for dx in (-wide / 2 + 0.12, wide / 2 - 0.12):
             m.box("Paint", x + dx, y + 0.21, z, 0.035, 0.42, 0.5, WHITE)
+            m.box("Paint", x + dx, y + .606, z, .041, .44, .041, WHITE)
+            m.box("Paint", x + dx, y + .39, z, .05, .045, .62, WHITE)
+            for offset in (-.26, -.15, .15, .26):
+                m.bolt(x + dx, y + .431, z + offset, .006, skin="SteelZinc")
 
 
 def awning_frames(m, edge, deck, places):

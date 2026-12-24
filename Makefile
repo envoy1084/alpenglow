@@ -23,7 +23,7 @@ BAKES := $(shell find Assets -type f ! -name 'Basin.png' ! -name '.DS_Store' 2>/
 # A fast build for daily work: only what changed is compiled, and the assets are linked instead of copied.
 DEV := $(OUT)/Dev.app/Contents
 
-.PHONY: dev app run engine format lint test check assets forest waterfront paddler people wildlife
+.PHONY: dev app run engine format lint test check assets forest waterfront pack-models paddler people wildlife
 dev: $(DEV)/MacOS/Alpenglow $(OUT)/Alpenglow.metallib
 	@mkdir -p $(DEV)/Resources
 	@cp App/Info.plist $(DEV)/
@@ -40,6 +40,8 @@ Alpenglow.app/Contents/_CodeSignature/CodeResources: $(OUT)/Alpenglow $(OUT)/Alp
 	cp $(OUT)/Alpenglow.metallib $(BUNDLE)/Resources/
 	cp -R App/Resources/ $(BUNDLE)/Resources/
 	cp -cR Assets $(BUNDLE)/Resources/
+	# Structures sample the source photograph during the bake. The renderer only loads Basin.ktx.
+	rm -f $(BUNDLE)/Resources/Assets/Lake/Basin.png
 	codesign --force --sign - $(STAGED)
 	if test -d Alpenglow.app; then \
 		xcrun swift -e 'import Darwin; if renamex_np("$(STAGED)", "Alpenglow.app", UInt32(RENAME_SWAP)) != 0 { perror("Alpenglow.app"); exit(1) }'; \
@@ -192,6 +194,10 @@ waterfront:
 	$(PYTHON) Art/Forest/plant.py
 	$(PYTHON) Art/Forest/shade.py
 	$(PYTHON) Art/Shore/scatter.py
+	$(MAKE) pack-models
+
+pack-models:
+	$(PYTHON) Art/Structures/pack.py
 
 # The person in the kayak: body, clothes, then the maps.
 paddler:

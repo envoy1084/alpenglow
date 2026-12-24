@@ -18,3 +18,7 @@ The close meshes also use the CC0 height maps of [Rock Wall 08](https://polyhave
 [Brown Planks 09](https://polyhaven.com/a/brown_planks_09), [Old Planks 02](https://polyhaven.com/a/old_planks_02) and
 [Wood Planks Grey](https://polyhaven.com/a/wood_planks_grey) by Rob Tuytel, and
 [Weathered Brown Planks](https://polyhaven.com/a/weathered_brown_planks) by Dimitrios Savva and Rico Cilliers.
+
+The varnished hulls reuse the deck strips from Brown Planks 09 and Wood Planks Grey.
+The chrome, marine enamel, nameplates, paddleboard and boat fittings are made by the scripts here.
+After a partial rebuild, run `make pack-models` before copying the assets. It packs the close vessel meshes losslessly and leaves the distant hulls and walkable decks readable by the other bakes.

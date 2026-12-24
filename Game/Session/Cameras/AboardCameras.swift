@@ -68,6 +68,7 @@ struct SeatedCamera {
         var eye = Eye(
             position: spot, forward: view.act([0, 0, -1]), up: view.act([0, 1, 0]),
             fov: LensSettings.angle(Self.millimetres))
+        eye.naked = true
         Handheld.apply(V3(side * gust * 0.0004, 0, side * gust * 0.0008), to: &eye)
         return eye
     }

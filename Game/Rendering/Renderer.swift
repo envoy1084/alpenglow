@@ -151,7 +151,8 @@ final class Renderer {
         if let last, !resized, last.shot == eye.shot, scene.time - last.time < 0.2 {
             frame.previous = last.matrix * translation(eye.position - last.eye)
             frame.forward.w = 1
-            frame.jitter.z = scene.time > last.time ? min(1, (1.0 / 320) / (scene.time - last.time)) : 0
+            let shutter: Float = eye.naked ? 1.0 / 1400 : 1.0 / 320
+            frame.jitter.z = scene.time > last.time ? min(1, shutter / (scene.time - last.time)) : 0
         }
         last = (matrix, eye.position, eye.shot, scene.time)
         frame.eye = V4(eye.position, scene.time)
@@ -161,7 +162,8 @@ final class Renderer {
         frame.size = V4(Float(width), Float(height), 1 / Float(width), 1 / Float(height))
         frame.jitter = V4(jitter.x, jitter.y, frame.jitter.z, count)
         let weather = scene.weather
-        frame.sun = V4(weather.light, film.wet)
+        // Only a dunking leaves water before the paddler's own eyes.
+        frame.sun = V4(weather.light, eye.naked ? max(0, film.wet * 2 - 1) : film.wet)
         let low = weather.sunlight
         frame.sunlight = V4(low * weather.beam, weather.lightPower)
         frame.night = V4(weather.night, weather.hour * .pi / 12, scene.airPath.x, scene.airPath.y)
@@ -236,11 +238,13 @@ final class Renderer {
         let craftObjects = craft.objects(
             scene.kayak, deck: contact.deck, eye: scene.eye.position, dusk: dusk, moved: frame.forward.w > 0)
         frame.boat = craftObjects[0].now.inverse
+        let sides = ViewSides(frame.clip)
         let objects =
             try craftObjects
             + settlement.objects(
-                eye: scene.eye.position, lamp: scene.warning.lamp(scene.time), detail: quality.buildingReach)
-            + fleet.objects(scene, moved: frame.forward.w > 0, detail: quality.buildingReach)
+                eye: scene.eye.position, sides: sides, lamp: scene.warning.lamp(scene.time),
+                detail: quality.buildingReach)
+            + fleet.objects(scene, sides: sides, moved: frame.forward.w > 0, detail: quality.buildingReach)
             + crowd.boats(scene.crowd, eye: scene.eye.position, moved: frame.forward.w > 0)
         crowd.pose(scene.crowd, eye: scene.eye, moved: frame.forward.w > 0)
         lantern.prepare(

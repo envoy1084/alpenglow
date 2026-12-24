@@ -9,7 +9,7 @@ import simd
 /// [--weather clear|fair|breezy|mist|overcast|rain]
 /// [--rain 0] [--shot crane, with --view 3] [--beside x,y,z --at x,y,z]
 /// [--passes] [--script "drive=1:6 slide=1:0.8"] [--place x,z,heading] [--watch grebe --from 2,0.5,3]
-/// [--size 3024x1964] [--frames 60] [--set graphics.water=low]
+/// [--size 3024x1964] [--frames 60] [--steady] [--set graphics.water=low]
 /// `--captures list.txt` loads the game once and draws every line of the list: "out.png --view 0 --after 4".
 enum Capture {
     /// What the picture at hand was asked for with.
@@ -22,6 +22,10 @@ enum Capture {
     }
 
     static var isTimed: Bool { arguments.contains("--passes") }
+
+    /// Frames follow each other as in the game, without waiting for each to finish, and the time from one to the
+    /// next counts. Without it each frame has the GPU to itself, which hides what neighbours do side by side.
+    static var isSteady: Bool { arguments.contains("--steady") }
 
     static func vector(_ name: String) -> V3? {
         guard let parts = value(name)?.split(separator: ",").compactMap({ Float($0) }), parts.count == 3 else {
@@ -157,6 +161,7 @@ enum Capture {
             path.hasSuffix(".mp4")
             ? try MovieFile(URL(fileURLWithPath: path), width: size[0], height: size[1], rate: 60) : nil
         var times: [Double] = []
+        var ends: [MTLCommandBuffer] = []
         let timer = Capture.isTimed ? PassTimer(device) : nil
         let count = value("frames").flatMap(Int.init) ?? 48
         var watched: Int?
@@ -183,12 +188,18 @@ enum Capture {
             // The light meter settles at once.
             let command = try renderer.draw(
                 scene, dt: 1.0 / 60, elapsed: index == 0 ? 60 : nil, output: output, whole: index == 0)
+            if Capture.isSteady {
+                if index >= 8 { ends.append(command) }
+                if index == count - 1 { command.waitUntilCompleted() }
+                continue
+            }
             command.waitUntilCompleted()
             PassTimer.current?.finishFrame()
             if let error = command.error { throw error }
             if index >= 8 { try movie?.add(output) }
             if index >= 8 { times.append((command.gpuEndTime - command.gpuStartTime) * 1000) }
         }
+        if Capture.isSteady { times = zip(ends, ends.dropFirst()).map { ($1.gpuEndTime - $0.gpuEndTime) * 1000 } }
         times.sort()
         if !times.isEmpty {
             print(

@@ -91,8 +91,9 @@ inline float3 mirrored(float3 offset, float3 ray, float reach, float blur, const
     // The picture ends somewhere. Open sky goes on above it, and so do the trees of a bank.
     float2 rim = max(-uv, uv - 1.), held = clamp(uv, .001, .999);
     float3 c = mirror.sample(smooth_, held, level(blur)).rgb;
-    float outside = depths.sample(smooth_, held) > 0. ? 0. : smoothstep(0., .12, rim.y);
-    return outside > 0. ? mix(c, sky.sample(around, skySpot(ray), level(1.)).rgb, outside) : c;
+    if (rim.y <= 0. || depths.sample(smooth_, held) > 0.)
+        return c;
+    return mix(c, sky.sample(around, skySpot(ray), level(1.)).rgb, smoothstep(0., .12, rim.y));
 }
 
 // The lake stays out of the hull. Below the waterline the sections are half ellipses.

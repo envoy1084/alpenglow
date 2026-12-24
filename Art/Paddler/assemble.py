@@ -191,6 +191,9 @@ def main(folder):
         if look == "Arms":
             # The sleeve that shades the skin here may slide up.
             light = np.maximum(light, 0.55)
+        if look == "Shirt":
+            # The same holds for a sleeve that lies against the vest here and swings clear in a stroke.
+            light = settled(np.maximum(light, 0.62 * piece.tags["grip"][:, 0]), piece, 3)
         table = pack(piece, light, piece.tags.get("thin", 0))
         for level in range(3):
             # Reuse the finer indices where chords would cut through the shaft, cap or foam.
