@@ -46,21 +46,28 @@ inline void offer(Planted p, Stage s) {
     float range = length(o), pixels = radius / max(range, .1) / f.up.w;
     if (range - radius > k.shape.z * s.reach || pixels < 1.3 / min(1., s.reach))
         return;
-    int level_ = pixels > 95. ? 0 : pixels > 30. ? 1 : 2;
+    int level_ = k.use.z != 0 ? (pixels > 208.  ? 0
+                                 : pixels > 44. ? 1
+                                                : 2)
+                              : (pixels > 95.   ? 0
+                                 : pixels > 30. ? 1
+                                                : 2);
     float ahead = dot(o, f.forward.xyz), wide = length(f.right.xyz), high = length(f.up.xyz);
     bool shown = ahead > -radius &&
                  abs(dot(o, f.right.xyz)) / wide < ahead * wide + radius * sqrt(1. + wide * wide) &&
                  abs(dot(o, f.up.xyz)) / high < ahead * high + radius * sqrt(1. + high * high);
+    if (k.shape.w > 0.)
+        p.brushed = float(length((f.boat * float4(o, 1.)).xyz) < 2.5 + radius);
     if (shown)
         put(p, 0, level_, s);
-    if (k.use.y != 0 && range < (k.use.x == stone ? 260. : 90.))
+    if (k.use.y != 0 && o.y + f.eye.y + radius > -.08 && range < (k.use.x == stone ? 260. : 90.))
         put(p, 1, min(level_ + 1, 2), s);
 }
 
 kernel void siftScatter(constant Frame &f [[buffer(0)]], constant Kind *kinds [[buffer(1)]],
                         constant int &count [[buffer(2)]], device Drawing *drawings [[buffer(3)]],
                         constant Bucket *buckets [[buffer(4)]], device Planted *seen [[buffer(5)]],
-                        const device Planted *all [[buffer(6)]], constant float &reach_ [[buffer(8)]],
+                        const device Planted *all [[buffer(6)]], constant float &reach_ [[buffer(9)]],
                         uint id [[thread_position_in_grid]]) {
     offer(all[id], Stage{&f, kinds, count, drawings, buckets, seen, reach_});
 }
@@ -91,7 +98,14 @@ enum Name {
     turf,
     rootlets,
     wall,
-    malefern
+    malefern,
+    karst = 42,
+    flakes = 54,
+    hartstongue = 60,
+    bramble,
+    chara,
+    cushion,
+    shells
 };
 
 struct Site {
@@ -100,6 +114,7 @@ struct Site {
     float3 normal;
     float wood, wet, green, mist;
     float luck, second, size;
+    bool lakeside;
     float edge; // 1 where a bank breaks off just downhill
 };
 
@@ -116,6 +131,8 @@ constant Choice nothing = {-1, 0., 0., 0., false};
 inline Choice pebbles(Site s) {
     if (s.height > .5 || s.height < -3.5 || s.normal.y < .72)
         return nothing;
+    if (s.lakeside && s.height < -.1 && s.height > -2. && s.normal.y > .94 && s.luck < .003)
+        return {shells, .68 + .40 * s.size, 1., .001};
     float thick = smoothstep(.35, .62, brokenNoise(s.at * .21)) * smoothstep(.5, .2, s.height) *
                   mix(.35, 1., smoothstep(-2.5, -.3, s.height));
     if (s.luck > thick * .9)
@@ -128,7 +145,17 @@ inline Choice stones(Site s) {
     float shore = smoothstep(1.3, .5, s.height) * smoothstep(-4.5, -2., s.height);
     float thick = max(shore * smoothstep(.42, .66, brokenNoise(s.at * .16 + 40.)) * .8,
                       max(smoothstep(.4, .8, s.wet) * .7, .02));
-    if (s.luck > thick || s.normal.y < .55)
+    if (s.lakeside && s.height > -3. && s.height < .54 && s.normal.y > .93 && s.luck < .18 + .38 * thick)
+        return {flakes + int(s.second * 5.99), .65 + .55 * s.size, 1., .011};
+    if (s.luck > thick || s.normal.y < .72 || s.wet > .42)
+        return nothing;
+    if (s.lakeside && s.height < 3. && s.height > -3.) {
+        // Partly embed each loose chip along the slope normal. The open base of
+        // a scan shows through a steep lip when the terrain moves under it.
+        float size = .065 + .09 * s.size * s.size;
+        return {karst + int(s.second * 11.99), size, 1., .24 * size};
+    }
+    if (s.height < -3.5)
         return nothing;
     int kinds[4] = {wedge, flat, round_, mossA};
     float size = .10 + .30 * s.size * s.size;
@@ -138,6 +165,8 @@ inline Choice stones(Site s) {
 inline Choice carpet(Site s) {
     if (s.height < .35 || s.normal.y < .62 || s.wet > .42)
         return nothing;
+    if (s.lakeside && s.height < 3. && s.wood > .24 && s.luck < .20 && brokenNoise(s.at * 1.4) > .44)
+        return {cushion, .65 + .72 * s.size, 1., .014};
     if (s.wood < .3 && (s.green > .012 || (s.height < 5. && brokenNoise(s.at * .31 + 90.) > .38))) {
         float patch = brokenNoise(s.at * .19 + 60.);
         if (s.second < .10 && patch > .5)
@@ -154,13 +183,23 @@ inline Choice undergrowth(Site s) {
     // Reeds stand in the few bays where the bed is almost flat.
     if (s.height > -.9 && s.height < .22 && s.normal.y > .982 && brokenNoise(s.at * .034 + 20.) > .54)
         return s.luck < .85 ? Choice{reed, .8 + .4 * s.size, 0., .02} : nothing;
+    if (s.lakeside && s.height > -.12 && s.height < .34 && s.normal.y > .89 && clump > .52 && s.wet < .32)
+        return {sedge, .62 + .67 * s.size, .3, .02};
     if (s.height < .16 || s.wet > .42)
         return nothing;
     // Spray keeps the banks of a fall as green as the edge of the lake.
     float edge = max(smoothstep(3.5, .5, s.height), s.mist);
+    if (s.lakeside && s.height < 3. && steep > .26 && steep < .59 && s.luck < .22)
+        return {s.second < .53 ? rootlets : turf, .72 + .49 * s.size, .25, .07, true};
     if (s.edge > 0. && s.wet < .3 && s.luck < .85)
         return s.second < .72 ? Choice{turf, .75 + .5 * s.size, .25, .03, true}
                               : Choice{rootlets, .7 + .7 * s.size, .4, .05, true};
+    if (s.lakeside && s.height < 4. && steep < .52 && s.wood + edge > .6) {
+        if (s.second < .30 && clump > .38)
+            return {hartstongue, .88 + .24 * s.size, .34, .012};
+        if (s.second > .84 && s.height > .48)
+            return {bramble, .67 + .41 * s.size, .29, .018};
+    }
     if (steep > .30) {
         float ivied = s.height < 9. ? .36 : .44;
         if (s.luck < (.8 - .45 * s.mist) * smoothstep(ivied, ivied + .12, brokenNoise(s.at * .23 + 11.)))
@@ -197,6 +236,9 @@ inline Choice undergrowth(Site s) {
 }
 
 inline Choice under(Site s) {
+    if (s.lakeside && s.height < -.4 && s.height > -3. && s.normal.y > .86 &&
+        s.luck < .46 * smoothstep(.49, .67, brokenNoise(s.at * .32 + 18.)))
+        return {chara, min(-s.height * 2., .68 + .42 * s.size), .2, .018};
     if (s.height > -.8 || s.height < -6.5 || s.normal.y < .8)
         return nothing;
     if (s.luck > .75 * smoothstep(.5, .66, brokenNoise(s.at * .09 + 70.)))
@@ -208,11 +250,11 @@ kernel void growScatter(constant Frame &f [[buffer(0)]], constant Kind *kinds [[
                         constant int &count [[buffer(2)]], device Drawing *drawings [[buffer(3)]],
                         constant Bucket *buckets [[buffer(4)]], device Planted *seen [[buffer(5)]],
                         constant Survey &survey [[buffer(6)]], constant Field &field [[buffer(7)]],
-                        constant float &reach_ [[buffer(8)]], texture2d<float> basin [[texture(0)]],
-                        texture2d<float> shore [[texture(1)]], texture2d<float> falls [[texture(2)]],
-                        texture2d<float> cover [[texture(3)]], texture2d<float> fallsCover [[texture(4)]],
-                        texture2d<float> photo [[texture(5)]], texture2d_array<float> reliefs [[texture(6)]],
-                        uint2 id [[thread_position_in_grid]]) {
+                        const device uchar *lakeside [[buffer(8)]], constant float &reach_ [[buffer(9)]],
+                        texture2d<float> basin [[texture(0)]], texture2d<float> shore [[texture(1)]],
+                        texture2d<float> falls [[texture(2)]], texture2d<float> cover [[texture(3)]],
+                        texture2d<float> fallsCover [[texture(4)]], texture2d<float> photo [[texture(5)]],
+                        texture2d_array<float> reliefs [[texture(6)]], uint2 id [[thread_position_in_grid]]) {
     float2 cell = floor(f.eye.xz / field.spacing) - float(field.cells / 2) + float2(id);
     float2 key = cell + float(field.group) * 17.;
     Site s;
@@ -227,6 +269,10 @@ kernel void growScatter(constant Frame &f [[buffer(0)]], constant Kind *kinds [[
     s.height = groundHeight(s.at, .5, survey, land);
     if (s.height < -7. || s.height > 420.)
         return;
+    uint width = basin.get_width();
+    uint2 xy = uint2(clamp(floor(s.at / survey.basin.w + float(width) * .5), 0., float(width - 1)));
+    uint tile = xy.y * width + xy.x;
+    s.lakeside = (lakeside[tile >> 3] & (1 << (tile & 7))) != 0;
     s.normal = groundNormal(s.at, .5, survey, land);
     float3 here = standing(s.at, survey, cover, fallsCover);
     float3 seen_ = photo.sample(smooth_, s.at / (3. * 8192.) + .5, level(0)).rgb;
@@ -253,7 +299,7 @@ kernel void growScatter(constant Frame &f [[buffer(0)]], constant Kind *kinds [[
                                   : under(s);
     if (c.kind < 0)
         return;
-    if (c.kind == reed) {
+    if (c.kind == reed || c.kind == sedge) {
         // Boats keep a channel clear through the reed bed at the Iseltwald slip.
         float2 p = s.at - float2(-878., 531.);
         if (abs(dot(p, float2(.5105, -.8599))) < 2.55 && abs(dot(p, float2(.8599, .5105))) < 8.1)
@@ -267,7 +313,7 @@ kernel void growScatter(constant Frame &f [[buffer(0)]], constant Kind *kinds [[
     if (grown <= .05)
         return;
     float3 up = normalize(mix(float3(0., 1., 0.), s.normal, c.follow) +
-                          float3(b.y - .5, 0., a.y - .5) * (field.group < 2 ? .7 : .12));
+                          float3(b.y - .5, 0., a.y - .5) * (field.group < 2 && c.kind < karst ? .7 : .12));
     float turn = c.out ? atan2(s.normal.x, s.normal.z) + (b.y - .5) * .7 : b.y * 2. * pi;
     float4 lean = normalize(float4(up.z, 0., -up.x, 1. + up.y));
     float4 yaw = float4(0., sin(turn * .5), 0., cos(turn * .5));
@@ -279,7 +325,7 @@ kernel void growScatter(constant Frame &f [[buffer(0)]], constant Kind *kinds [[
     p.turn = short4(q * 32767.);
     p.kind = ushort(c.kind);
     p.seed = ushort(a.x * 65535.);
-    p.spare = 0.;
+    p.brushed = 0.;
     offer(p, Stage{&f, kinds, count, drawings, buckets, seen, reach_});
 }
 

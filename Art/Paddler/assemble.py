@@ -14,7 +14,6 @@ import sys
 from pathlib import Path
 
 import arms
-import correctives
 import fast_simplification
 import garment
 import legs
@@ -23,11 +22,14 @@ import portrait
 import shade
 import shirt
 import skeleton as sk
+import sleeves
 import spraydeck
 import vest
 from hands import shaft_contact, unit
+from correctives import Keys
 from scipy.spatial import cKDTree
 from shapes import join
+from skeleton import step
 from trunk import Trunk
 from visage import SHAPES
 
@@ -42,7 +44,7 @@ VERTEX = np.dtype(
         ("seam", "<f4"),
         ("open", "u1"),
         ("soft", "u1"),
-        ("spare", "u1", 2),
+        ("grip", "u1", 2),
     ]
 )
 OFFSET = np.dtype([("place", "<i2", 3), ("normal", "i1", 4)])
@@ -65,10 +67,13 @@ def dress(folder):
     joints, eyes = seated["joints"], seated["eyes"]
     rng = np.random.default_rng(4)
     figure, cloth = shirt.load(folder), np.load(folder / "shirt.npz")
-    draped = np.load(folder / "draped.npz")["place"]
-    worn = garment.build(figure, cloth, draped)
-    torso = Trunk(figure, draped[1], cloth["along"])
-    pieces = [worn, legs.seat(), garment.collar_floor(worn), *vest.build(torso, worn)]
+    runs = [(np.load(folder / f"run{k}.npz"), np.load(folder / f"draped{k}.npz")["place"]) for k in range(shirt.RUNS)]
+    keys = Keys(joints)
+    worn = garment.build(figure, keys, cloth, runs)
+    torso = Trunk(figure, runs[0][1][shirt.DRESS + shirt.SIT], cloth["along"])
+    jacket = vest.build(torso, worn)
+    garment.tuck(worn, jacket, torso)
+    pieces = [worn, legs.seat(), garment.collar_floor(worn), *jacket]
     for side in "LR":
         pieces.extend([legs.trousers(joints, side), *legs.shoe(joints, side)])
     deck = spraydeck.build(np.load(folder / "kayak.npz")["Coaming"], torso)
@@ -79,7 +84,7 @@ def dress(folder):
     spraydeck.loosen(deck[0])
     collar = portrait.Collar(figure, shirt.reach(figure))
     head, visage = portrait.build(eyes, collar, rng)
-    return [*head, *arms.build(figure, seated), *pieces, *deck], joints, visage
+    return [*head, *arms.build(figure, keys, seated), *pieces, *deck], joints, visage, keys
 
 
 def pack(piece, open_, thin):
@@ -98,7 +103,13 @@ def pack(piece, open_, thin):
     table["bones"], table["weights"], table["seam"] = order, whole, piece.seam
     table["open"] = np.round(np.clip(open_, 0, 1) * 255)
     table["soft"] = np.round(np.clip(thin, 0, 1) * 255)
+    table["grip"] = np.round(np.clip(piece.tags.get("grip", 0), 0, 1) * 255)
     return table
+
+
+def nose(place):
+    x, y, z = np.abs(place[:, 0]), place[:, 1] - sk.LIFT[1], place[:, 2]
+    return step(0.024, 0.017, x) * step(0.728, 0.734, y) * step(0.758, 0.750, y) * step(-0.040, -0.050, z)
 
 
 def settled(values, piece, rounds):
@@ -117,7 +128,7 @@ def settled(values, piece, rounds):
 def reduced(look, piece, table, level):
     if level == 0:
         return table, piece.triangles, np.arange(len(table))
-    if look in ("Beard", "Tear", "Teeth", "Gums", "Brows", "Lashes", "Hair", "Shoe", "Trousers"):
+    if look in ("Beard", "Down", "Tear", "Teeth", "Gums", "Brows", "Lashes", "Hair", "Shoe", "Trousers"):
         return None
     if level == 2 and look in ("Piping", "Steel", "Plastic", "Zip", "Loop", "Reflector"):
         return None
@@ -158,7 +169,7 @@ def offsets(piece, source, moves="shapes", turns="turns", reach=REACH):
 
 
 def main(folder):
-    pieces, joints, visage = dress(folder)
+    pieces, joints, visage, keys = dress(folder)
     groups = {}
     for piece in pieces:
         if "normals" not in piece.tags:
@@ -174,6 +185,12 @@ def main(folder):
         light = piece.tags["open"]
         if look in SKINS:
             light = settled(light, piece, 5)
+        if look == "Face":
+            # Light that gets into a nostril comes back dark and red.
+            piece.tags["grip"] = np.outer(step(0.50, 0.22, light) * nose(piece.place), [1, 0])
+        if look == "Arms":
+            # The sleeve that shades the skin here may slide up.
+            light = np.maximum(light, 0.55)
         table = pack(piece, light, piece.tags.get("thin", 0))
         for level in range(3):
             # Reuse the finer indices where chords would cut through the shaft, cap or foam.
@@ -208,8 +225,9 @@ def main(folder):
                 "start": sum(map(len, shapes)),
                 "vertices": sum(map(len, folds)),
                 "reach": FOLD_REACH,
-                "drivers": correctives.drivers(joints),
+                "drivers": keys.header(),
             },
+            "sleeves": sleeves.reach(looks["Arms"], joints),
             "globes": [[*(middle + sk.LIFT).round(6).tolist(), round(radius, 6)] for middle, radius in visage.balls],
         }
     ).encode()

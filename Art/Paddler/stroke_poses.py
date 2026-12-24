@@ -1,18 +1,24 @@
-"""The arm poses in which the shirt is draped and the skin is corrected.
+"""The arms in 24 strokes of the game, from which the shirt's folds and the shape of bent arms are learned.
 
-`key_poses.json` holds them for the right arm: the turns of clavicle, shoulder, upper arm, elbow, forearm and hand in the
-chest's axes, picked so that no arm in 24 recorded strokes is far from one. The left arm mirrors them.
+`stroke_poses.npz` was recorded from `Body.turns` at 15 frames a second: for each frame the left and the right arm, each as
+turns of clavicle, shoulder, upper arm, elbow, forearm and hand in the chest's axes. The left arm is stored mirrored.
 """
 
-import json
 from pathlib import Path
 
 import numpy as np
 import skeleton as sk
 from scipy.spatial.transform import Rotation
 
-KEYS = np.array(json.loads(Path(__file__).with_name("key_poses.json").read_text()))
 MIRROR = np.array([1, -1, -1, 1])
+SEATED = np.tile([0.0, 0, 0, 1], (2, 6, 1))
+
+
+def recorded():
+    """One array of frames x sides x bones x quaternion for each stroke."""
+    data = np.load(Path(__file__).with_name("stroke_poses.npz"))
+    arms = data["arms"] / 32767
+    return np.split(arms / np.linalg.norm(arms, axis=-1, keepdims=True), data["ends"][:-1])
 
 
 def slerp(a, b, share):
@@ -20,20 +26,16 @@ def slerp(a, b, share):
 
 
 def blend(first, second, share):
-    """The arm on its way from one key to the next."""
-    pairs = zip(Rotation.from_quat(first), Rotation.from_quat(second))
-    return np.array([slerp(a, b, share).as_quat() for a, b in pairs])
+    """Both arms on their way from one pose to the next."""
+    a, b = (Rotation.from_quat(np.reshape(q, (-1, 4))) for q in (first, second))
+    return slerp(a, b, share).as_quat().reshape(np.shape(first))
 
 
-def seated():
-    return np.tile([0.0, 0, 0, 1], (6, 1))
-
-
-def skeleton_in(arm, joints):
-    """Turns and places of every bone with both arms in the pose `arm`, as `Skeleton.secondary` lays them out."""
+def skeleton_in(arms, joints):
+    """Turns and places of every bone with the arms like this, as `Skeleton.secondary` lays them out."""
     turns = np.tile(np.eye(3), (len(sk.NAMES), 1, 1))
     places = joints.copy()
-    for side in "LR":
+    for side, arm in zip("LR", arms):
         r = {b: Rotation.from_quat(arm[b] * (MIRROR if side == "L" else 1)) for b in range(6)}
         chest = Rotation.identity()
 
@@ -53,4 +55,7 @@ def skeleton_in(arm, joints):
         put(sk.extra(side, "olecranon"), slerp(r[2], r[3], 0.5), bone[3])
         put(sk.extra(side, "radius"), slerp(r[4], r[5], 0.54), bone[3])
         put(sk.extra(side, "carpal"), slerp(r[4], r[5], 0.78), bone[5])
+        # The palm and the fingers go with the hand.
+        for name in ("palm", *(f"{f}.{i}" for f in sk.DIGITS for i in (1, 2, 3))):
+            put(sk.extra(side, name), r[5], bone[5])
     return turns, places

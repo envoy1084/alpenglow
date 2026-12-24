@@ -24,7 +24,9 @@ python3.12 -m venv research/scratchpad/venv
 research/scratchpad/venv/bin/pip install numpy scipy pillow rasterio shapely matplotlib scikit-image xatlas fast-simplification embreex
 ```
 
-The Makefile names three folders and a Blender file that it reads besides. `make waterfront`, `make paddler` and `make people` rebuild those parts alone.
+The Makefile also reads three folders and a Blender file. Use `make waterfront`, `make paddler`, `make people` or `make wildlife` to rebuild one part.
+
+Wildlife models come from `Art/Wildlife/`. The renderer loads the close meshes as the camera approaches. Birds also have a rigged silhouette beyond 60 m. Use `--watch goosander --from -2,0.45,-0.6` in a capture to follow a family near the launch in early summer.
 
 ## Play
 

@@ -1,6 +1,6 @@
 """Cut a loose paddling shirt over the sculpt, for `drape.py` to hang on the moving body.
 
-python Art/Paddler/shirt.py FOLDER    writes shirt.npz: the cloth, the body in every frame, and when to look
+python Art/Paddler/shirt.py FOLDER    writes shirt.npz: the cloth, and the body in every frame of the strokes
 """
 
 import sys
@@ -10,12 +10,15 @@ import numpy as np
 import skeleton as sk
 from figure import STANDING, Figure, axes, smoother
 from hands import unit
-from key_poses import KEYS, blend, seated, skeleton_in
 from scipy.spatial import cKDTree
 from scipy.spatial.transform import Rotation
 from skeleton import step
+from stroke_poses import SEATED, blend, recorded, skeleton_in
 
-MOVE, REST = 22, 16
+# Frames to put the shirt on, to sit down, and to go from one stroke to the next. Then frames for each recorded one.
+DRESS, SIT, CHANGE, FINER = 16, 26, 8, 2
+# The strokes are shared out over this many simulations that can run side by side.
+RUNS = 3
 # The sleeve ends this far down the arm, and the hem this high on the standing sculpt.
 SLEEVE, HEM = 0.200, 1.005
 # Subdivision of the sculpt that the cloth is cut from.
@@ -138,22 +141,35 @@ def pinned(figure, ids, body):
     return (front | back | strap | (y < 0.36)) & (figure.along[ids] < 0)
 
 
-def guide(figure, body, place, ids):
-    """The cut shirt carried along by the body, which leads the points that are held."""
-    frames = []
-    for now in body:
-        local = axes(now.astype(float), figure.quads, figure.first)[ids]
-        if not frames:
-            offset = np.einsum("nji,nj->ni", local, place - now[ids])
-        frames.append(now[ids] + np.einsum("nij,nj->ni", local, offset))
-    return np.array(frames, np.float32)
+class Collider:
+    """The coarse trunk and upper arms, which are all that the shirt touches."""
+
+    def __init__(self, figure, coarse):
+        apart, at = cKDTree(figure.rest).query(coarse["place"])
+        near = (apart < 0.004) & (figure.along[at] < SLEEVE + 0.11)
+        quads = coarse["quads"][near[coarse["quads"]].all(1)]
+        used, flat = np.unique(quads, return_inverse=True)
+        self.points, self.quads = at[used], flat.reshape(-1, 4)
+
+
+def path(figure, run):
+    """The arms in every frame of one simulation."""
+    frames = [np.broadcast_to(standing(figure), SEATED.shape)] * DRESS
+    frames += [blend(frames[0], SEATED, s) for s in np.linspace(0, 1, SIT)]
+    for stroke in recorded()[run::RUNS]:
+        last = frames[-1]
+        frames += [blend(last, stroke[0], s) for s in np.linspace(0, 1, CHANGE + 1)[1:-1]]
+        for a, b in zip(stroke, stroke[1:]):
+            frames += [blend(a, b, s) for s in np.arange(FINER) / FINER]
+        frames.append(stroke[-1])
+    return np.array(frames)
 
 
 def standing(figure):
     """The turns that bring the seated arm back to where the sculpt holds it."""
     chest = figure.bones[sk.CHEST].matrix
     chest = chest / np.linalg.norm(chest, axis=0)
-    arm = seated()
+    arm = SEATED[0].copy()
     for b in range(1, 6):
         m = figure.bones[sk.arm("R", b)].matrix
         u, _, v = np.linalg.svd(m)
@@ -163,28 +179,24 @@ def standing(figure):
 
 def main(folder):
     figure = load(folder)
-    arms = [standing(figure), seated(), *KEYS]
-    path, marks = [], []
-    for k, arm in enumerate(arms):
-        if k:
-            path += [blend(arms[k - 1], arm, s) for s in np.linspace(0, 1, MOVE + 1)[1:]]
-        path += [arm] * REST
-        marks.append(len(path))
-    body = np.array([figure.pose(*skeleton_in(arm, figure.joints)) for arm in path], np.float32)
+    collider = Collider(figure, np.load(folder / "body1.npz"))
     coarse = np.load(folder / f"body{LEVEL}.npz")
-    place, quads, ids, taken = cut(figure, coarse, body[0].astype(float))
-    np.savez(
-        folder / "shirt.npz",
-        place=place,
-        quads=quads,
-        **taken,
-        held=pinned(figure, ids, figure.pose()).astype(np.float32),
-        guide=guide(figure, body, place, ids),
-        body=body,
-        body_quads=figure.quads,
-        marks=marks,
-    )
-    print("Shirt", len(place), "points,", len(path), "frames, keys settle at", marks)
+    dressed = figure.pose(*skeleton_in(path(figure, 0)[0], figure.joints))
+    place, quads, ids, taken = cut(figure, coarse, dressed)
+    np.savez(folder / "shirt.npz", place=place, quads=quads, held=pinned(figure, ids, figure.pose()), **taken)
+    for run in range(RUNS):
+        arms, body, guide = path(figure, run), [], []
+        for pose in arms:
+            now = figure.pose(*skeleton_in(pose, figure.joints))
+            local = axes(now, figure.quads, figure.first)[ids]
+            if not guide:
+                offset = np.einsum("nji,nj->ni", local, place - now[ids])
+            # The cut shirt carried along by the body leads the points that are held.
+            guide.append((now[ids] + np.einsum("nij,nj->ni", local, offset)).astype(np.float32))
+            body.append(now[collider.points].astype(np.float32))
+        np.savez(folder / f"run{run}.npz", arms=arms, body=body, body_quads=collider.quads, guide=guide)
+        print("Run", run, len(arms), "frames", flush=True)
+    print("Shirt", len(place), "points,", len(collider.points), "points to touch")
 
 
 if __name__ == "__main__":

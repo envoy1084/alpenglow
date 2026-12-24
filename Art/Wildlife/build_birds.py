@@ -3,15 +3,19 @@
 import sys
 
 import atlas
+import divers
+import flightbirds
 import landbirds
 import waterfowl
 from birds import Bird
+from cormorant import cormorant
+
+SPECIES = waterfowl.SPECIES | landbirds.SPECIES | flightbirds.SPECIES | divers.SPECIES | dict(Cormorant=cormorant)
 
 
 def main(names):
-    species = waterfowl.SPECIES | landbirds.SPECIES
-    for name in names or species:
-        spec, paint = species[name]()
+    for name in names or SPECIES:
+        spec, paint = SPECIES[name]()
         length = abs(spec["body"][0][0]) + spec["bill"]["root"][0]
         for level, suffix in ((0, ""), (1, "Far")):
             bird = Bird(spec, level)

@@ -68,7 +68,7 @@ final class Scene {
             heading: Start.all[0].heading)
         body = Body(try Skeleton(assets.appendingPathComponent("Models/Paddler.person")))
         swell = Swell(wind: weather.windSpeed, direction: weather.windDirection)
-        wildlife = Fauna(lake, try Forest(assets: assets))
+        wildlife = try Fauna(lake, Forest(assets: assets), assets: assets)
         eye = look(0)
     }
 
