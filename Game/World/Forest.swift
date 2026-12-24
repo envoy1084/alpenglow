@@ -3,7 +3,7 @@ import Foundation
 /// What grows on the shore and the slopes. See Art/Forest/plant.py.
 struct Forest {
     /// Names in Assets/Forest, in the order of `KINDS` in Art/Forest/grow.py. Each has levels 0 to 3.
-    static let kinds = [
+    static let pictured = [
         "SpruceA", "SpruceB", "SpruceC", "SpruceYoung", "BeechA", "BeechB", "BeechC", "BeechYoung", "MapleA",
         "MapleB", "AshA", "AshB", "HazelA", "HazelB", "Overhang", "Thicket",
         "FirA", "FirB", "FirC", "FirD", "LarchA", "LarchB", "LarchC", "LarchD", "MapleC", "MapleD", "AshC", "AshD",
@@ -11,6 +11,12 @@ struct Forest {
         "SnagB", "LimeA", "LimeB", "LimeC", "LimeD", "WhitebeamA", "WhitebeamB", "WhitebeamC",
         "WhitebeamD", "YewA", "YewB", "YewC", "YewD",
     ]
+    /// Art/Forest/bank.py stores four species for each growth habit. Only the meshes vary.
+    static let bank = ["", "B", "C", "D"].flatMap { suffix in
+        ["BankAlder", "BankBeech", "BankAsh", "BankHazel"].map { (mesh: $0 + suffix, species: $0) }
+    }
+    static let kinds = pictured + bank.map(\.mesh)
+
     static func conifer(_ name: String) -> Bool {
         name.hasPrefix("Spruce") || name.hasPrefix("Fir") || name.hasPrefix("Larch") || name.hasPrefix("Snag")
             || name.hasPrefix("Yew")

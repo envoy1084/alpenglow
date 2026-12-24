@@ -1,5 +1,7 @@
 #include "ForestLeaf.h"
 
+constant uint silverFir = 7;
+
 struct Branch {
     float4 bounds;
     uint4 first, count;
@@ -86,11 +88,12 @@ inline TreeVertex blade(device const TreeVertex *twig, uint at, float curl) {
     float3 along = tip - root, across = normalize(float3(c.place) - float3(a.place));
     float bow = v * (1. - v), cup = u * (1. - u);
     float twist = (float(a.tag.w) / 255. - .5) * (float(column) - 2.);
-    float bend = .135 + .18 * twist;
+    bool fir = a.tag.y % firstTwig == silverFir;
+    float bend = (fir ? .29 : .135) + .18 * twist;
     a.place = packed_float3(mix(root, tip, v) + n * (curl * length(along) * (bow * bend - cup * .07)));
     n = normalize(n - curl * (normalize(along) * ((1. - 2. * v) * bend) - across * (.11 * (1. - 2. * u))));
     a.normal = packed_short2(short2(fold(n) * 32767.));
-    a.uv = half2(mix(float(a.uv.x), float(c.uv.x), u), 1. - v);
+    a.uv = half2(mix(float(a.uv.x), float(c.uv.x), u), mix(float(a.uv.y), float(b.uv.y), v));
     a.tag.x = uchar(mix(mix(float(a.tag.x), float(c.tag.x), u), mix(float(b.tag.x), float(d.tag.x), u), v));
     a.view = uchar4(mix(mix(float4(a.view), float4(c.view), u), mix(float4(b.view), float4(d.view), u), v));
     return a;
@@ -138,7 +141,14 @@ void spreadLeaves(LeafMesh mesh, const object_data Boughs &boughs [[payload]],
     if (lane < count) {
         Plant p = plants[boughs.plant];
         Seen one = {boughs.plant, float(run.share)};
-        mesh.set_vertex(lane, leafVertex(points[run.first + lane], one, p, kinds[p.kind], f));
+        TreeVertex v = points[run.first + lane];
+        if (v.tag.y == silverFir) {
+            // The tips of alternate silver fir fans roll down or up across the stem.
+            float twist = (float(v.tag.w) / 255. - .5) * (float(v.uv.x) - .5) * (1. - float(v.uv.y));
+            float range = distance(float3(p.place), f.eye.xyz);
+            v.place.y += .36 * twist * (1. - smoothstep(26., 52., range));
+        }
+        mesh.set_vertex(lane, leafVertex(v, one, p, kinds[p.kind], f));
     }
     if (lane < quads) {
         uint q = folded ? lane / 2 * 6 + lane % 2 * 2 : lane * 4;

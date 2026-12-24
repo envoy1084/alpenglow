@@ -56,6 +56,8 @@ final class FreeSpace {
                 func value(_ index: Int) -> Float {
                     raw.loadUnaligned(fromByteOffset: start + index * 4, as: Float.self)
                 }
+                // The original infill stands in for the bank only beyond the camera's reach.
+                if raw[start + 22] == 1 { continue }
                 let ravine = simd_distance(SIMD2(value(0), value(2)), LakeSurvey.fallsCentre) < 560
                 guard value(1) < (ravine ? 330 : ceiling) else { continue }
                 let kind = Int(raw[start + 16])
