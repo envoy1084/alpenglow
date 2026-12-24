@@ -11,7 +11,7 @@ extension MenuBook {
                     : "You call every stroke: which side, what it does and where the blade goes",
                 mode, name: Self.named
             ) { director.settings.controlMode = $0 },
-            open("Keys, mouse", .bindings(.hands), "Two keys or mouse buttons for everything", apart: true),
+            open("Keys and mouse", .bindings(.hands), "Two keys or mouse buttons for everything", apart: true),
             open("Controller", .bindings(.pad), "Two buttons for everything"),
             open("Feel", .page(.controls), "Hold or press once, dead zones, curves, rumble"),
         ]

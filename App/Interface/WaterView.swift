@@ -6,7 +6,9 @@ struct WaterView: View {
     let interface: Interface
     @Environment(\.textScale) private var scale
 
-    var body: some View {
+    var body: some View { GeometryReader { screen(width: $0.size.width) } }
+
+    private func screen(width: Double) -> some View {
         ZStack {
             // Just enough shade at the edges for white on snow and cloud.
             VStack {
@@ -33,7 +35,10 @@ struct WaterView: View {
             .padding(.top, 150 * scale)
             VStack(spacing: 20 * scale) {
                 Spacer()
-                if let caption = interface.caption { CaptionView(text: caption).transition(.opacity) }
+                if let caption = interface.caption {
+                    // The readouts stand beside it.
+                    CaptionView(text: caption, room: width - 400 * scale).transition(.opacity)
+                }
                 HStack(spacing: 30 * scale) {
                     ForEach(interface.hints) { HintView(hint: $0).transition(.opacity) }
                 }
@@ -166,16 +171,20 @@ struct NameView: View {
 
 struct CaptionView: View {
     let text: String
+    let room: Double
     @Environment(\.textScale) private var scale
     @Environment(\.captionScale) private var captionScale
     @Environment(\.captionGround) private var ground
 
     var body: some View {
         Text(text).font(Typeface.spoken(27 * scale * captionScale)).lineSpacing(4 * scale)
-            .multilineTextAlignment(.center).frame(maxWidth: 780 * scale * captionScale)
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: min(780 * scale * captionScale, room - 80 * scale))
             .fixedSize(horizontal: false, vertical: true)
             .legible()
-            .padding(.horizontal, 60 * scale).padding(.vertical, 22 * scale)
+            // The ground below is the caption's own.
+            .environment(\.captionGround, .soft)
+            .padding(.horizontal, 40 * scale).padding(.vertical, 22 * scale)
             .background {
                 if ground == .solid {
                     RoundedRectangle(cornerRadius: 6 * scale).fill(Palette.ink.opacity(0.88))

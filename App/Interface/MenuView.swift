@@ -28,6 +28,8 @@ struct MenuView: View {
                         Spacer(minLength: 20 * scale)
                         footer(book, page)
                     }
+                    // Beside it stands the sheet, which needs the room.
+                    .frame(width: page == .controls ? 400 * scale : nil, alignment: .leading)
                     if page == .controls { ControlSheet(interface: interface) }
                 }
                 .padding(.leading, 84 * scale).padding(.vertical, 72 * scale)
@@ -41,7 +43,7 @@ struct MenuView: View {
     private func width(_ page: Interface.Page) -> Double {
         switch page {
         case .main, .pause: 400
-        case .controls: 262
+        case .controls: 240
         default: 560
         }
     }

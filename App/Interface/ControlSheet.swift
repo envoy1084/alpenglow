@@ -88,15 +88,21 @@ struct ControlSheet: View {
         interface.settings.controlMode == .advanced ? Self.advanced : Self.groups
     }
 
-    private static let mouse: [(symbol: String, label: String)] = [
-        ("computermouse", "Look around"),
-        ("magicmouse.fill", "Left button: paddle"),
-        ("magicmouse", "Right button: trail the blade"),
-        ("arrow.up.and.down", "Scroll: camera distance"),
-    ]
+    /// What each button does now, by the player's own keys.
+    private var mouseLines: [(symbol: String, label: String)] {
+        let bindings = interface.bindings
+        let symbols: [(Trigger.Mouse, String)] = [
+            (.left, "magicmouse.fill"), (.right, "magicmouse"), (.middle, "circle.circle"), (.wheelUp, "arrow.up"),
+            (.wheelDown, "arrow.down"),
+        ]
+        let bound = symbols.compactMap { button, symbol in
+            bindings.actions(.mouse(button)).first.map { (symbol, "\(button.label): \($0.title.lowercased())") }
+        }
+        return [("computermouse", "Look around")] + bound
+    }
 
     var body: some View {
-        HStack(alignment: .top, spacing: 30 * scale) {
+        HStack(alignment: .top, spacing: 24 * scale) {
             VStack(alignment: .leading, spacing: 30 * scale) {
                 group(groups[0])
                 if interface.pad == nil { mouse } else { group(groups[2]) }
@@ -139,7 +145,7 @@ struct ControlSheet: View {
     private var mouse: some View {
         VStack(alignment: .leading, spacing: 9 * scale) {
             heading("Mouse or trackpad")
-            ForEach(Self.mouse, id: \.label) { line in
+            ForEach(mouseLines, id: \.label) { line in
                 HStack(spacing: 6 * scale) {
                     Image(systemName: line.symbol).font(.system(size: 16 * scale, weight: .light))
                         .frame(width: 52 * scale, alignment: .leading)
