@@ -7,14 +7,31 @@ constant float2 rippleSpan = float2(13.1, 2.9);
 // down into the lake every month since 1993, goes out of sight at 1 to 3 m in summer and at 6 to 10 m in
 // winter.
 constant float3 waterLoss = float3(.86, .47, .46);
-constant float3 waterGlow = float3(.012, .050, .051);
+constant float3 waterGlow = float3(.026, .075, .071);
+
+// Wind follows the valley, so streaks on the lake keep its axis while the wind veers.
+inline float2 alongValley(float2 p) {
+    const float2 valley = float2(.848, -.530);
+    return float2(dot(p, valley), dot(p, float2(-valley.y, valley.x)));
+}
+
+// How milky the lake is at a place, against its mean on a summer day. The Lütschine and the Aare bring the
+// flour in, so clouds of it hang off their mouths and drift down the lake in long banks.
+inline float flour(float2 at, constant Frame &f) {
+    const float2 luetschine = float2(-5726., 2825.), aare = float2(5544., -2902.);
+    float2 bank = alongValley(at) / float2(800., 330.);
+    float milk = .75 + .5 * (.7 * valueNoise(bank + 3.) + .3 * valueNoise(bank * 2.3 + 17.));
+    float2 west = alongValley(at - luetschine) / float2(1400., 550.),
+           east = alongValley(at - aare) / float2(1400., 550.);
+    milk += .4 * (exp(-dot(west, west)) + exp(-dot(east, east)));
+    // Glaciers melt while the sun climbs high at noon. That is its height over the equator of the sky.
+    float melt = smoothstep(.28, .36, dot(f.day.xyz, float3(0., .7280, -.6856)));
+    return milk * mix(.72, 1., melt) * (1. + .18 * f.air.w);
+}
 
 // Gusts drift down the lake as darker patches with glassy lanes between them.
 inline float gustiness(float2 p, constant Frame &f) {
-    // Wind follows the valley, so the streaks keep its axis while the wind veers.
-    const float2 valley = float2(.848, -.530);
-    float2 q = p - f.night.zw;
-    float2 along = float2(dot(q, valley), dot(q, float2(-valley.y, valley.x)));
+    float2 along = alongValley(p - f.night.zw);
     float broad = brokenNoise(along * float2(.0042, .011) + 11.),
           fine = brokenNoise(along * float2(.031, .071)), paw = brokenNoise(along * float2(.17, .31) + 5.);
     float g = smoothstep(.24, .66, broad * .55 + fine * .29 + paw * .16);
