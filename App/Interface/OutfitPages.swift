@@ -185,7 +185,9 @@ extension MenuBook {
     var isImperial: Bool { director.settings.ride.units == .imperial }
 
     func kilograms(_ mass: Float) -> String {
-        isImperial ? String(format: "%.1f lb", mass * 2.2046) : String(format: "%.1f kg", mass)
+        // Gear adds up in no fixed order. Without whole grams 7.15 reads 7.1 on one page and 7.2 on the next.
+        let mass = (mass * 1000).rounded() / 1000
+        return isImperial ? String(format: "%.1f lb", mass * 2.2046) : String(format: "%.1f kg", mass)
     }
 
     private func centimetres(_ length: Float) -> String {
