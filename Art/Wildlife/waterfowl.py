@@ -3,6 +3,7 @@
 import numpy as np
 
 import birds as part
+import grebes
 import mallards
 import swan as mute
 from birds import B, Bird
@@ -163,7 +164,7 @@ def duckling():
 
 def grebe(winter=False):
     spec = dict(
-        cell=.0037, soft=.004, seed=8, iris=rgb("B0200E"), pupil=.36,
+        cell=.0037, soft=.004, seed=8, close=grebes.profile, iris=rgb("B0200E"), pupil=.36,
         body=[(-.200, .014, .017, 1.5), (-.135, .013, .041, 1.45), (-.04, .010, .064, 1.36), (.045, .003, .059, 1.25), (.095, .012, .042, 1.10)],
         neck=[(.110, .045, .0265, .98), (.109, .085, .0185, .92), (.096, .116, .016, .9), (.084, .148, .019, .9), (.086, .178, .023, .9)],
         head=[(.108, .201, .028, .84), (.132, .201, .020, .78), (.149, .197, .011, .85)],
@@ -191,6 +192,8 @@ def grebe(winter=False):
         body = ramp(n + .045, n + .01, s)
         back = mix(rgb("4D4038"), dark, ramp(.8, .4, tiles.rim)) * (0.8 + .4 * tiles.id)[:, None]
         flank = mix(rust, rgb("B98F68"), ramp(.35, .75, cloud(np.stack([s * 60, turn * 5], -1), 2)))
+        if "contour" in spec:
+            flank = mix(flank, rgb("9C9B97") if winter else rgb("402F28"), .76)
         c = mix(back, flank, ramp(.028, .012, y + (tiles.id - .5) * .012))
         c = mix(c, WHITE, ramp(.0, -.02, y))
         c = mix(c, WHITE * .97, ramp(.075, .10, f + (1.7 - turn) * -.03) * ramp(1.0, 1.5, turn))
