@@ -35,6 +35,8 @@ final class Interface {
         var place = SIMD2<Float>.zero
         var hour: Float = 12
         var skegDown = false
+        /// Name of the stroke in advanced controls, and how hard it pulls.
+        var stroke: String?
     }
 
     struct Name: Equatable {
@@ -78,7 +80,7 @@ final class Interface {
     /// Glyphs for the device in the player's hands.
     func glyphs(_ action: Action) -> [Hint.Glyph] {
         if let pad {
-            let symbols = action.symbols(pad)
+            let symbols = action.symbols(pad, settings.controlMode)
             if !symbols.isEmpty { return symbols.map { .symbol($0) } }
         }
         return [.key(bindings[action].label)]

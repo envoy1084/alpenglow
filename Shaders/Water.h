@@ -3,8 +3,10 @@
 
 constant float swellSpan = 64.;
 constant float2 rippleSpan = float2(13.1, 2.9);
-// What the lake does to light. Glacier flour scatters blue-green and swallows red.
-constant float3 waterLoss = float3(.62, .205, .195);
+// What the lake does to light. Glacier flour scatters blue-green and swallows red. The canton's white disc, let
+// down into the lake every month since 1993, goes out of sight at 1 to 3 m in summer and at 6 to 10 m in
+// winter.
+constant float3 waterLoss = float3(.86, .47, .46);
 constant float3 waterGlow = float3(.012, .050, .051);
 
 // Gusts drift down the lake as darker patches with glassy lanes between them.

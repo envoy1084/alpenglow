@@ -1,4 +1,5 @@
 #include "Caustics.h"
+#include "Near.h"
 #include "Models.h"
 
 vertex ModelPoint placeModel(uint id [[vertex_id]], constant Frame &f [[buffer(0)]],
@@ -49,7 +50,9 @@ fragment Shaded paintModel(ModelIn in [[stage_in]], bool front [[front_facing]],
                            texture2d<float> surface [[texture(1)]], texture2d<float> sky [[texture(2)]],
                            texture3d<float> air [[texture(3)]], texture2d<float> ridges [[texture(4)]],
                            depth2d_array<float> shadow [[texture(5)]],
-                           texture2d<float> caustics [[texture(20)]]) {
+                           texture2d<float> caustics [[texture(20)]],
+                           texture2d<float> nearLight [[texture(21)]],
+                           texture2d<float> nearPlace [[texture(22)]]) {
     float4 map = surface.sample(tiled, in.uv);
     float3 n = normalize(in.normal), toEye = normalize(-in.offset);
     if (dot(n, toEye) < 0. && !front)
@@ -87,7 +90,11 @@ fragment Shaded paintModel(ModelIn in [[stage_in]], bool front [[front_facing]],
     float lit = farShadow(world, ridges).x * nearShadow(in.offset, n, in.clip.xy, f, shadow);
     // The lake throws light back up at anything close above it.
     float range = length(in.offset);
+    Near nigh = nearTo(in.before, f, nearLight, nearPlace);
+    s.open *= nigh.open;
+    lit *= nigh.sun;
     float3 c = shade(s, toEye, lit * causticSun(world, range, f, caustics), f, sh, sky);
+    c += s.albedo * (1. - s.metal) * nigh.bounce;
     c += s.albedo * (1. - s.metal) * rippleLight(world, s.normal, range, f, caustics) *
          farShadow(world, ridges).x;
     if (world.y < 0.)

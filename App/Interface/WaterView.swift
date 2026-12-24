@@ -123,6 +123,7 @@ struct ReadoutView: View {
                 Text(length(readout.distance, nautical))
                 Text(String(format: "%d:%02d", Int(readout.hour), Int(readout.hour * 60) % 60))
                 if readout.skegDown { Text("Skeg down") }
+                if let stroke = readout.stroke { Text(stroke) }
             }
             .font(Typeface.plain(16 * scale)).monospacedDigit().foregroundStyle(Palette.snow.opacity(0.9))
         }

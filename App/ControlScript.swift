@@ -2,6 +2,7 @@ import Foundation
 
 /// What to ask of the boat and for how long, so a capture can show the middle of a stroke:
 /// "drive=1:6 rudder=1,turn=-1:1.5" paddles for six seconds, then trails a rudder for one and a half.
+/// "pry=left:2" names the stroke and its side.
 struct ControlScript {
     private var steps: [(controls: Controls, seconds: Float)] = []
 
@@ -12,11 +13,19 @@ struct ControlScript {
             var controls = Controls()
             for ask in parts[0].split(separator: ",") where ask != "rest" {
                 let pair = ask.split(separator: "=")
+                if pair.count == 2, let stroke = Paddler.Stroke(rawValue: String(pair[0])),
+                    let side = [Substring("left"): Side.left, "right": .right][pair[1]]
+                {
+                    controls.direct = true
+                    controls.order = StrokeOrder(choice: StrokeChoice(stroke, side), power: 0.62)
+                    continue
+                }
                 guard pair.count == 2, let value = Float(pair[1]) else { throw Self.unreadable(step) }
                 switch pair[0] {
                 case "drive": controls.drive = value
                 case "turn": controls.turn = value
                 case "edge": controls.edge = value
+                case "pitch": controls.pitch = value
                 case "slide": controls.slide = value
                 case "skeg": controls.skeg = value
                 case "assist": controls.assist = value

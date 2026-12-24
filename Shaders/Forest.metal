@@ -1,3 +1,4 @@
+#include "Near.h"
 #include "Forest.h"
 
 // Mirrors `ForestRenderer.Sight`.
@@ -177,7 +178,9 @@ fragment Shaded paintLeaf(LeafIn in [[stage_in]], constant Frame &f [[buffer(0)]
                           constant float *cover [[buffer(1)]], const device Plant *plants [[buffer(2)]],
                           device const float4 *sh [[buffer(3)]], texture2d_array<float> colors [[texture(0)]],
                           texture2d_array<float> reliefs [[texture(1)]], texture3d<float> air [[texture(2)]],
-                          texture2d<float> ridges [[texture(3)]], depth2d_array<float> shadow [[texture(4)]]) {
+                          texture2d<float> ridges [[texture(3)]], depth2d_array<float> shadow [[texture(4)]],
+                          texture2d<float> nearLight [[texture(21)]],
+                          texture2d<float> nearPlace [[texture(22)]]) {
     float noise = dither(in.clip.xy, f.jitter.w);
     bool leaf = in.layer < firstBark;
     float4 color = colors.sample(tiled, in.uv, in.layer, bias(finer));
@@ -211,8 +214,10 @@ fragment Shaded paintLeaf(LeafIn in [[stage_in]], constant Frame &f [[buffer(0)]
         a.albedo = mix(a.albedo, float3(.030, .048, .012), moss * .8);
     }
     Shaded out;
-    out.color = float4(
-        lightFoliage(a, plants[in.plant], in.light.z, in.offset, in.clip.xy, f, sh, air, ridges, shadow), 1.);
+    out.color = float4(lightFoliage(a, plants[in.plant],
+                                    nearTo(float4(in.before.xy, 0., in.before.z), f, nearLight, nearPlace),
+                                    in.light.z, in.offset, in.clip.xy, f, sh, air, ridges, shadow),
+                       1.);
     out.motion = screenMotion(f.clip * float4(in.offset, 1.), float4(in.before.xy, 0., in.before.z), f);
     return out;
 }

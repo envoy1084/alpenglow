@@ -77,7 +77,7 @@ inline float3 bicubic(texture2d<float> t, float2 uv) {
 // surroundings.
 inline float localStops(float around, float own) {
     float stops = log2(max(mix(around, own, .06), 1e-4) / .18);
-    return .52 * clamp(-stops - 1., 0., 5.) - .22 * clamp(stops - 1.5, 0., 4.);
+    return .38 * clamp(-stops - 1.3, 0., 5.) - .22 * clamp(stops - 1.5, 0., 4.);
 }
 
 fragment float4 develop(Screen in [[stage_in]], constant Frame &f [[buffer(0)]],

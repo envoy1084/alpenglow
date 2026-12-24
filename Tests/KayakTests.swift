@@ -57,7 +57,8 @@ enum Trials {
     /// Runs the trials named in the arguments, or all of them.
     static func main() throws {
         let trials: [(name: String, run: () throws -> Void)] = [
-            ("input", input), ("keys", keys), ("tour", tour), ("cameras", cameras), ("kayak", kayak),
+            ("input", input), ("strokes", strokes), ("keys", keys), ("tour", tour), ("cameras", cameras),
+            ("kayak", kayak),
             ("world", world), ("handling", handling), ("capsizes", capsizes), ("shore", shore),
             ("wildlife", wildlife),
         ]
@@ -222,10 +223,17 @@ enum Trials {
             Controls(),
         ]
         var poses: [PaddlePose] = []
+        var arms = ArmExtremes()
         for ask in asks {
             scene.controls = ask
-            run(scene, 2.7) { _ in poses.append(scene.kayak.paddler.pose) }
+            run(scene, 2.7) { _ in
+                poses.append(scene.kayak.paddler.pose)
+                arms.watch(scene)
+            }
         }
+        check("never wrings a forearm", arms.twist * 180 / .pi, 40...95, "degrees")
+        check("never folds an elbow shut", arms.bend * 180 / .pi, 60...146, "degrees")
+        check("keeps both hands on the shaft", arms.slip * 1000, 0...4, "mm")
         let tips = poses.map { $0.blade(.left) }
         let speeds = zip(tips.dropFirst(), tips).map { ($0 - $1) * 60 }
         let jolt = zip(speeds.dropFirst(), speeds).map { length($0 - $1) }.max()!
@@ -278,5 +286,29 @@ enum Trials {
         scene.controls = Controls()
         run(scene, 120)
         check("is pumped dry at rest", scene.kayak.bilge.litres, 0...0, "litres")
+    }
+}
+
+/// The furthest any arm joint went, and any hand from its grip.
+private struct ArmExtremes {
+    var twist: Float = 0
+    var bend: Float = 0
+    var slip: Float = 0
+
+    mutating func watch(_ scene: Scene) {
+        let body = scene.body
+        let pose = scene.kayak.paddler.pose
+        for side in Side.allCases {
+            func place(_ bone: Skeleton.Arm) -> V3 { body.places[Skeleton.index(side, bone)] }
+            let angles = ArmAngles(
+                side, chest: body.turns[Skeleton.Trunk.chest.rawValue], upper: place(.elbow) - place(.shoulder),
+                lower: place(.hand) - place(.elbow), thumb: pose.axis * -side.sign)
+            twist = max(twist, abs(angles.twist))
+            bend = max(bend, angles.bend)
+            let grip = Skeleton.shaft + V3(side.sign * PaddlePose.gripReach, 0, 0)
+            let palm =
+                place(.hand) + body.turns[Skeleton.index(side, .hand)].act(grip - body.skeleton[side, .hand])
+            slip = max(slip, distance(palm, pose.grip(side)))
+        }
     }
 }
