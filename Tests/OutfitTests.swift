@@ -8,6 +8,7 @@ extension Trials {
         try weights()
         try cockpit()
         try paddles()
+        try figures()
         try mounts()
         try keeping()
     }
@@ -82,6 +83,38 @@ extension Trials {
             simd_distance(long.kayak.blade(.left), long.kayak.blade(.right)), 1.97...1.99, "m")
         let back = try speed(-1) { _ in }
         check("a wing is weak in reverse", try speed(-1) { $0.paddle = .wing } / back, 0.6...0.95, "times")
+    }
+
+    /// The boat page promises these figures, so the boat on the water must keep them.
+    private static func figures() throws {
+        let outfits: [(name: String, outfit: Outfit)] = [
+            ("the usual boat", Outfit()), ("a loaded tour boat", Outfit.presets[2].outfit),
+            ("a wing boat", Outfit.presets[3].outfit),
+            (
+                "a long Greenland paddle",
+                {
+                    var outfit = Outfit.presets[4].outfit
+                    outfit.paddleLength = 2.4
+                    outfit.front = 25
+                    return outfit
+                }()
+            ),
+        ]
+        let usual = try worn { _ in }
+        run(usual, 6)
+        for (name, outfit) in outfits {
+            let scene = try worn { $0 = outfit }
+            run(scene, 6)
+            let told = Handling(outfit)
+            check(
+                "\(name) lies as deep as told",
+                (usual.kayak.position.y - scene.kayak.position.y) * 100 - told.sinkage, -0.3...0.3, "cm off")
+            scene.controls.drive = 1
+            run(scene, 14)
+            var sum: Float = 0
+            run(scene, 12) { _ in sum += abs(scene.kayak.speed) / 720 }
+            check("\(name) is as fast as told", sum / told.speed, 0.94...1.06, "times")
+        }
     }
 
     /// Elbows and forearms pass beside the cockpit, the shaft and the lower blade over the foredeck.
