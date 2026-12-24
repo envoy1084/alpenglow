@@ -22,9 +22,10 @@ extension MTLCommandBuffer {
     /// Nil clear color assumes the pass writes every color pixel. Depth clears to zero, the far end of a reversed range.
     /// `layer` draws into one slice of an array instead of all of them.
     /// `keeping` draws over what an earlier pass left in color and depth.
+    /// `notes` are transient targets from color 2 on, zero at first, for what draws of this pass tell each other.
     public func render(
         _ label: String, color: MTLTexture? = nil, depth: MTLTexture? = nil, clear: MTLClearColor? = nil,
-        secondary: MTLTexture? = nil, keeping: Bool = false, layer: Int? = nil,
+        secondary: MTLTexture? = nil, notes: [MTLTexture] = [], keeping: Bool = false, layer: Int? = nil,
         _ encode: (MTLRenderCommandEncoder) throws -> Void
     ) throws {
         let pass = MTLRenderPassDescriptor()
@@ -40,6 +41,12 @@ extension MTLCommandBuffer {
             pass.colorAttachments[1].texture = secondary
             pass.colorAttachments[1].loadAction = keeping ? .load : .dontCare
             pass.colorAttachments[1].storeAction = secondary.storageMode == .memoryless ? .dontCare : .store
+        }
+        for (index, note) in notes.enumerated() {
+            pass.colorAttachments[2 + index].texture = note
+            pass.colorAttachments[2 + index].loadAction = .clear
+            pass.colorAttachments[2 + index].clearColor = MTLClearColor()
+            pass.colorAttachments[2 + index].storeAction = .dontCare
         }
         if let depth {
             pass.depthAttachment.texture = depth

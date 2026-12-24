@@ -291,7 +291,9 @@ final class Renderer {
             }
             try forest.depths.capture(command, depth: depth)
             try water.copyScene(command, color: color, depth: depth)
-            try command.render("Lake", color: color, depth: depth, secondary: motion, keeping: true) { encoder in
+            try command.render(
+                "Lake", color: color, depth: depth, secondary: motion, notes: water.places, keeping: true
+            ) { encoder in
                 encoder.setDepthStencilState(solid)
                 encoder.set(frame, at: 0)
                 water.draw(
