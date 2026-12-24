@@ -215,9 +215,14 @@ def broad(kind, seed, close=False):
                 t = 0.10 + 0.80 * i / count
                 side = 1 if i % 2 else -1
                 outline = np.sin(np.pi * (0.16 + 0.80 * t) ** 0.85) ** 0.7
-                reach = length * (0.50 if depth == 2 or kind != "beech" else 0.42) * outline * rng.uniform(0.85, 1.1)
+                reach = length * (0.50 if depth == 2 or kind != "beech" else 0.42) * outline
+                # From afar a spray shrinks to its outline. Lost and overlong side twigs keep that from
+                # being an egg, which would read as one large leaf.
+                if rng.random() < 0.20:
+                    continue
+                reach *= rng.uniform(0.5, 1.42)
                 for s in ([side, -side] if kind == "maple" else [side]):
-                    twig(place(t), home + s * spread * rng.uniform(0.8, 1.1), reach, width * 0.6, depth - 1)
+                    twig(place(t), home + s * spread * rng.uniform(0.62, 1.22), reach, width * 0.6, depth - 1)
         add(spots[-1], home + rng.normal(0, 0.12), size * rng.uniform(0.9, 1.1))
         count = max(1, int(length / gap))
         for i in range(count, 0, -1):
