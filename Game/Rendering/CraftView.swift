@@ -16,7 +16,9 @@ final class CraftView {
     private var last: (hull: Matrix, paddle: Matrix)?
 
     init(_ models: ModelRenderer) throws {
-        func pair(_ name: String) throws -> Pair { (try models.load(name), try models.load(name + "Far")) }
+        func pair(_ name: String) throws -> Pair {
+            (try models.load(name, sliced: true), try models.load(name + "Far", sliced: true))
+        }
         kayak = try pair("Kayak")
         tow = try pair("TowLine")
         gear = [try pair("DeckGear"), try pair("DeckCords"), try pair("ExtraGear")]

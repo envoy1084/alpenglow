@@ -89,8 +89,8 @@ final class ModelRenderer {
     }
 
     /// The shelf can read ahead while the main thread loads a new view after a jump.
-    func load(_ name: String, distant: Bool = false) throws -> Model {
-        try Model(device, folder.appendingPathComponent("Models/\(name).model")) { [self] skin in
+    func load(_ name: String, distant: Bool = false, sliced: Bool = false) throws -> Model {
+        try Model(device, folder.appendingPathComponent("Models/\(name).model"), sliced: sliced) { [self] skin in
             let reduced =
                 distant && (skin.hasPrefix("Built_") || skin.hasPrefix("Shore_") || skin.hasPrefix("Boats_"))
             let key = reduced ? skin + ".far" : skin
@@ -166,12 +166,33 @@ final class ModelRenderer {
                 let cuts = fades || part.skin == Self.lattice
                 encoder.setRenderPipelineState(
                     model.dressing == nil ? (cuts ? paintCut : paint) : (cuts ? paintBuiltCut : paintBuilt))
-                encoder.set(item(object, part), at: 2)
+                let item = item(object, part)
+                encoder.set(item, at: 2)
                 encoder.setFragmentTexture(skin.color, index: 0)
                 encoder.setFragmentTexture(skin.surface, index: 1)
-                model.mesh.draw(encoder, triangles: part.triangles)
+                if part.slices.isEmpty {
+                    model.mesh.draw(encoder, triangles: part.triangles)
+                } else {
+                    draw(encoder, part.slices, of: model.mesh, sides: sides.inside(item.now))
+                }
             }
         }
+    }
+
+    /// Those slices of a part that may show, neighbours in one draw. `sides` are in the part's axes.
+    private func draw(
+        _ encoder: MTLRenderCommandEncoder, _ slices: [ModelSlice], of mesh: IndexedMesh, sides: ViewSides
+    ) {
+        var run = 0..<0
+        for slice in slices where sides.sees(low: slice.low, high: slice.high) {
+            if run.upperBound == slice.triangles.lowerBound {
+                run = run.lowerBound..<slice.triangles.upperBound
+            } else {
+                mesh.draw(encoder, triangles: run)
+                run = slice.triangles
+            }
+        }
+        mesh.draw(encoder, triangles: run)
     }
 
     func castShadows(_ encoder: MTLRenderCommandEncoder, _ objects: [Placed], view: ShadowMaps.View) {
