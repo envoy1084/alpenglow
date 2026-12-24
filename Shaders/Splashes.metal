@@ -164,10 +164,13 @@ fragment float4 paintFoam(ApronPoint in [[stage_in]], constant Frame &f [[buffer
     float2 q = float2(in.at.x + (valueNoise(in.at * .8 + t * .3) - .5) * .9, in.at.y - t * speed * .45);
     // Lanes that widen as they drift. Away from the plunge only thin nets of bubbles are left.
     float lanes = smoothstep(.36, .68, brokenNoise(q * float2(1.9, .55)));
-    float fresh = smoothstep(.40, .95, jet), worn = saturate(jet * 1.5) * lanes * .42;
-    float thick = saturate(max(fresh, worn) * fade);
-    float foam = foamCover(thick, q, seen) * mix(.45, .95, thick);
+    // The plunge tears its foam: green water shows between the clots right up to the fall.
+    float torn = smoothstep(.30, .66, brokenNoise(q * float2(3.4, 1.5) + 7.) + .30 * jet);
+    float fresh = smoothstep(.40, .95, jet) * mix(.22, 1., torn), worn = saturate(jet * 1.5) * lanes * .42;
+    float thick = min(max(fresh, worn) * fade, .58); // above this no hole is left open
+    float foam = foamCover(thick, q, seen) * mix(.45, 1.2, thick);
     float bubbles = mix(.5, valueNoise(q * 150.), smoothstep(.01, .003, seen));
+    float heaped = brokenNoise(q * 6.5 + 20.); // clots stand up and shade each other
     // Rings from the plunge, crossed by the chop the jet makes.
     float k = 5.2, w = sqrt(9.81 * k), phase = k * r - w * t;
     float2 out2 = in.at / max(r, .1);
@@ -186,6 +189,6 @@ fragment float4 paintFoam(ApronPoint in [[stage_in]], constant Frame &f [[buffer
     // The cliff may hide the bright sky entirely. Dim the actual reflection
     // instead of subtracting sky radiance from a dark, sheltered pool.
     float ripple = (fb - fa) * .52 * smoothstep(.05, .3, toEye.y) * (1. - foam);
-    float light = (.42 + .3 * bubbles) * foam + max(0., ripple);
+    float light = (.16 + .42 * heaped + .2 * bubbles) * foam + max(0., ripple);
     return float4(day * light / pi, 1. - foam + min(0., ripple));
 }

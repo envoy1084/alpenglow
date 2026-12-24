@@ -221,6 +221,7 @@ fragment Shaded paintGround(GroundIn in [[stage_in]], constant Frame &f [[buffer
         s.open *= mix(1., .45 + .75 * crown.z, leafy * smoothstep(6., 2., footprint));
     }
     s.normal = n;
+    float sheen = .04;
     // From afar the floor of a wood is as dark as its leaves, and walls keep the look of rock.
     float near = smoothstep(1500., 500., range) * (1. - max(bare, on.wood) * smoothstep(150., 450., range)),
           roof = overhung(at, survey, cover, fallsCover) * (1. - .85 * upright), beside = lakeside(world.y);
@@ -250,6 +251,9 @@ fragment Shaded paintGround(GroundIn in [[stage_in]], constant Frame &f [[buffer
         // Light under leaves has lost its blue.
         ground.color *= mix(float3(1.), float3(1.12, 1.08, .70), max(roof * (1. - .6 * beside), .8 * on.mist));
         s.albedo = mix(s.albedo, ground.color, near);
+        // Soil, litter, turf and moss swallow the light that bare stone or a film of water would mirror.
+        float hard = saturate(max(max(on.cliff * (1. - on.earth), on.beach), wet));
+        sheen = mix(sheen, mix(.008, .035, hard) * saturate(.4 + ground.relief.z), near);
         s.roughness = mix(s.roughness, ground.roughness, near);
         float3 u = side == 0 ? float3(0., 0., 1.) : float3(1., 0., 0.),
                v = side == 1 ? float3(0., 0., 1.) : float3(0., 1., 0.);
@@ -273,7 +277,7 @@ fragment Shaded paintGround(GroundIn in [[stage_in]], constant Frame &f [[buffer
     lit *= nigh.sun;
     Shaded out;
     float3 sunShare = lit * heightLight(world.y, f) * causticSun(world, range, f, caustics);
-    float3 c = shade(s, normalize(-in.offset), sunShare, f, sh, sky);
+    float3 c = shade(s, normalize(-in.offset), sunShare, f, sh, sky, sheen);
     // Woods and meadows have no surface that could shine under a low sun. Blades and crowns shade each other
     // instead, and their rims let some of the light through.
     float crowned = saturate(max(here.x, 1. - bare)) * smoothstep(300., 900., range);

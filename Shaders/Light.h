@@ -99,12 +99,13 @@ inline float3 roughSky(texture2d<float> sky, float3 r, float roughness, float bl
 }
 
 inline float3 shade(Surface s, float3 toEye, float3 sunShare, constant Frame &f, device const float4 *sh,
-                    texture2d<float> sky) {
+                    texture2d<float> sky, float sheen = .04) {
     float3 n = s.normal, l = f.sun.xyz, h = normalize(l + toEye);
     float nl = saturate(dot(n, l)), nv = max(.02, dot(n, toEye)), nh = saturate(dot(n, h)),
           vh = saturate(dot(toEye, h));
-    float3 f0 = mix(float3(.04), s.albedo, s.metal), base = s.albedo * (1. - s.metal);
-    float fresnel = pow(1. - vh, 5.);
+    float3 f0 = mix(float3(sheen), s.albedo, s.metal), base = s.albedo * (1. - s.metal);
+    // What traps the light it would mirror head on does so along its surface too.
+    float fresnel = pow(1. - vh, 5.) * saturate(sheen * 25.);
     float3 sun = f.sunlight.rgb * sunShare;
     float3 c = sun * nl * (base / pi * (1. - f0) + (f0 + (1. - f0) * fresnel) * glint(s.roughness, nl, nv, nh));
     // Leaves glow when the sun is behind them.
@@ -115,7 +116,8 @@ inline float3 shade(Surface s, float3 toEye, float3 sunShare, constant Frame &f,
     float3 mirror = roughSky(sky, r, s.roughness, s.roughness * 6.);
     float hidden = saturate(pow(nv + s.open, exp2(-16. * s.roughness - 1.)) - 1. + s.open);
     // Under a film of water the surface below hardly reflects: the film does it instead.
-    c += mirror * (f0 * split.x + split.y) * hidden * (1. - .85 * s.coat * (1. - s.metal));
+    c += mirror * (f0 * split.x + split.y * saturate(sheen * 25.)) * hidden *
+         (1. - .85 * s.coat * (1. - s.metal));
     if (s.coat > 0.) {
         float edge = .04 + .96 * pow(1. - nv, 5.);
         float3 film = roughSky(sky, r, .15, .6) * edge * hidden + sun * nl * .04 * glint(.09, nl, nv, nh);
