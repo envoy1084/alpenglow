@@ -6,6 +6,7 @@ from fittings import arc
 from hulls import Hull, curve
 from lettering import spot
 from mesh import shift, spin
+import steamer_fittings
 from steamer_rig import awning_frames, boat_in_davits, bench_row, flag, funnel, lifebuoy, mast, paddle_wheel, railing
 
 SAGE, LEAF, WHITE = (0.42, 0.50, 0.41), (0.13, 0.20, 0.13), (0.92, 0.93, 0.90)
@@ -65,11 +66,25 @@ def house(m, half, z0, z1, low, high, tint, front=True):
             m.box("Paint", 0, high - 0.04, z, half * 2 + 0.1, 0.08, 0.1, tint)
 
 
-def hull(m):
-    h = Hull(54.6, curve((-1, 0.05), (-0.9, 0.75), (-0.7, 2.0), (-0.4, 3.25), (0, 3.6), (0.4, 3.45), (0.75, 2.6), (0.93, 1.5), (1, 0.5)),
+def lines():
+    return Hull(54.6, curve((-1, 0.05), (-0.9, 0.75), (-0.7, 2.0), (-0.4, 3.25), (0, 3.6), (0.4, 3.45), (0.75, 2.6), (0.93, 1.5), (1, 0.5)),
              curve((-1, -1.1), (-0.95, -1.35), (0.75, -1.35), (0.9, -0.5), (1, 0.9)),
              curve((-1, 3.05), (-0.8, 2.35), (-0.5, 1.85), (0, 1.62), (0.5, 1.72), (1, 2.15)), full=0.42, flare=0.10)
-    h.shell(m, "Paint", SAGE, rows=5 if m.far else 22, columns=24 if m.far else 110)
+
+
+def close_fittings(m):
+    h = lines()
+    for side in (-1, 1):
+        steamer_fittings.plating(m, h, side)
+        steamer_fittings.falls(m, side, -5.8, UPPER)
+    steamer_fittings.wale(m, deck_edge, deck_level)
+    steamer_fittings.planks(m, upper_edge, UPPER)
+    steamer_fittings.bridge_gear(m, UPPER)
+
+
+def hull(m):
+    h = lines()
+    h.shell(m, "Paint", SAGE, rows=5 if m.far else 38, columns=24 if m.far else 230)
     # Below the boot top she is red.
     for sign in (-1, 1):
         s = np.linspace(-1, 1, 24 if m.far else 110)

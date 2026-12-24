@@ -3,6 +3,7 @@
 import numpy as np
 import shapely
 
+import cladding
 from mesh import REACH, WHITE, unit
 from surveyed import UP
 
@@ -98,31 +99,51 @@ def clay_patches(mesh, roof, look, size):
                        tint=tuple(np.array(look.tint) * shade), moss=float(np.clip(look.moss + mesh.random.normal(0, 0.1), 0, 1)))
 
 
-def courses(mesh, roof, look, step=0.27):
-    """Slate and shingle: thin steps, each course lapping the one below."""
+def courses(mesh, roof, look):
+    """Stagger lapped shingles over a dark bed. The bed closes slivers at hips and valleys."""
     west, south, east, north = roof.shape.bounds
-    for k in range(int(np.ceil((north - south) / step))):
-        foot = south + k * step
-        strip = shapely.intersection(shapely.box(west, foot, east, foot + step + 0.01), roof.shape)
-        if strip.is_empty or strip.area < 1e-3:
-            continue
-        shade = float(np.exp(mesh.random.normal(0, 0.05)))
-        mesh.sheet(look.skin, strip, roof.origin, roof.u, roof.v, 2.0, lift=lambda p, f=foot: 0.006 + 0.022 * (1 - (p[:, 1] - f) / step),
-                   tint=tuple(shade * c for c in look.tint), moss=look.moss)
-        for a, b in level_edges(strip, foot):
-            p, q = roof.at([[a, foot], [b, foot]]) + 0.028 * roof.n
-            mesh.quads(look.skin, [[p - 0.026 * roof.n, q - 0.026 * roof.n, q, p]],
-                       [[[a, 0], [b, 0], [b, 0.02], [a, 0.02]]], tint=tuple(0.5 * c for c in look.tint))
+    across, up = REACH[look.skin]
+    width, step = (0.108, up / 26) if look.skin == "Built_Shingle" else (0.224, up / 27)
+    # One course in each repeat follows the scan's corresponding row.
+    bed = roof.origin + roof.n * 0.006
+    mesh.sheet(look.skin, roof.shape, bed, roof.u, roof.v, 2, tint=look.tint,
+               uv=lambda p: (p - [west, south]) / [across, up], moss=look.moss)
+    ix, iy = np.meshgrid(np.arange(np.ceil((east - west) / width)), np.arange(np.ceil((north - south) / step)))
+    a = west + (ix.ravel() + 0.5 * (iy.ravel() % 2)) * width
+    b = south + iy.ravel() * step
+    whole = shapely.contains(roof.shape, shapely.box(a + 0.002, b + 0.002, a + width - 0.002, b + step - 0.002))
+    x, y = a[whole], b[whole]
+    n = len(x)
+    if not n:
+        return
+    shift = mesh.random.uniform(-0.004, 0.004, n)
+    x0, x1 = x + 0.001, x + width - 0.001
+    foot, top = y + shift, y + step + 0.009
+    lip = mesh.random.uniform(0.020, 0.028, n)
+
+    def row(u, v, depth):
+        return roof.at(np.stack([u, v], 1)) + np.broadcast_to(depth, n)[:, None] * roof.n
+
+    left, right = row(x0, foot, lip), row(x1, foot, lip)
+    back_l, back_r = row(x0, top, 0.008), row(x1, top, 0.008)
+    low_l, low_r = row(x0, foot, 0.006), row(x1, foot, 0.006)
+    top_face = np.stack([left, right, back_r, back_l], 1)
+    edge = np.stack([low_l, low_r, right, left], 1)
+    shade = np.exp(mesh.random.normal(0, 0.12, (n, 1))) * look.tint
+    uv = np.stack([(top_face - roof.origin) @ roof.u - west, (top_face - roof.origin) @ roof.v - south], 2) / [across, up]
+    mesh.quads(look.skin, top_face, uv, tint=shade, moss=look.moss)
+    uv[:, 2:, 1] = uv[:, 0:1, 1] + 0.016 / up
+    mesh.quads(look.skin, edge, uv, tint=shade * 0.68, moss=look.moss)
 
 
-def level_edges(shape, height):
-    for part in shapely.get_parts(shape):
-        if part.geom_type != "Polygon":
-            continue
-        line = np.array(part.exterior.coords)
-        for a, b in zip(line[:-1], line[1:]):
-            if abs(a[1] - height) < 1e-3 and abs(b[1] - height) < 1e-3:
-                yield min(a[0], b[0]), max(a[0], b[0])
+def barge(mesh, p, axes, size, trim, stain):
+    """Fretwork under the gable cap. Each short pendant follows the slope of the verge."""
+    pitch = 0.23
+    for x in np.arange(0.06, size - pitch, pitch):
+        profile = shapely.Polygon([(0, 0), (0.215, 0), (0.19, -0.068), (0.15, -0.076), (0.135, -0.13),
+                                   (0.107, -0.16), (0.079, -0.13), (0.065, -0.076), (0.025, -0.068)])
+        mesh.prism(trim, profile, p + axes[0] * x - axes[1] * 0.24 - axes[2] * 0.018,
+                   axes[0], axes[1], 0.028, tint=stain, grime=0.36)
 
 
 def edges(roof, others):
@@ -156,15 +177,16 @@ def inside_out(shape, mask, line):
             yield np.array(part.coords)[[0, -1]]
 
 
-def roof(mesh, building, piece, look, near, foot=None):
+def roof(mesh, building, piece, look, near, foot, ground):
     """Dress one flat piece of roof."""
     flat = piece.n[1] > 0.985
     if flat:
         mesh.prism("Built_Limestone", piece.shape, piece.origin - piece.n * 0.2, piece.u, piece.v, 0.22, 1.6, moss=0.3)
         return
-    if near and look.fine and look.skin == "Built_Clay":
+    near = near and look.fine
+    if near and look.skin == "Built_Clay":
         clay_tiles(mesh, piece, look)
-    elif near and look.fine:
+    elif near:
         courses(mesh, piece, look)
     else:
         if look.skin == "Built_Clay":
@@ -185,12 +207,14 @@ def roof(mesh, building, piece, look, near, foot=None):
             deep = 0.06 if kind == "eave" else 0.1
             mesh.box(trim, p, axes, (0, -THICK - deep, -0.03), (size, 0.0 if kind == "eave" else 0.05, 0.012), tint=stain_, grime=0.3)
             if near and kind == "verge":
+                if size > 2 and trim == "Built_Beam" and building.number % 3 == 2:
+                    barge(mesh, p, axes, size, trim, stain_)
                 mesh.box(trim, p, axes, (0, -0.02, 0.012), (size, 0.055, 0.034), tint=stain_)
         if kind == "eave" and look.gutter:
             metal, colour = look.gutter
             level = p + unit(np.array([out[0], 0, out[2]])) * 0.085 - UP * 0.05
             if near:
-                mesh.tube(metal, [level, level + along * size], 0.068, 8, tint=colour)
+                cladding.drain(mesh, along, level, size, out, foot, ground, colour)
             else:
                 mesh.box(metal, level, axes, (0, -0.05, -0.05), (size, 0.05, 0.05), tint=colour)
         if kind in ("ridge", "hip") and (tuple(np.round(p, 1)) < tuple(np.round(q, 1))):

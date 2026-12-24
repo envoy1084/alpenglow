@@ -15,6 +15,7 @@ import landings  # noqa: E402
 import quays  # noqa: E402
 import shorelife  # noqa: E402
 import steamer  # noqa: E402
+from weathering import Wear  # noqa: E402
 from mesh import Mesh  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -24,7 +25,7 @@ BUILDERS = {
     "BoathouseVillage": boathouses.village, "BoathouseSlip": boathouses.slip, "BoathouseBank": boathouses.bank,
     "LandingIseltwald": landings.iseltwald, "LandingGiessbach": landings.giessbach,
     "LandingGiessbachWall": landings.giessbach_wall,
-    "QuayWall": quays.wall, "QuaySteps": quays.steps,
+    "QuayWall": quays.wall, "QuaySteps": quays.steps, "QuayPier": quays.pier,
     "Bench": shorelife.bench, "PicnicTable": shorelife.table, "Signpost": shorelife.signpost,
     "Flagpole": shorelife.flagpole, "StormLight": shorelife.storm_light, "CanoeRack": shorelife.canoe_rack,
     "Swing": shorelife.swing, "FirePit": shorelife.fire_pit, "BathingNotice": shorelife.notice,
@@ -39,9 +40,16 @@ BUILDERS = {
 def build(name):
     for far in (False, True):
         mesh = Mesh(far, seed=sum(map(ord, name)))
+        if not far and name.startswith(("Boathouse", "Jetty", "Landing", "Quay")):
+            mesh.wear = Wear()
         BUILDERS[name](mesh)
         triangles, parts = mesh.save(ROOT / f"Assets/Models/{name}{'Far' if far else ''}.model")
         print(f"{name}{'Far' if far else ''}: {triangles} triangles, {parts} parts, {len(mesh.solids)} solids", flush=True)
+    if name == "Lotschberg":
+        detail = Mesh(seed=1914)
+        steamer.close_fittings(detail)
+        triangles, parts = detail.save(ROOT / "Assets/Models/LotschbergDetail.model")
+        print(f"LotschbergDetail: {triangles} triangles, {parts} parts", flush=True)
     if mesh.solids:
         folder = ROOT / "Assets/Solids"
         folder.mkdir(exist_ok=True)

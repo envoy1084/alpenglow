@@ -217,6 +217,9 @@ kernel void growScatter(constant Frame &f [[buffer(0)]], constant Kind *kinds [[
     float range = distance(s.at, f.eye.xz);
     if (range > field.reach)
         return;
+    // The Giessbach landing sits over grass in the aerial survey. Leave the track and stairs clear.
+    if (s.at.x > 3349. && s.at.x < 3368. && abs(s.at.y + 1992.5 + (s.at.x - 3363.) * (46.8 / 305.)) < 3.55)
+        return;
     Land land{basin, shore, falls};
     s.height = groundHeight(s.at, .5, survey, land);
     if (s.height < -7. || s.height > 420.)
@@ -247,6 +250,15 @@ kernel void growScatter(constant Frame &f [[buffer(0)]], constant Kind *kinds [[
                                   : under(s);
     if (c.kind < 0)
         return;
+    if (c.kind == reed) {
+        // Boats keep a channel clear through the reed bed at the Iseltwald slip.
+        float2 p = s.at - float2(-878., 531.);
+        if (abs(dot(p, float2(.5105, -.8599))) < 2.55 && abs(dot(p, float2(.8599, .5105))) < 8.1)
+            return;
+        // The bathing steps beside the public jetty are kept clear too.
+        if (all(abs(s.at - float2(-936.8, 604.)) < float2(3.2, 2.15)))
+            return;
+    }
     float reach = min(field.reach, kinds[c.kind].shape.z);
     float grown = smoothstep(reach, reach * .75, range);
     if (grown <= .05)

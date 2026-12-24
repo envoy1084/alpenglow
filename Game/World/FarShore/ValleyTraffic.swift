@@ -28,7 +28,8 @@ struct ValleyTraffic {
     /// Seconds since each steam train left Brienz.
     private var climbs: [Float]
     private var time: Float = 0
-    private static let trainLength: Float = 18.4
+    /// Seven bodies and six half-metre gangways span the 126 m set.
+    private static let trainLength: Float = (126 - 6 * 0.5) / 7
     /// Seconds at each end of the valley line.
     private static let turnround: Float = 150
     private static let climbEvery: Float = 2700
@@ -110,11 +111,14 @@ struct ValleyTraffic {
             for unit in 0..<7 {
                 let along = train.distance + (Float(unit) - 3) * (Self.trainLength + 0.5)
                 let last = unit == 0 || unit == 6
+                // Reversing the rear cab also reverses the local right vector.
+                let track: Float = index == 0 ? 1.9 : -1.9
                 all.append(
                     Placed(
                         vehicle: last ? .cab : .carriage, number: index,
                         pose: valley.pose(
-                            along, length: Self.trainLength, backwards: unit == 0, aside: index == 0 ? 1.9 : -1.9),
+                            along, length: Self.trainLength, backwards: unit == 0,
+                            aside: unit == 0 ? -track : track),
                         size: V3(2.65, 3.75, Self.trainLength)))
             }
         }

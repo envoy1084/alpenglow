@@ -27,6 +27,10 @@ def ribbon(mesh, line, half, ground, skin, tint, lift=0.05):
     i, j = np.meshgrid(np.arange(len(line) - 1), np.arange(wide - 1), indexing="ij")
     a = (i * wide + j).ravel()
     faces = np.concatenate([np.stack([a, a + wide, a + wide + 1], 1), np.stack([a, a + wide + 1, a + 1], 1)])
+    # A survey line runs to the boarding place. Its full road width would fold down the vertical quay face.
+    faces = faces[y.ravel()[faces].min(axis=1) > 0.8]
+    if not len(faces):
+        return
     up = np.cross(points.reshape(-1, 3)[faces[0, 1]] - points.reshape(-1, 3)[faces[0, 0]], points.reshape(-1, 3)[faces[0, 2]] - points.reshape(-1, 3)[faces[0, 0]])[1]
     mesh.add(skin, points.reshape(-1, 3), normals.reshape(-1, 3), uv.reshape(-1, 2), faces if up > 0 else faces[:, ::-1], tint=tint, grime=0.3)
 
