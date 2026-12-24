@@ -116,10 +116,12 @@ fragment Shaded paintModel(ModelIn in [[stage_in]], bool front [[front_facing]],
     s.coat = max(s.coat, wet);
     DeckWater deck = deckWater(aboard, (f.boat * float4(n, 0.)).y, item, f.eye.w);
     if (deck.damp > 0.) {
+        // Water running off sideways draws its froth out into threads.
         float sheet = smoothstep(.0006, .003, deck.film),
-              froth = smoothstep(.55, .8, valueNoise(aboard.xz * 160.));
+              froth = smoothstep(.52, .95, brokenNoise(aboard.xz * float2(17., 74.))) *
+                      (.5 + .5 * valueNoise(aboard.xz * 420.));
         s.albedo = mix(s.albedo * mix(1., mix(.72, .96, smoothstep(.1, .3, s.coat)), deck.damp), float3(.75),
-                       .55 * froth * smoothstep(.006, .016, deck.film));
+                       .5 * froth * smoothstep(.006, .018, deck.film));
         s.roughness = mix(mix(s.roughness, .16, deck.damp * .85), .04, sheet);
         s.coat = max(s.coat, max(deck.damp * .8, sheet));
         // `f.boat` only turns and moves, so its transpose turns back.
