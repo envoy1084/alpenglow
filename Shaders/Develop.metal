@@ -6,6 +6,15 @@
 
 // Log average of the picture, weighted to the middle, with the brightest and darkest parts held back. The light
 // that falls on the lake keeps it honest, so a dark wood stays dark and does not bleach the water before it.
+// What a camera's white balance does to each colour. Under cloud and in haze the light by day is blue, and a
+// camera takes out most of that, or skin looks ill. The gold of evening and the blue after sunset stay.
+inline float3 whiteBalance(float3 fallen, constant Frame &f) {
+    float3 cast = fallen / max(luminance(fallen), 1e-6);
+    float share = .62 * smoothstep(.04, .30, f.sun.y) * smoothstep(1., 1.12, cast.b / max(cast.r, 1e-3));
+    float3 gain = pow(max(cast, .05), -share);
+    return gain / max(luminance(gain * cast), 1e-3);
+}
+
 kernel void meterLight(constant Frame &f [[buffer(0)]], device float4 &reading [[buffer(1)]],
                        device const float4 *sh [[buffer(2)]], texture2d<float> scene [[texture(0)]],
                        uint2 at [[thread_position_in_grid]], uint i [[thread_index_in_threadgroup]],
@@ -37,6 +46,9 @@ kernel void meterLight(constant Frame &f [[buffer(0)]], device float4 &reading [
     float target = log2(.19) - grey - apart + f.right.w;
     bool fresh = f.forward.w == 0. || !isfinite(reading.x);
     reading.x = fresh ? target : mix(reading.x, target, 1. - exp(-f.day.w * 1.6));
+    // Heavy cloud leaves nothing of the sun's own colour.
+    float3 white = whiteBalance(fallen - f.sunlight.rgb * saturate(f.sun.y) * smoothstep(.8, 1.2, f.air.y), f);
+    reading.yzw = fresh ? white : mix(reading.yzw, white, 1. - exp(-f.day.w * .5));
 }
 
 kernel void spreadGlow(texture2d<float> from [[texture(0)]], texture2d<float, access::write> to [[texture(1)]],
@@ -152,6 +164,7 @@ fragment float4 develop(Screen in [[stage_in]], constant Frame &f [[buffer(0)]],
         haze += glow[i].sample(smooth_, in.uv, level(0)).rgb * weight[i];
     float around = surroundings(in.uv, f.size.x / f.size.y, glow[0], glow[2]);
     c = mix(c, haze, .045 * finish.glare) + sunVeil(in.uv, gain, f, scene) * finish.glare;
+    c *= reading.yzw;
     c *= exp2(localStops(around, luminance(c)) * (1. - .7 * f.night.x));
     float2 q = (in.uv - .5) * float2(f.size.x / f.size.y, 1.);
     c *= max(0., 1. - .16 * finish.vignette * dot(q, q));
