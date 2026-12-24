@@ -124,11 +124,18 @@ inline float3 shade(Surface s, float3 toEye, float3 sunShare, constant Frame &f,
     return c;
 }
 
+// Under the trees at the water's edge the open lake lets the sky in from the side.
+inline float lakeside(float height) {
+    return smoothstep(9., 1.5, height);
+}
+
 // Soft light that comes down through a roof of leaves, and off the leaves around.
-inline float3 leafLight(float roof, constant Frame &f, device const float4 *sh) {
+inline float3 leafLight(float roof, float height, constant Frame &f, device const float4 *sh) {
+    float side = lakeside(height);
     return roof / pi *
-           (float3(.030, .046, .010) * f.sunlight.rgb * saturate(f.sun.y) +
-            float3(.14, .19, .08) * skylight(float3(0., 1., 0.), sh));
+           (mix(float3(.030, .046, .010), float3(.036, .042, .024), side) * f.sunlight.rgb *
+                saturate(f.sun.y) +
+            mix(float3(.14, .19, .08), float3(.17, .19, .16), side) * skylight(float3(0., 1., 0.), sh));
 }
 
 inline float3 bend(float3 n, float3 tangent, float2 slope, float side) {

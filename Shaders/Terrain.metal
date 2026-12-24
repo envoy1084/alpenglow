@@ -220,7 +220,7 @@ fragment Shaded paintGround(GroundIn in [[stage_in]], constant Frame &f [[buffer
     s.normal = n;
     // From afar the floor of a wood is as dark as its leaves, and walls keep the look of rock.
     float near = smoothstep(1500., 500., range) * (1. - max(bare, on.wood) * smoothstep(150., 450., range)),
-          roof = overhung(at, survey, cover, fallsCover) * (1. - .85 * upright);
+          roof = overhung(at, survey, cover, fallsCover) * (1. - .85 * upright), beside = lakeside(world.y);
     if (near > 0.) {
         // Each block of four pixels takes one of the three faces a slope could be painted from. The upscaler
         // blends them.
@@ -245,7 +245,8 @@ fragment Shaded paintGround(GroundIn in [[stage_in]], constant Frame &f [[buffer
         ground.relief.xy *= 1. - silt * .7;
         ground.roughness = mix(ground.roughness, mix(.25, .5, on.wood), wet * step(0., world.y));
         // Light under leaves has lost its blue.
-        ground.color *= mix(float3(1.), float3(1.12, 1.08, .70), max(roof, .8 * on.mist));
+        ground.color *= mix(float3(1.), float3(1.12, 1.08, .70),
+                            max(roof * (1. - .6 * beside), .8 * on.mist));
         s.albedo = mix(s.albedo, ground.color, near);
         s.roughness = mix(s.roughness, ground.roughness, near);
         float3 u = side == 0 ? float3(0., 0., 1.) : float3(1., 0., 0.),
@@ -253,7 +254,7 @@ fragment Shaded paintGround(GroundIn in [[stage_in]], constant Frame &f [[buffer
         float3 tilt = u * ground.relief.x + v * ground.relief.y;
         float3 fine = normalize(n + (tilt - dot(tilt, n) * n) * 1.15);
         s.normal = normalize(mix(n, fine, near * saturate(1.2 - footprint * 4.)));
-        s.open *= mix(1., (.3 + .8 * ground.relief.z) * mix(1., .25, roof), near);
+        s.open *= mix(1., (.3 + .8 * ground.relief.z) * mix(1., mix(.25, .62, beside), roof), near);
     }
     // Gaps between crowns and gullies in rock see less of the sky than what stands above them.
     float hollow = groundHeight(at, max(footprint, 5.), survey, land) -
@@ -272,7 +273,7 @@ fragment Shaded paintGround(GroundIn in [[stage_in]], constant Frame &f [[buffer
     float3 c = shade(s, normalize(-in.offset),
                      lit * heightLight(world.y, f) * causticSun(world, range, f, caustics), f, sh, sky);
     c += s.albedo * (nigh.bounce + lit * rippleLight(world, s.normal, range, f, caustics));
-    c += s.albedo * leafLight(roof, f, sh) * far.x * nigh.open;
+    c += s.albedo * leafLight(roof, world.y, f, sh) * far.x * nigh.open;
     // Light reaching the bed has crossed the water above it. Water.metal takes off the way back.
     if (world.y < 0.)
         c *= exp(float3(.30, .115, .105) * world.y);
