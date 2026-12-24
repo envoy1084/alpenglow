@@ -171,7 +171,7 @@ def wale(m, edge, sheer):
 
 
 def falls(m, s, z, deck):
-    """Twin blocks, tackle and securing straps of the lifeboat."""
+    """Twin blocks and tackle of the lifeboat."""
     for end in (-1, 1):
         x, at = s * 5.32, z + end * 2.2
         for y in (deck + 1.84, deck + 2.34):
@@ -185,7 +185,3 @@ def falls(m, s, z, deck):
         m.lathe_at("Paint", p, [(0.18, 0.02), (0.18, 0.068), (0.12, 0.092), (0.069, 0.41)], 22, WHITE)
         for y in (0.48, 1.53):
             m.lathe_at("SteelZinc", p, [(0.063, y), (0.069, y + 0.014), (0.069, y + 0.061), (0.055, y + 0.068)], 20)
-        at = z + 1.2 * end
-        path = [[s * (5.35 + delta), deck + 1.35 + h, at] for delta, h in
-                ((-0.69, 0.19), (-0.48, 0.41), (0, 0.698), (0.48, 0.41), (0.69, 0.19))]
-        m.rope(path, 0.022, OAK)

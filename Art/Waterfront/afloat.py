@@ -3,7 +3,7 @@
 import numpy as np
 
 import fishing_gear
-from chandlery import fender, mooring_eye, plaque, whipping, wheel_reel
+from chandlery import fender, mooring_eye, outboard, plaque, whipping, wheel_reel
 from fittings import HEMP_LINE, ZINC, arc, cleat, coil, ladder, ring, sag
 from hulls import Hull, curve
 from jetties import planks
@@ -12,22 +12,6 @@ from mesh import shift, spin
 
 WHITE, BLACK, VARNISH = (0.95, 0.95, 0.93), (0.035, 0.035, 0.04), (1.05, 0.52, 0.22)
 BLUE_COVER = (0.035, 0.10, 0.36)
-
-
-def outboard(m, z, y, size=1.0, tilt=0):
-    """A clamped-on motor hanging behind the transom."""
-    with m.at(shift(0, y, z), spin(tilt, "x"), shift(0, 0, 0.12)):
-        s = size
-        t = np.linspace(0, 1, 9)
-        shape = np.stack([np.interp(t, [0, 0.15, 0.6, 0.9, 1], [0.13, 0.17, 0.17, 0.13, 0.02]), 0.06 + 0.42 * t], 1) * s
-        a = np.linspace(0, 2 * np.pi, 21)
-        points = np.stack(np.broadcast_arrays(shape[:, :1] * 0.95 * np.sign(np.cos(a)) * abs(np.cos(a)) ** 0.7, shape[:, 1:],
-                                              shape[:, :1] * 1.35 * np.sign(np.sin(a)) * abs(np.sin(a)) ** 0.7), 2)
-        m.grid("Paint", points, BLACK, closed=True)
-        m.box("Paint", 0, 0.27 * s, 0, 0.335 * s, 0.03, 0.47 * s, (0.5, 0.5, 0.5))
-        m.box("Paint", 0, -0.22 * s, 0.02, 0.11 * s, 0.62 * s, 0.17 * s, BLACK, 0.03)
-        m.box("Paint", 0, -0.53 * s, 0.06, 0.22 * s, 0.016, 0.34 * s, BLACK)
-        m.box("SteelZinc", 0, 0.03, -0.12, 0.2 * s, 0.24, 0.05, (0.4, 0.4, 0.4))
 
 
 def motor_hull():
@@ -163,9 +147,18 @@ def dinghy(m):
     crease = 1 + 0.10 * np.sin(a * 4 + s[:, None] * 9) + 0.05 * np.sin(a * 9 - s[:, None] * 21)
     roll = np.stack([swell * crease * np.cos(a) * 0.75, 1.10 + swell * crease * np.sin(a) * 0.9 + 0.05 * s[:, None], np.broadcast_to(-0.86 + 2.7 * s[:, None], (n, len(a)))], 2)
     m.grid("Canvas", roll, (0.62, 0.20, 0.10), closed=True)
-    for i in range(0 if m.far else 6):
-        z = -0.6 + i * 0.44
-        m.rope(np.stack([0.128 * np.cos(np.linspace(0, 6.283, 17)), 1.085 + 0.155 * np.sin(np.linspace(0, 6.283, 17)), np.full(17, z)], 1), 0.005, WHITE, closed=True)
+    for end in (0, -1):
+        m.disc("Canvas", roll[end, :-1], [0, 0, -1 if end == 0 else 1], (.47, .13, .07))
+    if not m.far:
+        for k in np.linspace(5, n - 6, 6).round().astype(int):
+            z = roll[k, 0, 2]
+            bottom = .98 + .05 * (z + .95) / 2.9
+            # The gasket takes a turn under the spar. A circular loop hangs loose near the ends.
+            upper = roll[k, :13] + np.stack([.008 * np.cos(a[:13]), .008 * np.sin(a[:13]), np.zeros(13)], 1)
+            around = arc(0, bottom, z, .031, 180, 360, 10)
+            m.rope(np.vstack([upper, around, upper[0]]), .005, WHITE, closed=True)
+            m.rope([[.019, bottom, z], [.043, bottom - .053, z + .012], [.051, bottom - .064, z + .045]],
+                   .0045, WHITE)
     hound = np.array([0, 5.0, -0.89])
     for sign in (-1, 1):
         chain = h.point(-0.33, 1.0) * [sign, 1, 1]
@@ -173,7 +166,14 @@ def dinghy(m):
         m.box(ZINC, chain[0], chain[1] - 0.05, chain[2], 0.006, 0.16, 0.025)
     m.tube(ZINC, [hound, h.point(-0.99, 1.0)], 0.0022, 5)
     m.rope(sag((0, 5.8, -0.83), (0, 1.1, -0.90), 0.0), 0.004, WHITE)
-    m.rope([[0, 1.0, 1.7], [0.05, 0.5, 2.2]], 0.005, WHITE)
+    m.rope([[0, 1.0, 1.7], [.05, .54, 2.405]], .005, WHITE)
+    if not m.far:
+        m.tube(ZINC, arc(.08, .521, 2.38, .035, 0, 180, 12), .006, 8)
+        for y in (.17, .47):
+            m.box("SteelZinc", 0, y, 2.417, .19, .053, .035)
+            for x in (-.071, .071):
+                m.bolt(x, y, 2.435, .008, "z", "SteelZinc")
+            m.tube("SteelZinc", [[0, y + dy, 2.445] for dy in (-.049, .049)], .022, 12)
     # Rudder lifted, tiller lashed amidships.
     m.box("Deck", 0, 0.38, 2.47, 0.028, 0.75, 0.26, wood, board=6)
     m.beam("Deck", (0, 0.68, 2.42), (0, 0.74, 1.45), 0.03, 0.035, light, board=0)
@@ -206,7 +206,7 @@ def fishing(m):
         m.beam("SteelZinc", (side, 0.75, -3.2), (side, 1.16, -3.3), 0.04, 0.06)
     with m.at(shift(0, 1.16, -3.3), spin(90, "z")):
         m.lathe("Paint", [(0.02, -0.4), (0.13, -0.4), (0.13, -0.38), (0.07, -0.3), (0.06, 0), (0.07, 0.3), (0.13, 0.38), (0.13, 0.4), (0.02, 0.4)], 18, BLACK)
-    # Nets: folded bights heaped in a tub, green twine with cork line and lead line over the top.
+    # Nets and cork line lie below the drum.
     with m.at(shift(.16, .044, -1.45)):
         fishing_gear.gill_net(m)
     for i, (x, y, z, tint) in enumerate(((-0.55, 0.12, -0.1, (0.05, 0.16, 0.42)), (-0.55, 0.40, -0.1, (0.05, 0.16, 0.42)), (0.35, 0.12, 0.0, (0.5, 0.5, 0.48)))):
@@ -223,6 +223,11 @@ def fishing(m):
         for k in range(3):
             m.tube(ZINC, [[0, 0, 0], [0.14 * np.cos(k * 2.09), 0, 0.14 * np.sin(k * 2.09)]], 0.008, 6)
     m.box("Deck", -0.2, 0.34, 2.55, 1.6, 0.035, 0.32, board=2)
+    if not m.far:
+        for x in (-.73, .42):
+            m.box("SteelZinc", x, .184, 2.55, .042, .29, .24)
+            for z in (2.45, 2.65):
+                m.bolt(x, .359, z, .007, skin="SteelZinc")
     m.lathe_at("Paint", (-0.6, .04, 1.7), [(0.0, 0), (0.13, 0), (0.15, 0.3), (0.155, 0.3), (0.135, 0.02), (0, 0.02)], 16, (0.5, 0.05, 0.03))
     outboard(m, 3.72, 0.52, 1.25)
     coil(m, -0.32, .04, -2.24, 0.2, 6, 0.009, HEMP_LINE)

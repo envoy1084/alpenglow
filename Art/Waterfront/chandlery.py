@@ -57,7 +57,8 @@ def row_fittings(model, groups):
     covered = model == "RowLakeCovered"
     name = "Linde" if classic else "Moos" if covered else "Fluh"
     z = 2.405 if classic else 2.084
-    plaque(m, name, (0, .29 if classic else .215, z + .006), .405 if classic else .355)
+    height = .254 if classic else .166 if covered else .215
+    plaque(m, name, (0, height, z + .006), .405 if classic else .355)
     if not covered:
         floor = .066 if classic else .052
         coil(m, -.13, floor, .97, .137, 7, .006, HEMP_LINE)
@@ -96,3 +97,38 @@ def wheel_reel(m):
         m.beam("SteelZinc", (.33, 0, 0), (.33, .11, .09), .02, .03)
         m.tube("Deck", [[x, .11, .09] for x in (.33, .43)], .021, 12, (.72, .35, .13))
         m.rope([[.235, .143, 0], [.32, .12, -.34], [.58, .58, -1.77]], .006, HEMP_LINE)
+
+
+def outboard(m, z, y, size=1., tilt=0):
+    """Cowling, tilt bracket, leg, anti-ventilation plate and propeller."""
+    charcoal = (.026, .031, .038)
+    with m.at(shift(0, y, z), spin(tilt, "x"), shift(0, 0, .12)):
+        a = np.linspace(0, 2 * np.pi, 13 if m.far else 41)
+        section = np.stack([np.cos(a), np.zeros_like(a), np.sin(a)], 1)
+        section = np.sign(section) * abs(section) ** .70 * [.95, 0, 1.35]
+        def ring(radius, height):
+            return (section * radius + [0, height, 0]) * size
+
+        profile = [(0, .055), (.115, .056), (.153, .085), (.169, .155), (.17, .29),
+                   (.168, .354), (.147, .428), (.095, .466), (.034, .478), (0, .48)]
+        m.grid("Paint", [ring(r, h) for r, h in profile], charcoal, closed=True)
+        m.grid("Chrome", [ring(.173, h) for h in (.15, .167)], CREAM, closed=True)
+        m.box("Paint", 0, -.215 * size, .02, .108 * size, .627 * size, .17 * size, charcoal, .032)
+        m.box("Paint", 0, -.53 * size, .06, .22 * size, .016, .34 * size, charcoal, .007)
+        m.box("SteelZinc", 0, .017, -.12, .2 * size, .24, .057, (.37, .38, .4))
+        if m.far:
+            return
+        for sign in (-1, 1):
+            x = sign * size * .093
+            m.tube("SteelZinc", [[x, .033, -.14], [x, .13, -.23], [x, -.008, -.28]], .019, 10)
+            m.bolt(x, .021, -.088, .014, "z", "SteelZinc")
+            for h in np.linspace(.23, .33, 6):
+                m.tube("Paint", ring(.172, h)[5:16] * [1, 1, sign], .005, 7, (.008, .01, .012))
+        with m.at(shift(0, -.617 * size, .052), spin(90, "x")):
+            m.lathe("Paint", [(0, -.172), (.048, -.104), (.055, .103), (.04, .195), (0, .204)], 18, charcoal)
+            m.box("Paint", 0, -.04, .12, .016, .134, .164, charcoal)
+            m.box("Paint", 0, 0, -.075, .065, .13, .115, charcoal, .015)
+            for blade in range(3):
+                with m.at(shift(0, .151, 0), spin(blade * 120), spin(65, "x")):
+                    m.plate("SteelZinc", [(.028, -.018), (.099, -.045), (.139, -.031), (.146, .011),
+                                          (.12, .041), (.034, .021)], .009, (.46, .48, .49))

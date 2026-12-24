@@ -38,6 +38,7 @@ def boat_in_davits(m, sign, z, deck):
         h.shell(m, "Paint", WHITE, columns=30, rows=8)
         h.rim(m, "Deck", (.6, .32, .14), .043, .034, .96)
         h.transom(m, "Paint", WHITE)
+        h.stem(m, "Paint", WHITE)
         if not m.far:
             h.rim(m, "Paint", DARK, .025, .033, .74)
             for side in (-1, 1):
@@ -49,7 +50,19 @@ def boat_in_davits(m, sign, z, deck):
         edge = h.point(s, np.full_like(s, 0.97))
         ridge = 0.45 * (1 - s**2) ** 0.6 + 0.04
         folds = 0.012 * np.sin(s * 40) * np.abs(a)
-        m.grid("Canvas", np.stack([(edge[..., 0] + 0.03) * a, edge[..., 1] + ridge * (1 - np.abs(a) ** 1.6) - 0.08 * a**4 + folds, s * 2.63], 2), (0.9, 0.9, 0.86))
+        cover = np.stack([(edge[..., 0] + .03) * a, edge[..., 1] + ridge * (1 - abs(a)**1.6)
+                          - .08 * a**4 + folds, s * 2.63], 2)
+        m.grid("Canvas", cover, (.9, .9, .86))
+        if not m.far:
+            for i in (10, n - 11):
+                # Fit each gripe over the cover and under the bilge.
+                path = cover[i] + np.stack([a[i] * .019, np.full(15, .021), np.zeros(15)], 1)
+                bilge = h.point(s[i, 0], np.linspace(.91, 0, 15)) + [.041, -.021, 0]
+                sling = np.vstack([path, bilge, bilge[::-1] * [-1, 1, 1], path[0]])
+                m.tube("Canvas", sling, .027, 8, (.31, .21, .12), closed=True)
+                for side in (-1, 1):
+                    m.box("SteelZinc", side * path[-1, 0], path[-1, 1] + .043, path[-1, 2], .032, .087, .09)
+
     for end in (-1, 1):
         path = [[sign * 4.75, deck, z + end * 2.2], [sign * 4.75, deck + 1.7, z + end * 2.2]]
         path += [[sign * (5.15 - 0.4 * np.cos(a)), deck + 1.7 + 0.75 * np.sin(a), z + end * 2.2] for a in np.linspace(0.2, np.pi * 0.62, 9)]
