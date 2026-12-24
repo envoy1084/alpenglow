@@ -13,6 +13,8 @@ def thickness(place, normal, along):
     """How dense it grows, 0 to 1, at points of the resting body: most along the edge of the ulna, none inside the arm."""
     outside = step(-0.35, 0.65, np.sign(place[..., 0]) * normal[..., 0] + 0.35 * normal[..., 2])
     length = step(0.22, 0.36, along) * step(0.565, 0.500, along)
+    # It thins out over the back of the hand and ends before the knuckles.
+    length = np.maximum(length, 0.30 * step(0.48, 0.52, along) * step(0.655, 0.600, along))
     return outside * (length + 0.10 * step(0.12, 0.20, along) * step(0.36, 0.26, along))
 
 
