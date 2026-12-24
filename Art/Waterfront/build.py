@@ -25,7 +25,7 @@ BUILDERS = {
     "BoathouseVillage": boathouses.village, "BoathouseSlip": boathouses.slip, "BoathouseBank": boathouses.bank,
     "LandingIseltwald": landings.iseltwald, "LandingGiessbach": landings.giessbach,
     "LandingGiessbachWall": landings.giessbach_wall,
-    "QuayWall": quays.wall, "QuaySteps": quays.steps,
+    "QuayWall": quays.wall, "QuaySteps": quays.steps, "QuayPier": quays.pier,
     "Bench": shorelife.bench, "PicnicTable": shorelife.table, "Signpost": shorelife.signpost,
     "Flagpole": shorelife.flagpole, "StormLight": shorelife.storm_light, "CanoeRack": shorelife.canoe_rack,
     "Swing": shorelife.swing, "FirePit": shorelife.fire_pit, "BathingNotice": shorelife.notice,

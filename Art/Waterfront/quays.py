@@ -46,6 +46,18 @@ def wall(m):
     m.box("Concrete", 0, top - 0.10, 1.35, 8, 0.12, 1.8, (0.8, 0.8, 0.78), 0)
 
 
+def pier(m):
+    """Dressed stone at the change of direction between two lengths of quay."""
+    m.box("Wall", 0, -0.26, 0.32, 1.32, 3.52, 1.16, (0.78, 0.78, 0.74), 0.015)
+    m.box("Concrete", 0, 1.565, 0.32, 1.46, 0.186, 1.28, COPING, 0.025)
+    if not m.far:
+        for i in range(9):
+            y = 1.478 - 0.247 * (i + 0.5)
+            width = 1.36 + m.rng.uniform(-0.014, 0.014)
+            m.box("Wall", 0, y, 0.21, width, 0.242, 0.998, m.rng.uniform(0.91, 1.13), 0.012)
+    m.solid(0, -0.2, 0.31, 1.36, 3.64, 1.2)
+
+
 def steps(m):
     """Eight metres of quay with a flight going down into the water, a ring, a bollard and a height gauge."""
     top = 1.62

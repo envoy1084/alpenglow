@@ -140,6 +140,15 @@ def iseltwald(m):
         lifebuoy(m, 0, 0, 0.06)
     with m.at(shift(-9.8, top, 5.6), spin(0)):
         bench(m)
+    # At the east end the roadbed drops into the lake behind the landing. Return the retaining
+    # wall under the verge, following the bend until the bank rises above the coping.
+    with m.at(shift(half - 0.14, 0, 5.79), spin(-9)):
+        face(m, 0, 4.22, top - 0.22)
+        coping(m, 0, 4.22, top - 0.06, 0.81)
+        with m.at(shift(4.22, 0, 1.1), spin(-90)):
+            face(m, -1.1, 1.1, top - 0.22)
+            coping(m, -1.1, 1.1, top - 0.06)
+    m.box("Concrete", half - 0.5, top - 0.17, 5.12, 1.0, 0.29, 1.65, bevel=0.018)
 
 
 def giessbach(m):

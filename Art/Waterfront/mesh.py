@@ -186,7 +186,7 @@ class Mesh:
                     for sz in (-1, 1):
                         faces += [index[(sx, sy, sz, axis)] for axis in range(3)]
         points = np.array(corners)
-        uvs = self.wood(points, normals, half, skin, board)
+        uvs = self.wood(points, normals, half, skin, board, y)
         self.add(skin, points + [x, y, z], normals, uvs, faces, tint)
         if self.wear is not None and board is not None and skin in ("Deck", "Siding"):
             axis = 1 if skin == "Deck" else 2
@@ -194,7 +194,7 @@ class Mesh:
                 face = slice(8 * axis + 4, 8 * axis + 8)
                 self.wear.plank(self.place, skin, points[face] + [x, y, z], uvs[face], tint)
 
-    def wood(self, points, normals, half, skin, board):
+    def wood(self, points, normals, half, skin, board, y):
         scale = SCALE.get(skin, 1)
         axis = np.argmax(np.abs(normals), 1)
         grain = int(np.argmax(half))
@@ -213,7 +213,8 @@ class Mesh:
             return np.stack([u / scale + start, (v + int(board) % BOARDS) / BOARDS], 1)
         if skin == "Wall":
             # Courses stay level and weed stays at the waterline.
-            height = points[:, 1] + self.place[1, 3]
+            u = np.where(axis == 0, points[:, 2], points[:, 0])
+            height = np.where(axis == 1, points[:, 2], points[:, 1] + y + self.place[1, 3])
             return np.stack([u / (WALL[1] - WALL[0]) + start, (WALL[1] - height) / (WALL[1] - WALL[0])], 1)
         return np.stack([u, v], 1) / scale + [start, self.rng.uniform(0, 1)]
 

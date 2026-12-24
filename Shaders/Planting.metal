@@ -255,6 +255,9 @@ kernel void growScatter(constant Frame &f [[buffer(0)]], constant Kind *kinds [[
         float2 p = s.at - float2(-878., 531.);
         if (abs(dot(p, float2(.5105, -.8599))) < 2.55 && abs(dot(p, float2(.8599, .5105))) < 8.1)
             return;
+        // The bathing steps beside the public jetty are kept clear too.
+        if (all(abs(s.at - float2(-936.8, 604.)) < float2(3.2, 2.15)))
+            return;
     }
     float reach = min(field.reach, kinds[c.kind].shape.z);
     float grown = smoothstep(reach, reach * .75, range);
