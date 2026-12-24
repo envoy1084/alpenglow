@@ -32,7 +32,7 @@ def girths(spec):
 
 # Mallard
 
-def mallard_skin(spec, pale=0.0):
+def mallard_skin(spec):
     dark, buff, brown = rgb("2E2219"), rgb("B08E68"), rgb("6B4C33")
 
     def skin(t):
@@ -45,11 +45,11 @@ def mallard_skin(spec, pale=0.0):
         base = mix(buff, brown, 0.35 + 0.3 * tiles.id)
         c = mix(base, dark, middle * (0.72 + 0.2 * tiles.id))
         # Paler, finer spots on the breast and belly.
-        c = mix(c, mix(rgb("A98560"), dark, middle * 0.55), ramp(0.03, 0.10, f) * body * 0.8)
+        c = mix(c, mix(rgb("765A43"), dark, middle * 0.55), ramp(0.03, 0.10, f) * body * 0.8)
         c = mix(c, c * 1.25 + 0.03, ramp(0.02, -0.03, y) * body)
         # Neck and head: buff with fine dark streaks, dark crown and a line through the eye.
         streak = down(t, 0.0012)
-        face = mix(rgb("B89A74"), dark, ramp(0.42, 0.66, streak) * 0.75)
+        face = mix(rgb("85694E"), dark, ramp(0.42, 0.66, streak) * 0.75)
         c = mix(face, c, body)
         ef, eu, _ = spec["eye"]
         on_head = ramp(h - 0.02, h + 0.004, s)
@@ -57,7 +57,7 @@ def mallard_skin(spec, pale=0.0):
         line = on_head * np.exp(-(((y - eu + 0.10 * (ef - f)) / 0.0045) ** 2)) * ramp(ef + 0.045, ef + 0.02, f)
         c = mix(c, dark * (0.8 + streak[:, None] * 0.6), np.maximum(crown * 0.85, line * 0.9))
         throat = on_head * ramp(eu - 0.018, eu - 0.028, y)
-        c = mix(c, rgb("CDB692"), throat * 0.8)
+        c = mix(c, rgb("8F7354"), throat * 0.8)
         c *= (0.84 + 0.32 * tiles.barbs())[:, None]
         look["color"] = c
         look["height"] = tiles.height * np.interp(s, [0, n, h], [0.0012, 0.0005, 0.0002]) + streak * 0.0003 * (1 - body)
@@ -70,7 +70,7 @@ DUCK_BILL = [(0, .0100, .0125, -.0055, -.0110), (.22, .0095, .0085, -.0055, -.01
              (.94, .0105, .0010, -.0044, -.0060), (1, .0050, -.0012, -.0045, -.0052)]
 
 
-def mallard(drake):
+def mallard(drake, eclipse=False):
     def bill(along, turn, place):
         if drake:
             c = mix(rgb("9A9430"), rgb("6F7A2C"), cloud(place * 160))
@@ -79,30 +79,33 @@ def mallard(drake):
         return mix(c, rgb("1C1712"), ramp(0.93, 0.96, along))
 
     spec = dict(
-        cell=.0042, soft=.0075, seed=3 + drake,
-        body=[(-.185, .052, .016, 1.5), (-.125, .044, .044, 1.38), (-.05, .030, .068, 1.24), (.045, .022, .070, 1.18), (.105, .034, .050, 1.10)],
-        neck=[(.128, .080, .034, 1.0), (.136, .118, .0245, .94), (.140, .150, .0225, .92), (.146, .178, .0235, .88)],
-        head=[(.160, .199, .0255, .82), (.180, .197, .0195, .80), (.191, .191, .0125, .95)],
-        bulges=[((.140, .176), (.176, .183), .016, .013, 1.05, "head")],
-        bill=dict(root=(.194, .191), way=(1, -.24), length=.060, shape=DUCK_BILL, color=(0.4, 0.3, 0.05), paint=bill, rough=.36),
-        eye=(.1765, .2015, .0052), iris=(.016, .008, .005), pupil=.62,
-        leg=dict(joints=[(-.03, .0, .045), (-.055, -.055, .05), (-.02, -.095, .05)], thick=.0045, thigh=.014, toe=.058, web=1, hind=.2,
+        cell=.0038, soft=.0046, seed=3 + drake,
+        body=[(-.185, .052, .016, 1.5), (-.125, .044, .044, 1.38), (-.05, .030, .068, 1.24), (.045, .014, .070, 1.18), (.105, .017, .071, 1.10)],
+        neck=[(.129, .066, .035, 1.0), (.132, .092, .024, .94), (.132, .117, .024, .92), (.144, .142, .030, .93)],
+        head=[(.165, .162, .035, .88), (.185, .157, .026, .88), (.200, .150, .0135, .96)],
+        bulges=[((.143, .143), (.176, .142), .019, .016, 1.05, "head")],
+        bill=dict(root=(.193, .152), way=(1, -.29), length=.080, shape=DUCK_BILL, color=(0.4, 0.3, 0.05), paint=bill, rough=.36),
+        eye=(.1745, .1625, .0058), iris=(.016, .008, .005), pupil=.62,
+        leg=dict(joints=[(-.03, .0, .045), (-.060, -.063, .05), (-.025, -.105, .05)], thick=.0045, thigh=.014, toe=.058, web=1, hind=.2,
                  color=rgb("D06A25")),
         fold=dict(shoulder=(.07, .06), out=.05, drop=-.02, length=.24, width=.09, tips=(-.085, .078), step=.0045, reach=.115, rise=.06,
-                  layers=[dict(start=(.088, .010), stop=(-.075, .101), rows=12, columns=10, length=.040, width=.026, cell=part.BODY, spread=1.5, lift=.002),
-                          dict(start=(.070, -.022), stop=(-.14, .024), rows=14, columns=5, length=.042, width=.027, cell=part.FLANK, bone="body", spread=1.2),
+                  layers=[dict(start=(.07, .044), stop=(-.085, .092), rows=10, columns=6, length=.055, width=.021, cell=part.BODY, down=-.10, spread=1.4, lift=.0005),
+                          dict(start=(.070, -.022), stop=(-.14, .052), rows=14, columns=5, length=.042, width=.027, cell=part.FLANK, bone="body", spread=1.2),
                           dict(start=(-.055, .034), stop=(-.075, .052), rows=2, columns=3, length=.050, width=.022, cell=part.MIRROR, lift=.001),
                           dict(start=(-.045, .050), stop=(-.085, .100), rows=3, columns=4, length=.095, width=.030, cell=part.TERTIAL, lift=.004)]),
-        tail=dict(root=(-.170, .052), length=.085, width=.022, spread=.42, base=.022, rise=.10, count=14, outer=True, fork=-.2),
+        tail=dict(root=(-.170, .052), length=.098, width=.022, spread=.42, base=.022, rise=.10, count=14, outer=True, fork=-.2),
         wing=dict(shoulder=(.060, .058, .045), span=.42, chord=.13, bend=.050, thick=1.0, narrow=.19, curl=-.03, tip=[(0, .22), (.8, .36), (1, .36)],
                   above=rgb("5E4A3A"), below=(.45, .43, .40), rim=rgb("A98F70")))
     brown, dark, buff = rgb("6B4F38"), rgb("2B2019"), rgb("BD9C74")
     warm = rgb("9A7350")
-    spec["cells"] = [plume(rgb("8C6B4B"), dark=dark, mid=warm, band=.90, edge=rgb("B3946E")), plume(rgb("A07D58"), dark=dark, mid=buff, edge=rgb("C2A27C"), band=.88),
+    spec["cells"] = [plume(rgb("715238"), dark=dark, mid=warm, band=.90, edge=rgb("99775A")), plume(rgb("84654A"), dark=dark, mid=buff, edge=rgb("AC8D65"), band=.88),
                      plume(rgb("5E4B3C"), edge=rgb("A08667"), band=.86), plume(rgb("56432F"), dark=rgb("3A2C20"), edge=rgb("A78C69"), band=.88),
                      plume(rgb("4A3D31"), half=rgb("5E4E3F"), edge=rgb("7E6B56"), band=.93, vane=.32, point=3), plume(rgb("6A5A4B"), tip=WHITE * .9, tip_at=.92),
                      plume(rgb("8A6C4E"), dark=dark, mid=buff, edge=rgb("D8C3A2"), band=.80), crest(dark, brown), web(rgb("C4642A")),
                      speculum, plume(rgb("D9CCB4"), edge=WHITE, band=.7), plume(rgb("8B745C"))]
+    if drake and not eclipse:
+        from drake import breeding_drake
+        return breeding_drake(spec, speculum)
     return spec, painter(spec, mallard_skin(spec))
 
 
@@ -154,24 +157,26 @@ def duckling():
 
 # Great crested grebe
 
-def grebe():
+def grebe(winter=False):
     spec = dict(
-        cell=.0040, soft=.0065, seed=8, iris=rgb("B0200E"), pupil=.36,
-        body=[(-.165, .030, .016, 1.5), (-.115, .018, .038, 1.45), (-.04, .004, .055, 1.36), (.045, .000, .056, 1.25), (.095, .012, .042, 1.10)],
-        neck=[(.110, .045, .0265, .98), (.111, .085, .0165, .92), (.105, .125, .0138, .9), (.099, .165, .0135, .9), (.101, .198, .0155, .9)],
-        head=[(.116, .220, .0190, .84), (.138, .221, .0150, .78), (.152, .218, .0078, .85)],
-        bill=dict(root=(.153, .218), way=(1, -.05), length=.054, color=rgb("8C4A3E"), rough=.4,
+        cell=.0037, soft=.004, seed=8, iris=rgb("B0200E"), pupil=.36,
+        body=[(-.200, .014, .017, 1.5), (-.135, .013, .041, 1.45), (-.04, .010, .064, 1.36), (.045, .003, .059, 1.25), (.095, .012, .042, 1.10)],
+        neck=[(.110, .045, .0265, .98), (.109, .085, .0185, .92), (.096, .116, .016, .9), (.084, .148, .019, .9), (.086, .178, .023, .9)],
+        head=[(.108, .201, .028, .84), (.132, .201, .020, .78), (.149, .197, .011, .85)],
+        bill=dict(root=(.148, .197), way=(1, -.18), length=.078, color=rgb("8C4A3E"), rough=.4,
                   shape=[(0, .0052, .0062, -.0008, -.0060), (.3, .0036, .0044, -.0008, -.0048), (.7, .0020, .0020, -.0008, -.0030), (1, .0004, -.0002, -.0006, -.0010)],
                   paint=lambda a, r, p: mix(rgb("A8705E"), rgb("3B2A26"), np.maximum(ramp(.6, 1.6, r) * ramp(2.6, 1.6, r) * .8, ramp(1, .4, a) * .2))),
-        eye=(.1335, .2235, .0045),
+        eye=(.128, .204, .0051),
         leg=dict(joints=[(-.10, -.01, .03), (-.135, -.05, .04), (-.13, -.105, .05)], thick=.005, thigh=.013, toe=.062, web=2, hind=.15, color=rgb("5C6650")),
         fold=dict(shoulder=(.05, .035), out=.045, drop=-.01, length=.20, width=.075, tips=(-.085, .048), step=.003, reach=.06, rise=.04, count=4,
                   layers=[dict(start=(.068, .008), stop=(-.105, .060), rows=15, columns=8, length=.034, width=.021, cell=part.BODY, spread=1.4, lift=.001),
                           dict(start=(.066, -.022), stop=(-.135, .014), rows=15, columns=5, length=.038, width=.015, cell=part.FLANK, bone="body")]),
-        tail=dict(root=(-.16, .032), length=.032, width=.016, spread=.7, base=.012, rise=.35, count=8),
-        wing=dict(shoulder=(.050, .032, .040), span=.40, chord=.095, bend=.045, thick=1.0, narrow=.19, tip=[(0, .20), (.8, .32), (1, .32)],
+        tail=dict(root=(-.19, .018), length=.031, width=.016, spread=.7, base=.012, rise=.35, count=8),
+        wing=dict(shoulder=(.050, .032, .040), span=.384, chord=.095, bend=.045, thick=1.0, narrow=.19, tip=[(0, .20), (.8, .32), (1, .32)],
                   above=rgb("4A3E36"), below=(.66, .64, .60), paint=lambda c, r, a, top: mix(c, WHITE, top * np.maximum(ramp(.85, .95, a), ramp(.25, .15, a)))))
-    rust, dark, chest = rgb("A35A2B"), rgb("2A231F"), rgb("8E4A22")
+    rust, dark = rgb("A35A2B"), rgb("2A231F")
+    if winter:
+        rust, dark = rgb("99918D"), rgb("35373A")
 
     def skin(t):
         n, h, end = along_of(spec)
@@ -197,7 +202,11 @@ def grebe():
         # The ruff: chestnut that darkens to a black rim behind the cheek.
         away = np.hypot(f - (ef - .012), (y - (eu - .006)) * .9)
         ruff = ramp(.012, .020, away) * ramp(h - .055, h - .025, s) * ramp(ef - .004, ef - .012, f)
-        c = mix(c, mix(rgb("C96A24"), BLACK, ramp(.022, .038, away)), ruff * ramp(.35, .7, turn))
+        c = mix(c, mix(rgb("723716"), BLACK, ramp(.022, .038, away)), ruff * ramp(.35, .7, turn))
+        if winter:
+            cap = ramp(.207, .214, y + silk * .004) * ramp(.157, .135, f)
+            pale = mix(WHITE, dark, np.maximum(cap, ramp(.105, .077, f) * ramp(1.4, .55, turn)))
+            c = mix(c, pale, ramp(.074, .103, y))
         look["color"] = c * (.86 + .28 * silk)[:, None]
         look["height"] = tiles.height * np.interp(s, [0, n, h], [.0009, .0003, .0001]) + silk * .0004
         return look
@@ -206,22 +215,25 @@ def grebe():
         """Two black horns on the crown and the chestnut ruff that stands off the cheeks."""
         for x in (-1, 1):
             for i in range(7):
-                f = .121 - .0035 * i
-                p = bird.skin.settle(side(f, .236 - i * .0008, x * (.007 + .0004 * i))[None])[0]
-                bird.card(p, side(-.72 - .10 * i, .62 - .07 * i) + [x * .34, 0, 0], [x, .3, -.3], .036 - .0015 * i, .017, part.CREST, B["head"], .12)
-            for ring, (cell, size) in enumerate([(part.SOFT, .030), (part.OUTER, .024)]):
+                f = .132 - .0038 * i
+                p = bird.skin.settle(side(f, .226 - i * .0004, x * (.007 + .0004 * i))[None])[0]
+                bird.card(p, side(-.85 - .10 * i, .17 - .039 * i) + [x * .30, 0, 0], [x, .3, -.3], .06 - .0015 * i, .017, part.CREST, B["head"], .12)
+            for ring, (cell, size) in enumerate([(part.SOFT, .035), (part.OUTER, .030)]):
                 for i in range(10):
                     a = -2.4 + i * .30
-                    f, u = .118 - .004 * ring + .010 * np.cos(a) * -1, .211 + .014 * np.sin(a)
+                    f, u = .111 - .004 * ring + .010 * np.cos(a) * -1, .194 + .018 * np.sin(a)
                     p = bird.skin.settle(side(min(f, .124), u, x * .016)[None])[0]
                     way = side(-.75 + .1 * np.cos(a), np.sin(a) * .75 - .25) + [x * .42, 0, 0]
                     bird.card(p, way, [x, .1, -.45], size, .017, cell, B["head"], .10)
 
-    spec["extras"] = extras
-    grey = rgb("5B4C42")
-    spec["cells"] = [plume(grey, dark=dark, edge=rgb("7D6A5A"), band=.88), plume(rust, dark=rgb("6B4630"), edge=rgb("B98C66"), band=.8, split=.8),
-                     plume(rgb("4E433B"), edge=grey), plume(rgb("40362F")), plume(rgb("3E342E"), vane=.33, point=3), plume(WHITE * .95),
-                     plume(rgb("4A3F37"), split=.9), crest(BLACK, dark * .6), web(rgb("6D7852")), plume(WHITE), crest(rgb("4A2214"), BLACK), crest(rgb("C96A24"), rgb("8E3F16"))]
+    if not winter:
+        spec["extras"] = extras
+    grey = rgb("453832")
+    spec["cells"] = [plume(grey, dark=dark, edge=rgb("55463A"), band=.88), plume(rust, dark=rgb("6B4630"), edge=rgb("B98C66"), band=.8, split=.8),
+                     plume(rgb("302D2B"), edge=grey), plume(rgb("40362F")), plume(rgb("3E342E"), vane=.33, point=3), plume(WHITE * .95),
+                     plume(rgb("4A3F37"), split=.9), crest(BLACK, dark * .6), web(rgb("6D7852")), plume(WHITE), crest(rgb("4A2214"), BLACK), crest(rgb("723716"), rgb("8E3F16"))]
+    if winter:
+        spec["cells"][part.FLANK] = plume(rust, edge=WHITE * .7, dark=dark, band=.86)
     return spec, painter(spec, skin)
 
 
@@ -271,24 +283,24 @@ def coot():
 # Mute swan
 
 def swan():
-    cream = np.array([.80, .785, .74])
+    cream = np.array([.65, .62, .57])
     spec = dict(
-        cell=.0105, soft=.020, seed=21, pupil=.95,
+        cell=.009, soft=.013, seed=21, pupil=.95,
         body=[(-.430, .135, .035, 1.4), (-.320, .115, .110, 1.32), (-.120, .085, .180, 1.18), (.120, .060, .180, 1.12), (.260, .080, .125, 1.05)],
-        neck=[(.325, .175, .073, .98), (.335, .285, .050, .94), (.300, .390, .041, .92), (.262, .490, .037, .92), (.262, .590, .035, .92), (.305, .660, .035, .92)],
-        head=[(.350, .688, .0365, .86), (.392, .670, .028, .82), (.410, .660, .020, .9)],
-        bill=dict(root=(.408, .660), way=(.84, -.54), length=.118, color=rgb("D9591E"), rough=.38,
+        neck=[(.34, .175, .072, .98), (.325, .285, .050, .94), (.318, .390, .038, .92), (.303, .490, .034, .92), (.278, .590, .033, .92), (.305, .660, .039, .92)],
+        head=[(.350, .688, .0435, .86), (.392, .670, .028, .82), (.410, .660, .020, .9)],
+        bill=dict(root=(.408, .660), way=(.84, -.54), length=.136, color=rgb("D9591E"), rough=.38,
                   shape=[(0, .0175, .024, -.009, -.022), (.3, .0160, .0165, -.008, -.019), (.7, .0155, .007, -.007, -.013), (.93, .0135, 0, -.006, -.009), (1, .006, -.003, -.006, -.007)],
                   paint=lambda a, r, p: mix(mix(rgb("D9591E"), BLACK, ramp(.94, .96, a)), BLACK,
                                             np.maximum(ramp(.10, .04, a), ramp(-.05, -.25, np.sin(r)) * .9))),
-        eye=(.388, .688, .0072), lid=BLACK,
+        eye=(.382, .685, .0082), lid=BLACK,
         leg=dict(joints=[(-.10, 0, .10), (-.19, -.12, .12), (-.12, -.24, .12)], thick=.0115, thigh=.035, toe=.145, web=1, hind=.15, color=rgb("2B2B29")),
         fold=dict(shoulder=(.18, .16), out=.14, drop=.05, length=.62, width=.26, tips=(-.26, .215), step=.010, reach=.22, rise=.14, count=6,
                   layers=[dict(start=(.19, .02), stop=(-.16, .25), rows=11, columns=10, length=.100, width=.066, cell=part.BODY, spread=1.6, lift=.006),
                           dict(start=(.12, -.03), stop=(-.33, .07), rows=10, columns=4, length=.12, width=.075, cell=part.FLANK, bone="body"),
                           dict(start=(-.10, .13), stop=(-.24, .26), rows=4, columns=6, length=.25, width=.075, cell=part.TERTIAL, lift=.016)]),
-        tail=dict(root=(-.42, .140), length=.17, width=.045, spread=.4, base=.045, rise=.12, count=14, fork=-.5),
-        wing=dict(shoulder=(.18, .16, .11), span=1.02, chord=.30, bend=.10, thick=1.0, narrow=.17, tip=[(0, .24), (.75, .38), (1, .35)], above=cream, below=cream))
+        tail=dict(root=(-.42, .140), length=.185, width=.045, spread=.4, base=.045, rise=.32, count=14, fork=-.5),
+        wing=dict(shoulder=(.18, .16, .11), span=.927, chord=.30, bend=.10, thick=1.0, narrow=.17, tip=[(0, .24), (.75, .38), (1, .35)], above=cream, below=cream))
 
     def skin(t):
         n, h, end = along_of(spec)
@@ -297,7 +309,7 @@ def swan():
         look = blank(t, cream, .66)
         c = cream * (.90 + .12 * tiles.rim + .06 * (silk - .5))[:, None]
         # Lake water stains the head and neck a little rusty.
-        c = mix(c, rgb("D8B98A"), ramp(h - .15, h + .05, s) * .35 * silk)
+        c = mix(c, rgb("D8B98A"), ramp(h - .20, h + .02, s) * .66 * silk)
         ef, eu, _ = spec["eye"]
         lore = ramp(.030, .024, np.abs(y - (.672 + (f - .40) * -.70)) + np.maximum(0, (ef - .002) - f) * 2.5) * ramp(h, h + .02, s)
         c = mix(c, BLACK, lore)
@@ -307,12 +319,13 @@ def swan():
 
     def extras(bird):
         # The knob on the bill.
-        bird.mesh.ball(side(.434, .672), .0125, B["head"], part.LEG, side(.6, 1), 4 if bird.level else 9)
+        bird.mesh.ball(side(.434, .674), .0165, B["head"], part.LEG, side(.6, 1), 4 if bird.level else 9)
 
     spec["extras"] = extras
-    white = plume(cream, edge=cream * 1.02, dark=cream * .93, fine=.05)
+    white = plume(cream, edge=cream * .96, dark=cream * .80, fine=.09)
     spec["cells"] = [white, white, white, white, plume(cream, vane=.35, point=3, fine=.05), white, white, white, web(rgb("2B2B29")), white, white, white]
     return spec, painter(spec, skin)
 
 
-SPECIES = dict(MallardHen=lambda: mallard(False), MallardDrake=lambda: mallard(True), Duckling=duckling, Grebe=grebe, Coot=coot, Swan=swan)
+SPECIES = dict(MallardHen=lambda: mallard(False), MallardDrake=lambda: mallard(True), MallardEclipse=lambda: mallard(True, eclipse=True),
+                Duckling=duckling, Grebe=grebe, GrebeWinter=lambda: grebe(winter=True), Coot=coot, Swan=swan)

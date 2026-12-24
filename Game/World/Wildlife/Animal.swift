@@ -3,8 +3,9 @@ import simd
 
 /// Every kind of animal around the lake in July.
 enum AnimalKind: String, CaseIterable {
-    case whitefish, perch, trout, pike, burbot, minnow
-    case mallard, duckling, coot, grebe, swan, heron, gull, kite, swallow, wagtail, finch, chough
+    case whitefish, brienzlig, perch, roach, bleak, dace, bullhead, trout, pike, burbot, minnow, char, chub
+    case mallard, duckling, coot, grebe, swan, goosander, sawbillChick, tufted, heron, cormorant
+    case gull, kite, swallow, wagtail, finch, chough, raven, goldenEagle, cragMartin, alpineSwift, kingfisher
     case cow, goat, chamois
     case dragonfly, butterfly
 }
@@ -27,6 +28,8 @@ struct BirdGesture {
     /// Held angle of the wings above level, and how far the hands sweep back.
     var raise: Float = 0
     var sweep: Float = 0
+    /// A drying cormorant turns the trailing edge down and lets the wrist droop.
+    var dry: Float = 0
     /// Shares of three neck poses: stretched ahead, reaching down, laid on the back.
     var stretch: Float = 0
     var reach: Float = 0

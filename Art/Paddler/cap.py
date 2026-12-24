@@ -50,7 +50,7 @@ def cap(skull):
     front = np.exp(-((turn / 0.95) ** 2))
     # Room for hair, a stiff front that stands up, and cloth that caves in between the seams.
     lift = (
-        0.0036 + (0.0045 + 0.0060 * np.abs(np.sin(turn))) * np.sin(np.pi * np.clip(v, 0, 1) ** 0.8) + 0.0055 * front * np.sin(np.pi * np.clip(v * 1.1, 0, 1))
+        0.0032 + (0.0022 + 0.0014 * np.abs(np.sin(turn))) * np.sin(np.pi * np.clip(v, 0, 1) ** 0.8) + 0.0065 * front * np.sin(np.pi * np.clip(v * 1.1, 0, 1))
     )
     panel = (turn / (np.pi / 3)) % 1
     gap = np.abs(panel - np.round(panel)) * (np.pi / 3) * np.cos(rise) * r
@@ -85,7 +85,7 @@ def cap(skull):
     wide = 1.02
     a = np.linspace(-wide, wide, 49)
     root = np.stack([np.interp(a, turn, place[1][:, k]) for k in range(3)], 1)
-    reach = 0.070 * np.clip(np.cos(a / wide * np.pi / 2), 0, 1) ** 0.62
+    reach = 0.074 * np.clip(np.cos(a / wide * np.pi / 2), 0, 1) ** 0.62
     top, seams = [], []
     steps = np.linspace(-0.06, 1, 16)
     for t in steps:

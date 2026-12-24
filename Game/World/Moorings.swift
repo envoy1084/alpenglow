@@ -286,7 +286,7 @@ final class Moorings {
         let other = near.first { $0.body != nil && $0.body == touch.body }?.velocity ?? .zero
         knock = Knock(
             count: (knock?.count ?? 0) + 1, place: place, speed: length(kayak.pointVelocity(touch.local) - other),
-            rock: touch.body == nil && !rocks.near(place, within: 0.4).isEmpty)
+            rock: touch.body == nil && !rocks.obstacles(near: place, within: 0.4).isEmpty)
     }
 
     /// Where the kayak presses on something now. What it presses on is pushed back.

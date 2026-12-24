@@ -2,10 +2,10 @@ import EngineCore
 import Foundation
 import simd
 
-/// The arm poses that Art/Paddler/correctives.py made folds and muscle shapes for, and how near each arm is to them.
+/// The arm poses that Art/Paddler/correctives.py learned folds and muscle shapes for, and how near each arm is to them.
 struct PoseKeys: Decodable {
     /// Keys after the built pose, `poseKeys` in Shaders/Person.metal.
-    static let count = 8
+    static let count = 16
     /// Where upper arm and forearm point in each key, right side, in the chest's axes. The built pose comes first.
     private let keys: [[Float]]
     private let width: Float

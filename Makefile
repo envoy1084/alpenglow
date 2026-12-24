@@ -23,7 +23,7 @@ BAKES := $(shell find Assets -type f ! -name 'Basin.png' ! -name '.DS_Store' 2>/
 # A fast build for daily work: only what changed is compiled, and the assets are linked instead of copied.
 DEV := $(OUT)/Dev.app/Contents
 
-.PHONY: dev app run engine format lint test check assets forest waterfront pack-models paddler people
+.PHONY: dev app run engine format lint test check assets forest waterfront pack-models paddler people wildlife
 dev: $(DEV)/MacOS/Alpenglow $(OUT)/Alpenglow.metallib
 	@mkdir -p $(DEV)/Resources
 	@cp App/Info.plist $(DEV)/
@@ -144,8 +144,10 @@ assets:
 	$(PYTHON) Art/Materials/ground.py
 	$(BLENDER) --python Art/Shore/extract.py
 	$(PYTHON) Art/Shore/stock.py
+	$(PYTHON) Art/Shore/limestone.py
 	$(PYTHON) Art/Shore/herbs.py
 	$(PYTHON) Art/Shore/ferns.py
+	$(PYTHON) Art/Shore/margin.py
 	$(PYTHON) Art/Shore/masonry.py
 	$(PYTHON) Art/Shore/water.py
 	$(PYTHON) Art/Structures/skins.py
@@ -153,10 +155,7 @@ assets:
 	$(PYTHON) Art/Structures/village.py
 	$(PYTHON) Art/Structures/pylons.py
 	$(MAKE) forest
-	$(PYTHON) Art/Wildlife/build_birds.py
-	$(PYTHON) Art/Wildlife/fish.py
-	$(PYTHON) Art/Wildlife/grazers.py
-	$(PYTHON) Art/Wildlife/insects.py
+	$(MAKE) wildlife
 	$(PYTHON) Art/Sound/clips.py
 	$(PYTHON) Art/Sound/score.py
 	$(PYTHON) Art/Sound/bars.py
@@ -169,6 +168,13 @@ assets:
 	$(BLENDER) $(KAYAK_SOURCES)/assets/kayak/blender/Kayak.blend --python Art/Models/export_proxy.py -- \
 		Assets/Models/Kayak.hull
 	$(MAKE) waterfront paddler people
+
+wildlife:
+	$(PYTHON) Art/Wildlife/build_birds.py
+	$(PYTHON) Art/Wildlife/outlines.py
+	$(PYTHON) Art/Wildlife/fish.py
+	$(PYTHON) Art/Wildlife/grazers.py
+	$(PYTHON) Art/Wildlife/insects.py
 
 # Jetties, boathouses, boats and the steamer, then the forest around all that is built and the shore
 # plants in its shade. Reads the baked lake.
@@ -197,7 +203,7 @@ paddler:
 	$(BLENDER) $(KAYAK_SOURCES)/assets/kayak/blender/Kayak.blend --python Art/Paddler/extract.py -- kayak $(PADDLER)
 	$(PYTHON) Art/Paddler/body.py $(PADDLER)
 	$(PYTHON) Art/Paddler/shirt.py $(PADDLER)
-	$(BLENDER) --python Art/Paddler/drape.py -- $(PADDLER)
+	for run in 0 1 2; do $(BLENDER) --python Art/Paddler/drape.py -- $(PADDLER) $$run || exit 1; done
 	$(PYTHON) Art/Paddler/assemble.py $(PADDLER)
 	$(PYTHON) Art/Paddler/cloth_maps.py
 	$(PYTHON) Art/Paddler/hand_maps.py $(PADDLER)

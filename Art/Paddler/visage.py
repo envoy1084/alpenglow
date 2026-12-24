@@ -10,6 +10,7 @@ from pathlib import Path
 import numpy as np
 import skeleton as sk
 from scipy.sparse import coo_matrix, diags, vstack
+from skeleton import step
 
 MODEL = Path(os.environ.get("ICT_FACE", "research/scratchpad/human/ict/FaceXModel"))
 SEED, STRENGTH = 5, 0.72
@@ -18,7 +19,10 @@ FACE, BACK = (0, 9230), (9230, 14034)
 TEETH, TEARS, LASHES = (17006, 21496), (24692, 25018), (25304, 26384)
 SCLERA = ((21451, 22221), (23021, 23791))
 # Someone who looks across bright water, at ease.
-REST = {"eyeSquint": 0.30, "mouthSmile": 0.10, "browDown": 0.12, "mouthPress": 0.10}
+REST = {
+    "eyeSquint_L": 0.26, "eyeSquint_R": 0.36, "mouthSmile_L": 0.20, "mouthSmile_R": 0.07, "browDown_L": 0.16, "browDown_R": 0.05,
+    "browOuterUp_R": 0.12, "mouthPress": 0.10, "cheekSquint_L": 0.12,
+}  # fmt: skip
 # In the order of `Face.shapes` in the game: which expressions of the model each one adds up.
 SHAPES = {
     "blinkLeft": {"eyeBlink_L": 1},
@@ -129,11 +133,23 @@ class Visage:
         self.balls = [self.ball(place[a:b] * turn) for a, b in SCLERA]
         # The eyes sit where the rig expects them, whatever the identity did to the skull.
         offset = eyes.mean(0) - np.mean([b[0] for b in self.balls], 0)
-        self.place = place * turn + offset
+        self.place = self.uneven(place * turn + offset)
         self.balls = [(middle + offset, radius) for middle, radius in self.balls]
         self.shapes = np.stack([s * turn for s in shapes], 1)
         self.faces, self.corners, self.uv = faces, corners, uv
         self.marks = self.place[MULTI_PIE]
+
+    @staticmethod
+    def uneven(place):
+        """Nobody's halves match: the nose leans, the jaw sits a little to one side and one cheek is fuller."""
+        x, y, z = place.T
+        front = step(0.01, -0.03, z)
+        out = place.copy()
+        out[:, 0] += 0.0011 * np.exp(-(((y - 0.752) / 0.016) ** 2) - (x / 0.022) ** 2) * front
+        out[:, 0] -= 0.0014 * step(0.735, 0.690, y) * front
+        out[:, 0] += 0.0012 * np.exp(-(((y - 0.735) / 0.025) ** 2) - ((x - 0.052) / 0.02) ** 2) * front
+        out[:, 1] += 0.0009 * step(0.012, 0.040, x) * step(0.797, 0.806, y) * front
+        return out
 
     @staticmethod
     def ball(points):

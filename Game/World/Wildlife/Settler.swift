@@ -14,6 +14,8 @@ struct Settler {
             place + way * along + SIMD2(-way.y, way.x) * right
         }
         let shoal = spot(7, 2)
+        // The shallow edge of the reed bed east of the Iseltwald slip, outside its boat channel.
+        let reeds = SIMD2<Float>(-871.5, 527)
         let banks = openBank(around: place)
         let heron = banks.isEmpty ? [] : [heron(on: banks, Seed(value: 21))]
         let sky = spot(40, 35)
@@ -30,6 +32,7 @@ struct Settler {
                 at: spot(17, -8),
                 seed: Seed(value: 5)),
             Shoal(.whitefish, count: 34, at: shoal, bed: lake.height(shoal.x, shoal.y), seed: Seed(value: 3)),
+            Shoal(.pike, count: 1, at: reeds, bed: lake.height(reeds.x, reeds.y), seed: Seed(value: 247)),
         ]
     }
 
@@ -79,15 +82,23 @@ struct Settler {
         let wet = spots.filter { $0.y < 0 }
         let dry = spots.filter { $0.y >= 0 }
         func spot(_ low: Float, _ high: Float) -> V3? { wet.first { -$0.y > low && -$0.y < high } }
-        bands += fish(&seed, spot)
+        bands += fish(seed, wet)
         let coast = !wet.isEmpty && !dry.isEmpty
         bands += rafts(&seed, spot)
         if coast || !wet.isEmpty && seed.chance(0.25) {
             if seed.chance(0.30), let p = spot(0.3, 60) {
+                let count = seed.pick(3...7)
+                var flock = seed
+                let species: (AnimalKind, String, WingHabit) =
+                    switch flock.pick(0...4) {
+                    case 0, 1: (.cragMartin, "CragMartin", .martin)
+                    case 2: (.alpineSwift, "AlpineSwift", .swift)
+                    default: (.swallow, "Swallow", .swallow)
+                    }
                 bands.append(
                     Skyfarers(
-                        .swallow, model: "Swallow", .swallow, .skim, count: seed.pick(3...7), at: V3(p.x, 0, p.z),
-                        ceiling: 9, range: 160, seed: seed))
+                        species.0, model: species.1, species.2, .skim, count: count, at: V3(p.x, 0, p.z),
+                        ceiling: 9, range: 160, seed: flock))
             }
             if seed.chance(0.14), let p = spot(0.5, 200) {
                 bands.append(
@@ -99,20 +110,46 @@ struct Settler {
         }
         if coast { bands += bank(&seed, wet, dry) }
         bands += land(&seed, dry, coast)
+        if coast, seed.chance(0.08), let p = spot(1, 10) {
+            bands.append(
+                Skyfarers(
+                    .kingfisher, model: "Kingfisher", .kingfisher, .skim, count: 1, at: V3(p.x, 0, p.z),
+                    ceiling: 1.2, range: 100, seed: seed))
+        }
         return bands
     }
 
-    private func fish(_ seed: inout Seed, _ spot: (Float, Float) -> V3?) -> [Band] {
+    private func fish(_ start: Seed, _ wet: [V3]) -> [Band] {
+        var seed = start
         var shoals: [Band] = []
-        func add(_ habit: Shoal.Habit, _ share: Float, _ count: ClosedRange<Int>, _ low: Float, _ high: Float) {
-            guard seed.chance(share), let p = spot(low, high) else { return }
-            shoals.append(Shoal(habit, count: seed.pick(count), at: SIMD2(p.x, p.z), bed: p.y, seed: seed))
+        func add(_ habit: Shoal.Habit, _ count: Int, _ p: V3) {
+            shoals.append(Shoal(habit, count: count, at: SIMD2(p.x, p.z), bed: p.y, seed: seed))
         }
-        add(.whitefish, 0.55, 22...46, 8, 400)
-        add(.perch, 0.85, 14...34, 1.2, 6)
-        add(.trout, 0.4, 1...3, 2, 14)
-        add(.pike, 0.35, 1...1, 1.2, 5)
-        add(.burbot, 0.35, 1...2, 4, 25)
+        if seed.chance(0.65), let p = wet.first(where: { $0.y < -10 }) {
+            add(seed.chance(0.88) ? .brienzlig : .whitefish, seed.pick(24...44), p)
+        }
+        // Projet Lac counts individuals, not schools. A small school is more likely than a solitary
+        // predator for the same catch. Only use places with enough water above the bed.
+        func shore(_ habit: Shoal.Habit, _ catchCount: Float, _ group: ClosedRange<Int>, _ deepest: Float) {
+            let mean = Float(group.lowerBound + group.upperBound) / 2
+            guard seed.chance(catchCount / (17 * mean)) else { return }
+            let shallow = habit.depth.lowerBound + habit.clearance + 0.15
+            let places = wet.filter { -$0.y > shallow && -$0.y < deepest }
+            guard !places.isEmpty else { return }
+            let p = places[seed.pick(0...(places.count - 1))]
+            add(habit, seed.pick(group), p)
+        }
+        shore(.perch, 284, 14...26, 6)
+        shore(.roach, 253, 12...24, 5)
+        shore(.bleak, 176, 16...32, 8)
+        shore(.bullhead, 12, 1...2, 4)
+        shore(.burbot, 12, 1...2, 25)
+        shore(.trout, 5, 1...2, 14)
+        shore(.minnow, 3, 5...10, 1.5)
+        shore(.pike, 2, 1...1, 3.5)
+        shore(.dace, 25, 4...9, 4)
+        shore(.char, 1, 1...1, 22)
+        shore(.chub, 1, 1...2, 5)
         return shoals
     }
 
@@ -138,6 +175,27 @@ struct Settler {
             Array(repeating: Raft.Member(kind: .grebe, model: "Grebe", habit: .grebe), count: seed.pick(1...2))
         }
         add(0.08, 0.8, 8) { _ in Array(repeating: Raft.Member(kind: .swan, model: "Swan", habit: .swan), count: 2)
+        }
+        add(0.15, 1, 12) { seed in
+            [Raft.Member(kind: .goosander, model: "Goosander", habit: .goosander)]
+                + Array(
+                    repeating: Raft.Member(kind: .sawbillChick, model: "SawbillChick", habit: .chick),
+                    count: seed.pick(4...8))
+        }
+        add(0.19, 1.5, 18) { seed in
+            (0..<seed.pick(2...5)).map { i in
+                Raft.Member(
+                    kind: .tufted, model: i.isMultiple(of: 2) ? "TuftedHen" : "TuftedDrake", habit: .tufted)
+            }
+        }
+        // Off the bank, resting adults keep apart from the broods.
+        var pair = seed
+        if pair.chance(0.11), let p = spot(12, 50) {
+            let adults = [
+                Raft.Member(kind: .goosander, model: "GoosanderDrake", habit: .goosander),
+                Raft.Member(kind: .goosander, model: "Goosander", habit: .goosander),
+            ]
+            rafts.append(Raft(adults, at: SIMD2(p.x, p.z), seed: pair))
         }
         return rafts
     }
@@ -168,13 +226,6 @@ struct Settler {
         for _ in 0..<seed.pick(1...3) {
             let p = edge(wet[seed.pick(0...(wet.count - 1))], dry[seed.pick(0...(dry.count - 1))], at: -0.1)
             bands.append(MidgeDance(at: V3(p.x, 0.9, p.z)))
-        }
-        if seed.chance(0.8) {
-            let shallows = edge(wet[0], dry[0], at: -0.7)
-            bands.append(
-                Shoal(
-                    .minnow, count: seed.pick(50...90), at: SIMD2(shallows.x, shallows.z), bed: shallows.y,
-                    seed: seed))
         }
         let near = shore(-0.12, clear: 1)
         if seed.chance(0.40), !near.isEmpty {
@@ -210,7 +261,7 @@ struct Settler {
             if tops.count > 1 {
                 bands.append(
                     BankBird(
-                        .finch, model: "Finch", .sing, .finch, stand: 0.055, wary: 4, perches: Array(tops),
+                        .finch, model: "Finch", .sing, .finch, stand: 0.0487, wary: 4, perches: Array(tops),
                         range: 60, seed: seed))
             }
         }
@@ -244,11 +295,13 @@ struct Settler {
             return V3(p.x, lake.height(p.x, p.y), p.y)
         }
         if let slope = spots.first(where: { $0.y > 10 && $0.y < 160 }), seed.chance(0.75) {
+            let count = seed.pick(1...3)
+            var thermal = seed
+            let ravens = thermal.chance(0.38)
             bands.append(
                 Skyfarers(
-                    .kite, model: "Kite", .kite, .soar, count: seed.pick(1...3), at: slope + V3(0, 30, 0),
-                    ceiling: 110,
-                    range: 900, seed: seed))
+                    ravens ? .raven : .kite, model: ravens ? "Raven" : "Kite", ravens ? .raven : .kite,
+                    .soar, count: count, at: slope + V3(0, 30, 0), ceiling: 110, range: 900, seed: thermal))
         }
         if let crag = spots.first(where: { $0.y > 250 && lake.normal($0.x, $0.z).y < 0.75 }) {
             bands.append(
@@ -256,6 +309,13 @@ struct Settler {
                     .chough, model: "Chough", .chough, .soar, count: seed.pick(6...14), at: crag + V3(0, 40, 0),
                     ceiling: 90,
                     range: 1100, seed: seed))
+            var ridge = seed
+            if ridge.chance(0.18) {
+                bands.append(
+                    Skyfarers(
+                        .goldenEagle, model: "GoldenEagle", .eagle, .soar, count: 1, at: crag + V3(0, 90, 0),
+                        ceiling: 175, range: 1400, seed: ridge))
+            }
             // Steeper ground is drawn as broken rock that the survey height does not follow.
             let ledge = spots.first {
                 $0.y > 150 && $0.y < 700 && (0.88..<0.96).contains(lake.normal($0.x, $0.z).y)

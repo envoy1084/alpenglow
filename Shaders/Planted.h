@@ -8,7 +8,7 @@ struct Planted {
     packed_short4 turn; // quaternion
     ushort kind;
     ushort seed;
-    float spare;
+    float brushed;
 };
 
 enum Sort { stone = 0, wood = 1, leaf = 2, weed = 3 };
@@ -16,7 +16,7 @@ enum Sort { stone = 0, wood = 1, leaf = 2, weed = 3 };
 // Mirrors `ScatterRenderer.Kind` in Swift.
 struct Kind {
     float4 shape; // height of its middle, radius around it, how far it is drawn, how much it sways
-    int4 use;     // sort, whether it casts shade
+    int4 use;     // sort, whether it casts shade, bedded limestone
 };
 
 inline float3 spin(float4 q, float3 v) {

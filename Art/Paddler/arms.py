@@ -1,13 +1,14 @@
 """The bare arms: the sculpt from under the sleeve to the wrist, grown together with the closed hands of `body.py`."""
 
+import arm_hair
 import numpy as np
 import skeleton as sk
-from correctives import residual
+from correctives import Lesson
 from hands import unit
-from key_poses import KEYS, skeleton_in
 from portrait import corner_cut, smooth_normals
 from scipy.spatial import cKDTree
 from skeleton import step
+from stroke_poses import recorded, skeleton_in
 
 # The arm starts this far down from the shoulder, where no sleeve rides up to.
 START = 0.012
@@ -49,18 +50,19 @@ def grown(figure, seated):
     return place, weights, spot, share
 
 
-def build(figure, seated):
+def build(figure, keys, seated):
     """The hands and the arms as two looks that share their edge."""
     place, weights, spot, share = grown(figure, seated)
     still = figure.pose()
     normals = smooth_normals(place, figure.quads)
-    posed, turned = [], []
-    for arm in KEYS:
-        turns, places = skeleton_in(arm, figure.joints)
-        p = figure.pose(turns, places)
-        posed.append(p)
-        turned.append(smooth_normals(p, figure.quads))
-    moves, turns = residual(figure.weights, figure.joints, still, smooth_normals(still, figure.quads), posed, turned)
+    normal = smooth_normals(still, figure.quads)
+    arms = np.concatenate(recorded())[::3]
+    lesson = Lesson(keys, figure.weights, still, arms)
+    targets, bent = (np.empty((len(arms), len(still), 3), np.float32) for _ in range(2))
+    for i, pose in enumerate(arms):
+        p = figure.pose(*skeleton_in(pose, figure.joints))
+        targets[i], bent[i] = lesson.back(i, p), lesson.turned_back(i, smooth_normals(p, figure.quads))
+    moves, turns = lesson.fit(targets, still), lesson.fit(bent, normal)
     # The closed hand is stiff.
     moves[spot] *= 1 - share[..., None]
     turns[spot] *= 1 - share[..., None]
@@ -75,4 +77,4 @@ def build(figure, seated):
         piece.weights = weights[ids]
         piece.tags.update(normals=normals[ids], poses=moves[ids], pose_turns=turns[ids])
         pieces.append(piece)
-    return pieces
+    return [*pieces, arm_hair.cards(figure, pieces[1], np.random.default_rng(9))]

@@ -146,7 +146,7 @@ vertex ApronPoint spreadFoam(uint id [[vertex_id]], uint one [[instance_id]], co
 fragment float4 paintFoam(ApronPoint in [[stage_in]], constant Frame &f [[buffer(0)]],
                           device const float4 *sh [[buffer(3)]], depth2d<float> depth [[texture(0)]],
                           texture2d<float> ridges [[texture(1)]], depth2d_array<float> shadow [[texture(2)]],
-                          texture2d<float> sky [[texture(3)]], depth2d<float> bed [[texture(4)]]) {
+                          depth2d<float> bed [[texture(4)]]) {
     float2 uv = in.clip.xy * f.size.zw;
     float range = length(in.offset);
     float behind = .05 / max(depth.sample(smooth_, uv), 1e-6), under = .05 / max(bed.sample(smooth_, uv), 1e-6);
@@ -180,17 +180,15 @@ fragment float4 paintFoam(ApronPoint in [[stage_in]], constant Frame &f [[buffer
              (float2(valueNoise(p * 2.7), valueNoise(p * 2.7 + 9.)) - .5) * .35 * jet;
     slope *= fade * smoothstep(.12, .03, seen) * sqrt(min(in.power, 2.));
     float3 toEye = -in.offset / range, flat = float3(0., 1., 0.), n = normalize(float3(slope.x, 1., slope.y));
-    float3 a = reflect(-toEye, flat), b = reflect(-toEye, n);
-    b.y = abs(b.y);
     float fa = .02 + .98 * pow(1. - saturate(toEye.y), 5.),
           fb = .02 + .98 * pow(1. - saturate(dot(n, toEye)), 5.);
-    float3 change =
-        sky.sample(around, skySpot(b), level(1.)).rgb * fb - sky.sample(around, skySpot(a), level(1.)).rgb * fa;
     float3 world = in.offset + f.eye.xyz;
     float2 far = farShadow(world, ridges);
     float lit = far.x * nearShadow(in.offset, flat, in.clip.xy, f, shadow);
     float3 day = f.sunlight.rgb * saturate(f.sun.y) * lit + skylight(flat, sh) * far.y;
-    return float4(day * (.42 + .3 * bubbles) / pi * foam +
-                      change * .5 * smoothstep(.05, .3, toEye.y) * (1. - foam),
-                  1. - foam);
+    // The cliff may hide the bright sky entirely. Dim the actual reflection
+    // instead of subtracting sky radiance from a dark, sheltered pool.
+    float ripple = (fb - fa) * .52 * smoothstep(.05, .3, toEye.y) * (1. - foam);
+    float light = (.42 + .3 * bubbles) * foam + max(0., ripple);
+    return float4(day * light / pi, 1. - foam + min(0., ripple));
 }

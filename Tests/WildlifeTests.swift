@@ -16,6 +16,17 @@ extension Trials {
         }
         check("life repeats", strayed.max() ?? 99, 0...0.01, "m")
 
+        // The June brood leaves the hen as summer ends. A winter visit still finds the adults.
+        again.weather.dayOfYear = 161
+        run(again, 1)
+        let chicks = again.wildlife.creatures.filter { $0.kind == .sawbillChick }
+        check("sawbills raise a brood", Float(chicks.count), 1...100, "chicks")
+        again.weather.dayOfYear = 16
+        run(again, 1)
+        let winter = again.wildlife.creatures
+        check("winter brood", Float(winter.filter { $0.kind == .sawbillChick }.count), 0...0, "chicks")
+        check("winter sawbills", Float(winter.filter { $0.kind == .goosander }.count), 1...100, "adults")
+
         guard let duckling = scene.wildlife.nearest(.duckling, to: scene.kayak.position) else {
             return check("finds the ducklings", 0, 1...1, "")
         }
@@ -33,11 +44,11 @@ extension Trials {
         check("ducklings make way", nearest, 0.5...60, "m from the hull")
 
         // Over the shallows by the island, with the boat among them.
-        let swimmers: Set<AnimalKind> = [.whitefish, .perch, .trout, .pike, .burbot, .minnow]
         scene.kayak.reset(at: [-134, -10], heading: 3.9)
         var aground: Float = 99
         run(scene, 15) { _ in
-            for fish in scene.wildlife.creatures where swimmers.contains(fish.kind) {
+            for fish in scene.wildlife.creatures {
+                guard case .fish = fish.gesture else { continue }
                 aground = min(aground, fish.position.y - scene.lake.height(fish.position.x, fish.position.z))
             }
         }

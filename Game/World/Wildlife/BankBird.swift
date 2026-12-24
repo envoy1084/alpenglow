@@ -11,6 +11,9 @@ final class BankBird: Band {
         case run
         /// Sings from the tip of a tree.
         case sing
+        /// Spreads its wings to dry on a mooring pile.
+        case dry
+        case jetty
     }
 
     private let id = Tag.next()
@@ -29,6 +32,7 @@ final class BankBird: Band {
     private var clock: Float = 0
     private var strike: Float = 0
     private var walking = false
+    private var drying = false
     private var pose = BirdGesture()
     private var flight: Flight?
     private var seed: Seed
@@ -72,6 +76,21 @@ final class BankBird: Band {
         switch life {
         case .stalk: stalk(dt, around)
         case .run: run(dt, around)
+        case .dry:
+            if clock < 0 {
+                clock = seed.between(6, 19)
+                drying.toggle()
+                pose.glance.x = seed.between(-0.9, 0.9)
+            }
+            follow(&pose.open, drying ? 0.96 : 0, 4, dt)
+            pose.dry = pose.open
+            pose.raise = 0.19 + sin(around.time * 1.5) * 0.05
+            pose.sweep = 0.17
+            pose.glance.y = 0.14 + 0.12 * sin(around.time * 1.8)
+        case .jetty:
+            pose.tail = 0.26 * sin(around.time * 15)
+            pose.glance.x = 0.8 * sin(around.time * 3.2)
+            follow(&pose.reach, max(0, sin(around.time * 4)) * 0.45, 10, dt)
         case .sing:
             if clock < 0 {
                 clock = seed.between(1.5, 6); calling = !calling && seed.chance(0.6);
@@ -83,6 +102,10 @@ final class BankBird: Band {
 
     private func stalk(_ dt: Float, _ around: Surroundings) {
         let t = around.time
+        let bank = around.lake.normal(place.x, place.z)
+        if !walking, strike <= 0 {
+            yaw += angleDelta(heading(SIMD2(bank.x, bank.z)) - yaw) * min(1, dt * 2)
+        }
         if strike > 0 {
             // Draw back, stab, lift.
             strike -= dt
@@ -97,7 +120,9 @@ final class BankBird: Band {
             if seed.chance(0.25) { strike = 1.1 }
             pose.glance = [seed.between(-0.8, 0.8), seed.between(-0.35, 0.1)]
         }
-        follow(&pose.reach, 0.12 + 0.05 * sin(t * 0.4), 1.5, dt)
+        if strike <= 0 {
+            follow(&pose.reach, 0.16 + 0.06 * sin(t * 0.4), 1.5, dt)
+        }
         follow(&speed, walking && strike <= 0 ? 0.16 : 0, 2, dt)
         pose.step += speed * 7 * dt
         follow(&pose.stride, speed > 0.03 ? 0.55 : 0, 3, dt)

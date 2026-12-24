@@ -8,6 +8,7 @@ Made from noise and from places on the body. The left hand has the left half of 
 import sys
 from pathlib import Path
 
+import arm_hair
 import arms
 import numpy as np
 import shirt
@@ -73,6 +74,9 @@ def paint(figure, column, nails):
 
     color = np.stack([enlarged(color[..., k]) for k in range(3)], -1)
     nail, folds, fingers, raised = map(enlarged, (nail, folds, step(0.912, 0.840, q[..., 1]), veins * share))
+    if column == arms.ARM:
+        hairs = arm_hair.painted(figure, q, n, along, rng)
+        color *= 1 - hairs[..., None] * np.array([0.52, 0.58, 0.64])
     freckle = step(2.0, 2.6, grain(rng, 4.0, SIDE)) * (1 - nail)
     color *= 1 - freckle[..., None] * np.array([0.16, 0.24, 0.30])
     pore = np.minimum(grain(rng, 1.7, SIDE) + 0.6, 0) * 0.55

@@ -121,6 +121,14 @@ inline Sample blend(Sample a, Sample b, float share) {
     return a;
 }
 
+// A narrow olive film grows where the lake washes the stone. Preserve the grain under it.
+inline float3 washTint(float line, float grain, float relief) {
+    float edge = line + .09 * (grain - .5) + .07 * (relief - .5);
+    float algae = smoothstep(-.38, -.06, edge) * smoothstep(.19, .035, edge);
+    float stain = smoothstep(.43, .11, edge) * smoothstep(-.15, .02, edge);
+    return mix(float3(1.), float3(.44, .56, .28) * (.72 + grain * .55), algae) * (1. - stain * .38);
+}
+
 // Steep only over a few metres: a bank of soil, not a cliff.
 inline float lowBank(float2 at, constant Survey &s, Land land) {
     return smoothstep(.17, .10, 1. - groundNormal(at, 7., s, land).y);
@@ -168,7 +176,7 @@ inline float beds(float3 p) {
     float layer = floor(bed), t = fract(bed);
     float step_ = mix(hash(float2(layer, 3.7)), hash(float2(layer + 1., 3.7)), smoothstep(.72, .97, t));
     float kept = smoothstep(.35, .7, brokenNoise(float2(along * .06, p.y * .11) + 5.));
-    float joint = abs(valueNoise(float2(along * .19, p.y * .035)) - .5) * 2.;
+    float joint = abs(valueNoise(float2(along * .19 + .037 * p.y, p.y * .105)) - .5) * 2.;
     return (step_ - .5) * .75 * kept - .55 * smoothstep(.16, .0, joint);
 }
 
@@ -189,6 +197,9 @@ inline float3 raised(float2 at, float spacing, float range, float h, float wet, 
     }
     stands += (1. - cliff) * smoothstep(.03, .2, 1. - n.y) * smoothstep(.1, .6, h) *
               (brokenNoise(at * .8) - .45) * .6;
+    // On the lowest ledges, an offset greater than the grid step folds triangles
+    // back through the wall and can leave a loose stone clear of its support.
+    stands *= mix(.24, 1., smoothstep(2., 10., h));
     // Streams have worn their beds smooth.
     stands *= shown * (1. - smoothstep(.45, .8, wet));
     return float3(at.x + n.x * stands, h + n.y * stands * .6, at.y + n.z * stands);
