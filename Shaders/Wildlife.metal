@@ -183,7 +183,7 @@ fragment Shaded paintAnimal(AnimalIn in [[stage_in]], bool front [[front_facing]
     if (kind.w > 0.) {
         float3 light = skylight(float3(0., 1., 0.), sh) + f.sunlight.rgb * saturate(f.sun.y) * .35;
         Shaded out;
-        out.color = float4(throughAir(light * kind.w / pi, in.offset, air), 1.);
+        out.color = float4(throughAir(light * kind.xyz / pi, in.offset, air), 1.);
         out.motion = screenMotion(f.clip * float4(in.offset, 1.), in.before, f);
         return out;
     }

@@ -29,7 +29,7 @@ final class WildlifeRenderer {
     private struct Species {
         let far: AnimalModel
         let outline: IndexedMesh?
-        let reflectance: Float
+        let outlineColor: V4
         var near: AnimalModel?
         let rig: AnimalRig
         /// Light let through feathers or fins, fish (+1) or bird (-1), rim strength.
@@ -98,16 +98,20 @@ final class WildlifeRenderer {
             case .grazer: V4(0.1, 0, 1.6, 0)
             case .insect: V4(0.7, 0, 0, 0)
             }
-        let reflectance: Float =
+        // Linear plumage averages. The silhouette has no UVs. Keep the colour through the handover.
+        let outlineColor: V4 =
             switch creature.kind {
-            case .swan, .gull: 0.6
-            case .heron, .goosander, .grebe: 0.22
-            case .chough, .raven, .cormorant, .coot: 0.018
-            case .goldenEagle, .kite, .tufted: 0.057
-            default: 0.096
+            case .swan, .gull: V4(0.81, 0.78, 0.73, 1)
+            case .heron, .goosander, .grebe: V4(0.22, 0.22, 0.22, 1)
+            case .chough, .raven, .cormorant, .coot: V4(0.018, 0.018, 0.021, 1)
+            case .goldenEagle: V4(0.08, 0.055, 0.041, 1)
+            case .kite: V4(0.27, 0.15, 0.083, 1)
+            case .tufted: V4(0.068, 0.058, 0.052, 1)
+            case .mallard, .duckling, .sawbillChick: V4(0.32, 0.21, 0.12, 1)
+            default: V4(0.096, 0.096, 0.096, 1)
             }
         let made = Species(
-            far: far, outline: outline, reflectance: reflectance, near: insect ? far : nil, rig: AnimalRig(far),
+            far: far, outline: outline, outlineColor: outlineColor, near: insect ? far : nil, rig: AnimalRig(far),
             finish: finish)
         species[creature.model] = made
         return made
@@ -205,8 +209,7 @@ final class WildlifeRenderer {
     ) {
         var item = instance
         item.coverage = coverage
-        var finish = kind.finish
-        if outline != nil { finish.w = kind.reflectance }
+        let finish = outline == nil ? kind.finish : kind.outlineColor
         let key = name + (secondary ? "Blend" : "")
         if batches[key] == nil {
             batches[key] = Batch(
