@@ -65,7 +65,8 @@ def goosander(drake=False):
         if drake:
             back = ramp(.033, .067, m["y"]) * ramp(.105, .055, m["f"])
             body = mix(silver, ash, back)
-            return mix(body, brown, ramp(.121, .127, m["y"] + .005 * (silk - .5)))
+            line = m["y"] + .005 * (silk - .5) + (.018 if "contour" in spec else 0)
+            return mix(body, brown, ramp(.121, .127, line))
         flank = mix(WHITE, ash, ramp(-.008, .052, m["y"] + .014 * tiles.id))
         c = mix(flank, WHITE * .91, ramp(.08, .124, m["f"]))
         head = mix(brown, rgb("572A1A"), ramp(.19, .225, m["y"]) * .7)
