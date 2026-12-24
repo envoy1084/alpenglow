@@ -15,6 +15,11 @@ struct Body {
     private(set) var face = Face()
     /// 0 dry, 1 just out of the lake.
     private(set) var soaked: Float = 0
+    /// The paddle as the hands really hold it. The stroke's own is what the water feels.
+    private(set) var paddle = Hold.rest.paddle
+    private var physique: Physique
+    private var feel = BoatFeel()
+    private var grips = Grips()
     private var sheet = Sheet()
     private var look: Float = 0
     private var ahead: Float = 0
@@ -30,17 +35,25 @@ struct Body {
     private var swings: [Float] = [0, 0]
     /// Which way each forearm meets the shaft, in the chest's axes.
     private var wrists: [V3?] = [nil, nil]
+    /// The stroke's own trunk turn and how fast it changes, and how far the paddler reaches with it.
+    private var wound: Float = 0
+    private var winding: Float = 0
+    private var reach: Float = 0
     /// Share of the way the wrists settle in this step.
     private var settle: Float = 1
 
     /// Share of the trunk's turn, lean and reach that has built up by each bone, pelvis to chest.
-    private static let wind: [Float] = [0.16, 0.42, 0.74, 1]
+    /// Paddlers on ergometers turn the pelvis a third as far as the chest.
+    private static let wind: [Float] = [0.34, 0.54, 0.79, 1]
+    /// Seconds by which each bone runs ahead of the chest: a stroke starts at the feet and hips.
+    private static let lead: [Float] = [0.060, 0.042, 0.018, 0]
     private static let bend: [Float] = [0.05, 0.35, 0.72, 1]
 
     init(_ skeleton: Skeleton) {
         self.skeleton = skeleton
         eyes = skeleton.eyes
         places = skeleton.joints
+        physique = Physique(skeleton)
     }
 
     mutating func update(_ dt: Float, _ kayak: Kayak, rain: Float) {
@@ -57,9 +70,16 @@ struct Body {
             level.z * 0.45 * seated + (paddler.layback + 5) * .pi / 180 - slump, 0,
             -level.x * 0.60 * seated - paddler.lean * .pi / 180)
         let air = sin(breath) * mix(0.006, 0.016, t: min(1, paddler.effort))
-        let rest = upright + V3(air, 0, 0)
-        hold(dt, paddler.pose, turn: paddler.trunk * .pi / 180, rest)
+        let turn = paddler.trunk * .pi / 180
+        winding += ((turn - wound) / max(dt, 0.001) - winding) * min(1, dt * 14)
+        wound = turn
+        // Reaching for the catch the paddler leans over the forward hip, and comes up again as the trunk unwinds.
+        let reaching = paddler.isStroking ? abs(turn) : 0
+        reach += (reaching - reach) * min(1, dt * 7)
+        let rest = upright + V3(air - 0.03 * reach, 0, 0.09 * turn * min(1, reach * 4))
+        hold(dt, paddler.pose, turn: turn, rest)
         head()
+        live(dt, kayak)
         let shell = max(0, kayak.under * 3 - 0.5)
         soaked = max(soaked * exp(-dt / 80), min(1, shell), min(0.7, soaked + rain * dt * 0.05))
         face.update(
@@ -69,12 +89,33 @@ struct Body {
         sheet.update(dt, kayak)
         turns[Skeleton.Extra.deck.index] = simd_quatf(angle: sheet.tilt, axis: [0, 0, 1])
         places[Skeleton.Extra.deck.index] = skeleton[.deck] + V3(0, sheet.rise, 0)
-        skeleton.secondary(&turns, &places, paddler)
+        skeleton.secondary(&turns, &places, shaft: paddle.axis, open: grips.open)
         for bone in 0..<Skeleton.count {
             bones[bone] = translation(places[bone]) * Matrix(turns[bone]) * translation(-skeleton.joints[bone])
         }
         let skull = Skeleton.Trunk.head.rawValue
         eyes = places[skull] + turns[skull].act(skeleton.eyes - skeleton.joints[skull])
+    }
+
+    /// Gives the bones their weight: from where the stroke wants them to where muscles and gravity let them be.
+    private mutating func live(_ dt: Float, _ kayak: Kayak) {
+        feel.update(dt, kayak)
+        grips.update(dt, kayak)
+        let out = kayak.attitude.inverse
+        physique.update(
+            dt,
+            Physique.Wish(
+                turns: turns, places: places, paddle: kayak.paddler.pose, pull: feel.pull, spin: feel.spin,
+                spinRate: feel.spinRate, load: kayak.handForce.map { out.act($0) * 0.6 }, grip: grips.tight,
+                wet: grips.wet, under: kayak.under,
+                solid: kayak.paddler.roll == nil && !kayak.needsExit))
+        for i in 0..<physique.count {
+            let part = physique.bone(i)
+            turns[part.bone] = part.turn
+            places[part.bone] = part.place
+        }
+        paddle = physique.paddle
+        for side in Side.allCases { drape(side) }
     }
 
     /// Brings trunk and arms to the paddle. `turn` is the stroke's own trunk turn, `rest` how the trunk leans.
@@ -104,7 +145,7 @@ struct Body {
             let i = bone.rawValue
             turns[i] =
                 simd_quatf(vector: stretch * Self.bend[k])
-                * simd_quatf(angle: turn * Self.wind[k], axis: [0, 1, 0])
+                * simd_quatf(angle: (turn + winding * Self.lead[k]) * Self.wind[k], axis: [0, 1, 0])
             if bone != .pelvis { follow(i, i - 1) }
         }
     }
@@ -177,7 +218,7 @@ struct Body {
             let task = task(side, pose)
             let share = distance(task.shoulder, task.wrist) / (arm.upper + arm.lower)
             let far = max(0, share - 0.92) / 0.025
-            let near = max(0, 0.46 - share) / 0.08
+            let near = max(0, 0.60 - share) / 0.11
             let from = elbows[side.rawValue].map(task.chest.act) ?? V3(side.sign * 0.4, -1, 0.3)
             sum += arm.near(task, from: from).strain + far * far + near * near
         }
@@ -295,15 +336,26 @@ struct Body {
         let builtHinge = cross(e - s, h - e)
         let upperTurn = simd_quatf(basis(upper, hinge) * basis(e - s, builtHinge).transpose)
         let lowerTurn = simd_quatf(basis(forearm, hinge) * basis(h - e, builtHinge).transpose)
-        let blade = turns[Skeleton.index(side, .clavicle)]
-        // Skin and sleeves wring gradually along the arm instead of at a joint.
-        set(side, .shoulder, roll(upperTurn * blade.inverse, about: normalize(upper), -0.6) * upperTurn, shoulder)
-        set(side, .upper, upperTurn, shoulder + upperTurn.act(skeleton[side, .upper] - s))
+        set(side, .shoulder, upperTurn, shoulder)
         set(side, .elbow, lowerTurn, elbow)
-        set(
-            side, .forearm, roll(hold.turn * lowerTurn.inverse, about: normalize(forearm), 0.55) * lowerTurn,
-            elbow + lowerTurn.act(skeleton[side, .forearm] - e))
         set(side, .hand, hold.turn, hold.place)
+    }
+
+    /// Skin and sleeves wring gradually along the arm instead of at a joint.
+    private mutating func drape(_ side: Side) {
+        func now(_ bone: Skeleton.Arm) -> (turn: simd_quatf, place: V3) {
+            (turns[Skeleton.index(side, bone)], places[Skeleton.index(side, bone)])
+        }
+        let (blade, upper, lower, hand) = (now(.clavicle), now(.shoulder), now(.elbow), now(.hand))
+        let along = normalize(lower.place - upper.place)
+        let forearm = normalize(hand.place - lower.place)
+        set(side, .shoulder, roll(upper.turn * blade.turn.inverse, about: along, -0.6) * upper.turn, upper.place)
+        set(
+            side, .upper, upper.turn,
+            upper.place + upper.turn.act(skeleton[side, .upper] - skeleton[side, .shoulder]))
+        set(
+            side, .forearm, roll(hand.turn * lower.turn.inverse, about: forearm, 0.55) * lower.turn,
+            lower.place + lower.turn.act(skeleton[side, .forearm] - skeleton[side, .elbow]))
     }
 
     private mutating func set(_ side: Side, _ bone: Skeleton.Arm, _ turn: simd_quatf, _ place: V3) {
@@ -329,7 +381,7 @@ private func roll(_ turn: simd_quatf, about axis: V3, _ share: Float) -> simd_qu
 extension simd_quatf {
     fileprivate static let still = simd_quatf(ix: 0, iy: 0, iz: 0, r: 1)
 
-    fileprivate init(vector: V3) {
+    init(vector: V3) {
         let angle = simd_length(vector)
         self = angle > 1e-6 ? simd_quatf(angle: angle, axis: vector / angle) : .still
     }

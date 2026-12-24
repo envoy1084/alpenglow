@@ -14,9 +14,14 @@ extension Skeleton {
         }
     }
 
+    /// How far each finger opens in a light hold, from the first to the little one and the thumb, in radians.
+    private static let loosening: [Float] = [0.16, 0.34, 0.46, 0.55, 0.05]
+    /// Share of it at each joint of the finger, from the knuckle out.
+    private static let unfolding: [Float] = [1, 0.8, 0.5]
+
     /// The stroke owns the arm segments. Solve the joints between them before building the skin palette.
     func secondary(
-        _ turns: inout [simd_quatf], _ places: inout [V3], _ paddler: Paddler
+        _ turns: inout [simd_quatf], _ places: inout [V3], shaft: V3, open: SIMD2<Float>
     ) {
         let chest = Trunk.chest.rawValue
         let pelvis = Trunk.pelvis.rawValue
@@ -55,19 +60,19 @@ extension Skeleton {
             follow(.knee, hull, turns[hull])
             follow(.foot, hull, turns[hull])
 
-            let exertion = min(1, paddler.effort)
             // The solver lets the wrist tip towards the forearm. Keep the finger pads square to the
             // shaft by unwinding that tip around the centre of the grip, leaving wrist roll intact.
             let palm = Secondary.palm.index(side)
             let along = turns[wrist].act([1, 0, 0])
-            turns[palm] = simd_quatf(from: along, to: paddler.pose.axis) * turns[wrist]
+            turns[palm] = simd_quatf(from: along, to: shaft) * turns[wrist]
             places[palm] = places[wrist] + turns[wrist].act(joints[palm] - joints[wrist])
-            // The bind pose is already gripping a 29 mm shaft. Ease the last joints on recovery.
+            // The built hand grips a 29 mm shaft. A light hold keeps thumb and first finger round it and lets the rest go.
             for digit in 0..<5 {
                 var parent = palm
                 let first = Secondary.indexBase.index(side) + digit * 3
-                let slack = (1 - exertion) * (digit == 4 ? -0.001 : 0.0015)
-                for joint in first..<(first + 3) {
+                let loose = open[side.rawValue] * Self.loosening[digit]
+                for (k, joint) in (first..<(first + 3)).enumerated() {
+                    let slack = loose * Self.unfolding[k]
                     places[joint] = places[parent] + turns[parent].act(joints[joint] - joints[parent])
                     turns[joint] = turns[parent] * simd_quatf(angle: slack, axis: [1, 0, 0])
                     parent = joint

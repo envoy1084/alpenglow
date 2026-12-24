@@ -47,7 +47,7 @@ struct ArmSolver {
     private static let lift = Range(0, 105, give: 18)
     private static let behind = Range(-180, 22, give: 12)
     private static let spin = Range(-55, 60, give: 14)
-    private static let twist = Range(-30, 72, give: 9)
+    private static let twist = Range(-30, 84, give: 9)
     private static let tilt = Range(-22, 32, give: 11)
     /// Half width and half depth of the ribs with a vest on, and the elbow's own thickness.
     private static let trunk = SIMD2<Float>(0.215, 0.175)
@@ -79,8 +79,12 @@ struct ArmSolver {
         let inside = task.chest.inverse.act(elbow - task.ribs)
         let depth = 1 - length(SIMD2(inside.x, inside.z) / Self.trunk)
         if depth > 0, abs(inside.y) < 0.40 { sum += 160 * depth * depth }
-        // Weight pulls the elbow down.
-        return sum + 0.9 * (1 + up.y / upper)
+        // Weight pulls the elbow down while the hands are low. A hand at the chin or above carries its elbow up with it:
+        // paddlers on film have the elbow over the shoulder for more than a third of each stroke.
+        let raised = task.wrist.y - task.shoulder.y
+        let hang = mix(Float(-0.16), 0.02, t: ease(min(1, max(0, (raised + 0.10) / 0.18))))
+        let off = (elbow.y - (task.shoulder.y + task.wrist.y) / 2 - hang) / 0.11
+        return sum + 0.8 * off * off
     }
 
     /// The easiest elbow, as an angle from `from`. The arm prefers to stay where it is over a gain it would not feel.

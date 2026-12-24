@@ -236,7 +236,8 @@ final class Renderer {
         person.clothes = scene.kayak.outfit
         near.isOn = quality.nearLight
         let craftObjects = craft.objects(
-            scene.kayak, deck: contact.deck, eye: scene.eye.position, dusk: dusk, moved: frame.forward.w > 0)
+            scene.kayak, held: scene.body.paddle, deck: contact.deck, eye: scene.eye.position, dusk: dusk,
+            moved: frame.forward.w > 0)
         frame.boat = craftObjects[0].now.inverse
         let sides = ViewSides(frame.clip)
         let objects =

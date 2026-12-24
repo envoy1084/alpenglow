@@ -120,7 +120,9 @@ struct RollMotion {
             stage == .finish ? 0.70 - 0.62 * ease(min(1, max(0, clock - 0.2) / 1.2)) : 0.05 + 0.65 * ease(pressed)
         let level = V3(sin(around), 0, -cos(around))
         let onward = V3(cos(around), 0, sin(around))
-        let hands = V3(0.40, 0.0, -0.38 + 0.36 * min(1, sweep))
+        // As the trunk comes up over the boat, the hands go back in front of it.
+        let home = stage == .finish ? ease(min(1, max(0, (clock - 0.15) / 0.8))) : 0
+        let hands = V3(0.40, 0.0, mix(-0.38 + 0.36 * min(1, sweep), -0.40, t: home))
         let out = normalize(level + V3(0, (-sink - hands.y) / (PaddlePose.bladeReach + Self.extended), 0))
         // Too flat skids, too steep stalls. Without help the angle is only roughly right.
         let climb: Float = 0.30 - 0.22 * (1 - assist) * sin(clock * 5)
@@ -129,7 +131,7 @@ struct RollMotion {
         let blade = hands + out * reach
         return (
             PaddlePose(blade: blade, up: -out, face: -lift, side: .right, extended: Self.extended),
-            mix(Float(-24), 35, t: min(1, sweep))
+            mix(mix(Float(-24), 35, t: min(1, sweep)), 14, t: home)
         )
     }
 }
