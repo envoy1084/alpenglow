@@ -20,7 +20,7 @@ TEETH, TEARS, LASHES = (17006, 21496), (24692, 25018), (25304, 26384)
 SCLERA = ((21451, 22221), (23021, 23791))
 # Someone who looks across bright water, at ease.
 REST = {
-    "eyeSquint_L": 0.26, "eyeSquint_R": 0.36, "mouthSmile_L": 0.20, "mouthSmile_R": 0.07, "browDown_L": 0.16, "browDown_R": 0.05,
+    "eyeSquint_L": 0.14, "eyeSquint_R": 0.20, "mouthSmile_L": 0.20, "mouthSmile_R": 0.07, "browDown_L": 0.16, "browDown_R": 0.05,
     "browOuterUp_R": 0.12, "mouthPress": 0.10, "cheekSquint_L": 0.12,
 }  # fmt: skip
 # In the order of `Face.shapes` in the game: which expressions of the model each one adds up.

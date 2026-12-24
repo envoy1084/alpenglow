@@ -124,7 +124,7 @@ def cut(figure, coarse, body):
     # Smoothing sinks a limb. Never cut the cloth closer than a few millimetres to the skin.
     sunk = ((body - base) * out).sum(1)
     place = base + out * np.maximum(room, sunk + 0.003)[:, None]
-    taken = {"along": figure.along, "lines": lines(figure), "weights": figure.weights}
+    taken = {"along": figure.along, "lines": lines(figure), "weights": soft(figure.weights)}
     taken = {name: slid(values)[used] for name, values in taken.items()}
     taken["uv"] = metric(uv, slid(place)[used][quads])
     return slid(place)[used], quads, ids[used], taken
@@ -139,6 +139,12 @@ def pinned(figure, ids, body):
     back = (np.abs(np.pi - turn) * 0.15 < 0.115) & (y < 0.555)
     strap = (x > 0.086) & (x < 0.122) & (y > 0.5)
     return (front | back | strap | (y < 0.36)) & (figure.along[ids] < 0)
+
+
+def held(figure, ids, along):
+    """How firmly each point is led by the shirt as it was cut. Without a light pull a raised arm slides out of its
+    sleeve, and the cloth never finds its way back."""
+    return np.maximum(pinned(figure, ids, figure.pose()), 0.13 + 0.40 * step(-0.02, 0.06, along))
 
 
 class Collider:
@@ -183,7 +189,7 @@ def main(folder):
     coarse = np.load(folder / f"body{LEVEL}.npz")
     dressed = figure.pose(*skeleton_in(path(figure, 0)[0], figure.joints))
     place, quads, ids, taken = cut(figure, coarse, dressed)
-    np.savez(folder / "shirt.npz", place=place, quads=quads, held=pinned(figure, ids, figure.pose()), **taken)
+    np.savez(folder / "shirt.npz", place=place, quads=quads, held=held(figure, ids, taken["along"]), **taken)
     for run in range(RUNS):
         arms, body, guide = path(figure, run), [], []
         for pose in arms:

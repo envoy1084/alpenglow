@@ -37,7 +37,10 @@ extension MenuBook {
         } + [
             row(
                 "Spray deck", "Keeps waves out of the cockpit. Without it every wave over the rim comes in",
-                \.sprayDeck, .flag(worn.sprayDeck) { edit { $0.sprayDeck.toggle() } }, heading: "On you")
+                \.sprayDeck, .flag(worn.sprayDeck) { edit { $0.sprayDeck.toggle() } }, heading: "On you"),
+            row(
+                "Sunglasses", "Dark lenses against the glare, on a cord", \.sunglasses,
+                .flag(worn.sunglasses) { edit { $0.sunglasses.toggle() } }, heading: "On you"),
         ]
     }
 
@@ -52,7 +55,13 @@ extension MenuBook {
         var next = worn
         switch interface.page {
         case .boat(.gear):
-            if let piece { next.gear.formSymmetricDifference([piece]) } else { next.sprayDeck.toggle() }
+            if let piece {
+                next.gear.formSymmetricDifference([piece])
+            } else if interface.row == Gear.allCases.count {
+                next.sprayDeck.toggle()
+            } else {
+                next.sunglasses.toggle()
+            }
         case .boat(.outfits):
             let all = Outfit.presets.map(\.outfit) + director.outfits.kept.map(\.outfit)
             guard all.indices.contains(interface.row) else { return nil }

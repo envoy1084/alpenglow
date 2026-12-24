@@ -112,11 +112,11 @@ inline void express(uint id, thread float3 &p, thread float3 &n, const device Sh
     }
 }
 
-constant uint poseKeys = 16;
+constant uint poseKeys = 24;
 
 // Mirrors `PersonRenderer.Folds` in Swift.
 struct Folds {
-    float4 near[8]; // how near the left arm is to each key pose, then the right arm
+    float4 near[12]; // how near the left arm is to each key pose, then the right arm
     uint start, count;
     float reach;
 };
@@ -129,7 +129,7 @@ inline void fold(uint id, thread float3 &p, thread float3 &n, const device Shape
         return;
     float right = smoothstep(-.06, .06, p.x);
     for (uint k = 0; k < poseKeys; ++k) {
-        float w = mix(folds.near[k / 4][k % 4], folds.near[4 + k / 4][k % 4], right);
+        float w = mix(folds.near[k / 4][k % 4], folds.near[6 + k / 4][k % 4], right);
         if (w < .004)
             continue;
         const device ShapeOffset &o = offsets[row * poseKeys + k];
@@ -331,9 +331,9 @@ fragment Shaded paintPerson(PersonIn in [[stage_in]], constant Frame &f [[buffer
     } else if (kind == eyeKind) {
         float2 slant = float2(dot(toEye, t.u), dot(toEye, t.v));
         s.albedo = eyeColor(in.uv, slant);
-        s.albedo *= mix(1., .48, smoothstep(.5, 1.15, abs(in.uv.x)));
+        s.albedo *= mix(1., .62, smoothstep(.6, 1.2, abs(in.uv.x)));
         // The upper lid and its lashes shade the top of the ball.
-        s.open = mix(.62, .16, smoothstep(-.28, .29, in.uv.y));
+        s.open = mix(.80, .30, smoothstep(-.28, .34, in.uv.y));
     } else if (kind == hairKind) {
         float4 m = map.sample(smooth_, in.uv);
         // Hairs thinner than a pixel only glitter. Skin that carries them painted takes over.

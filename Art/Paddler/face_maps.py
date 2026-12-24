@@ -85,24 +85,24 @@ def wear(c):
 def tones(c, color, lips, eyes):
     """Blood under thin skin, and what sun and wind add to it."""
     m, x, y, z, marks = c.m, c.x, c.y, c.z, c.marks
-    blood = 0.13 * c.cloud(0.022, 1) + 0.13 * c.cloud(0.007, 2) + 0.09 * c.cloud(0.0025, 3)
-    pigment = 0.08 * c.cloud(0.030, 4) + 0.06 * c.cloud(0.008, 5)
+    blood = 0.08 * c.cloud(0.022, 1) + 0.08 * c.cloud(0.007, 2) + 0.07 * c.cloud(0.0025, 3)
+    pigment = 0.04 * c.cloud(0.030, 4) + 0.04 * c.cloud(0.008, 5)
     tip, eye = marks[30], np.abs(marks[36:48]).mean(0) * [1, 1, -1]
-    blood += 0.34 * blob(m, [0.0, tip[1] - 0.001, tip[2]], [0.014, 0.012, 0.02])
-    blood += 0.36 * blob(m, [0.046, eye[1] - 0.028, -0.030], [0.019, 0.016, 0.03])
+    blood += 0.17 * blob(m, [0.0, tip[1] - 0.001, tip[2]], [0.014, 0.012, 0.02])
+    blood += 0.22 * blob(m, [0.046, eye[1] - 0.028, -0.030], [0.019, 0.016, 0.03])
     blood += 0.14 * blob(m, [0.0, marks[8, 1] + 0.004, marks[8, 2]], [0.016, 0.010, 0.02])
     blood += 0.30 * step(0.077, 0.086, x) * step(c.ear[0] - 0.05, c.ear[0] - 0.03, y)
-    blood += 0.16 * blob(m, [0.013, marks[33, 1] + 0.004, -0.055], [0.006, 0.009, 0.02])
+    blood += 0.10 * blob(m, [0.013, marks[33, 1] + 0.004, -0.055], [0.006, 0.009, 0.02])
     # A cap keeps the sun off the brow. The shaded throat stays pale.
     pigment += 0.16 * blob(m, [0.0, tip[1] + 0.012, -0.05], [0.055, 0.022, 0.04])
     pigment -= 0.10 * step(marks[8, 1] + 0.004, marks[8, 1] - 0.012, y)
     ring = np.exp(-((np.maximum(-eyes, 0) / 0.0060) ** 2)) * step(0.0, -0.01, z)
-    blood += 0.05 * ring
-    pigment += 0.12 * ring
+    blood += 0.03 * ring
+    pigment += 0.05 * ring
     rim = np.exp(-((eyes / 0.0011) ** 2)) * step(0.0, -0.01, z)
     blood += 0.20 * rim
     # The roots of the upper lashes darken the edge of the lid.
-    pigment += 0.9 * rim * step(eye[1] - 0.001, eye[1] + 0.003, y)
+    pigment += 0.45 * rim * step(eye[1] - 0.001, eye[1] + 0.003, y)
     color = color * tint(blood, pigment)
     lip = np.array([0.300, 0.138, 0.108]) * tint(0.16 * c.cloud(0.003, 8), 0.10 * c.cloud(0.005, 9))
     upper = step(marks[62, 1] - 0.001, marks[62, 1] + 0.002, y)
@@ -151,6 +151,13 @@ def paint_face(visage, side=4096):
     smudge = np.clip(step(3.4, 1.4, np.abs(off + 0.6)) * step(0.066, 0.056, x) * front, 0, 1)
     cheek = np.stack([gaussian_filter(whole[..., k], 60) for k in range(3)], -1)
     whole += (cheek - whole) * (0.8 * smudge)[..., None]
+    # The photograph holds the shade of its own sockets, and patches of colour that the clouds below put back.
+    inner = np.abs(marks[36:48]).mean(0) * [1, 1, -1]
+    socket = blob(c.m, inner + [0.0, 0.004, 0.0], [0.030, 0.018, 0.04])
+    whole += (cheek - whole) * (0.75 * np.clip(1.3 * socket, 0, 1))[..., None]
+    light = whole.mean(-1, keepdims=True)
+    hue = np.stack([gaussian_filter((whole / light)[..., k], 40) for k in range(3)], -1)
+    whole += (light * hue - whole) * 0.7
     shell = step(0.068, 0.078, x) * step(c.ear[0] - 0.05, c.ear[0] - 0.03, y)
     whole += (MEAN * [1.05, 1.0, 1.0] - whole) * shell[..., None]
     lips = np.clip(0.9 * step(-0.0006, 0.0026, outline(p, marks[48:60], 0.01)) * step(-0.030, -0.040, z), 0, 1)
@@ -171,7 +178,7 @@ def paint_face(visage, side=4096):
 
     color = np.stack([enlarged(color[..., k]) for k in range(3)], -1)
     beard, hair, brow, lips, pores, lines, ring, rim, shine, thin = map(
-        enlarged, (beard, hair, brow, lips, pores, lines, ring, rim, shine, 0.05 + 0.8 * ears)
+        enlarged, (beard, hair, brow, lips, pores, lines, ring, rim, shine, 0.02 + 0.8 * ears)
     )
     color *= (1 - 0.22 * hair)[..., None]
     color *= 1 - brow[..., None] * np.array([0.46, 0.50, 0.52])
@@ -198,7 +205,7 @@ def paint_face(visage, side=4096):
     color *= (1 + 0.045 * np.clip(height / 1.6, -2, 1))[..., None]
     rough = 0.53 - 0.10 * shine - 0.05 * pores - 0.13 * lips + 0.05 * beard - 0.22 * rim + 0.04 * grain(rng, 40, side)
     hollow = np.clip(1 + 0.09 * np.minimum(height, 0), 0.55, 1)
-    return color, slopes(height, 0.36), rough, hollow, thin + 0.12 * ring
+    return color, slopes(height, 0.36), rough, hollow, thin
 
 
 def paint_scalp(visage, side=1024):

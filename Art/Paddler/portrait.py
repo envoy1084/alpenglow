@@ -7,6 +7,7 @@ import numpy as np
 import skeleton as sk
 import visage as vs
 from cap import Skull, cap, cap_line
+from glasses import glasses
 from hands import unit
 from scipy.interpolate import LinearNDInterpolator
 from scipy.spatial import cKDTree
@@ -264,7 +265,8 @@ def build(eyes, collar, rng):
     """Every piece above the collar, in the rig's own frame. Those that carry shapes come first."""
     visage = vs.Visage(eyes)
     face, back = skin(visage, collar)
-    skull = Skull(np.vstack([face.place, back.place]))
+    all_skin, all_normals = (np.vstack(a) for a in ((face.place, back.place), (face.tags["normals"], back.tags["normals"])))
+    skull = Skull(all_skin)
     ear = ear_middle(visage)
     moving = [
         face,
@@ -274,7 +276,7 @@ def build(eyes, collar, rng):
         ride(beard(face, visage.marks, rng), face),
         lashes(visage, rng),
     ]
-    still = [*eyeballs(visage), *hair([face, back], ear, rng), *map(rigid, cap(skull))]
+    still = [*eyeballs(visage), *hair([face, back], ear, rng), *map(rigid, cap(skull)), *map(rigid, glasses(all_skin, all_normals))]
     for piece in moving + still:
         piece.place += sk.LIFT
     return moving + still, visage
