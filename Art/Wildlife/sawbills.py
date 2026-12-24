@@ -51,6 +51,7 @@ def adult(s):
         s["cells"][part.TAIL] = plume(rgb("303035"), edge=rgb("44464B"), band=.94)
     else:
         s["hackles"] = (.157, .181, .025, .026, -.36, .008)
+        s["cells"][part.TERTIAL] = plume(rgb("282831"), edge=rgb("3B3B40"), band=.90, fine=.19)
 
 
 def hen(tiles, silk, m):
