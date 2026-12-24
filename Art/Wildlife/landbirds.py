@@ -187,23 +187,23 @@ def kite():
 
 
 def heron():
-    grey, pale = rgb("454D57"), np.array([.40, .40, .38])
+    grey, pale = rgb("505863"), np.array([.40, .40, .38])
     spec = dict(
         cell=.0072, soft=.012, seed=47, iris=rgb("D9B52A"), pupil=.45,
-        body=[(-.215, -.075, .020, 1.2), (-.155, -.050, .050, 1.10), (-.040, .000, .088, .95), (.075, .070, .078, .88), (.120, .125, .050, .85)],
-        neck=[(.150, .175, .0280, .85), (.152, .235, .0180, .85), (.105, .285, .0155, .85), (.072, .340, .0145, .85), (.082, .400, .0135, .85), (.115, .442, .0145, .88)],
-        head=[(.150, .462, .0200, .80), (.185, .463, .0165, .76), (.212, .459, .0110, .85)],
-        bill=dict(root=(.208, .458), way=(1, -.06), length=.125, color=rgb("C98A2C"), rough=.35,
+        body=[(-.215, -.075, .020, 1.2), (-.155, -.050, .050, 1.10), (-.040, .000, .096, 1.01), (.075, .065, .088, .95), (.120, .125, .050, .85)],
+        neck=[(.162, .173, .033, .85), (.165, .228, .023, .85), (.113, .274, .019, .85), (.060, .324, .017, .85), (.067, .389, .0155, .85), (.115, .433, .019, .88)],
+        head=[(.150, .455, .0260, .84), (.185, .457, .0205, .82), (.212, .453, .0120, .85)],
+        bill=dict(root=(.208, .453), way=(1, -.116), length=.133, color=rgb("C98A2C"), rough=.35,
                   shape=[(0, .0085, .0115, -.001, -.0100), (.3, .0068, .0085, -.001, -.0080), (.7, .0040, .0045, -.001, -.0050), (1, .0006, .0002, -.0006, -.0014)],
                   paint=lambda a, r, p: mix(rgb("D0922E"), rgb("5B4A30"), ramp(.3, 1.6, r) * ramp(2.8, 1.6, r) * .5)),
-        eye=(.186, .4665, .0062), lid=rgb("8A8A3A"),
+        eye=(.182, .4610, .0068), lid=rgb("8A8A3A"),
         leg=dict(joints=[(-.030, -.060, .035), (-.075, -.250, .042), (-.030, -.470, .045)], thick=.0060, thigh=.019, toe=.085, web=0, hind=.75, color=rgb("6E6248")),
         fold=dict(shoulder=(.08, .09), out=.075, drop=-.42, length=.36, width=.16, tips=(-.120, -.010), step=.008, reach=.17, rise=-.48, count=7, cross=.15,
                   layers=[dict(start=(.095, .02), stop=(-.10, .105), rows=11, columns=9, length=.060, width=.042, cell=part.BODY, spread=1.6, lift=.002, down=.35),
                           dict(start=(.03, -.045), stop=(-.12, .03), rows=6, columns=5, length=.095, width=.040, cell=part.COVERT, lift=.004, down=.40),
                           dict(start=(-.03, -.01), stop=(-.15, .06), rows=5, columns=5, length=.150, width=.040, cell=part.TERTIAL, lift=.007, down=.45)]),
         tail=dict(root=(-.20, -.070), length=.155, width=.040, spread=.20, base=.024, rise=-.30, count=12),
-        wing=dict(shoulder=(.08, .085, .055), span=.87, chord=.32, bend=.09, thick=1.0, narrow=.165, sweep=1.30, curl=.06, tip=[(0, .26), (.6, .36), (1, .30)],
+        wing=dict(shoulder=(.08, .085, .055), span=.842, chord=.32, bend=.09, thick=1.0, narrow=.165, sweep=1.30, curl=.06, tip=[(0, .26), (.6, .36), (1, .30)],
                   above=grey, below=grey * .8, secondaries=16,
                   paint=lambda c, r, a, top: mix(c, mix(WHITE, BLACK, ramp(.40, .46, r) * .9), ramp(.88, .97, a))))
     ink = rgb("15171C")
@@ -222,7 +222,7 @@ def heron():
     def extras(bird):
         for x in (-1, 1):
             for i in range(2):  # long black plumes at the nape
-                p = bird.skin.settle(side(.140 - .006 * i, .474, x * .010)[None])[0]
+                p = bird.skin.settle(side(.140 - .006 * i, .472, x * .010)[None])[0]
                 bird.card(p, side(-1, -.30 - .12 * i) + [x * .06, 0, 0], [x * .3, 1, 0], .15 - .03 * i, .010, part.CREST, B["head"], .10, 6)
             for i in range(5):  # loose silver plumes over the breast and the back
                 p = bird.onto(.125 - .008 * i, .115 - .014 * i, x)

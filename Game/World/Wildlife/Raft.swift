@@ -4,43 +4,8 @@ import simd
 
 /// Birds that swim together: a hen with her ducklings, a pair of grebes, a few coots, two swans.
 final class Raft: Band {
-    struct Habit {
-        let wings: WingHabit
-        /// Metres per second at ease and in haste on the water.
-        let cruise: Float
-        let haste: Float
-        let length: Float
-        /// Metres to the kayak at which it swims off, and at which it gives up the water.
-        let wary: Float
-        let alarm: Float
-        var dives = false
-        var dabbles = false
-        var flies = true
-
-        static let mallard = Habit(
-            wings: .mallard, cruise: 0.42, haste: 1.1, length: 0.55, wary: 11, alarm: 4.5, dabbles: true)
-        static let mother = Habit(
-            wings: .mallard, cruise: 0.34, haste: 1.0, length: 0.55, wary: 13, alarm: 0, dabbles: true,
-            flies: false)
-        static let duckling = Habit(
-            wings: .mallard, cruise: 0.36, haste: 1.05, length: 0.16, wary: 13, alarm: 0, dabbles: true,
-            flies: false)
-        static let coot = Habit(
-            wings: .coot, cruise: 0.38, haste: 1.0, length: 0.38, wary: 10, alarm: 4, dives: true)
-        static let grebe = Habit(
-            wings: .grebe, cruise: 0.45, haste: 1.1, length: 0.48, wary: 12, alarm: 7, dives: true, flies: false)
-        static let swan = Habit(
-            wings: .swan, cruise: 0.45, haste: 0.9, length: 1.45, wary: 9, alarm: 2.5, dabbles: true)
-    }
-
-    struct Member {
-        let kind: AnimalKind
-        let model: String
-        let habit: Habit
-    }
-
     private enum Act {
-        case swim, rest, dabble, preen, sleep, dive, run, fly, land
+        case swim, rest, dabble, preen, sleep, stretch, dive, run, fly, land
     }
 
     private struct Bird {
@@ -75,6 +40,12 @@ final class Raft: Band {
     private var seed: Seed
     private var ripples = Ripples()
     private var calling = 0
+    private var summer = true
+    private var eclipse = false
+
+    private var active: ArraySlice<Bird> {
+        summer || birds.first?.member.kind != .goosander ? birds[...] : birds.prefix(1)
+    }
     private(set) var middle: V3
     let range: Float = 230
 
@@ -87,12 +58,16 @@ final class Raft: Band {
         for (i, member) in members.enumerated() {
             let gap = member.habit.length
             // Ducklings string out in twos and threes behind the hen. Grown birds keep more room.
-            let post: SIMD2<Float> =
-                i == 0
-                ? .zero
-                : member.kind == .duckling
-                    ? SIMD2(-0.45 - Float((i - 1) / 2) * 0.24, self.seed.between(-0.22, 0.22))
-                    : SIMD2(-Float(i) * gap * self.seed.between(1, 2), self.seed.between(-3, 3) * gap)
+            let post: SIMD2<Float>
+            if i == 0 {
+                post = .zero
+            } else if member.kind == .sawbillChick {
+                post = SIMD2(-0.49 - Float(i - 1) * 0.24, self.seed.between(-0.04, 0.04))
+            } else if member.kind == .duckling {
+                post = SIMD2(-0.45 - Float((i - 1) / 2) * 0.24, self.seed.between(-0.22, 0.22))
+            } else {
+                post = SIMD2(-Float(i) * gap * self.seed.between(1, 2), self.seed.between(-3, 3) * gap)
+            }
             let way = ahead(yaw)
             birds.append(
                 Bird(
@@ -104,9 +79,10 @@ final class Raft: Band {
     }
 
     var creatures: [Creature] {
-        birds.enumerated().map { index, bird in
+        active.enumerated().map { index, bird in
+            let plumage = eclipse && bird.member.model == "MallardDrake" ? "MallardEclipse" : bird.member.model
             var creature = Creature(
-                id: bird.id, kind: bird.member.kind, model: bird.member.model, position: .zero,
+                id: bird.id, kind: bird.member.kind, model: plumage, position: .zero,
                 attitude: simd_quatf(angle: 0, axis: [0, 1, 0]), scale: bird.scale, gesture: .bird(bird.pose))
             creature.calling = calling == index + 1
             if let flight = bird.flight, bird.act == .fly || bird.act == .land {
@@ -123,7 +99,7 @@ final class Raft: Band {
     /// Breast and stern of a moving bird lift and drop the water a little, which makes its narrow wake.
     var pushes: [WakeField.Push] {
         ripples.pushes
-            + birds.flatMap { bird -> [WakeField.Push] in
+            + active.flatMap { bird -> [WakeField.Push] in
                 guard bird.flight == nil, bird.act != .run, bird.depth < 0.1, bird.speed > 0.08 else { return [] }
                 let way = ahead(bird.yaw)
                 let half = bird.member.habit.length * 0.28
@@ -139,6 +115,8 @@ final class Raft: Band {
     func update(_ dt: Float, _ around: Surroundings) {
         let dt = min(dt, 0.05)
         ripples.update(dt)
+        summer = (140...206).contains(around.dayOfYear)
+        eclipse = (185...263).contains(around.dayOfYear)
         patience -= dt
         if patience < 0 {
             patience = seed.between(9, 26)
@@ -146,16 +124,16 @@ final class Raft: Band {
                 let p = seed.around(home, 22)
                 if around.lake.height(p.x, p.y) < -0.5 { goal = p; break }
             }
-            calling = seed.chance(0.4) ? seed.pick(1...birds.count) : 0
+            calling = seed.chance(0.4) ? seed.pick(1...active.count) : 0
         } else if patience < 7 {
             calling = 0
         }
         var sum = SIMD2<Float>.zero
-        for i in birds.indices {
+        for i in active.indices {
             if birds[i].flight != nil { fly(i, dt, around) } else { float(i, dt, around) }
             sum += birds[i].place
         }
-        middle = V3(sum.x, 0, sum.y) / Float(birds.count)
+        middle = V3(sum.x, 0, sum.y) / Float(active.count)
     }
 
     // On the water
@@ -181,14 +159,18 @@ final class Raft: Band {
         let gap = length(course)
         var pace: Float = 0
         switch bird.act {
-        case .swim, .run: pace = habit.cruise * min(1.7, gap / (i == 0 ? 1.5 : 0.35))
+        case .swim, .run:
+            let approach: Float = i == 0 ? 1.5 : bird.member.kind == .sawbillChick ? 0.16 : 0.35
+            pace = habit.cruise * min(1.7, gap / approach)
         case .dive: pace = 0.9
         default: pace = i > 0 && gap > 1.6 + habit.length * 2 ? habit.cruise : 0
         }
         if worried {
             course = hull.away * 6 + course * 0.12
             pace = habit.haste
-            if [.rest, .sleep, .preen, .dabble].contains(bird.act) { (bird.act, bird.clock) = (.swim, 3) }
+            if [.rest, .sleep, .preen, .dabble, .stretch].contains(bird.act) {
+                (bird.act, bird.clock) = (.swim, 3)
+            }
         }
         // Banks stop it.
         let ahead_ = bird.place + ahead(bird.yaw) * (0.6 + habit.length)
@@ -196,7 +178,7 @@ final class Raft: Band {
             let shore = around.lake.normal(bird.place.x, bird.place.y)
             course = SIMD2(shore.x, shore.z) * 20 + course * 0.2
         }
-        for j in birds.indices where j != i && birds[j].flight == nil {
+        for j in active.indices where j != i && birds[j].flight == nil {
             let d = bird.place - birds[j].place
             let room = (habit.length + birds[j].member.habit.length) * 0.55
             let near = length(d)
@@ -241,7 +223,8 @@ final class Raft: Band {
         if bird.act == .dabble, bird.member.kind == .mallard || bird.member.kind == .swan { pitch -= 0.10 }
         follow(&bird.tilt.x, roll, 8, dt)
         follow(&bird.tilt.y, pitch, 8, dt)
-        let down: Float = bird.act == .dive ? 1.4 : bird.act == .run ? -0.05 : 0
+        let bed = around.lake.height(bird.place.x, bird.place.y)
+        let down: Float = bird.act == .dive ? min(1.4, max(0, -bed - 0.18)) : bird.act == .run ? -0.05 : 0
         let before = bird.depth
         follow(&bird.depth, down, bird.act == .dive ? 1.5 : 2.6, dt)
         if before > 0.12, bird.depth <= 0.12 {
@@ -252,13 +235,15 @@ final class Raft: Band {
     private func next(_ bird: inout Bird, _ worried: Bool) {
         let habit = bird.member.habit
         let roll = seed.next()
-        if bird.act == .dive || worried {
+        if bird.act == .dive || worried || bird.member.kind == .sawbillChick {
             (bird.act, bird.clock) = (.swim, seed.between(4, 9))
         } else if habit.dives, roll < 0.30 {
             (bird.act, bird.clock) = (.dive, seed.between(7, 16))
             ripples.drop(bird.place.x, bird.place.y, radius: habit.length * 0.28, strength: 0.4)
         } else if habit.dabbles, roll < (bird.member.kind == .duckling ? 0.14 : 0.35) {
             (bird.act, bird.clock) = (.dabble, seed.between(2, 5))
+        } else if roll < 0.40, habit.length > 0.3 {
+            (bird.act, bird.clock) = (.stretch, seed.between(1.3, 2.2))
         } else if roll < 0.50, bird.member.kind != .duckling {
             (bird.act, bird.clock) = (.preen, seed.between(4, 9))
         } else if roll < 0.58, bird.member.kind != .duckling {
@@ -309,10 +294,12 @@ final class Raft: Band {
         bird.pose.step = bird.step
         // A slow wag now and then settles the tail.
         bird.pose.tail = 0.06 * sin(t * 0.7) + (sin(t * 0.31) > 0.96 ? 0.2 * sin(t * 24) : 0)
-        follow(&bird.pose.open, bird.act == .run ? 1 : 0, 9, dt)
+        let spreading = bird.act == .stretch
+        follow(&bird.pose.open, bird.act == .run || spreading ? 1 : 0, spreading ? 5 : 9, dt)
         bird.pose.swing = bird.act == .run ? 0.75 : 0
         bird.pose.beat += bird.member.habit.wings.beat * 2 * .pi * dt
-        bird.pose.raise = 0.2
+        follow(&bird.pose.raise, spreading ? 0.85 : 0.2, 6, dt)
+        follow(&bird.pose.sweep, spreading ? 0.43 : 0, 6, dt)
     }
 
     // In the air

@@ -156,6 +156,18 @@ struct Settler {
         }
         add(0.08, 0.8, 8) { _ in Array(repeating: Raft.Member(kind: .swan, model: "Swan", habit: .swan), count: 2)
         }
+        add(0.15, 1, 12) { seed in
+            [Raft.Member(kind: .goosander, model: "Goosander", habit: .goosander)]
+                + Array(
+                    repeating: Raft.Member(kind: .sawbillChick, model: "SawbillChick", habit: .chick),
+                    count: seed.pick(4...8))
+        }
+        add(0.19, 1.5, 18) { seed in
+            (0..<seed.pick(2...5)).map { i in
+                Raft.Member(
+                    kind: .tufted, model: i.isMultiple(of: 2) ? "TuftedHen" : "TuftedDrake", habit: .tufted)
+            }
+        }
         return rafts
     }
 

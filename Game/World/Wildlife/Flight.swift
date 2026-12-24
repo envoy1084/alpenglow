@@ -18,6 +18,9 @@ struct WingHabit {
     var stretch: Float = 1
 
     static let mallard = WingHabit(speed: 16, beat: 8.5, swing: 0.62, flapping: 1, turn: 24)
+    static let goosander = WingHabit(speed: 17, beat: 8, swing: 0.62, flapping: 1, turn: 28)
+    static let tufted = WingHabit(speed: 15, beat: 9, swing: 0.65, flapping: 1, turn: 21)
+    static let cormorant = WingHabit(speed: 14, beat: 4.6, swing: 0.55, flapping: 0.8, turn: 21)
     static let coot = WingHabit(speed: 13, beat: 8, swing: 0.6, flapping: 1, turn: 22)
     static let grebe = WingHabit(speed: 15, beat: 8.8, swing: 0.5, flapping: 1, turn: 28)
     static let swan = WingHabit(speed: 15, beat: 3.6, swing: 0.55, flapping: 1, turn: 40)

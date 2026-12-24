@@ -20,9 +20,11 @@ final class Fauna {
     private(set) var swarms: [V4] = []
     private(set) var pushes: [WakeField.Push] = []
 
-    init(_ lake: LakeSurvey, _ forest: Forest) {
+    init(_ lake: LakeSurvey, _ forest: Forest, assets: URL) throws {
         settler = Settler(lake: lake, woods: Woods(forest))
-        greeters = settler.launchLife(Start.all[0].place, Start.all[0].heading)
+        greeters =
+            settler.launchLife(Start.all[0].place, Start.all[0].heading)
+            + (try settler.perches(assets))
     }
 
     /// For the sound of the world.
@@ -42,7 +44,8 @@ final class Fauna {
         let ahead = kayak.forward
         let motion = kayak.attitude.act(kayak.velocity)
         let around = Surroundings(
-            lake: scene.lake, swell: scene.swell, time: scene.time, sun: scene.weather.sun,
+            lake: scene.lake, swell: scene.swell, time: scene.time, dayOfYear: scene.weather.dayOfYear,
+            sun: scene.weather.sun,
             wind: scene.weather.windDirection * scene.weather.windSpeed, rain: scene.weather.rain,
             kayak: kayak.position,
             kayakAhead: normalize(SIMD2(ahead.x, ahead.z) + SIMD2(0, 1e-5)),

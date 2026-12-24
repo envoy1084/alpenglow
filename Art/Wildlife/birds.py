@@ -85,7 +85,7 @@ class Bird:
 
     def bill(self):
         s = self.spec["bill"]
-        rows, sides = (14, 14) if not self.level else (5, 6)
+        rows, sides = (21, 22) if not self.level else (7, 8)
         t = np.linspace(0, 1, rows)
         shape = np.array(s["shape"])  # t, half width, top, gape, bottom: metres from the root line
         half, top, gape, bottom = [np.interp(t, shape[:, 0], shape[:, k]) for k in range(1, 5)]
@@ -99,11 +99,14 @@ class Bird:
             c, d = np.cos(a), np.sin(a)
             x = half[:, None] * (np.sign(c) * np.abs(c) ** blunt)[None] * (0.94 if lower else 1)
             # The upper half bulges on top and lies flat on the gape. The lower one the other way up.
-            y = np.where(d > 0, d, d * 0.55) if not lower else np.where(d < 0, d, d * 0.55)
+            inside = np.sign(d) * np.abs(d) ** .42
+            y = np.where(d > 0, d, inside) if not lower else np.where(d < 0, d, inside)
             y = middle[:, None] + tall[:, None] * y[None]
             fu = root + way * (t * s["length"])[:, None]
             points = np.stack([x, fu[:, 1:] + up[1] * y, -(fu[:, :1] + up[0] * y)], -1)
             coord = np.stack(np.broadcast_arrays(t[:, None], a[None] + lower * 0), -1).copy()
+            # The upper and lower mandibles meet along a broad, flat edge and close at the nail.
+            points[-1] = points[-1].mean(0)
             self.mesh.grid(points[:, ::-1], B[bone], BILL, coord[:, ::-1], closed=True)
 
     def eyes(self):
@@ -178,7 +181,9 @@ class Bird:
         turn = across * np.cos(tilt) + face * np.sin(tilt)
         edge = np.array([-0.5, 0, 0.5])[None, :, None]
         points = spine[:, None] + turn * width * edge - face * (np.abs(edge) * 2) ** 2 * width * 0.07
-        normal = np.broadcast_to(face, points.shape) + turn * edge * 0.7
+        normal = np.broadcast_to(face, points.shape) + turn * edge * 0.36
+        if hug is not None:
+            normal = unit(normal * .18 + self.skin.normal(points) * .82)
         cell = cell_uv(cell, np.broadcast_to([0, 0.5, 1], (rows + 1, 3)), np.broadcast_to(t, (rows + 1, 3)))
         self.mesh.grid(points, bone, SKIN, thin=1, cell=cell, normal=normal)
 
@@ -198,9 +203,9 @@ class Bird:
                 if p is None:
                     continue
                 n = self.skin.normal(p)
-                way = side(-1, -down + self.rng.uniform(-0.05, 0.05))
+                way = side(-1, -down + self.rng.uniform(-0.10, 0.10))
                 way = way - n * (way @ n)
-                size = self.rng.uniform(0.9, 1.1) * (1 + (spread - 1) * s)
+                size = self.rng.uniform(0.84, 1.16) * (1 + (spread - 1) * s)
                 self.card(p, way, n, length * size, width * size, cell, B[bone], 0.03, 3, hug=hug,
                           lift=lift + 0.0016 * (1 - s), tilt=self.rng.uniform(-0.06, 0.06))
 
@@ -256,10 +261,11 @@ class Bird:
         span, chord, thick = w["span"], w["chord"], w["thick"]
         bones = [B[k + tag] for k in ("arm", "fore", "hand")]
         # Leading edge through the joints, out to just short of the wing tip.
-        r = np.linspace(-0.02, 0.74, 6 if self.level else 18)
-        lead = np.interp(r, [0, 0.20, 0.46, 0.60, 0.74], [0, w["bend"] * 0.55 + chord * 0.02, w["bend"] + chord * 0.05,
-                                                         w["bend"] * 0.9, w["bend"] * 0.45])
-        deep = chord * np.interp(r, [0, 0.2, 0.46, 0.62, 0.74], [0.62, 0.60, 0.52, 0.28, 0.08])
+        # The carpal coverts overlap the bases of the outer primaries, even as the hand flexes.
+        r = np.linspace(-0.02, 0.83, 7 if self.level else 22)
+        lead = np.interp(r, [0, 0.20, 0.46, 0.60, 0.74, 0.83], [0, w["bend"] * 0.55 + chord * 0.02, w["bend"] + chord * 0.05,
+                                                         w["bend"] * .9, w["bend"] * .50, w["bend"] * .04])
+        deep = chord * np.interp(r, [0, 0.2, 0.46, 0.62, 0.74, 0.83], [.63, .64, .58, .45, .32, .1])
         a = np.linspace(0, 2 * np.pi, 7 if self.level else 17)
         # Once round the section: over the top from the trailing edge, back underneath.
         c = (1 + np.cos(a)) / 2
@@ -283,7 +289,7 @@ class Bird:
             t = i / (n - 1)  # 0 at the wrist, 1 at the tip
             place = 0.48 + 0.24 * t
             root = np.array([x * (out + span * place), u + 0.0008 * i, -(f + np.interp(place, r, lead) - chord * 0.12 * (1 - t))])
-            a = w.get("sweep", 1.35) * t ** 0.85 + 0.08
+            a = w.get("sweep", 1.35) * t ** 0.85 + 0.08 + .023 * np.sin(8 * t)
             way = np.array([x * np.sin(a), 0, np.cos(a)])
             tip = np.interp(t, *zip(*w["tip"])) * span
             self.card(root, way, up, tip, chord * w["narrow"] * (2.6 if self.level else 1) * (1.75 - 0.75 * t), PRIMARY if t < w.get("outer", 2) else OUTER,
@@ -295,7 +301,7 @@ class Bird:
             bone = bones[0] if place < 0.20 else bones[1]
             root = np.array([x * (out + span * place), u - 0.0008, -(f + np.interp(place, r, lead) - chord * 0.34)])
             way = np.array([x * (0.02 + 0.14 * t), 0, 1])
-            self.card(root, way, up, chord * w.get("inner", 0.70), chord * 0.24 * (3 if self.level else 1), SECONDARY, bone, 0.05, 4, 0.10 * x)
+            self.card(root, way, up, chord * w.get("inner", 0.70) * (1 + .021 * np.sin(37 * t)), chord * 0.24 * (3 if self.level else 1), SECONDARY, bone, 0.05, 4, 0.10 * x)
         if self.level:
             return
         # Greater coverts lie over the roots of the flight feathers, above and below.

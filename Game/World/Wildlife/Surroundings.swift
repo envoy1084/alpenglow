@@ -7,6 +7,7 @@ struct Surroundings {
     let lake: LakeSurvey
     let swell: Swell
     let time: Float
+    let dayOfYear: Float
     /// Sine of the sun's height.
     let sun: V3
     var sunHeight: Float { sun.y }

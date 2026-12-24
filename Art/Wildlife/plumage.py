@@ -37,7 +37,7 @@ def plume(base, edge=None, band=0.80, dark=None, bars=0, bar=None, tip=None, tip
             c = mix(c, edge, ramp(band - 0.05, band + 0.06, rim + (lines - 0.5) * 0.10))
         c = c * (1 - fine + 2 * fine * lines[..., None])
         c = mix(c, c * 0.5 + 0.02, np.exp(-((across / 0.035) ** 2)) * 0.6)
-        return c, cover, height, np.full(u.shape, rough)
+        return c, cover, height * .30, rough + .10 * (lines - .5)
 
     return draw
 
@@ -50,7 +50,7 @@ def crest(base, edge):
         long = 0.55 + 0.45 * noise(np.stack([u * 16, np.zeros_like(u)], -1), 4)
         cover = ramp(0.30, 0.45, strand + 0.3 * (1 - v)) * (v < long * np.sqrt(np.clip(1 - (2 * u - 1) ** 2, 0, 1)))
         c = mix(np.asarray(base) * 1.0, edge, ramp(0.35, 0.9, v)) * (0.65 + 0.7 * strand[..., None])
-        return c, cover, strand * 0.02, np.full(u.shape, 0.7)
+        return c, cover, strand * 0.005, np.full(u.shape, 0.7)
 
     return draw
 

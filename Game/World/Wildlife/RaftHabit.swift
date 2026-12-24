@@ -1,0 +1,43 @@
+extension Raft {
+    struct Habit {
+        let wings: WingHabit
+        /// Metres per second at ease and in haste on the water.
+        let cruise: Float
+        let haste: Float
+        let length: Float
+        /// Metres to the kayak at which it swims off, and at which it gives up the water.
+        let wary: Float
+        let alarm: Float
+        var dives = false
+        var dabbles = false
+        var flies = true
+
+        static let mallard = Habit(
+            wings: .mallard, cruise: 0.42, haste: 1.1, length: 0.55, wary: 11, alarm: 4.5, dabbles: true)
+        static let mother = Habit(
+            wings: .mallard, cruise: 0.34, haste: 1.0, length: 0.55, wary: 13, alarm: 0, dabbles: true,
+            flies: false)
+        static let duckling = Habit(
+            wings: .mallard, cruise: 0.36, haste: 1.05, length: 0.16, wary: 13, alarm: 0, dabbles: true,
+            flies: false)
+        static let goosander = Habit(
+            wings: .goosander, cruise: 0.53, haste: 1.4, length: 0.63, wary: 14, alarm: 5, dives: true,
+            flies: false)
+        static let chick = Habit(
+            wings: .goosander, cruise: 0.54, haste: 1.4, length: 0.17, wary: 14, alarm: 0, flies: false)
+        static let tufted = Habit(
+            wings: .tufted, cruise: 0.38, haste: 1.2, length: 0.43, wary: 12, alarm: 5, dives: true)
+        static let coot = Habit(
+            wings: .coot, cruise: 0.38, haste: 1.0, length: 0.38, wary: 10, alarm: 4, dives: true)
+        static let grebe = Habit(
+            wings: .grebe, cruise: 0.45, haste: 1.1, length: 0.48, wary: 12, alarm: 7, dives: true, flies: false)
+        static let swan = Habit(
+            wings: .swan, cruise: 0.45, haste: 0.9, length: 1.45, wary: 9, alarm: 2.5, dabbles: true)
+    }
+
+    struct Member {
+        let kind: AnimalKind
+        let model: String
+        let habit: Habit
+    }
+}
