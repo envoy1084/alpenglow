@@ -14,6 +14,8 @@ public final class PassTimer {
     private let samples: MTLCounterSampleBuffer
     private let device: MTLDevice
     private var labels: [(name: String, first: Int, draws: Bool)] = []
+    /// Work that takes no samples of its own, and how many passes were encoded before it.
+    private var gaps: [(name: String, after: Int)] = []
     private var used = 0
     private var frames: [[String: Span]] = []
     private var order: [String] = []
@@ -55,10 +57,15 @@ public final class PassTimer {
         slot.endOfEncoderSampleIndex = first + 1
     }
 
+    /// MetalFX encodes its own passes. Its time is what lies between the end of the passes before it and the first
+    /// fragments or kernel after it.
+    public func bridge(_ label: String) { gaps.append((label, labels.count)) }
+
     /// Call when the frame has completed, before the next is encoded.
     public func finishFrame() {
         defer {
             labels = []
+            gaps = []
             used = 0
         }
         guard used > 0, let data = try? samples.resolveCounterRange(0..<used) else { return }
@@ -72,6 +79,13 @@ public final class PassTimer {
             if !order.contains(name) { order.append(name) }
             frame[name, default: Span()].work += milliseconds(first)
             if draws { frame[name, default: Span()].fragments += milliseconds(first + 2) }
+        }
+        for (name, after) in gaps where after > 0 && after < labels.count {
+            let ends = labels[..<after].map { stamps[$0.first + ($0.draws ? 3 : 1)].timestamp }
+            let starts = labels[after...].map { stamps[$0.first + ($0.draws ? 2 : 0)].timestamp }
+            guard let end = ends.max(), let start = starts.filter({ $0 > 0 }).min(), start > end else { continue }
+            if !order.contains(name) { order.append(name) }
+            frame[name, default: Span()].work += Double(start - end) / 1e6
         }
         frames.append(frame)
     }

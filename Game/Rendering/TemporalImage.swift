@@ -95,6 +95,7 @@ final class TemporalImage {
         scaler.jitterOffsetX = offset.x
         scaler.jitterOffsetY = offset.y
         scaler.reset = fresh
+        PassTimer.current?.bridge("Rebuild")
         scaler.encode(commandBuffer: command)
     }
 }
