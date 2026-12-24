@@ -81,13 +81,14 @@ inline float localStops(float around, float own) {
     return .56 * clamp(-stops - 1.3, 0., 4.) - .33 * clamp(stops - 1.2, 0., 4.);
 }
 
-// How bright it is around a point. What is several stops brighter lies past an edge and does not count, or trees
-// beside a glittering lake would sink into a black halo.
+// How bright it is around a point. What is several stops brighter lies past an edge and does not count, or
+// trees beside a glittering lake would sink into a black halo.
 inline float surroundings(float2 uv, float aspect, texture2d<float> close, texture2d<float> wide) {
     float own = log2(max(luminance(close.sample(smooth_, uv, level(0)).rgb), 1e-4)), sum = own * .1, total = .1;
     for (int i = 0; i < 12; ++i) {
         float2 o = float2(cos(float(i) * 2.4), sin(float(i) * 2.4)) * sqrt((float(i) + .5) / 12.) * .085;
-        float there = log2(max(luminance(wide.sample(smooth_, uv + o * float2(1. / aspect, 1.), level(0)).rgb), 1e-4));
+        float there =
+            log2(max(luminance(wide.sample(smooth_, uv + o * float2(1. / aspect, 1.), level(0)).rgb), 1e-4));
         float over = max(there - own - 1.2, 0.), w = exp(-over * over * .7);
         sum += there * w;
         total += w;

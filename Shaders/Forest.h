@@ -232,8 +232,8 @@ inline float3 lightFoliage(Foliage a, Plant p, Near nigh, float rise, float3 off
          (.020 + (.05 + bank * .02) * pow(1. - nv, 4.));
     // Sunlit leaves all around throw some of their light into the shade.
     // A trunk gets as much from the brown floor.
-    float3 around = a.leafy > 0. ? mix(float3(.064, .091, .055), float3(.080, .112, .050), bank)
-                                 : float3(.078, .080, .058);
+    float3 around =
+        a.leafy > 0. ? mix(float3(.064, .091, .055), float3(.080, .112, .050), bank) : float3(.078, .080, .058);
     c += a.albedo * around * f.sunlight.rgb * saturate(f.sun.y) * far.x * (.05 + .95 * a.open);
     return throughAir(c / pi + (a.albedo + through * .5) * nigh.bounce, offset, air);
 }

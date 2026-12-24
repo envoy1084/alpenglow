@@ -120,6 +120,9 @@ struct Physique {
             Flesh(part: 1, from: [-0.035, 0.26, 0.10], to: [0.035, 0.26, 0.10], radius: 0.12),
             Flesh(part: 2, from: [-0.050, 0.36, 0.093], to: [0.050, 0.36, 0.093], radius: 0.148),
             Flesh(part: 3, from: [-0.015, 0.48, 0.097], to: [0.015, 0.48, 0.097], radius: 0.146),
+            // The pockets on its front, with their flaps and clips.
+            Flesh(part: 2, from: [-0.075, 0.385, -0.023], to: [-0.118, 0.450, -0.006], radius: 0.056),
+            Flesh(part: 2, from: [0.075, 0.385, -0.023], to: [0.118, 0.450, -0.006], radius: 0.056),
         ]
         let head = Flesh(part: 5, from: [0, 0.80, 0.035], to: [0, 0.76, 0.03], radius: 0.10)
         let shaft = Flesh(

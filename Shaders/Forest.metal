@@ -208,8 +208,8 @@ inline Shaded paint(LeafIn in, bool wood, constant Frame &f, constant float *cov
         float2 at = in.uv + slide * ((relief.b - .5) * .009 / max(.35, dot(n, eye)));
         color = colors.sample(tiled, at, in.layer, gradient2d(dx, dy));
         relief = reliefs.sample(tiled, at, in.layer, gradient2d(dx, dy));
-        // A scan is a metre or two high. A second look at it, turned over and shifted, takes turns with the first
-        // so that no mark repeats up the trunk.
+        // A scan is a metre or two high. A second look at it, turned over and shifted, takes turns with the
+        // first so that no mark repeats up the trunk.
         float2 other = float2(-.77, .77) * at + float2(.37, .61) + fract(float(in.plant & 1023) * .618);
         float turn = smoothstep(.36, .60, brokenNoise(at * float2(1.7, .9) + float(in.plant & 63)));
         float4 again = reliefs.sample(tiled, other, in.layer, gradient2d(dx * .77, dy * .77));
