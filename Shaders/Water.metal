@@ -296,7 +296,7 @@ fragment Shaded paintWater(WaterPoint in [[stage_in]], bool under [[front_facing
     // Sun glitter from the slopes inside this pixel.
     float3 h = normalize(f.sun.xyz + toEye);
     float2 want = -h.xz / max(h.y, .05) - slope;
-    float2 var = max(s.spread, float2(3e-4)) + 2.2e-5;
+    float2 var = max(s.spread, float2(5e-5)) + 1.2e-5;
     float chance = exp(-.5 * dot(want * want, 1. / var)) / (2. * pi * sqrt(var.x * var.y));
     float vh = saturate(dot(toEye, h));
     float3 glitter =
