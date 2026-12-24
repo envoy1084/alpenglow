@@ -291,6 +291,8 @@ class Bird:
         r = np.linspace(-0.02, 0.83, 7 if self.level else 22)
         lead = np.interp(r, [0, 0.20, 0.46, 0.60, 0.74, 0.83], [0, w["bend"] * 0.55 + chord * 0.02, w["bend"] + chord * 0.05,
                                                          w["bend"] * .9, w["bend"] * .50, w["bend"] * .04])
+        if "leading" in w:
+            lead += chord * np.interp(r, *zip(*w["leading"]))
         deep = chord * np.interp(r, [0, 0.2, 0.46, 0.62, 0.74, 0.83], [.63, .64, .58, .45, .32, .1])
         a = np.linspace(0, 2 * np.pi, 7 if self.level else 17)
         # Once round the section: over the top from the trailing edge, back underneath.
@@ -322,7 +324,7 @@ class Bird:
             width = chord * w["narrow"] * (2.6 if self.level else 1) * (1.75 - 0.75 * t)
             if dressed:
                 # Narrow the last fingers and twist them apart under load.
-                width *= np.interp(t, [0, .55, 1], [1, .96, .70])
+                width *= np.interp(t, [0, .55, 1], [1, .96, w.get("finger", .70)])
                 way[1] = .028 * np.sin(2.4 * i)
             cell = PRIMARY if t < w.get("outer", 2) else OUTER
             self.card(root, way, up, tip, width, cell, bones[2], w.get("curl", -0.05) * t, 6,
@@ -334,7 +336,7 @@ class Bird:
             bone = bones[0] if place < 0.20 else bones[1]
             root = np.array([x * (out + span * place), u - 0.0008, -(f + np.interp(place, r, lead) - chord * 0.34)])
             way = np.array([x * (0.02 + 0.14 * t), 0, 1])
-            self.card(root, way, up, chord * w.get("inner", 0.70) * (1 + .021 * np.sin(37 * t)), chord * 0.24 * (3 if self.level else 1), SECONDARY, bone, 0.05, 4, 0.10 * x)
+            self.card(root, way, up, chord * w.get("inner", 0.70) * (1 + .021 * np.sin(37 * t)), chord * w.get("secondary", .24) * (3 if self.level else 1), SECONDARY, bone, 0.05, 4, 0.10 * x)
         if self.level:
             return
         if dressed:
@@ -369,5 +371,6 @@ class Bird:
                     way = [x * (.10 + 1.2 * max(0, s - .36)), -.02 * above, 1]
                     length = d * (end - start) * self.rng.uniform(.89, 1.11)
                     width = w["span"] * 1.21 / count
-                    self.card(root, way, [0, above, 0], length, width, COVERT, bone,
+                    cell = w["coverts"][above][row] if "coverts" in w else COVERT
+                    self.card(root, way, [0, above, 0], length, width, cell, bone,
                               arch=.10 if row == 0 else .045, rows=3, tilt=x * self.rng.uniform(.03, .13))
