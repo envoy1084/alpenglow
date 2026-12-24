@@ -1,38 +1,18 @@
-#include "Frame.h"
+#include "Transform.h"
 
-// A 2D transform done as one row pass and one column pass, each inside threadgroup memory.
-// Two complex signals travel together, one in xy and one in zw.
-constant int points [[function_constant(0)]];
-constant bool columns [[function_constant(1)]];
-constant bool inverse_ [[function_constant(2)]];
-
-inline float4 twist(float4 v, float a) {
-    float c = cos(a), s = sin(a);
-    return float4(v.x * c - v.y * s, v.x * s + v.y * c, v.z * c - v.w * s, v.z * s + v.w * c);
-}
-
+// A 2D transform is one pass along the rows and one along the columns. Two complex signals travel together, one
+// in xy and one in zw.
 kernel void transformWaves(texture2d<float, access::read_write> grid [[texture(0)]],
                            threadgroup float4 *a [[threadgroup(0)]], threadgroup float4 *b [[threadgroup(1)]],
                            uint line [[threadgroup_position_in_grid]], uint i [[thread_index_in_threadgroup]]) {
-    // Each thread owns two points and one butterfly per stage.
-    uint n = uint(points), half_ = n / 2;
-    for (uint k = i; k < n; k += half_)
-        a[k] = grid.read(columns ? uint2(line, k) : uint2(k, line));
+    uint n = uint(points);
+    for (uint k = i; k < n; k += n / 4)
+        a[k] = grid.read(onLine(line, k));
     threadgroup_barrier(mem_flags::mem_threadgroup);
-    float sign_ = inverse_ ? 1. : -1.;
-    bool flip = false;
-    for (uint span = 1; span < n; span *= 2, flip = !flip) {
-        threadgroup float4 *from = flip ? b : a, *to = flip ? a : b;
-        uint k = i & (span - 1), j = ((i - k) << 1) + k;
-        float4 u = from[i], v = twist(from[i + half_], sign_ * pi * float(k) / float(span));
-        to[j] = u + v;
-        to[j + span] = u - v;
-        threadgroup_barrier(mem_flags::mem_threadgroup);
-    }
-    threadgroup float4 *done = flip ? b : a;
+    threadgroup float4 *done = transformLine(a, b, i);
     float scale = inverse_ ? 1. : 1. / float(n);
-    for (uint k = i; k < n; k += half_)
-        grid.write(done[k] * scale, columns ? uint2(line, k) : uint2(k, line));
+    for (uint k = i; k < n; k += n / 4)
+        grid.write(done[k] * scale, onLine(line, k));
 }
 
 constant float gravity = 9.81, tension = 7.4e-5;

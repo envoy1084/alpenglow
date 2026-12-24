@@ -27,8 +27,8 @@ final class WaterRenderer {
         let n = Self.ripplePoints
         raise = try library.kernel("raiseSwell")
         seed = try library.kernel("seedRipples")
-        rows = try library.waves(n, columns: false, inverse: true)
-        columns = try library.waves(n, columns: true, inverse: true)
+        rows = try library.kernel("transformWaves", constants: .waves(n, columns: false, inverse: true))
+        columns = try library.kernel("transformWaves", constants: .waves(n, columns: true, inverse: true))
         store = try library.kernel("storeRipples")
         mark = try library.kernel("markWater")
         paint = try library.pipeline("raiseWater", "paintWater") {
@@ -61,8 +61,9 @@ final class WaterRenderer {
             encoder.setTextures([ripples, leans])
             encoder.run(seed, over: ripples)
             for grid in [ripples, leans] {
-                encoder.transform(rows, grid)
-                encoder.transform(columns, grid)
+                encoder.setTexture(grid, index: 0)
+                encoder.transform(rows, points: Self.ripplePoints, signals: 2)
+                encoder.transform(columns, points: Self.ripplePoints, signals: 2)
             }
             encoder.setTextures([ripples, leans, ripple, square])
             encoder.run(store, over: ripple)

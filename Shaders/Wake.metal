@@ -1,8 +1,31 @@
+#include "Transform.h"
 #include "Water.h"
 #include "Whirl.h"
 
 // Waves made by the boat and the blades, on a square that follows them. Height and velocity
 // potential share one complex number, so one transform moves both by the exact deep water law.
+
+// The transform reads the lake from its buffer the first time, and from the last pass after that.
+constant bool fresh [[function_constant(3)]];
+constant bool passed = !fresh;
+
+kernel void transformWake(device const float2 *lake [[buffer(0), function_constant(fresh)]],
+                          texture2d<float, access::read> from [[texture(0), function_constant(passed)]],
+                          texture2d<float, access::write> to [[texture(1)]],
+                          threadgroup float2 *a [[threadgroup(0)]], threadgroup float2 *b [[threadgroup(1)]],
+                          uint line [[threadgroup_position_in_grid]], uint i [[thread_index_in_threadgroup]]) {
+    uint n = uint(points);
+    for (uint k = i; k < n; k += n / 4) {
+        uint2 at = onLine(line, k);
+        a[k] = fresh ? lake[at.y * n + at.x] : from.read(at).xy;
+    }
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    threadgroup float2 *done = transformLine(a, b, i);
+    float scale = inverse_ ? 1. : 1. / float(n);
+    for (uint k = i; k < n; k += n / 4)
+        to.write(float4(done[k] * scale, 0., 0.), onLine(line, k));
+}
+
 struct Push {
     float4 place; // XZ, radius, spare
     float4 force; // rate of rise in m/s, dipole along XZ, foam
@@ -43,13 +66,12 @@ inline float hullDraft(float2 p, constant Hull &hull) {
 kernel void disturbWater(constant Frame &f [[buffer(0)]], constant Hull &hull [[buffer(1)]],
                          constant Push *pushes [[buffer(2)]], constant int &count [[buffer(3)]],
                          constant Survey &survey [[buffer(4)]], device int *splashes [[buffer(5)]],
-                         texture2d<float, access::read_write> grid [[texture(0)]],
-                         texture2d<float> basin [[texture(1)]], texture2d<float> shore [[texture(2)]],
-                         texture2d<float> falls [[texture(3)]], texture2d<float> swell [[texture(4)]],
-                         uint2 at [[thread_position_in_grid]]) {
-    uint n = grid.get_width();
-    float2 p = cellPlace(at, float(n), f);
-    float4 v = grid.read(at);
+                         device float2 *lake [[buffer(8)]], texture2d<float> basin [[texture(1)]],
+                         texture2d<float> shore [[texture(2)]], texture2d<float> falls [[texture(3)]],
+                         texture2d<float> swell [[texture(4)]], uint2 at [[thread_position_in_grid]],
+                         uint2 size [[threads_per_grid]]) {
+    uint n = size.x, cell = at.y * n + at.x;
+    float2 p = cellPlace(at, float(n), f), v = lake[cell];
     float dt = f.wake.w;
     v.y -= 9.81 * hullDraft(p, hull) * dt;
     for (int i = 0; i < count; ++i) {
@@ -60,18 +82,17 @@ kernel void disturbWater(constant Frame &f [[buffer(0)]], constant Hull &hull [[
         v.x += exp(-reach) * (pushes[i].force.x + dot(pushes[i].force.yz, r) / size) * dt;
     }
     // Drops that landed since the last frame.
-    uint cell = at.y * n + at.x;
     v.x -= float(splashes[cell]) * 1e-6;
     splashes[cell] = 0;
     // Water has no height over dry land. A steep bank sends waves back, a flat beach eats them.
     float ground = groundHeight(p, .5, survey, Land{basin, shore, falls});
     float dry = smoothstep(-.12, .05, ground) * min(1., dt * 40.);
     if (dry > 0.)
-        v.xy = mix(v.xy, float2(-swellHeight(p, swell), 0.), dry);
+        v = mix(v, float2(-swellHeight(p, swell), 0.), dry);
     // Waves leave through a soft border instead of coming back from the far side.
     float2 rim = abs(p - f.wake.xy) / (f.wake.z * .5);
-    v.xy *= 1. - smoothstep(.8, 1., max(rim.x, rim.y)) * min(1., dt * 9.);
-    grid.write(v, at);
+    v *= 1. - smoothstep(.8, 1., max(rim.x, rim.y)) * min(1., dt * 9.);
+    lake[cell] = v;
 }
 
 // Something that stands or floats in the lake. Mirrors `WakeField.Solid`.
@@ -82,9 +103,8 @@ struct Solid {
 
 // Water cannot rise and fall inside a solid. Holding it still there throws the swell and the wake back.
 kernel void holdStill(constant Frame &f [[buffer(0)]], constant Solid &solid [[buffer(1)]],
-                      texture2d<float, access::read_write> grid [[texture(0)]],
+                      constant int &n [[buffer(2)]], device float2 *lake [[buffer(8)]],
                       texture2d<float> swell [[texture(4)]], uint2 id [[thread_position_in_grid]]) {
-    int n = int(grid.get_width());
     float cell = f.wake.z / float(n);
     int2 at = int2(solid.turn.zw) + int2(id);
     float2 p = (float2(at) + .5) * cell, d = p - solid.place.xy, x = solid.turn.xy;
@@ -92,10 +112,9 @@ kernel void holdStill(constant Frame &f [[buffer(0)]], constant Solid &solid [[b
     float inside = smoothstep(cell, -cell, length(max(q, 0.)) + min(max(q.x, q.y), 0.)) * insideWake(p, f);
     if (inside <= 0.)
         return;
-    uint2 slot = uint2((at % n + n) % n);
-    float4 v = grid.read(slot);
-    v.xy = mix(v.xy, float2(-swellHeight(p, swell), 0.), inside * min(1., f.wake.w * 40.));
-    grid.write(v, slot);
+    int2 slot = (at % n + n) % n;
+    device float2 &v = lake[slot.y * n + slot.x];
+    v = mix(v, float2(-swellHeight(p, swell), 0.), inside * min(1., f.wake.w * 40.));
 }
 
 // Heights along the hull, for the physics. Mirrors `Echo`.
@@ -170,11 +189,10 @@ kernel void carryFoam(constant Frame &f [[buffer(0)]], constant Hull &hull [[buf
 }
 
 kernel void storeWake(constant Frame &f [[buffer(0)]], constant Hull &hull [[buffer(1)]],
-                      texture2d<float, access::write> grid [[texture(0)]],
-                      texture2d<float, access::read> moved [[texture(1)]],
+                      device float2 *lake [[buffer(8)]], texture2d<float, access::read> moved [[texture(1)]],
                       texture2d<float, access::write> shape [[texture(2)]],
                       uint2 at [[thread_position_in_grid]]) {
-    uint n = grid.get_width();
+    uint n = shape.get_width();
     float cell = f.wake.z / float(n);
     // The dent the hull fills is not lake you can see. Adding it back leaves the waves alone.
     auto h = [&](int2 o) {
@@ -183,6 +201,6 @@ kernel void storeWake(constant Frame &f [[buffer(0)]], constant Hull &hull [[buf
     };
     float2 slope = float2(h(int2(1, 0)) - h(int2(-1, 0)), h(int2(0, 1)) - h(int2(0, -1))) / (2. * cell);
     float height = h(0);
-    grid.write(float4(moved.read(at).xy, 0., 0.), at);
+    lake[at.y * n + at.x] = moved.read(at).xy;
     shape.write(float4(height, slope, 0.), at);
 }
