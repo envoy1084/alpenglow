@@ -19,8 +19,8 @@ def frame(hand, finger, turns, places, k):
 
 def head(o, t, s):
     """The knuckle, and the tendon that keeps to its top and runs back from it."""
-    ball = 0.0019 * np.exp(-((t / 0.0085) ** 2) - (s / 0.0078) ** 4)
-    tendon = 0.0007 * np.exp(-(((t + 0.014) / 0.012) ** 2) - (s / 0.0030) ** 2)
+    ball = 0.0016 * np.exp(-((t / 0.0085) ** 2) - (s / 0.0078) ** 4)
+    tendon = 0.0003 * np.exp(-(((t + 0.014) / 0.012) ** 2) - (s / 0.0030) ** 2)
     return step(0.001, 0.008, o) * (ball + tendon)
 
 
@@ -53,5 +53,5 @@ def shape(hand, closed):
         out, along = unit(out + out2), unit(along + along2)
         o, t, s = q @ out, q @ along - 0.004, q @ side
         hollow = np.exp(-((t / 0.0115) ** 2) - (s / 0.0050) ** 2) * step(0.0, 0.006, o)
-        move -= (0.0024 * hollow)[:, None] * out
+        move -= (0.0012 * hollow)[:, None] * out
     return closed + move

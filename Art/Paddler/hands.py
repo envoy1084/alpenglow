@@ -1,10 +1,9 @@
-"""Close the sculpted hand round the paddle shaft.
+"""The bones of the sculpted hand, and its skin once `grasp.py` has closed it round the paddle shaft.
 
 Works on the left hand in kayak axes. The right one is its mirror image.
 """
 
 import numpy as np
-from scipy.optimize import least_squares
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import dijkstra
 
@@ -18,7 +17,6 @@ BONES = {
     "ring": (0.026, 0.029, 0.048),
     "little": (0.023, 0.021, 0.039),
 }
-REST = {"index": (0.9, 1.35, 0.6), "middle": (0.95, 1.4, 0.6), "ring": (1.0, 1.4, 0.6), "little": (1.0, 1.3, 0.6)}
 
 
 def unit(v):
@@ -88,7 +86,10 @@ class Hand:
     def __init__(self, place, quads, wrist):
         self.place, self.quads, self.wrist = place, quads, wrist
         self.fingers, self.walks = find_fingers(place, quads, wrist)
-        knuckles = np.array([f.joints[0] for f in self.fingers[1:]])
+        # The thumb last: it rests on the others.
+        self.fingers.append(self.fingers.pop(0))
+        self.walks.append(self.walks.pop(0))
+        knuckles = np.array([f.joints[0] for f in self.fingers[:4]])
         self.across = unit(knuckles[0] - knuckles[3])
         ahead = unit(knuckles.mean(0) - wrist)
         # The palm of the left hand faces the body, towards +X, when the arm hangs.
@@ -96,18 +97,12 @@ class Hand:
         self.palm = normal if normal[0] > 0 else -normal
         self.ahead = unit(np.cross(self.palm, self.across))
         self.ahead *= np.sign(self.ahead @ ahead)
-        middle = self.fingers[2].joints[0]
-        self.axis = unit(turn(self.palm, 0.13 * np.sign(np.cross(self.palm, self.across) @ self.ahead)) @ self.across)
-        self.centre = middle + self.palm * (0.0125 + SHAFT) - self.ahead * 0.008
-        # Knuckles stand in an arch: the lowest one decides how deep the shaft can sit.
-        while self.off(knuckles).min() < SHAFT + 0.0085:
-            self.centre = self.centre + self.palm * 0.0005
         self.bury_knuckles()
 
     def bury_knuckles(self):
         """Set each knuckle under the skin. The line through a curled finger can leave the back of the hand before it
         gets there, and a finger that turns about such a point swings off its bone."""
-        for finger in self.fingers[1:]:
+        for finger in self.fingers[:4]:
             q = self.place - finger.joints[0]
             near = np.hypot(q @ self.ahead, q @ self.across) < 0.004
             deep = (q[near] @ -self.palm).max()
@@ -123,9 +118,11 @@ class Hand:
             turns = [first, first @ turn(hinge, angles[3]), None]
             turns[2] = turns[1] @ turn(hinge, angles[4])
         else:
-            hinge = unit(np.cross(self.palm, unit(joints[1] - joints[0])))
+            bone = unit(joints[1] - joints[0])
+            hinge = unit(np.cross(self.palm, bone))
             hinge *= np.sign(np.cross(hinge, joints[1] - joints[0]) @ self.palm)
-            first = turn(self.palm, angles[3]) @ turn(hinge, angles[0])
+            # Bend, spread, and the little roll that lets bent fingers lie side by side.
+            first = turn(self.palm, angles[3]) @ turn(bone, angles[4]) @ turn(hinge, angles[0])
             turns = [first, first @ turn(hinge, angles[1]), None]
             turns[2] = turns[1] @ turn(hinge, angles[2])
         places = [joints[0]]
@@ -136,68 +133,6 @@ class Hand:
     def off(self, p):
         q = p - self.centre
         return np.linalg.norm(q - np.outer(q @ self.axis, self.axis), axis=1)
-
-    def close(self):
-        """Angles that lay every phalanx on the shaft."""
-        middle = (self.fingers[1].joints[0] - self.centre) @ self.axis
-        self.lanes = {"index": middle + 0.021, "middle": middle, "ring": middle - 0.020, "little": middle - 0.037}
-        self.angles = []
-        for finger in self.fingers:
-            thumb = finger.name == "thumb"
-            rest = np.array([0.5, 0.0, 0.0, 0.5, 0.5]) if thumb else np.array([*REST[finger.name], 0.0])
-
-            def cost(angles, finger=finger, thumb=thumb, rest=rest):
-                _, p = self.chain(finger, angles)
-                samples = np.concatenate([p[:-1] * (1 - s) + p[1:] * s for s in (0.5, 0.8)])
-                girth = np.tile(finger.girth, 2) * 0.90
-                gap = (self.off(samples) - SHAFT - girth) / 0.002
-                if not thumb:
-                    # Closed fingers lie side by side, square to the shaft.
-                    drift = (p[1:] - self.centre) @ self.axis - self.lanes[finger.name]
-                    return np.r_[
-                        gap[[1, 2, 4, 5]], np.minimum(gap[[0, 3]], 0) * 1.5, drift / 0.004, (angles - rest) * 0.6
-                    ]
-                # The thumb lies across the far side of the shaft, over the first joint of the index finger.
-                index = self.index_places
-                goal = (index[2] + index[3]) / 2
-                q = goal - self.centre
-                radial = unit(q - self.axis * (q @ self.axis))
-                goal = self.centre + self.axis * (q @ self.axis) + radial * (SHAFT + 0.021)
-                goal = goal + np.cross(self.axis, radial) * 0.004
-                return np.r_[gap[[1, 4]], (p[3] - goal) / 0.004, np.maximum(0, -gap[[2, 5]]), (angles - rest) * 0.5]
-
-            low = [-1.6, -1.2, -1.2, -0.2, -0.2] if thumb else [0, 0, 0, -0.5]
-            high = [1.6, 1.2, 1.2, 1.2, 1.2] if thumb else [1.6, 1.9, 1.3, 0.5]
-            best = min(
-                (least_squares(cost, np.clip(rest + d, low, high), bounds=(low, high)) for d in (0, 0.25, -0.25, 0.5)),
-                key=lambda r: r.cost,
-            )
-            self.angles.append(best.x)
-            if finger.name == "index":
-                self.index_places = self.chain(finger, best.x)[1]
-        return self
-
-    def slender(self):
-        """Take the baby fat off the fingers: narrower between the joints, so the knuckles stand out."""
-        share = self.weights()
-        move = np.zeros_like(self.place)
-        for f, finger in enumerate(self.fingers):
-            for k in range(3):
-                a, d = finger.joints[k], finger.joints[k + 1] - finger.joints[k]
-                along = (self.place - a) @ d / (d @ d)
-                radial = self.place - a - np.outer(along, d)
-                between = np.exp(-(((along - 0.5) / 0.26) ** 2))
-                thin = (0.075 + 0.075 * between) * (0.6 if finger.name == "thumb" else 1)
-                move -= radial * (thin * share[:, 1 + 3 * f + k])[:, None]
-            finger.girth = finger.girth * (0.95 if finger.name == "thumb" else 0.90)
-        self.place = self.place + move
-        return self
-
-    def solve(self):
-        # The index finger first: the thumb rests on it.
-        self.fingers.append(self.fingers.pop(0))
-        self.walks.append(self.walks.pop(0))
-        return self.close()
 
     def weights(self):
         """Share of the palm and of three bones in each of five fingers, per vertex."""

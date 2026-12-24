@@ -6,8 +6,13 @@ from pathlib import Path
 import knuckles
 import numpy as np
 import skeleton as sk
+from grasp import Grasp, cup
 from hands import Hand, shaft_contact, unit
 from skeleton import step
+
+
+# No two hands lie on a shaft alike.
+SLANTS = {"L": 10.5, "R": 13.0}
 
 
 def tiles(uv):
@@ -25,7 +30,7 @@ def tendons(hand):
         away = (hand.place - start - np.outer(along, d)) @ hand.across
         relief = np.exp(-((away / 0.0031) ** 2)) * step(0.02, 0.27, along) * step(1.15, 0.85, along)
         rise += relief * step(-0.004, -0.011, (hand.place - start) @ hand.palm)
-    hand.place -= np.outer(0.0011 * rise, hand.palm)
+    hand.place -= np.outer(0.0003 * rise, hand.palm)
 
 
 def seat(folder):
@@ -46,7 +51,8 @@ def seat(folder):
         mine = quads[(tile == [2, column]).all(1)]
         ids, inverse = np.unique(mine, return_inverse=True)
         mirror = np.array([-sign, 1, 1])
-        hand = Hand(rest[ids] * mirror, inverse.reshape(-1, 4), sk.REST_WRIST).slender().solve()
+        hand = cup(Hand(rest[ids] * mirror, inverse.reshape(-1, 4), sk.REST_WRIST))
+        hand.angles = Grasp(hand, SLANTS[side]).solve()
         tendons(hand)
         rotation, grip = sk.fit_arm(joints, side, hand)
         held.append(np.vstack([rotation, hand.centre * mirror, grip]))
