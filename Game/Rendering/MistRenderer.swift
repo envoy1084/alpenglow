@@ -22,13 +22,12 @@ final class MistRenderer {
 
     /// Before the picture is rebuilt over time, which smooths the marching.
     func layMist(
-        _ command: MTLCommandBuffer, _ frame: Frame, amount: Float, over color: MTLTexture, depth: MTLTexture,
+        _ command: MTLCommandBuffer, _ frame: Frame, over color: MTLTexture, depth: MTLTexture,
         sky: SkyLight, ridges: MTLTexture
     ) throws {
-        guard amount > 0.001 else { return }
+        guard frame.sunUp.w > 0.001 else { return }
         try command.render("Mist", color: color, keeping: true) { encoder in
             encoder.set(frame, at: 0)
-            encoder.set(SIMD2<Float>(amount, 0), at: 1)
             encoder.setFragmentBuffer(sky.ambient, offset: 0, index: 3)
             encoder.setFragmentTextures([depth, sky.clouds.volume, ridges])
             encoder.setRenderPipelineState(mist)

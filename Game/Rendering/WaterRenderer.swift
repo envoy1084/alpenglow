@@ -144,6 +144,7 @@ final class WaterRenderer {
         encoder.setFragmentTexture(hull.grid, index: HullField.slot)
         encoder.set(hull.look, at: 8)
         encoder.setFragmentTexture(caustics.map, index: CausticMap.slot)
+        encoder.setFragmentTexture(sky.clouds.volume, index: 21)
         let eye = simd_make_float3(frame.eye)
         let sides = ViewSides(frame.clip)
         grid.draw(encoder, around: [eye.x, eye.z]) { low, high, _ in

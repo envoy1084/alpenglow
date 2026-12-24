@@ -53,7 +53,7 @@ final class ShadowMaps {
         let up = cross(sun, right)
         // Depth covers four half widths each way. Casters farther up the ray are clamped, not lost.
         frame.sunRight = V4(right, 0.125)
-        frame.sunUp = V4(up, 0)
+        frame.sunUp = V4(up, frame.sunUp.w)
         let flat = normalize(V3(forward.x, 0, forward.z) + V3(0, 0, 1e-4))
         let views = Self.widths.enumerated().map { index, width in
             var centre = index == 0 ? focus + V3(0, 0.4, 0) : index == 3 ? eye : eye + flat * width * 0.72

@@ -188,6 +188,7 @@ final class Renderer {
         let wash = scene.steamer.wash
         frame.steamer = V4(wash.stem.x, wash.stem.y, wash.ahead.x, wash.ahead.y)
         let reach = Self.mirrorReach(frame, half: half)
+        frame.sunUp.w = weather.mist
         frame.wash = V4(wash.speed, wash.bend, reach.height, reach.shift)
         return frame
     }
@@ -338,7 +339,7 @@ final class Renderer {
             try near.gather(command, frame, color: color, depth: depth, motion: motion)
             try water.markSurface(command, depth: depth)
             try mist.layMist(
-                command, frame, amount: scene.weather.mist, over: color, depth: depth, sky: sky,
+                command, frame, over: color, depth: depth, sky: sky,
                 ridges: terrain.ridges)
             temporal.resolve(
                 command, color: color, depth: depth, motion: motion, restless: water.restless,

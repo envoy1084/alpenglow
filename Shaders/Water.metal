@@ -1,6 +1,7 @@
 #include "HullField.h"
 #include "Foam.h"
 #include "Flotsam.h"
+#include "Mist.h"
 #include "Wash.h"
 #include "Water.h"
 #include "Whirl.h"
@@ -200,7 +201,8 @@ fragment Shaded paintWater(float4 pixel [[position]], WaterPlace in, constant Fr
                            texture2d<float> basin [[texture(12)]], texture2d<float> shore [[texture(13)]],
                            texture2d<float> shape [[texture(14)]], depth2d<float> mirrorDepth [[texture(15)]],
                            texture2d<float> falls [[texture(16)]], texture3d<float> field [[texture(17)]],
-                           texture2d<float> caustics [[texture(20)]], constant HullField &hull [[buffer(8)]]) {
+                           texture2d<float> caustics [[texture(20)]], texture3d<float> noise [[texture(21)]],
+                           constant HullField &hull [[buffer(8)]]) {
     if (in.offset.w == 0.)
         discard_fragment();
     float3 offset = in.offset.xyz;
@@ -320,6 +322,12 @@ fragment Shaded paintWater(float4 pixel [[position]], WaterPlace in, constant Fr
         image += mirrored(offset, normalize(ray), reach, blur, f, mirror, mirrorDepth, sky);
     }
     image /= 6.;
+    // The mirrored picture is drawn without the mist that lies between the bank and the water.
+    if (f.sunUp.w > .05) {
+        float4 veil =
+            mistAlong(world, middle, reach, f.sunUp.w, dither(pixel.xy, f.jitter.w), f, sh, noise, ridges);
+        image = image * veil.a + veil.rgb;
+    }
 
     // Sun glitter from the slopes inside this pixel.
     float3 h = normalize(f.sun.xyz + toEye);

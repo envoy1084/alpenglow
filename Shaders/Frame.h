@@ -19,7 +19,7 @@ struct Frame {
     float4 air;        // haze, cloud cover, mirror pass, rain
     float4 cascade[4]; // centre relative to the eye, half width
     float4 sunRight;
-    float4 sunUp;
+    float4 sunUp;    // w: mist on the lake
     float4 wake;     // centre XZ, width, seconds in this step
     float4 cloud;    // seconds since each cloud painting, blend from older to newer, cirrus
     float4 high;     // sunlight three kilometres up over that at the lake

@@ -1,24 +1,9 @@
-#include "Light.h"
-
-constexpr sampler wrap(filter::linear, address::repeat);
-
-// Mist lying on the lake: thick at the water, torn at the top, drifting slower than the wind.
-inline float mistAt(float3 p, constant Frame &f, texture3d<float> noise) {
-    float2 drift = f.wind.xy * f.eye.w * max(.25, f.wind.z * .35);
-    float2 q = p.xz - drift;
-    float bank = noise.sample(wrap, float3(q / 1400., .4), level(0)).r;
-    float roll = noise.sample(wrap, float3(q / 190., p.y / 120. + f.eye.w * .004), level(0)).r;
-    float wisp = noise.sample(wrap, float3(q / 46., p.y / 30. + f.eye.w * .012), level(0)).b;
-    float top = mix(1.5, 26., saturate(bank * 1.5 - .2)) * (.35 + 1.1 * roll);
-    float body = exp(-max(0., p.y) / max(top * .42, .4));
-    return body * saturate((bank * 1.4 + roll * .7 - .55) * 1.6) * mix(.55, 1.25, wisp);
-}
+#include "Mist.h"
 
 // Light added in rgb, share of the picture that gets through in alpha.
 fragment float4 layMist(Screen in [[stage_in]], constant Frame &f [[buffer(0)]],
-                        constant float2 &mist [[buffer(1)]], device const float4 *sh [[buffer(3)]],
-                        depth2d<float> depth [[texture(0)]], texture3d<float> noise [[texture(1)]],
-                        texture2d<float> ridges [[texture(2)]]) {
+                        device const float4 *sh [[buffer(3)]], depth2d<float> depth [[texture(0)]],
+                        texture3d<float> noise [[texture(1)]], texture2d<float> ridges [[texture(2)]]) {
     float3 ray = cameraRay(in.uv, f);
     float stretch = length(ray), reach = .05 / max(depth.sample(smooth_, in.uv), 1e-6) * stretch;
     float3 d = ray / stretch;
@@ -29,7 +14,7 @@ fragment float4 layMist(Screen in [[stage_in]], constant Frame &f [[buffer(0)]],
     else if (f.eye.y > roof)
         span.x = (roof - f.eye.y) / min(d.y, -1e-4);
     float light = 0., pass = 1., sunny = 0.;
-    float c = dot(d, f.sun.xyz), start = dither(in.clip.xy, f.jitter.w);
+    float start = dither(in.clip.xy, f.jitter.w);
     const int steps = 18;
     float before = span.x;
     for (int i = 0; i < steps && span.y > span.x; ++i) {
@@ -37,15 +22,13 @@ fragment float4 layMist(Screen in [[stage_in]], constant Frame &f [[buffer(0)]],
         float next = span.x + (span.y - span.x) * t * t * t, step = next - before;
         float3 p = f.eye.xyz + d * (before + step * start);
         before = next;
-        float amount = mistAt(p, f, noise) * mist.x * .022;
+        float amount = mistAt(p, f, noise) * f.sunUp.w * .022;
         float share = pass * (1. - exp(-amount * step));
         light += share;
         sunny += share * farShadow(p, ridges).x;
         pass *= exp(-amount * step);
     }
-    const float g = .72, g2 = g * g;
-    float phase = .7 * (1. - g2) / (4. * pi * powr(1. + g2 - 2. * g * c, 1.5)) + .3 / (4. * pi);
-    float3 color = f.sunlight.rgb * sunny * phase * 1.5 + skylight(float3(0., 1., 0.), sh) / pi * light * .8;
+    float3 color = mistGlow(d, sunny, light, f, sh);
     return float4(color, pass);
 }
 
