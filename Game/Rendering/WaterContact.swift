@@ -168,11 +168,20 @@ final class WaterContact {
     ) {
         let out = blades[i].out
         guard out < 3.5, blades[i].depth < 0 else { return }
-        let count = drops(800 * exp(-out / 0.22) + 130 * exp(-out / 1.2), dt, 2 + i)
-        guard count > 0 else { return }
         let low = across * (across.y > 0 ? -1 : 1) * bladeHalf.width
         let flat = 1 - abs(along.y)
         let lowest = along.y < 0 ? tip : middle - along * 0.2
+        // What the scoop lifted pours off in a few strings before it comes down to single drops.
+        for (place, share) in [(Float(0.06), Float(1)), (0.30, 0.8), (0.62, 0.55)] where out < 0.6 {
+            let lip = mix(lowest, middle, t: place * (0.35 + 0.9 * flat)) + low * (0.5 + 0.5 * flat)
+            let edge = along * 0.006
+            spouts.append(
+                .init(
+                    .droplet, from: lip - edge, to: lip + edge, count: Int(1100 * share * exp(-out / 0.17) * dt),
+                    speed: motion * 0.95, scatter: 0.03, radius: 0.0012...0.0062))
+        }
+        let count = drops(800 * exp(-out / 0.22) + 130 * exp(-out / 1.2), dt, 2 + i)
+        guard count > 0 else { return }
         spouts.append(
             .init(
                 .droplet, from: lowest + low * 0.4, to: mix(lowest, middle, t: 0.3 + 0.6 * flat) + low,
