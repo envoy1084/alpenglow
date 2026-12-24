@@ -29,10 +29,11 @@ extension Settler {
                         .cormorant, model: "Cormorant", .dry, .cormorant, stand: 0.229, wary: 6,
                         perches: caps, range: 240, seed: Seed(value: 392)))
             case "JettyRental":
-                let deck = [place.point(-0.45, 0.95, -16.6), place.point(0, 0.95, -6.0)]
+                // The worn plank tops differ from the nominal deck by more than the thickness of a toe.
+                let deck = [place.point(-0.45, 0.95286, -16.5175), place.point(0.1, 0.95041, -5.9875)]
                 birds.append(
                     BankBird(
-                        .wagtail, model: "Wagtail", .jetty, .wagtail, stand: 0.0545, wary: 4,
+                        .wagtail, model: "Wagtail", .jetty, .wagtail, stand: 0.05418, wary: 4,
                         perches: deck, range: 65, seed: Seed(value: 71)))
             default: continue
             }
