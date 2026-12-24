@@ -43,10 +43,13 @@ Wildlife models come from `Art/Wildlife/`. The renderer loads the close meshes a
 | B | Leave the boat |
 | X | Skeg |
 | Arrows or mouse, Tab | Look around, look ahead |
+| Y | Hold to glance down at the deck |
 | V, P, H | Camera, photo mode, readouts |
 | R | Hold to start again |
 
 The boat is yours to dress: under Your boat, gear comes off and goes on, with its weight and its wind. Hull, deck and clothes take new colours, and there are three kinds of paddle.
+
+The bow stays where you point it. Steering help in the settings goes from Off, a bare kayak in the wind, to Firm.
 
 Every key can be changed in the settings. With a controller, the right trigger paddles, the left trigger backs up and the left stick steers. The page Controls in the game lists the rest, and the paddler shows every stroke there.
 
