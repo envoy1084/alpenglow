@@ -237,7 +237,7 @@ final class Renderer {
             try terrain.update(command, frame)
             try sky.fillAir(command, frame, terrain: terrain)
             try sky.clouds.shade(command, frame, terrain: terrain, whole: whole)
-            try scatter.update(command, frame, terrain: terrain)
+            try scatter.update(command, frame, terrain: terrain, craft: craftObjects)
             try water.update(
                 command, frame, swell: scene.swell, hull: craft.hull(scene.kayak), contact: contact,
                 solids: scene.moorings.standing(near: scene.kayak.position, within: 10), terrain: terrain)

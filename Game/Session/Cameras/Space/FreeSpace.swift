@@ -14,8 +14,6 @@ final class FreeSpace {
 
     /// Feet above this height stand too far up the slope for any camera, but for the ravine of the Giessbach.
     private static let ceiling: Float = 70
-    /// A rock's own share of the ball around it.
-    private static let rockShare: Float = 0.85
 
     /// The course of the Giessbach from the top down to the lake.
     let falls: [V3]
@@ -23,7 +21,7 @@ final class FreeSpace {
     private let shapes: [CrownShape]
     private let trees: [Tree]
     private let posts: [BuiltSpace.Post]
-    private let rocks: [ShoreRocks.Rock]
+    private let rocks: [Obstacle]
     private let treeCells, postCells, rockCells: CellIndex
     /// Boats near the kayak, as they lie now.
     private var boats: [Obstacle] = []
@@ -43,13 +41,11 @@ final class FreeSpace {
         self.shapes = shapes
         trees = Self.trees(forest, shapes)
         posts = try BuiltSpace(assets, below: Self.ceiling).posts
-        rocks = try JSONDecoder().decode(
-            [SIMD4<Float>].self, from: Data(contentsOf: assets.appendingPathComponent("Shore/rocks.json"))
-        ).map { ShoreRocks.Rock(centre: simd_make_float3($0), radius: $0.w * Self.rockShare) }
+        rocks = try ShoreRocks.load(assets)
         treeCells = CellIndex(
             trees.map { .init(x: $0.foot.x, z: $0.foot.z, radius: shapes[$0.kind].radius * $0.wide) })
         postCells = CellIndex(posts.map { .init(x: $0.x, z: $0.z, radius: BuiltSpace.width) })
-        rockCells = CellIndex(rocks.map { .init(x: $0.centre.x, z: $0.centre.z, radius: $0.radius) })
+        rockCells = CellIndex(rocks.map { .init(x: $0.position.x, z: $0.position.z, radius: $0.reach) })
     }
 
     /// Stands every plant up as Shaders/Forest.h does.
@@ -127,15 +123,13 @@ final class FreeSpace {
         }
         let rocks = rockCells.near(p.x, p.z)
         least = min(least, rocks.free)
-        for entry in rocks.entries {
-            let rock = self.rocks[Int(entry)]
-            least = min(least, simd_distance(p, rock.centre) - rock.radius)
+        func clearance(of box: Obstacle) -> Float {
+            let over = max(0, abs(p.y - box.position.y) - box.halfExtents.y)
+            let beside = box.nearest(SIMD2(p.x, p.z)).distance
+            return over == 0 ? beside : length2(max(0, beside), over)
         }
-        for boat in boats {
-            let over = max(0, abs(p.y - boat.position.y) - boat.halfExtents.y)
-            let beside = boat.nearest(SIMD2(p.x, p.z)).distance
-            least = min(least, over == 0 ? beside : length2(max(0, beside), over))
-        }
+        for entry in rocks.entries { least = min(least, clearance(of: self.rocks[Int(entry)])) }
+        for boat in boats { least = min(least, clearance(of: boat)) }
         return least
     }
 
