@@ -21,7 +21,9 @@ inline DeckLight deckLight(float3 offset, float3 normal, float3 paint, float sun
         float far = dot(to, to), rise = max(0., -to.y);
         seen += saturate(dot(n, to) / sqrt(far)) * rise / sqrt(far) * patches[i].z / (pi * far + patches[i].z);
     }
-    // Bags, the map and the paddler's own shadow lie on some of the deck.
+    // Bags, the map and the paddler's own shadow lie on some of the deck, and hatches and lines are not
+    // painted.
+    paint = mix(paint, .12, .45);
     float3 day = f.sunlight.rgb * saturate(f.sun.y) * sunny * .5 + skylight(float3(0., 1., 0.), sh) * .55;
     return {paint * day * seen / pi, .5 * saturate(.5 - n.y) * smoothstep(1.1, .3, at.y)};
 }

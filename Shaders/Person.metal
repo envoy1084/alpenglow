@@ -488,7 +488,8 @@ fragment Shaded paintPerson(PersonIn in [[stage_in]], constant Frame &f [[buffer
         c += fuzz * edge * (s.albedo * .6 + .03) *
              (sun * cast * saturate(dot(smoothNormal, l) * .8 + .2) + skylight(smoothNormal, sh) * s.open) * .6;
     }
-    c += s.albedo * (nigh.bounce + under.glow * open);
+    // Both know the deck in view, so the stronger one counts and not their sum.
+    c += s.albedo * max(nigh.bounce, under.glow * open);
     Shaded out;
     out.color = float4(throughAir(c, in.offset, air), 1.);
     out.motion = screenMotion(f.clip * float4(in.offset, 1.), in.before, f);
