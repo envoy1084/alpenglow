@@ -102,7 +102,9 @@ fragment Shaded paintModel(ModelIn in [[stage_in]], bool front [[front_facing]],
     float dry = held ? -item.finish.y - abs(dot(in.offset - item.now[3].xyz, normalize(item.now[0].xyz)))
                      : world.y - item.finish.y;
     bool shell = item.paint.w > 0.;
-    dry -= ((shell ? brokenNoise(float2(aboard.z * 7., aboard.y * 3. + f.eye.w * .35)) : brokenNoise(in.uv * 37.)) - .5) *
+    dry -= ((shell ? brokenNoise(float2(aboard.z * 7., aboard.y * 3. + f.eye.w * .35))
+                   : brokenNoise(in.uv * 37.)) -
+            .5) *
            .05;
     float wet = smoothstep(.03, -.03, held ? min(dry, world.y) : dry);
     // Beads cling above the edge of the film.
@@ -110,7 +112,9 @@ fragment Shaded paintModel(ModelIn in [[stage_in]], bool front [[front_facing]],
         float3 up = (f.boat * float4(n, 0.)).xyz;
         bool flank = abs(up.x) > .6;
         float2 on = flank ? aboard.zy : aboard.xz;
-        float3 drop = length(in.offset) < 5. ? dropletsOn(on, .75 * smoothstep(.16, .0, dry), length(in.offset) * f.up.w) : 0.;
+        float3 drop = length(in.offset) < 5.
+                          ? dropletsOn(on, .75 * smoothstep(.16, .0, dry), length(in.offset) * f.up.w)
+                          : 0.;
         drop.z *= 1. - wet;
         float3 lean = flank ? float3(0., drop.y, drop.x) : float3(drop.x, 0., drop.y);
         s.normal = normalize(s.normal + (float4(lean, 0.) * f.boat).xyz * drop.z);

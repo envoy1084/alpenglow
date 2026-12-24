@@ -317,8 +317,8 @@ fragment Shaded paintWater(WaterPoint in [[stage_in]], bool under [[front_facing
     float3 dive = refract(-toEye, n, 1. / 1.333), sunken = 0.;
     float path = beside ? meetHull(aboard, (f.boat * float4(dive, 0.)).xyz, 1.2, hull, field) : -1.;
     if (path > 0.)
-        sunken = sunkenHull(aboard + (f.boat * float4(dive, 0.)).xyz * path, path * -dive.y, lit, overcast,
-                            day, range, hull, f, field, caustics);
+        sunken = sunkenHull(aboard + (f.boat * float4(dive, 0.)).xyz * path, path * -dive.y, lit, overcast, day,
+                            range, hull, f, field, caustics);
     else {
         float3 land = refracted(in.offset, toEye, n, uv, world.y - ground, f, bed);
         path = land.z;

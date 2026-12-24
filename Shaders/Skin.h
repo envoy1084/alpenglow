@@ -30,7 +30,8 @@ inline float3 skinShade(Surface s, SkinLight k, constant Frame &f, device const 
         float3 n = normalize(mix(s.normal, k.smoothNormal, float3(.80, .45, .20)[i]));
         angle[i] = diffusion.sample(smooth_, float2(dot(n, l) * .5 + .5, k.curvature), level(0))[i];
     }
-    // It also creeps into the edge of a shadow, by millimetres. Most half shade is a leaf's or a wave's and stays white.
+    // It also creeps into the edge of a shadow, by millimetres. Most half shade is a leaf's or a wave's and
+    // stays white.
     float3 reach = powr(float3(max(k.cast, 1e-4)), float3(.92, .985, 1.));
     float3 c = s.albedo / pi * sun * angle * reach * skinEdge(lh, nh);
     // Hollows are lit by the skin around them, which is why they are warm and never grey.

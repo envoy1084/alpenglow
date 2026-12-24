@@ -318,7 +318,8 @@ fragment Shaded paintPerson(PersonIn in [[stage_in]], constant Frame &f [[buffer
     if (kind == skinKind) {
         float4 m = map.sample(smooth_, in.uv, bias(rebuilt));
         float4 skin = color.sample(smooth_, in.uv, bias(rebuilt));
-        // Four millimetres of flesh let a third of the red through: ears and the edges of fingers, not a whole hand.
+        // Four millimetres of flesh let a third of the red through: ears and the edges of fingers, not a whole
+        // hand.
         transmission = powr(in.more.z, 2.2) * smoothstep(.02, .12, skin.a);
         float3 pore = pores.sample(tiled, in.uv * 23., bias(rebuilt)).xyz;
         s.albedo = skin.rgb;

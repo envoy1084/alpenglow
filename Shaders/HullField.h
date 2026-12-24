@@ -2,8 +2,9 @@
 #include "Caustics.h"
 #include "Water.h"
 
-// The kayak's shell as metres to its nearest point, so water knows where it meets the boat without looking for it in a
-// picture. Baked by Art/Models/hull_field.py for the right half. Mirrors `HullField` in Game/Rendering/HullField.swift.
+// The kayak's shell as metres to its nearest point, so water knows where it meets the boat without looking for
+// it in a picture. Baked by Art/Models/hull_field.py for the right half. Mirrors `HullField` in
+// Game/Rendering/HullField.swift.
 struct HullField {
     float4 low, span;   // the corner of the grid and its size, in the boat's axes
     float4 paint, ends; // below the seam, and at the tips where ends.w is 1
