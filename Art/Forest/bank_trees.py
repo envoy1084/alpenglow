@@ -3,7 +3,7 @@
 import numpy as np
 from scipy.interpolate import PchipInterpolator
 
-from foliage import ALDER, ALDER_BARK, ASH, ASH_BARK, BEECH, BEECH_BARK, HAZEL, HAZEL_BARK, UP, Mesh, unit
+from foliage import ALDER, ALDER_BARK, ASH, ASH_BARK, BEECH, BEECH_BARK, HAZEL, HAZEL_BARK, TWIG, UP, Mesh, unit
 
 # Each spine follows a different route to the light. The beech has a long lateral almost level with the surface.
 FORMS = {
@@ -71,9 +71,17 @@ def dress(mesh, rng, stem, layer, hue, level):
         scale = rng.uniform(.81, 1.15)
         droop, fold = rng.uniform(.08, .38), rng.uniform(.09, .48)
         tint = np.clip(hue + rng.normal(0, .18), 0, 1)
-        if (i == 1 and level >= 2) or (i in (0, 4) and level == 3):
+        if level == 3:
+            # In reflections and coarse shadows the whole-spray masks can carry several
+            # twigs. Match their projected area using the covered fractions of the maps.
+            if i in (2, 5) or (layer == ASH and i == 6):
+                reach = TWIG[layer][0] * scale * 1.19
+                width = reach * {ALDER: .71, BEECH: .62, HAZEL: .80, ASH: 1.05}[layer]
+                mesh.spray(stem[j], way if i == 6 else aim, face, reach, width, layer, droop, tint)
             continue
-        mesh.twig(stem[j], way if i == 6 else aim, face, scale * [1, 1, 1.07, 1.19][level], layer,
+        if i == 1 and level == 2:
+            continue
+        mesh.twig(stem[j], way if i == 6 else aim, face, scale * [1, 1, 1.07][level], layer,
                   droop, fold, tint, 1 + (mesh.group + i) % 2)
 
 
