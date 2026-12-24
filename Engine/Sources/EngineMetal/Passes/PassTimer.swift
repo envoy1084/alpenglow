@@ -61,14 +61,15 @@ public final class PassTimer {
     /// fragments or kernel after it.
     public func bridge(_ label: String) { gaps.append((label, labels.count)) }
 
-    /// Call when the frame has completed, before the next is encoded.
-    public func finishFrame() {
+    /// Call when the frame has completed, before the next is encoded. Returns its passes by name.
+    @discardableResult
+    public func finishFrame() -> [String: Span] {
         defer {
             labels = []
             gaps = []
             used = 0
         }
-        guard used > 0, let data = try? samples.resolveCounterRange(0..<used) else { return }
+        guard used > 0, let data = try? samples.resolveCounterRange(0..<used) else { return [:] }
         let stamps = data.withUnsafeBytes { Array($0.bindMemory(to: MTLCounterResultTimestamp.self)) }
         func milliseconds(_ first: Int) -> Double {
             let (a, b) = (stamps[first].timestamp, stamps[first + 1].timestamp)
@@ -88,6 +89,7 @@ public final class PassTimer {
             frame[name, default: Span()].work += Double(start - end) / 1e6
         }
         frames.append(frame)
+        return frame
     }
 
     /// Medians by pass, in the order they were first drawn.

@@ -2,6 +2,7 @@ import EngineCore
 import EngineMetal
 import Foundation
 import Metal
+import QuartzCore
 import simd
 
 /// Draws stills and measures frames without a window:
@@ -9,7 +10,7 @@ import simd
 /// [--weather clear|fair|breezy|mist|overcast|rain]
 /// [--rain 0] [--shot crane, with --view 3] [--beside x,y,z --at x,y,z]
 /// [--passes] [--script "drive=1:6 slide=1:0.8"] [--place x,z,heading] [--watch grebe --from 2,0.5,3]
-/// [--size 3024x1964] [--frames 60] [--steady] [--set graphics.water=low]
+/// [--size 3024x1964] [--frames 60] [--steady] [--times list.txt] [--set graphics.water=low]
 /// `--smooth` draws 30 frames a second and also writes the frame before, `out.before.png`, and the generated picture
 /// between the two, `out.middle.png`. A film gets all of them.
 /// `--captures list.txt` loads the game once and draws every line of the list: "out.png --view 0 --after 4".
@@ -178,12 +179,14 @@ enum Capture {
             ? try MovieFile(URL(fileURLWithPath: path), width: size[0], height: size[1], rate: 60) : nil
         var times: [Double] = []
         var ends: [MTLCommandBuffer] = []
+        let list = FrameTimes(value("times"))
         let timer = Capture.isTimed ? PassTimer(device) : nil
         let count = value("frames").flatMap(Int.init) ?? 48
         var watched: Int?
         let steps = Capture.isSmooth ? 2 : 1
         func output(_ index: Int) -> MTLTexture { pictures[Capture.isSmooth ? index % 2 : 0] }
         for index in 0..<count {
+            let began = CACurrentMediaTime()
             Capture.ride(scene)
             for _ in 0..<steps { scene.update(1.0 / 60) }
             // Follow the nearest animal of a kind from a fixed offset.
@@ -203,17 +206,19 @@ enum Capture {
                     fov: value("fov").flatMap(Float.init) ?? 30)
             }
             PassTimer.current = index >= 8 ? timer : nil
+            let stepped = CACurrentMediaTime()
             // The light meter settles at once.
             let command = try renderer.draw(
                 scene, dt: Float(steps) / 60, elapsed: index == 0 ? 60 : nil, output: output(index),
                 whole: index == 0, middle: middle)
+            list?.add(index, command, began: began, stepped: stepped, drawn: CACurrentMediaTime())
             if Capture.isSteady {
                 if index >= 8 { ends.append(command) }
                 if index == count - 1 { command.waitUntilCompleted() }
                 continue
             }
             command.waitUntilCompleted()
-            PassTimer.current?.finishFrame()
+            if let passes = PassTimer.current?.finishFrame() { list?.add(passes) }
             if let error = command.error { throw error }
             if index >= 8 {
                 if let middle { try movie?.add(middle) }
@@ -222,6 +227,7 @@ enum Capture {
             if index >= 8 { times.append((command.gpuEndTime - command.gpuStartTime) * 1000) }
         }
         if Capture.isSteady { times = zip(ends, ends.dropFirst()).map { ($1.gpuEndTime - $0.gpuEndTime) * 1000 } }
+        try list?.write()
         times.sort()
         if !times.isEmpty {
             print(
