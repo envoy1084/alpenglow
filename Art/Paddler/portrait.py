@@ -7,6 +7,7 @@ import numpy as np
 import skeleton as sk
 import visage as vs
 from cap import Skull, cap, cap_line
+from glasses import glasses
 from hands import unit
 from scipy.interpolate import LinearNDInterpolator
 from scipy.spatial import cKDTree
@@ -61,21 +62,62 @@ class Collar:
         above = ((place - self.place[at]) * n).sum(1, keepdims=True)
         return place - n * (above + 0.003) * (step(-0.045, 0.002, inside) * step(0.662, 0.625, place[:, 1]))[:, None]
 
+    def lay(self, place):
+        """Onto the body, as deep as `fit` leaves the neck."""
+        at = self.tree.query(place)[1]
+        n = self.normals[at]
+        return place - n * (((place - self.place[at]) * n).sum(1, keepdims=True) + 0.003)
+
     def follow(self, place):
         at, inside = self.near(place)
         share = step(-0.040, 0.004, inside)[:, None]
         return follow_neck(place) * (1 - share) + self.weights[at] * share
 
 
+def continued(place, shapes, quads, uv, collar, rows=5, pace=0.010):
+    """The model ends just inside the neckline. Its open edge goes on along the body, so a loose collar shows skin."""
+    sides = np.stack([quads, np.roll(quads, -1, 1)], -1).reshape(-1, 2)
+    keys = np.sort(sides, 1) @ [len(place), 1]
+    _, first, uses = np.unique(keys, return_index=True, return_counts=True)
+    mine = first[uses == 1]
+    edge, source = sides[mine], mine // 4
+    inside = collar.near(place)[1]
+    chosen = ((inside[edge] > 0) & (inside[edge] < 0.045)).all(1)
+    edge, source, corner = edge[chosen], source[chosen], mine[chosen] % 4
+    rim, flat = np.unique(edge, return_inverse=True)
+    flat = flat.reshape(-1, 2)
+    ahead, middle = place[edge[:, 1]] - place[edge[:, 0]], np.zeros((len(rim), 3))
+    out = unit(np.cross(ahead, smooth_normals(place, quads)[edge].mean(1)))
+    for k in range(2):
+        np.add.at(middle, flat[:, k], out)
+    out, ring, ids = unit(middle), place[rim], [edge]
+    points, strips = [place], []
+    for k in range(rows):
+        ring = collar.lay(ring + out * pace)
+        points.append(ring)
+        ids.append(len(place) + k * len(rim) + flat)
+    for a, b in zip(ids, ids[1:]):
+        strips.append(np.stack([a[:, 1], a[:, 0], b[:, 0], b[:, 1]], 1))
+    first, second = uv[source, corner], uv[source, (corner + 1) % 4]
+    strip = np.tile(np.stack([second, first, first, second], 1), (rows, 1, 1))
+    return (
+        np.vstack(points),
+        np.vstack([shapes, np.tile(shapes[rim] * 0, (rows, 1, 1))]),
+        np.vstack([quads, *strips]),
+        np.vstack([uv, strip]),
+        np.r_[np.arange(len(quads)), np.tile(source, rows)],
+    )
+
+
 def skin(visage, collar):
     place, shapes, quads, uv = visage.part((0, vs.BACK[1]))
     count = 4 * (vs.FACE[1] - vs.FACE[0])
-    fitted = collar.fit(place)
+    fitted, shapes, quads, uv, source = continued(collar.fit(place), shapes, quads, uv, collar)
     normals, turns = moved(fitted, shapes, quads)
     middle = fitted[quads].mean(1)
-    kept = (collar.near(fitted)[1][quads] < 0.060).any(1) & (middle[:, 1] < cap_line(middle[:, 2]) + 0.03)
+    kept = (collar.near(fitted)[1][quads] < 0.038).any(1) & (middle[:, 1] < cap_line(middle[:, 2]) + 0.03)
     pieces = []
-    for look, mine, shift in (("Face", np.arange(len(quads)) < count, 0), ("Scalp", np.arange(len(quads)) >= count, 1)):
+    for look, mine, shift in (("Face", source < count, 0), ("Scalp", source >= count, 1)):
         rows = mine & kept
         piece, ids = corner_cut(fitted, quads[rows], uv[rows] - [shift, 0], look)
         piece.tags["normals"] = normals[ids]
@@ -264,7 +306,8 @@ def build(eyes, collar, rng):
     """Every piece above the collar, in the rig's own frame. Those that carry shapes come first."""
     visage = vs.Visage(eyes)
     face, back = skin(visage, collar)
-    skull = Skull(np.vstack([face.place, back.place]))
+    all_skin, all_normals = (np.vstack(a) for a in ((face.place, back.place), (face.tags["normals"], back.tags["normals"])))
+    skull = Skull(all_skin)
     ear = ear_middle(visage)
     moving = [
         face,
@@ -274,7 +317,7 @@ def build(eyes, collar, rng):
         ride(beard(face, visage.marks, rng), face),
         lashes(visage, rng),
     ]
-    still = [*eyeballs(visage), *hair([face, back], ear, rng), *map(rigid, cap(skull))]
+    still = [*eyeballs(visage), *hair([face, back], ear, rng), *map(rigid, cap(skull)), *map(rigid, glasses(all_skin, all_normals))]
     for piece in moving + still:
         piece.place += sk.LIFT
     return moving + still, visage

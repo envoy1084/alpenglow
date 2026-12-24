@@ -19,11 +19,33 @@ final class ModelSkin {
 struct Model {
     struct Part {
         let name: String
+        /// Gear it comes with and gear it gives way to. See Art/Gear/export.py.
+        let with, without: [String]
         let skin: String
         let maps: ModelSkin?
         let tint: V3
         let origin: V3
         let triangles: Range<Int>
+
+        /// `gear` names what is on board. Nil shows every part.
+        func isShown(_ gear: Set<String>?) -> Bool {
+            guard let gear else { return true }
+            return with.allSatisfy(gear.contains) && !without.contains(where: gear.contains)
+        }
+    }
+
+    /// Splits "Lamp+Lantern-Flag" into the name and what the part depends on.
+    static func terms(_ name: String) -> (name: String, with: [String], without: [String]) {
+        var (plain, with, without) = ("", [String](), [String]())
+        var word = Substring(name)
+        while let sign = word.first {
+            let signed = sign == "+" || sign == "-"
+            let body = (signed ? word.dropFirst() : word).prefix { $0 != "+" && $0 != "-" }
+            if sign == "+" { with.append(String(body)) } else if signed { without.append(String(body)) }
+            if !signed { plain = String(body) }
+            word = word[body.endIndex...]
+        }
+        return (plain, with, without)
     }
 
     let mesh: IndexedMesh
@@ -147,8 +169,10 @@ struct Model {
         bounds = Bounds(low: low, high: high)
         reach = simd_length((high - low) / 2)
         parts = try head.parts.map {
-            Part(
-                name: $0.name, skin: $0.skin, maps: try skin?($0.skin),
+            let terms = Model.terms($0.name)
+            return Part(
+                name: terms.name, with: terms.with, without: terms.without, skin: $0.skin,
+                maps: try skin?($0.skin),
                 tint: V3($0.tint[0], $0.tint[1], $0.tint[2]),
                 origin: V3($0.origin[0], $0.origin[1], $0.origin[2]),
                 triangles: ($0.start / 3)..<(($0.start + $0.count) / 3))

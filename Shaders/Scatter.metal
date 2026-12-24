@@ -140,10 +140,10 @@ fragment Shaded paintStone(PlantIn in [[stage_in]], constant Frame &f [[buffer(0
             if (weight <= 0.)
                 continue;
             float2 uv = facing.sides[i] / 1.39 + in.seed;
-            float4 sample_ = surface.sample(tiled, uv);
+            float4 sample_ = surface.sample(tiled, uv, bias(rebuilt));
             float2 slope = (sample_.xy * 2. - 1.) * float2(.76, -.76);
             lean += (facing.along[i] * slope.x + facing.up[i] * slope.y) * weight;
-            s.albedo += color.sample(tiled, uv).rgb * weight;
+            s.albedo += color.sample(tiled, uv, bias(rebuilt)).rgb * weight;
             map += sample_ * weight;
         }
         n = normalize(n + lean - dot(lean, n) * n);
@@ -159,9 +159,9 @@ fragment Shaded paintStone(PlantIn in [[stage_in]], constant Frame &f [[buffer(0
         float2 texels = float2(color.get_width(), color.get_height());
         float grown = max(length(dfdx(in.uv) * texels), length(dfdy(in.uv) * texels));
         float short_ = smoothstep(1.1, .25, grown);
-        map = surface.sample(tiled, in.uv, bias(short_ * 4.));
+        map = surface.sample(tiled, in.uv, bias(short_ * 4. + rebuilt));
         n = mapNormal(n, in.offset, in.uv, (map.xy * 2. - 1.) * (1. - short_ * .5));
-        s.albedo = color.sample(tiled, in.uv, bias(short_ * 4.)).rgb * tone *
+        s.albedo = color.sample(tiled, in.uv, bias(short_ * 4. + rebuilt)).rgb * tone *
                    (isStone ? .56 + .30 * in.seed : .82 + .36 * in.seed);
     }
     s.roughness = map.z;
@@ -214,9 +214,9 @@ fragment Shaded paintStone(PlantIn in [[stage_in]], constant Frame &f [[buffer(0
     s.normal = n;
     float roof = overhung(world.xz, survey, cover, fallsCover);
     // Light under leaves has lost its blue.
-    s.albedo *= mix(float3(1.), float3(1.10, 1.08, .78), roof);
+    s.albedo *= mix(float3(1.), float3(1.10, 1.08, .78), roof * (1. - .6 * lakeside(world.y)));
     float corner = mix(.39, 1., smoothstep(-.03, .22, lift));
-    s.open *= corner * mix(1., .25, roof);
+    s.open *= corner * mix(1., mix(.25, .62, lakeside(world.y)), roof);
     float2 far = farShadow(world, ridges);
     s.open *= far.y;
     float lit = far.x * nearShadow(in.offset, broad, in.clip.xy, f, shadow);
@@ -227,7 +227,7 @@ fragment Shaded paintStone(PlantIn in [[stage_in]], constant Frame &f [[buffer(0
     float3 c =
         shade(s, toEye, lit * heightLight(world.y, f) * causticSun(world, range, f, caustics), f, sh, sky);
     c += s.albedo * (nigh.bounce + lit * rippleLight(world, s.normal, range, f, caustics));
-    c += s.albedo * leafLight(roof, f, sh) * corner * map.w * far.x * nigh.open;
+    c += s.albedo * leafLight(roof, world.y, f, sh) * corner * map.w * far.x * nigh.open;
     // The lake throws light back up at what hangs over it.
     float3 bounce = float3(.012, .036, .038) / pi *
                     (f.sunlight.rgb * saturate(f.sun.y) * .9 + skylight(float3(0., 1., 0.), sh));
@@ -276,7 +276,15 @@ fragment Shaded paintHerb(PlantIn in [[stage_in]], bool front [[front_facing]], 
     // What light reaches a plant beside others in the shade has come off the green around it, not from the sky.
     roof = max(roof, .8 * misted(world.xz, survey, fallsCover));
     s.albedo *= mix(float3(1.), float3(1.15, 1.05, .55), roof);
-    s.open = clear * mix(1., .3, roof);
+    // At the bank a gap to the water admits light under the roof. Fallen leaves have no sway.
+    float bank = (1. - smoothstep(3., 6., world.y)) * smoothstep(0., .4, world.y) *
+                 (1. - smoothstep(32., 55., length(in.offset)));
+    if (kind.shape.w == 0.) {
+        float dry = fract(in.seed * 17.);
+        float3 litter = mix(float3(.52, .46, .40), float3(1.45, .98, .79), dry);
+        s.albedo *= mix(float3(1.), litter, bank);
+    }
+    s.open = mix(clear * mix(1., .3, roof), map.w * mix(.54, .86, depth), .62 * bank * roof);
     s.leaf = s.albedo * float3(.75, .85, .4);
     float under = smoothstep(0., -.3, world.y);
     s.albedo = mix(s.albedo, s.albedo * float3(.7, .75, .6), under) * mix(1., .75, f.air.w);
@@ -289,7 +297,7 @@ fragment Shaded paintHerb(PlantIn in [[stage_in]], bool front [[front_facing]], 
     float3 c =
         shade(s, toEye, lit * heightLight(world.y, f) * causticSun(world, length(in.offset), f, caustics), f,
               sh, sky);
-    c += s.albedo * (nigh.bounce + leafLight(roof, f, sh) * clear * far.x * nigh.open);
+    c += s.albedo * (nigh.bounce + leafLight(roof, world.y, f, sh) * clear * far.x * nigh.open);
     Shaded out;
     out.color = delivered(c, world, in.offset, air);
     out.motion = screenMotion(f.clip * float4(in.offset, 1.), in.before, f);

@@ -18,10 +18,11 @@ public final class FrameQueue {
     }
 
     /// An encoding failure releases the slot immediately without presenting a partial frame.
-    /// An asynchronous GPU failure is thrown on the next submission.
+    /// An asynchronous GPU failure is thrown on the next submission. `pause` is the least time in seconds that the
+    /// frame before stays on screen.
     @discardableResult
     public func submit(
-        presenting drawable: MTLDrawable? = nil,
+        presenting drawable: MTLDrawable? = nil, noSoonerThan pause: Double = 0,
         _ encode: (MTLCommandBuffer, Int) throws -> Void
     ) throws -> MTLCommandBuffer {
         let index = next
@@ -37,7 +38,13 @@ public final class FrameQueue {
             guard let command = queue.makeCommandBuffer() else { throw MetalFailure.allocation("frame commands") }
             command.label = "Frame \(index)"
             try encode(command, index)
-            if let drawable { command.present(drawable) }
+            if let drawable {
+                if pause > 0 {
+                    command.present(drawable, afterMinimumDuration: pause)
+                } else {
+                    command.present(drawable)
+                }
+            }
             command.addCompletedHandler { [failure] buffer in
                 if let error = buffer.error { failure.withLock { $0 = $0 ?? error } }
                 fence.signal()

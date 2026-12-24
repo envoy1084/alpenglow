@@ -7,8 +7,15 @@ struct Weather: Equatable {
     /// Hours of local summer time.
     var hour: Float = 17.4
     var dayOfYear: Float = 196
-    /// Metres per second at ten metres.
-    var windSpeed: Float = 2.6
+    /// What the weather blows at ten metres, in metres per second.
+    private var fullWind: Float = 2.6
+    /// How much of it the player lets through.
+    var windShare: Float = 1
+    /// Metres per second at ten metres, as everything on the lake feels it.
+    var windSpeed: Float {
+        get { fullWind * windShare }
+        set { fullWind = newValue }
+    }
     /// Compass bearing the wind comes from, in degrees. The day breeze runs up the lake from the south-west.
     var windFrom: Float = 238
     var haze: Float = 0.9
@@ -127,7 +134,7 @@ extension Weather {
         self.init()
         self.hour = hour
         switch kind {
-        case .clear: (windSpeed, clouds, cirrus, haze) = (1.6, 0.2, 0.35, 0.7)
+        case .clear: (windSpeed, clouds, cirrus, haze) = (1.6, 0.02, 0.62, 0.7)
         case .fair: break
         case .breezy: (windSpeed, clouds, cirrus, haze) = (7.5, 0.62, 0.4, 0.6)
         case .mist: (windSpeed, clouds, cirrus, haze, mist) = (0.6, 0.35, 0.6, 1.1, 0.9)
@@ -140,7 +147,7 @@ extension Weather {
     func turning(to next: Weather, by share: Float) -> Weather {
         func mix(_ from: Float, _ to: Float) -> Float { from + (to - from) * share }
         var now = self
-        now.windSpeed = mix(windSpeed, next.windSpeed)
+        now.fullWind = mix(fullWind, next.fullWind)
         now.windFrom = mix(windFrom, next.windFrom)
         now.haze = mix(haze, next.haze)
         now.clouds = mix(clouds, next.clouds)

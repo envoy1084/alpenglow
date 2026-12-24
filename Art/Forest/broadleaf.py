@@ -7,7 +7,9 @@ from scipy.spatial import cKDTree
 from foliage import ASH, MAPLE, TWIG, UP, WILLOW, YEW, Mesh, unit
 
 # Number of side shoots kept. Leave the longest shoot on each fork at every level.
-DETAIL = [(0.54, 1.12), (1., 1.), (0.40, 1.52), (0.15, 2.3)]
+DETAIL = [(0.54, 1.12), (1., 1.), (0.64, 1.22), (0.34, 1.58)]
+# How far a spray leans from the outside of the crown. Coarse ones stand for many leaves and show their mean.
+TURN = [0.64, 0.64, 0.48, 0.36]
 
 
 def clumps(rng, low, height, spread, size, lean, skirt):
@@ -175,7 +177,7 @@ def broadleaf(seed, level, height, layer, bark, bole, spread, stems=1, spray=0.5
             lift = slope * along + dress.normal(0, 0.26 if layer == ASH else 0.19)
             place = spot + r * ((out * along + side * width) * reach + UP * lift)
             aim = unit(skin * [1, 0.45, 1] + dress.normal(0, 0.36, 3) - UP * (1.6 if layer == WILLOW else 0.13))
-            face = unit(UP * 0.43 + skin * 0.59 + dress.normal(0, 0.64, 3))
+            face = unit(UP * 0.43 + skin * 0.59 + dress.normal(0, 1, 3) * TURN[level])
             long = spray * dress.uniform(0.72, 1.26) * grow
             shade = np.clip(hue * 0.67 + reach * 0.3 + dress.normal(0, 0.12), 0, 1)
             root = place - aim * long * 0.5

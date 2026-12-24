@@ -1,4 +1,5 @@
 #include "Caustics.h"
+#include "Droplets.h"
 #include "Near.h"
 #include "Models.h"
 
@@ -44,6 +45,26 @@ DeckWater deckWater(float3 at, float up, constant Item &item, float time) {
     return w;
 }
 
+// How much of the second colour a place on the boat has. `at` is in the boat's axes.
+float patternShare(float3 at, float edge, int pattern) {
+    float side = abs(at.x), end = abs(at.z);
+    // Half the width of the deck, from the lines of the hull.
+    float half_ = .325 * sqrt(max(0., 1. - pow(end / 2.15, 2.4)));
+    float d = -1.;
+    if (pattern == 1)
+        d = .032 - side;
+    else if (pattern == 2)
+        d = end - 1.48;
+    else if (pattern == 3) {
+        float v = at.z < 0. ? -at.z - 1.02 + side * 1.1 : at.z - 1.32 + side * 1.1;
+        d = max(min(v, .16 - v), min(v - .24, .30 - v));
+    } else if (pattern == 4)
+        d = min(side - half_ * .74, 1.70 - end); // The ends are too slim for an edge of their own.
+    else if (pattern == 5)
+        return smoothstep(-1.2, 1.5, at.z);
+    return smoothstep(-edge, edge, d);
+}
+
 fragment Shaded paintModel(ModelIn in [[stage_in]], bool front [[front_facing]],
                            constant Frame &f [[buffer(0)]], constant Item &item [[buffer(2)]],
                            device const float4 *sh [[buffer(3)]], texture2d<float> color [[texture(0)]],
@@ -54,13 +75,20 @@ fragment Shaded paintModel(ModelIn in [[stage_in]], bool front [[front_facing]],
                            texture2d<float> nearLight [[texture(21)]],
                            texture2d<float> nearPlace [[texture(22)]]) {
     modelCoverage(item.glow.w, in.clip.xy, f);
-    float4 map = surface.sample(tiled, in.uv);
+    float4 map = surface.sample(tiled, in.uv, bias(rebuilt));
     float3 n = normalize(in.normal), toEye = normalize(-in.offset);
     if (dot(n, toEye) < 0. && !front)
         n = -n;
     float3 world = in.offset + f.eye.xyz;
     Surface s;
-    s.albedo = color.sample(tiled, in.uv).rgb * item.tint.rgb;
+    s.albedo = color.sample(tiled, in.uv, bias(rebuilt)).rgb;
+    float3 aboard = (f.boat * float4(in.offset, 1.)).xyz;
+    if (item.paint.w > 0.) {
+        float share = patternShare(aboard, max(.0008, fwidth(aboard.x) + fwidth(aboard.z)), int(item.accent.w));
+        s.albedo = max3(s.albedo.r, s.albedo.g, s.albedo.b) * item.paint.w *
+                   mix(item.paint.rgb, item.accent.rgb, share);
+    } else
+        s.albedo *= item.tint.rgb;
     s.normal = mapNormal(n, in.offset, in.uv, (map.xy * 2. - 1.) * item.finish.w);
     s.roughness = clamp(map.z * item.finish.z, .05, 1.);
     s.metal = item.tint.w;
@@ -68,12 +96,31 @@ fragment Shaded paintModel(ModelIn in [[stage_in]], bool front [[front_facing]],
     s.leaf = 0.;
     bool enamel = item.finish.x == 4.;
     s.coat = enamel ? .32 : saturate(abs(item.finish.x));
-    // Splashed up to a ragged line above the water.
-    float line = item.finish.y + (brokenNoise(in.uv * 37.) - .5) * .05;
-    float wet = smoothstep(line + .03, line - .03, world.y);
+    // Splashed up to a ragged line above the water. A paddle is wet from its blades in to the drip rings
+    // instead.
+    bool held = item.finish.y < 0. && item.finish.y > -5.;
+    float dry = held ? -item.finish.y - abs(dot(in.offset - item.now[3].xyz, normalize(item.now[0].xyz)))
+                     : world.y - item.finish.y;
+    bool shell = item.paint.w > 0.;
+    dry -= ((shell ? brokenNoise(float2(aboard.z * 7., aboard.y * 3. + f.eye.w * .35))
+                   : brokenNoise(in.uv * 37.)) -
+            .5) *
+           .05;
+    float wet = smoothstep(.03, -.03, held ? min(dry, world.y) : dry);
     // Beads cling above the edge of the film.
-    float beads = smoothstep(.70, .78, valueNoise(in.uv * 610.)) * smoothstep(line + .12, line, world.y);
-    wet = max(wet, beads);
+    if (shell) {
+        float3 up = (f.boat * float4(n, 0.)).xyz;
+        bool flank = abs(up.x) > .6;
+        float2 on = flank ? aboard.zy : aboard.xz;
+        float3 drop = length(in.offset) < 5.
+                          ? dropletsOn(on, .75 * smoothstep(.16, .0, dry), length(in.offset) * f.up.w)
+                          : 0.;
+        drop.z *= 1. - wet;
+        float3 lean = flank ? float3(0., drop.y, drop.x) : float3(drop.x, 0., drop.y);
+        s.normal = normalize(s.normal + (float4(lean, 0.) * f.boat).xyz * drop.z);
+        wet = max(wet, drop.z);
+    } else
+        wet = max(wet, smoothstep(.70, .78, valueNoise(in.uv * 610.)) * smoothstep(.12, 0., dry));
     // Splash remains on the bottom boards between the ribs.
     if (item.finish.x < 0. && world.y < .20) {
         float pooled = smoothstep(.38, .67, brokenNoise(in.uv * 7.)) * smoothstep(.20, .065, world.y);
@@ -81,15 +128,16 @@ fragment Shaded paintModel(ModelIn in [[stage_in]], bool front [[front_facing]],
     }
     // Wood and cloth drink water and darken. Gelcoat and paint only turn glossier.
     s.albedo *= mix(1., mix(.7, .985, smoothstep(.1, .3, s.coat)), wet);
-    s.roughness = mix(s.roughness, min(s.roughness, .12), wet);
+    s.roughness = mix(s.roughness, min(s.roughness, held ? .2 : .12), wet);
     s.coat = max(s.coat, wet);
-    float3 aboard = (f.boat * float4(in.offset, 1.)).xyz;
     DeckWater deck = deckWater(aboard, (f.boat * float4(n, 0.)).y, item, f.eye.w);
     if (deck.damp > 0.) {
+        // Water running off sideways draws its froth out into threads.
         float sheet = smoothstep(.0006, .003, deck.film),
-              froth = smoothstep(.55, .8, valueNoise(aboard.xz * 160.));
+              froth = smoothstep(.52, .95, brokenNoise(aboard.xz * float2(17., 74.))) *
+                      (.5 + .5 * valueNoise(aboard.xz * 420.));
         s.albedo = mix(s.albedo * mix(1., mix(.72, .96, smoothstep(.1, .3, s.coat)), deck.damp), float3(.75),
-                       .55 * froth * smoothstep(.006, .016, deck.film));
+                       .5 * froth * smoothstep(.006, .018, deck.film));
         s.roughness = mix(mix(s.roughness, .16, deck.damp * .85), .04, sheet);
         s.coat = max(s.coat, max(deck.damp * .8, sheet));
         // `f.boat` only turns and moves, so its transpose turns back.
@@ -118,7 +166,7 @@ fragment Shaded paintModel(ModelIn in [[stage_in]], bool front [[front_facing]],
          farShadow(world, ridges).x;
     if (world.y < 0.)
         c *= exp(float3(.30, .115, .105) * world.y);
-    float3 bounce = float3(.020, .092, .100) / pi *
+    float3 bounce = float3(.028, .066, .070) / pi *
                     (f.sunlight.rgb * saturate(f.sun.y) * .9 + skylight(float3(0., 1., 0.), sh));
     bounce *= exp(-max(0., world.y));
     if (enamel) {

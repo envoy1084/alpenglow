@@ -23,14 +23,14 @@ struct Face {
     private static let blinkTime: Float = 0.20
 
     /// `lead` is the turn that the head has yet to make, `breath` runs from -1 to 1.
-    mutating func update(_ dt: Float, lead: Float, pitch: Float, effort: Float, breath: Float, splashed: Bool) {
+    mutating func update(_ dt: Float, lead: SIMD2<Float>, effort: Float, breath: Float, splashed: Bool) {
         untilGlance -= dt
         if untilGlance < 0 {
             untilGlance = 0.6 + seed.next() * 2.6
             wander = SIMD2((seed.next() - 0.5) * 0.36, (seed.next() - 0.6) * 0.12)
         }
         let wanted = simd_clamp(
-            SIMD2(lead * 0.9, pitch) + wander, SIMD2(repeating: -0.5), SIMD2(repeating: 0.5))
+            lead * 0.9 + SIMD2(0, -0.03) + wander, SIMD2(repeating: -0.5), SIMD2(repeating: 0.5))
         // Eyes hold still, then jump.
         if simd_distance(wanted, aim) > 0.07 {
             if simd_distance(wanted, aim) > 0.35 { untilBlink = min(untilBlink, 0.05) }

@@ -26,7 +26,9 @@ kernel void findPlants(uint id [[thread_position_in_grid]], constant Frame &f [[
                        constant Sight &sight [[buffer(3)]], device DrawArguments *draws [[buffer(4)]],
                        device FlatArguments *pictures [[buffer(5)]], device Seen *seen [[buffer(6)]],
                        device atomic_uint &trees [[buffer(7)]], device const float4 *groups [[buffer(8)]],
-                       texture2d<float> pyramid [[texture(0)]]) {
+                       texture2d<float> pyramid [[texture(0)]], texture2d<float> ridges [[texture(1)]]) {
+    if (sight.share < 1. && hash(float2(id % 4099, id / 4099)) >= sight.share)
+        return;
     float4 patch = groups[id / 32];
     float3 where = patch.xyz - f.eye.xyz;
     where.y -= dot(where.xz, where.xz) / 1.272e7;
@@ -37,6 +39,15 @@ kernel void findPlants(uint id [[thread_position_in_grid]], constant Frame &f [[
     if (depth < sight.span.x - patch.w || depth > sight.span.y + patch.w)
         return;
     Plant p = plants[id];
+    // The two widest shadow cascades only draw pictures. The lower storey has no atlas.
+    bool shore = p.bank == 2;
+    float density = 1.;
+    if (p.bank != 0) {
+        float blend = sight.far.y == meshLevels ? 1. : smoothstep(40., 60., distance(f.eye.xz, p.place.xz));
+        density = shore ? 1. - blend : blend;
+        if (density <= 0.)
+            return;
+    }
     Kind k = kinds[p.kind];
     Stance t = stand(p, k, f);
     // The lower boughs can hang below the foot on a steep slope. The large sprays
@@ -50,6 +61,9 @@ kernel void findPlants(uint id [[thread_position_in_grid]], constant Frame &f [[
     float along = dot(sight.depth.xyz, middle);
     if (along < sight.span.x - reach || along > sight.span.y + reach)
         return;
+    // What stands farther up the sun's rays comes from the next wider map.
+    if (along > sight.depth.w)
+        return;
     // Project the measured height. Changing detail must never move its own threshold.
     float size = length(float2(k.radius * t.scale.x, p.height * .5)) + .3;
     float away = max(length(t.offset + float3(0., p.height * .5, 0.)) - size * .5, .1) * sight.lens;
@@ -58,9 +72,14 @@ kernel void findPlants(uint id [[thread_position_in_grid]], constant Frame &f [[
     bool scene = sight.far.y == 0.;
     if (scene && hidden(middle, reach, f, pyramid))
         return;
+    // In the shade of a mountain nothing casts a shadow of its own.
+    if (sight.near.x == 0. && farShadow(t.offset + f.eye.xyz + float3(0., p.height, 0.), ridges).x < .004)
+        return;
     // Leaves are the same size on every tree, so only the coarser levels go by how large the tree is.
     float4 near = sight.near * mix(1., clamp(p.height / 24., .26, 1.35), float4(0., .5, 1., 1.));
-    int level = int(sight.far.y), last = int(sight.far.z);
+    // Bank trees have no picture. Keep the shadow cascade's own mesh level.
+    int level = int(sight.far.y);
+    int last = shore ? min(int(sight.far.z), meshLevels - 1) : int(sight.far.z);
     while (level < last && away > near[level])
         ++level;
     auto picture = [&](uint row, float share) {
@@ -87,21 +106,22 @@ kernel void findPlants(uint id [[thread_position_in_grid]], constant Frame &f [[
     float edge = level < last ? near[level] : INFINITY;
     float into = saturate((away / edge - 1. + sight.far.w) / max(sight.far.w, 1e-4));
     if (scene && level < meshLevels) {
-        float share = level == meshLevels - 1 && into > 0. ? -into : 1.;
+        // An old crown can reach its picture during the change of planting.
+        float share = level == meshLevels - 1 && into > 0. ? -(1. - density * (1. - into)) : density;
         uint at = atomic_fetch_add_explicit(&trees, 1, memory_order_relaxed);
         seen[at] = {id, share};
         // Opaque wood holds one level. The leaves on each bough fade separately.
-        list(level, 1.);
+        list(level, density);
         if (share < 0.)
-            list(meshLevels, into);
+            list(meshLevels, into * density);
         return;
     }
     if (sight.far.w == 0. || into <= 0.) {
-        list(level, 1.);
+        list(level, density);
         return;
     }
-    list(level, -into);
-    list(level + 1, into);
+    list(level, -(1. - density * (1. - into)));
+    list(level + 1, into * density);
 }
 
 // Millions of these are made each frame, so they are kept small.
@@ -147,7 +167,15 @@ vertex LeafPoint placeLeaf(uint id [[vertex_id]], uint instance [[instance_id]],
 // Whether a pixel falls outside the leaves, with their edges spread over jittered frames.
 inline bool cutLeaf(float alpha, float lod, uint layer, float noise, constant float *cover) {
     float a = wholeLeaf(alpha, lod, layer, cover);
-    return (a - .5) / max(fwidth(a), .02) + .5 < noise;
+    float width = fwidth(a);
+    // A bank cell contains one blade, so its edge still describes a single leaf.
+    if (layer == bladeLayer)
+        return (a - .5) / max(width * .70, .02) + .5 < noise;
+    // Once a leaf is smaller than a pixel the map holds only how much of the pixel leaves fill. An edge
+    // drawn round that would make one large leaf of the whole spray.
+    float blur = smoothstep(2.5, 5., lod);
+    // Few pixels of a nearly full or nearly empty one differ. Those would twinkle against a bright sky.
+    return (a - .5) / mix(max(width, .02), .5, blur) + .5 < noise;
 }
 
 inline Shaded paint(LeafIn in, bool wood, constant Frame &f, constant float *cover, const device Plant *plants,
@@ -155,18 +183,22 @@ inline Shaded paint(LeafIn in, bool wood, constant Frame &f, constant float *cov
                     texture3d<float> air, texture2d<float> ridges, depth2d_array<float> shadow,
                     texture2d<float> nearLight, texture2d<float> nearPlace) {
     float noise = dither(in.clip.xy, f.jitter.w);
-    bool leaf = in.layer < firstBark;
+    bool leaf = isLeaf(in.layer);
     float4 color = colors.sample(spray, in.uv, in.layer, bias(finer));
     float lod = colors.calculate_unclamped_lod(spray, in.uv) + finer;
     // Asked of every pixel: the cut compares neighbours, and they must all have an answer.
-    bool cut =
-        cutLeaf(color.a, lod, min(uint(in.layer), firstBark - 1), leafNoise(in.clip.xy, f.jitter.w), cover);
+    bool cut = cutLeaf(color.a, lod, in.layer, leafNoise(in.clip.xy, f.jitter.w), cover);
     // A flat spray seen along its edge would show as a bright streak.
     float3 plane = normalize(cross(dfdx(in.offset), dfdy(in.offset)));
     float away = length(in.offset), across = abs(dot(plane, in.offset)) / away;
     float shown = leaf ? smoothstep(.03, .24, across) : 1.;
-    // What touches the lens would fill the picture.
+    // Under an overhang the thin stems reach the lens with their leaves.
+    bool fade = !wood || plants[in.plant].bank == 2;
     shown *= smoothstep(.45, .85, away);
+    if (notMine(in.share, noise) || (!wood && leaf && cut) || (fade && fract(noise + .37) >= shown)) {
+        discard_fragment();
+        return {};
+    }
     float4 relief = reliefs.sample(spray, in.uv, in.layer, bias(finer));
     if (wood) {
         float2 dx = dfdx(in.uv), dy = dfdy(in.uv);
@@ -176,13 +208,19 @@ inline Shaded paint(LeafIn in, bool wood, constant Frame &f, constant float *cov
         float2 at = in.uv + slide * ((relief.b - .5) * .009 / max(.35, dot(n, eye)));
         color = colors.sample(tiled, at, in.layer, gradient2d(dx, dy));
         relief = reliefs.sample(tiled, at, in.layer, gradient2d(dx, dy));
+        // A scan is a metre or two high. A second look at it, turned over and shifted, takes turns with the
+        // first so that no mark repeats up the trunk.
+        float2 other = float2(-.77, .77) * at + float2(.37, .61) + fract(float(in.plant & 1023) * .618);
+        float turn = smoothstep(.36, .60, brokenNoise(at * float2(1.7, .9) + float(in.plant & 63)));
+        float4 again = reliefs.sample(tiled, other, in.layer, gradient2d(dx * .77, dy * .77));
+        again.x = 1. - again.x;
+        color = mix(color, colors.sample(tiled, other, in.layer, gradient2d(dx * .77, dy * .77)), turn);
+        relief = mix(relief, again, turn);
+        // Rain runs, dust and age leave some of a trunk paler than the rest.
+        color.rgb *= mix(.70, 1.22, brokenNoise(at * float2(2.3, .45) + 11.));
     }
-    float3 normal = mapNormal(normalize(float3(in.normal)), in.offset, in.uv, (relief.xy * 2. - 1.) * 1.15);
-    // Most of a spray is empty. Leaving here spares those pixels all that follows.
-    if (!wood && (notMine(in.share, noise) || (leaf && cut) || fract(noise + .37) >= shown)) {
-        discard_fragment();
-        return {};
-    }
+    float strength = leaf && plants[in.plant].bank == 2 ? .76 : 1.15;
+    float3 normal = mapNormal(normalize(float3(in.normal)), in.offset, in.uv, (relief.xy * 2. - 1.) * strength);
     Foliage a;
     a.albedo = color.rgb * float3(in.tint);
     a.normal = normal;
@@ -192,10 +230,16 @@ inline Shaded paint(LeafIn in, bool wood, constant Frame &f, constant float *cov
     a.rough = relief.a;
     a.coherence = 1.;
     if (!leaf) {
+        // Weathered bark is greyer than the scans, which were taken of dry wood in full sun.
+        a.albedo = mix(luminance(a.albedo) * float3(1.02, 1., .96), a.albedo, .62);
         // Moss climbs the shaded, damp side of the trunk.
         float moss =
             saturate(brokenNoise(in.uv * float2(3., 5.)) * 1.7 - .45 - in.light.z * 1.6 - a.normal.z * .25);
-        a.albedo = mix(a.albedo, float3(.030, .048, .012), moss * .8);
+        a.albedo = mix(a.albedo, float3(.033, .043, .014), moss * .8);
+        if (plants[in.plant].bank == 2) {
+            float damp = 1. - smoothstep(.01, .14, float(in.light.z) + .022 * moss);
+            a.albedo *= mix(float3(1.), float3(.37, .31, .26), damp);
+        }
     }
     Near nigh = {float3(0.), 1., 1.};
     if (f.air.z <= 0.)
@@ -232,6 +276,7 @@ struct CastPoint {
     float4 clip [[position]];
     float2 uv;
     uint layer [[flat]];
+    float density [[flat]];
 };
 
 vertex CastPoint castLeaf(uint id [[vertex_id]], uint instance [[instance_id]], constant Frame &f [[buffer(0)]],
@@ -242,18 +287,21 @@ vertex CastPoint castLeaf(uint id [[vertex_id]], uint instance [[instance_id]], 
     Plant p = plants[seen[instance].plant];
     Stance t = stand(p, kinds[p.kind], f);
     float3 local = float3(v.place) * t.scale.xyx;
-    float3 past, moved = sway(local, float(v.tag.z) / 255., p, f, past);
+    float3 past, moved = windOnTwig(v, local, p, f, past);
     float3 q = t.offset + t.out(local) + moved - view.centre.xyz;
     CastPoint out;
     out.clip = onShadow(q, view);
     out.uv = float2(v.uv);
     out.layer = v.tag.y;
+    out.density = seen[instance].share;
     return out;
 }
 
 fragment void cutCast(CastPoint in [[stage_in]], constant float *cover [[buffer(1)]],
                       texture2d_array<float> colors [[texture(0)]]) {
-    if (in.layer < firstBark) {
+    if (in.density < 1. && dither(in.clip.xy, 0.) >= in.density)
+        discard_fragment();
+    if (isLeaf(in.layer)) {
         float alpha = colors.sample(spray, in.uv, in.layer).a;
         if (wholeLeaf(alpha, colors.calculate_unclamped_lod(spray, in.uv), in.layer, cover) < .5)
             discard_fragment();

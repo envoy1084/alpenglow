@@ -54,7 +54,10 @@ vertex GroundPoint raiseGround(uint id [[vertex_id]], constant Frame &f [[buffer
     out.offset = float3(place.x, h - range * range / 1.272e7, place.z) - f.eye.xyz;
     out.stray = rest - out.offset;
     out.clip = f.clip * float4(out.offset, 1.);
-    out.above[0] = f.air.z > 0. ? h + .02 : 1.;
+    // Cut off at the lake, a far shore would leave a line of bright horizon under it in the mirror, and waves
+    // would smear that. So it goes on down to the level of the mirrored eye.
+    float foot = clamp((length(out.offset.xz) - 25.) * .03, 0., max(0., f.eye.y));
+    out.above[0] = f.air.z > 0. ? h + .02 + foot : 1.;
     return out;
 }
 
@@ -284,7 +287,7 @@ fragment Shaded paintGround(Screen screen [[stage_in]], GroundPlace in, constant
     s.normal = n;
     // From afar the floor of a wood is as dark as its leaves, and walls keep the look of rock.
     float near = smoothstep(1500., 500., range) * (1. - max(bare, on.wood) * smoothstep(150., 450., range)),
-          roof = overhung(at, survey, cover, fallsCover) * (1. - .85 * upright);
+          roof = overhung(at, survey, cover, fallsCover) * (1. - .85 * upright), beside = lakeside(world.y);
     if (near > 0.) {
         // Each block of four pixels takes one of the three faces a slope could be painted from. The upscaler
         // blends them.
@@ -309,7 +312,7 @@ fragment Shaded paintGround(Screen screen [[stage_in]], GroundPlace in, constant
         ground.relief.xy *= 1. - silt * .7;
         ground.roughness = mix(ground.roughness, mix(.25, .5, on.wood), wet * step(0., world.y));
         // Light under leaves has lost its blue.
-        ground.color *= mix(float3(1.), float3(1.12, 1.08, .70), max(roof, .8 * on.mist));
+        ground.color *= mix(float3(1.), float3(1.12, 1.08, .70), max(roof * (1. - .6 * beside), .8 * on.mist));
         s.albedo = mix(s.albedo, ground.color, near);
         s.roughness = mix(s.roughness, ground.roughness, near);
         float3 u = side == 0 ? float3(0., 0., 1.) : float3(1., 0., 0.),
@@ -317,7 +320,7 @@ fragment Shaded paintGround(Screen screen [[stage_in]], GroundPlace in, constant
         float3 tilt = u * ground.relief.x + v * ground.relief.y;
         float3 fine = normalize(n + (tilt - dot(tilt, n) * n) * 1.15);
         s.normal = normalize(mix(n, fine, near * saturate(1.2 - footprint * 4.)));
-        s.open *= mix(1., (.3 + .8 * ground.relief.z) * mix(1., .25, roof), near);
+        s.open *= mix(1., (.3 + .8 * ground.relief.z) * mix(1., mix(.25, .62, beside), roof), near);
     }
     // Gaps between crowns and gullies in rock see less of the sky than what stands above them.
     float hollow = groundHeight(at, max(footprint, 5.), survey, land) -
@@ -333,10 +336,18 @@ fragment Shaded paintGround(Screen screen [[stage_in]], GroundPlace in, constant
     s.open *= nigh.open;
     lit *= nigh.sun;
     Shaded out;
-    float3 c = shade(s, normalize(-offset),
-                     lit * heightLight(world.y, f) * causticSun(world, range, f, caustics), f, sh, sky);
+    float3 sunShare = lit * heightLight(world.y, f) * causticSun(world, range, f, caustics);
+    float3 c = shade(s, normalize(-offset), sunShare, f, sh, sky);
+    // Woods and meadows have no surface that could shine under a low sun. Blades and crowns shade each other
+    // instead, and their rims let some of the light through.
+    float crowned = saturate(max(here.x, 1. - bare)) * smoothstep(300., 900., range);
+    if (crowned > 0.) {
+        float along = saturate(dot(normalize(offset), f.sun.xyz)), nl = dot(s.normal, f.sun.xyz);
+        float3 sun = f.sunlight.rgb * sunShare * (saturate(nl) + saturate(.25 + nl) * pow(along, 4.) * .5);
+        c = mix(c, s.albedo / pi * (sun + skylight(s.normal, sh) * s.open), crowned);
+    }
     c += s.albedo * (nigh.bounce + lit * rippleLight(world, s.normal, range, f, caustics));
-    c += s.albedo * leafLight(roof, f, sh) * far.x * nigh.open;
+    c += s.albedo * leafLight(roof, world.y, f, sh) * far.x * nigh.open;
     // Light reaching the bed has crossed the water above it. Water.metal takes off the way back.
     if (world.y < 0.)
         c *= exp(float3(.30, .115, .105) * world.y);

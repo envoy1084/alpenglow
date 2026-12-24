@@ -38,7 +38,9 @@ def unwrap(table, faces, size):
     pack.resolution, pack.padding, pack.bilinear = size, max(2, size // 256), True
     atlas = xatlas.Atlas()
     used, dense = np.unique(skin, return_inverse=True)
-    atlas.add_mesh(table["place"][used], dense.reshape(-1, 3).astype(np.uint32), table["normal"][used])
+    # Thin tips on small bills are below the chart packer's area tolerance in metres.
+    units = 1000 if "detail" in table else 1
+    atlas.add_mesh(table["place"][used] * units, dense.reshape(-1, 3).astype(np.uint32), table["normal"][used])
     atlas.generate(chart, pack)
     source, index, uv = atlas[0]
     if atlas.atlas_count > 1:
@@ -103,9 +105,11 @@ def srgb(c):
     return np.where(c < 0.0031308, c * 12.92, 1.055 * c ** (1 / 2.4) - 0.055)
 
 
-def build(name, mesh, bones, paint, cells, size=2048, facts=None, layout=unwrap):
+def build(name, mesh, bones, paint, cells, size=2048, facts=None, layout=unwrap, detail=None):
     """`paint(texels)` returns colour, height, roughness and shine for the skin. `cells` draws one strip cell each."""
     table, faces = mesh.merged()
+    if detail is not None:
+        table["detail"] = detail
     table, faces, uv, solid = layout(table, faces, size)
     fields = np.concatenate([table["place"], table["normal"], table["coord"][:, :1], np.cos(table["coord"][:, 1:]),
                              np.sin(table["coord"][:, 1:]), table["region"], table["open"]], 1)
@@ -154,8 +158,16 @@ def write(name, table, faces, uv, bones, facts):
     weights = np.round(table["weights"] * 255)
     weights[:, 0] += 255 - weights.sum(1)
     dense["w"] = weights
-    dense["e"][:, 0] = np.round(np.clip(table["thin"][:, 0], 0, 1) * 255)
-    dense["e"][:, 1] = np.round(np.clip(table["open"][:, 0], 0, 1) * 255)
+    if "detail" in table:
+        dense["e"] = table["detail"]
+        # The smallest eye triangles fall below the chart packer's tolerance. Use polar
+        # coordinates of the lid directly, so both eyes always have the same pupil.
+        eye = dense["e"][:, 0] == 4
+        r, a = table["coord"][eye].T
+        dense["t"][eye] = r[:, None] * np.stack([np.cos(a), np.sin(a)], -1)
+    else:
+        dense["e"][:, 0] = np.round(np.clip(table["thin"][:, 0], 0, 1) * 255)
+        dense["e"][:, 1] = np.round(np.clip(table["open"][:, 0], 0, 1) * 255)
     faces = faces.astype("<u4")
     low, high = table["place"].min(0), table["place"].max(0)
     head = json.dumps(dict(vertices=len(dense), indices=faces.size, reach=float(np.linalg.norm(high - low) / 2),

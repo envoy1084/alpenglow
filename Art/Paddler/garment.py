@@ -3,7 +3,7 @@
 import numpy as np
 import skeleton as sk
 import sleeves
-from correctives import Lesson
+from correctives import COUNT, Lesson
 from embreex.mesh_construction import TriangleMesh
 from embreex.rtcore_scene import EmbreeScene
 from hands import unit
@@ -15,6 +15,9 @@ from shirt import CHANGE, DRESS, FINER, SIT
 from skeleton import step
 
 NECK_BAND, SLEEVE_BAND = 0.017, 0.021
+# Folds are what this many rounds of smoothing take out, up to about three centimetres wide. Between two poses each
+# shows only in part, so they start out deeper than they were.
+FOLD_ROUNDS, FOLDS = 14, 1.5
 
 
 def border(quads):
@@ -37,7 +40,7 @@ class Hems:
         flat = flat.reshape(-1, 2)
         n = len(self.rim)
         rows = [self.rim[flat]] + [count + n * k + flat for k in range(len(self.ROWS))]
-        self.turned = np.vstack([np.stack([b[:, 0], b[:, 1], a[:, 1], a[:, 0]], 1)[:, ::-1] for a, b in zip(rows, rows[1:])])
+        self.turned = np.vstack([np.stack([b[:, 0], b[:, 1], a[:, 1], a[:, 0]], 1) for a, b in zip(rows, rows[1:])])
         self.source = np.r_[np.arange(count), np.tile(self.rim, len(self.ROWS))]
         self.flat = flat
         # Which quad and which corners of it each edge belongs to.
@@ -58,6 +61,12 @@ class Hems:
             for p, q in zip(rows, rows[1:])
         ]
         return np.vstack([uv, *strips])
+
+    def carried(self, place, shapes):
+        """The turned edge is sewn to the cloth over it and moves as that does, or it would slip out from under it."""
+        gap, near = cKDTree(place[: self.count]).query(place[self.count :], k=4)
+        share = 1 / (gap + 0.0005) ** 2
+        return np.einsum("nk,nk...->n...", share / share.sum(1, keepdims=True), shapes[near])
 
     def fold(self, place):
         normal = smooth_normals(place, self.quads)
@@ -122,6 +131,24 @@ def kept_off(lesson, frame, shown, body, quads, link):
     return lesson.turned_back(frame, push)
 
 
+def creased(lesson, targets, rest, link):
+    """What to add to the fitted shapes for folds as deep as in the simulation. Frames near one pose have their
+    folds in slightly different places, so the fit averages them away. Each shape takes them from the one frame
+    closest to its pose instead."""
+
+    def broad(values):
+        flat = values.reshape(len(values), -1)
+        for _ in range(FOLD_ROUNDS):
+            flat = 0.5 * flat + 0.5 * (link @ flat)
+        return flat.reshape(values.shape)
+
+    fitted, own = lesson.fit(targets, rest), np.empty((len(rest), COUNT, 3), np.float32)
+    for mine, shares in lesson.groups:
+        for key, frame in enumerate(shares.argmax(0)):
+            own[mine, key] = targets[frame, mine] - rest[mine]
+    return FOLDS * (own - broad(own)) - (fitted - broad(fitted))
+
+
 def build(figure, keys, data, runs):
     """`runs` are pairs of a simulation's input and what came out of it."""
     quads, count = data["quads"], len(data["place"])
@@ -132,6 +159,8 @@ def build(figure, keys, data, runs):
     ribbed = lines[:, 0] - NECK_BAND
     band = 0.0012 * step(0.0005, -0.0030, ribbed) - 0.0007 * np.exp(-((ribbed / 0.0025) ** 2))
     band += 0.0006 * step(0.001, -0.001, lines[:, 1] - SLEEVE_BAND)
+    # The rib rides just clear of the neck.
+    band += 0.0010 * step(0.012, 0.0, lines[:, 0])
     band[count:] = 0
 
     def finished(place):
@@ -141,26 +170,30 @@ def build(figure, keys, data, runs):
 
     first = DRESS + SIT
     place, normals = finished(runs[0][1][first - 1 : first + 4].mean(0))
+    link = linked(whole, len(place))
     frames = [(run, k) for run, (_, draped) in enumerate(runs) for k in range(first + CHANGE, len(draped), FINER)]
     lesson = Lesson(keys, weights, place, np.array([runs[r][0]["arms"][k] for r, k in frames]))
     targets, turns = (np.empty((len(frames), len(place), 3), np.float32) for _ in range(2))
     for i, (run, k) in enumerate(frames):
         p, n = finished(runs[run][1][k])
         targets[i], turns[i] = lesson.back(i, p), lesson.turned_back(i, n)
-    shapes = lesson.fit(targets, place)
+    # The rib of the collar is too stiff for folds of its own.
+    free = step(0.008, 0.034, lines[:, 0])[:, None, None]
+    folds = free * creased(lesson, targets, place, link)
+    shapes = lesson.fit(targets, place) + folds
     error = np.sqrt(np.mean([(lesson.back(i, lesson.shown(i, shapes)) - targets[i]) ** 2 for i in range(0, len(frames), 9)]))
     print(f"Shirt learned from {len(frames)} frames, {1000 * error:.1f} mm off on average")
     bodies = [run["body"] for run, _ in runs]
     touch = runs[0][0]["body_quads"]
-    link = linked(whole, len(place))
     for _ in range(3):
         pushed = 0
         for i, (run, k) in enumerate(frames):
             push = kept_off(lesson, i, lesson.shown(i, shapes), bodies[run][k].astype(float), touch, link)
             targets[i] += push * 1.6
             pushed += (np.abs(push).max(1) > 0.004).mean()
-        shapes = lesson.fit(targets, place)
+        shapes = lesson.fit(targets, place) + folds
         print(f"Skin came through {100 * pushed / len(frames):.2f} % of the cloth")
+    shapes[count:] = hems.carried(place, shapes)
     uv = hems.pattern(data["uv"])
     piece, ids = corner_cut(place, whole, uv, "Shirt")
     piece.uv[:, 1] = 1 - piece.uv[:, 1]
@@ -168,11 +201,14 @@ def build(figure, keys, data, runs):
     piece.seam = seams(lines)[ids]
     edge = np.zeros(len(weights))
     edge[hems.rim] = 1
+    piece.tags["sleeve"] = data["along"][hems.source][ids] > -0.5
     piece.tags["edge"], piece.tags["neck"] = edge[ids], lines[ids, 0]
     under = np.zeros(len(weights))
     under[count:] = np.repeat(hems.ROWS[:, 1], len(hems.rim))
+    piece.tags["under"] = under[ids]
     piece.tags["grip"] = np.stack(sleeves.grip(data["along"][hems.source], under), 1)[ids]
-    piece.tags.update(normals=normals[ids], poses=shapes[ids], pose_turns=lesson.fit(turns, normals)[ids])
+    pose_turns = lesson.fit(turns, normals) + free * creased(lesson, turns, normals, link)
+    piece.tags.update(normals=normals[ids], poses=shapes[ids], pose_turns=pose_turns[ids])
     return piece
 
 
@@ -185,15 +221,19 @@ def tuck(shirt, over, trunk):
     start = (shirt.place - normal * 0.012).astype(np.float32)
     far = np.full(len(start), 0.05, np.float32)
     covered = (scene.run(start, normal.astype(np.float32), far, query="DISTANCE") < 0.049).astype(float)
+    # A sleeve only lies against the vest in this pose. Held there it would tear away from a raised arm.
+    covered[shirt.tags["sleeve"]] = -1
     _, spot = np.unique(np.round(shirt.place, 5), axis=0, return_inverse=True)
     spot = spot.ravel()
     ends = spot[shirt.triangles[:, [0, 1, 1, 2, 2, 0]].reshape(-1, 2)]
     ends = np.vstack([ends, ends[:, ::-1]])
     count = np.maximum(np.bincount(ends[:, 0]), 1)
-    share = np.bincount(spot, covered) / np.bincount(spot)
-    # From the middle of what is covered the cloth rises towards the edge and comes out from under it.
+    share = firm = np.bincount(spot, covered) / np.bincount(spot)
+    # The cloth rises from under the edge of what covers it.
     for _ in range(5):
         share = 0.5 * share + 0.5 * np.bincount(ends[:, 0], share[ends[:, 1]]) / count
+    # A narrow strap must hold the cloth down over its whole width.
+    share = np.maximum(share, firm)
     share = (step(0.25, 0.85, share)[spot] * step(0.018, 0.034, shirt.tags["neck"]))[:, None]
     shirt.place -= normal * 0.006 * share
     shirt.weights = shirt.weights * (1 - share) + trunk.weights(shirt.place) * share

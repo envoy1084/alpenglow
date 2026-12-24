@@ -21,7 +21,7 @@ inline float3 whirlShape(float2 p, constant Swirl *swirls, int count, float time
         float core = swirls[i].place.z, turning = swirls[i].place.w, d = length(r);
         if (d > core * 8.)
             continue;
-        float around = abs(turning) / (2. * pi * core), deep = min(.05, around * around / 9.81 * 2.),
+        float around = abs(turning) / (2. * pi * core), deep = min(.032, around * around / 9.81 * 1.4),
               width = core * core * 2.2;
         slope += 2. * deep * exp(-d * d / width) / width * r;
         float arms = sin(3. * atan2(r.y, r.x) + sign(turning) * log(max(d / core, .1)) * 4. -
@@ -38,6 +38,11 @@ inline float3 whirlShape(float2 p, constant Swirl *swirls, int count, float time
         float2 ruffle = float2(valueNoise(q), valueNoise(q + 41.)) +
                         float2(valueNoise(q * 2.3), valueNoise(q * 2.3 + 9.)) * .6 - .8;
         slope += ruffle * saturate(around) * .16 * smoothstep(7., 1.5, d / core);
+        // Finer ones stand on the wall of the dimple. A smooth one would mirror a single patch of sky.
+        q = p * 74. - float2(time * 1.9, time * 1.3);
+        ruffle = float2(valueNoise(q), valueNoise(q + 23.)) +
+                 float2(valueNoise(q * 2.1), valueNoise(q * 2.1 + 5.)) - 1.;
+        slope += ruffle * saturate(around) * .42 * exp(-d * d / (width * 1.6));
     }
     return float3(slope, froth);
 }

@@ -9,7 +9,7 @@ struct Plant {
     float height;
     uchar kind, heading, hue, light;
     uchar closed, wide;
-    uchar2 spare;
+    uchar bank, spare; // 1 on distant infill, 2 on its close replacement
 };
 
 struct TreeVertex {
@@ -37,13 +37,20 @@ inline float leafNoise(float2 pixel, float frame) {
     return dither(float2(pixel.y, -pixel.x), frame + 17.);
 }
 
-// Layers of the leaf map from here on are bark.
+// Two sets of twigs follow the sprays, then nine bark scans and the bank blades.
 constant uint firstTwig = 12;
 constant uint firstBark = 3 * firstTwig;
+constant uint bladeLayer = firstBark + 9;
+
+inline bool isLeaf(uint layer) {
+    return layer < firstBark || layer == bladeLayer;
+}
 
 // Cut-out that keeps the same share of a spray at every size: one row of `cover` per layer, one value per mip
 // level.
 inline float wholeLeaf(float alpha, float lod, uint layer, constant float *cover) {
+    // Bark has no coverage rows. The individual blades follow the twig entries.
+    layer = min(layer, firstBark);
     float at = clamp(lod, 0., 11.);
     int low = int(at);
     return alpha * mix(cover[layer * 12 + low], cover[layer * 12 + min(low + 1, 11)], at - float(low));
@@ -168,12 +175,30 @@ inline float3 lightFoliage(Foliage a, Plant p, Near nigh, float rise, float3 off
     // Neighbours close the lower crown in.
     float shut = float(p.closed) / 255. * (1. - smoothstep(.35, 1., rise));
     float3 n = a.normal, l = f.sun.xyz, toEye = normalize(-offset);
+    // The low open edge receives sky from across the lake, even under a closed crown.
+    float bank =
+        card ? 0.
+             : (1. - smoothstep(38., 60., length(offset))) * (1. - smoothstep(6., 19., offset.y + f.eye.y));
+    if (!card) {
+        float grey = luminance(a.albedo);
+        a.albedo = mix(a.albedo, grey * float3(1.10, .96, 1.12), bank * .06);
+        if (p.bank == 2 && a.leafy > 0. && dot(n, toEye) < 0.) {
+            n = -n;
+            a.albedo *= float3(1.05, 1.03, 1.20);
+        }
+    }
     // Light that comes through is yellower: leaves hold back blue and red.
     float3 through = a.albedo * float3(.85, .90, .47) * a.leafy;
     float3 world = offset + f.eye.xyz;
     float2 far = farShadow(world, ridges);
     float open = skyGap(a.open) * (1. - .70 * shut) * far.y * nigh.open;
-    float lit = card ? spraySun(offset, n, f, shadow) : nearShadow(offset, n, pixel, f, shadow);
+    // The overhead cover map misses the open half of the horizon at the water's edge.
+    // Retain the occlusion of the shoot itself and of the objects immediately around it.
+    float horizon = bank * (.18 + .82 * a.open) * (.36 + .64 * nigh.open) * (1. - .6 * shut);
+    open += .63 * horizon * (1. - open);
+    // Offset two-sided blades towards the sun whichever side faces the eye.
+    float3 facing = a.leafy > 0. && dot(n, l) < 0. ? n * (1. - 2. * bank) : n;
+    float lit = card ? spraySun(offset, n, f, shadow) : nearShadow(offset, facing, pixel, f, shadow);
     float3 sun = far.x * nigh.sun * lit * heightLight(world.y, f) * f.sunlight.rgb;
     // Close by the shadow maps draw each leaf's shadow. Farther off a texel holds whole clumps, so what the
     // tree knows of itself takes over.
@@ -186,8 +211,10 @@ inline float3 lightFoliage(Foliage a, Plant p, Near nigh, float rise, float3 off
     float absolute = sqrt(m * m + .25 * (1. - a.coherence * a.coherence));
     float3 c =
         .5 * (absolute + m) * a.albedo + ((absolute - m) * .225 + .12 * saturate(dot(-toEye, l))) * through;
+    // Low sun passing through a backlit blade is strongest towards the light.
+    c += bank * through * saturate(-nl) * (.30 + .52 * saturate(dot(-toEye, l)));
     // The wax on a leaf throws back the sun.
-    c += saturate(nl) * a.leafy * a.coherence * .011 * pi *
+    c += saturate(nl) * a.leafy * a.coherence * (.011 + bank * .019) * pi *
          min(glint(a.rough, saturate(nl), nv, saturate(dot(n, h))), 5.);
     // Deep in the crown the light has met other leaves on its way and comes in green.
     float3 average = sh[0].rgb * .282095;
@@ -197,10 +224,16 @@ inline float3 lightFoliage(Foliage a, Plant p, Near nigh, float rise, float3 off
     // A thin leaf also passes on what falls on its other side.
     c = c * sun + open * (fill * a.albedo * 1.15 +
                           luminance(card ? max(2. * average - sky, 0.) : skylight(-n, sh)) * through * .7);
+    // The lowest leaves see the reflection of the sky beneath them.
+    float3 lake = a.leafy > 0. ? float3(.42, .66, .72) : float3(.52, .62, .66);
+    c += average * lake * horizon * (.36 - .26 * n.y) * (a.albedo + .55 * through);
     // The same wax gives shaded leaves the colour of the sky where they can see it.
-    c += (card ? average : skylight(reflect(-toEye, n), sh)) * a.leafy * open * (.023 + .05 * pow(1. - nv, 4.));
+    c += (card ? average : skylight(reflect(-toEye, n), sh)) * a.leafy * open *
+         (.020 + (.05 + bank * .02) * pow(1. - nv, 4.));
     // Sunlit leaves all around throw some of their light into the shade.
-    c +=
-        a.albedo * float3(.064, .091, .055) * f.sunlight.rgb * saturate(f.sun.y) * far.x * (.05 + .95 * a.open);
+    // A trunk gets as much from the brown floor.
+    float3 around =
+        a.leafy > 0. ? mix(float3(.064, .091, .055), float3(.080, .112, .050), bank) : float3(.078, .080, .058);
+    c += a.albedo * around * f.sunlight.rgb * saturate(f.sun.y) * far.x * (.05 + .95 * a.open);
     return throughAir(c / pi + (a.albedo + through * .5) * nigh.bounce, offset, air);
 }

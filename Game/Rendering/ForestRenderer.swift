@@ -11,12 +11,14 @@ final class ForestRenderer {
         var planes = (V4.zero, V4.zero, V4.zero, V4.zero)
         var near: V4
         var far: V4
-        /// Towards the sun, and between which two distances along it a tree still matters.
-        var depth = V4(0, 0, 0, 0)
+        /// Towards the sun, and between which two distances along it a tree still matters. The next wider map
+        /// holds what lies beyond the fourth number.
+        var depth = V4(0, 0, 0, .infinity)
         var span = SIMD2<Float>(-1, 1)
         /// How much larger this view shows things than the one the distances are for.
         var lens: Float = 1
-        var padding: Float = 0
+        /// Share of the plants that stand.
+        var share: Float = 1
     }
 
     /// What one view found: draw arguments for each kind and level, then for the pictures, and the plants they list.
@@ -181,25 +183,29 @@ final class ForestRenderer {
     /// and those that are not `redrawn` keep the picture they have. So does a missing mirror.
     func find(
         _ command: MTLCommandBuffer, _ frame: Frame, mirror: Frame?, shadows: [ShadowMaps.View],
-        redrawn: (Int) -> Bool
+        redrawn: (Int) -> Bool,
+        ridges: MTLTexture, quality: GraphicsQuality
     ) throws {
         // Half the height of the view at one metre, against that of the lens the distances are meant for.
-        let lens = frame.up.w * frame.size.y / 2 / tan(24 * .pi / 180)
+        let lens = frame.up.w * frame.size.y / 2 / tan(24 * .pi / 180) / quality.treeReach
+        let share = quality.treeShare
         var sights = [
             Sight(
                 planes: Self.sides(frame.clip), near: Self.swaps,
-                far: V4(0.0009, 0, Self.pictureLevel, 0.06), lens: lens),
+                far: V4(0.0009, 0, Self.pictureLevel, 0.06), lens: lens, share: share),
             // The lake breaks up what it reflects, so it can do with less.
             Sight(
                 planes: Self.sides(mirror?.clip ?? frame.clip), near: Self.swaps * V4(repeating: 0.21),
-                far: V4(0.003, 3, Self.pictureLevel, 0.06), lens: lens),
+                far: V4(0.003, 3, Self.pictureLevel, 0.06), lens: lens, share: share),
         ]
         for (index, view) in shadows.enumerated() {
             let level = index < Self.meshShadows ? Float(index + 2) : Self.pictureLevel
+            let sun = simd_make_float3(view.sun)
+            let near = dot(simd_make_float3(view.centre), sun) + ShadowMaps.near(index)
             sights.append(
                 Sight(
                     planes: Self.sides(view), near: .zero, far: V4(0, level, level, 0),
-                    depth: view.sun, span: Self.casting(view)))
+                    depth: V4(sun, near), span: Self.casting(view), share: share))
         }
         guard let blit = command.makeBlitCommandEncoder() else { throw MetalFailure.encoding("tree draws") }
         func needed(_ index: Int) -> Bool {
@@ -214,6 +220,7 @@ final class ForestRenderer {
         try command.compute("Find plants") { encoder in
             encoder.setComputePipelineState(search)
             encoder.setTexture(depths.map, index: 0)
+            encoder.setTexture(ridges, index: 1)
             encoder.set(frame, at: 0)
             encoder.setBuffer(plants, offset: 0, index: 1)
             encoder.setBuffer(meshes.groups, offset: 0, index: 8)

@@ -10,7 +10,7 @@ struct AnimalVertex {
     packed_half2 uv;
     packed_uchar4 bones;
     packed_uchar4 weights;
-    packed_uchar4 extra; // thin, openness to the sky
+    packed_uchar4 extra; // surface, openness to the sky or sRGB feather colour
 };
 
 // Mirrors `WildlifeRenderer.Instance` in Swift.
@@ -35,7 +35,7 @@ struct AnimalPoint {
     float3 side; // flank direction, for the mirror layers in fish skin
     float2 uv;
     float coverage [[flat]];
-    float4 look; // brightness, warmth, thin, open
+    float4 look; // brightness, warmth, surface, open
     float above [[clip_distance]][1];
 };
 
@@ -101,7 +101,7 @@ inline Flesh posed(AnimalVertex v, constant Creature &c, device const Bone *pale
     } else {
         // Long primaries flex under load and fan apart on the upstroke. The roots stay on the wrist.
         float4 wing = earlier ? c.swimBefore : c.swim;
-        if (wing.w > 0. && v.extra[0] && (v.bones[0] == 11 || v.bones[0] == 17)) {
+        if (wing.w > 0. && v.extra[0] > 127 && (v.bones[0] == 11 || v.bones[0] == 17)) {
             float tip = smoothstep(.35, .52, abs(p.x) / wing.w);
             float load = cos(wing.x - .7) * wing.y * wing.z;
             f.place.y -= wing.w * .058 * load * tip;
@@ -140,7 +140,12 @@ vertex AnimalPoint placeAnimal(uint id [[vertex_id]], uint which [[instance_id]]
     out.before = f.previous * float4(posed(v, c, palette, true).place, 1.);
     out.uv = float2(half2(v.uv));
     out.coverage = c.coverage;
-    out.look = float4(c.look, float(v.extra[0]) / 255., float(v.extra[1]) / 255.);
+    out.look = float4(c.look, float(v.extra[0]), float(v.extra[1]) / 255.);
+    if (v.extra[0] == 254 || v.extra[0] == 251 || v.extra[0] == 4) {
+        float3 tint = float3(v.extra[1], v.extra[2], v.extra[3]) / 255.;
+        out.side = tint * (tint * (tint * .305306011 + .682171111) + .012522878);
+        out.look.w = 1.;
+    }
     out.above[0] = f.air.z > 0. ? now.place.y + f.eye.y + .004 : 1.;
     return out;
 }
@@ -188,7 +193,10 @@ fragment Shaded paintAnimal(AnimalIn in [[stage_in]], bool front [[front_facing]
         return out;
     }
     float4 paint = color.sample(tiled, in.uv), map = surface.sample(tiled, in.uv);
-    float thin = in.look.z, shine = thin > .5 ? 0. : paint.a;
+    float tag = round(in.look.z);
+    bool tinted = tag == 254. || tag == 251.;
+    float thin = step(128., tag), shine = thin > .5 ? 0. : paint.a;
+    float3 shaft = dfdy(in.offset) * dfdx(in.uv.x) - dfdx(in.offset) * dfdy(in.uv.x);
     // Feather edges and fin skin let part of the picture through. The temporal pass evens out the grain.
     // Seen through the lake the grain would dance with the ripples, so fins get a clean edge there.
     bool through = f.eye.y > 0. && in.offset.y + f.eye.y < -.05;
@@ -200,10 +208,16 @@ fragment Shaded paintAnimal(AnimalIn in [[stage_in]], bool front [[front_facing]
     float3 world = in.offset + f.eye.xyz;
     Surface s;
     s.albedo = paint.rgb * in.look.x * mix(float3(1.), float3(1.1, 1., .86), in.look.y);
+    if (tinted)
+        s.albedo *= in.side;
     s.normal = reliefNormal(n, in.offset, in.uv, map.xy * 2. - 1.);
     s.roughness = clamp(map.z, .05, 1.);
     s.metal = 0.;
     s.open = map.w * in.look.w;
+    if (tag == 4.) {
+        s.normal = n;
+        s.open = 1.;
+    }
     s.leaf = thin > .5 ? s.albedo * kind.x : float3(0.);
     s.coat = 0.;
     float sun = farShadow(world, ridges).x * nearShadow(in.offset, n, in.clip.xy, f, shadow);
@@ -211,15 +225,59 @@ fragment Shaded paintAnimal(AnimalIn in [[stage_in]], bool front [[front_facing]
     sun *= causticSun(world, range, f, caustics);
     float3 day = f.sunlight.rgb * saturate(f.sun.y) * sun + skylight(float3(0., 1., 0.), sh);
     float3 c;
-    if (depth > 0.) {
+    if (tag > 0. && tag < 255.) {
+        // The lake contributes a soft, low-saturation fill beneath the wing.
+        float3 env = skylight(s.normal, sh);
+        env = mix(env, float3(dot(env, float3(.25, .65, .1))), .64);
+        float3 direct = f.sunlight.rgb * sun * heightLight(world.y, f);
+        float nl = dot(s.normal, f.sun.xyz);
         float nv = saturate(dot(s.normal, toEye));
+        float3 h = normalize(f.sun.xyz + toEye);
+        float nh = saturate(dot(h, s.normal));
+        float3 light = (env + day * .10) * s.open + direct * saturate((nl + .18) / 1.18);
+        if (tag == 1. || tag == 252. || tinted) {
+            // Backlit vanes transmit more towards the tip. The barbs scatter across the shaft.
+            float edge = pow(1. - nv, 3.);
+            float3 tangent = shaft * rsqrt(max(1e-22, dot(shaft, shaft)));
+            float across = 1. - abs(dot(tangent, h));
+            float rough = clamp(s.roughness, .8, .95);
+            float fuzz = edge * (.12 + .16 * across) + (1. - rough) * across * nh * nh;
+            float3 through = direct * saturate(-nl) * (.075 + thin * (1. - paint.a) * .33);
+            light += through + fuzz * (env + direct * .6);
+            if (tag == 251. || shine > .12)
+                s.albedo *= mix(float3(1.), .5 + film(nv * .82), .33);
+            float wet = 1. - smoothstep(.002, .014, world.y);
+            c = (s.albedo * (1. - .29 * wet) * light + .007 * wet * day * edge) / pi;
+        } else {
+            c = s.albedo * light / pi;
+            if (tag == 4.) {
+                float2 eye = in.uv;
+                float r = length(eye);
+                float pupil = 1. - smoothstep(.52, .66, r);
+                float lid = smoothstep(1.02, 1.19, r);
+                float3 iris = mix(in.side, float3(.0018), pupil);
+                float2 glint = eye - float2(-.21, .30);
+                float skySpot = 1. - smoothstep(.089, .18, length(glint));
+                c = (mix(iris, float3(.024, .017, .012), lid) * light + day * skySpot * .72) / pi;
+            } else {
+                c += direct / pi * .012 * pow(nh, 5. / max(.2, s.roughness));
+            }
+        }
+        c *= exp(-float3(4., 1.9, 1.6) * depth);
+    } else if (depth > 0.) {
+        float nv = saturate(dot(s.normal, toEye));
+        // Fish are dark along the back, where the silver layers lie flat to the eye above and let the skin
+        // show. Seen from a boat they are shadows that flash only when they roll.
+        float back = through ? smoothstep(-.35, .45, s.normal.y) : 0., glow = through ? .2 : 1.;
+        s.albedo *= 1. - .7 * back;
+        shine *= 1. - .85 * back;
         // Half of the light comes straight down, half is scattered light from all round.
         float3 down = normalize(float3(f.sun.x, f.sun.y + 1.1, f.sun.z));
         float3 fill = f.sunlight.rgb * sun * saturate(f.sun.y) * saturate(dot(s.normal, down) * .85 + .15) +
                       skylight(s.normal, sh) * s.open;
         // Diffuse Lake Brienz light reaches the downward-facing belly too. The scales reflect
         // an additional, narrow strip of the bright refracted sky as the fish rolls.
-        fill += pi * lightUnder(s.normal, day) * .28 + day * mix(.18, .38, nv);
+        fill += (pi * lightUnder(s.normal, day) * .28 + day * mix(.18, .38, nv)) * glow;
         c = s.albedo / pi * fill;
         c += s.leaf / pi * day * saturate(.55 - .45 * dot(s.normal, down));
         // Silver scales are stacks of tiny upright mirrors: they hand back the light from beside the fish,
@@ -232,7 +290,7 @@ fragment Shaded paintAnimal(AnimalIn in [[stage_in]], bool front [[front_facing]
             float3 h = normalize(down + toEye);
             float flash = pow(saturate(dot(m, h)), mix(125., 35., s.roughness)) * 4.;
             float3 reflected = lightUnder(r, day) + f.sunlight.rgb * sun * flash / pi;
-            c = mix(c, tint * (reflected + .38 * day / pi), shine * .55);
+            c = mix(c, tint * (reflected + .38 * glow * day / pi), shine * .55);
         }
         float3 reflected = reflect(-toEye, s.normal);
         float coat = 1. - smoothstep(.08, .20, s.roughness);
@@ -264,13 +322,33 @@ fragment Shaded paintAnimal(AnimalIn in [[stage_in]], bool front [[front_facing]
              (f.sunlight.rgb * sun * saturate(dot(-toEye, f.sun.xyz) + .35) + skylight(s.normal, sh) * .4) / pi;
     }
     Shaded out;
-    out.color = float4(depth > 0. ? c : throughAir(c, in.offset, air), 1.);
+    // Near uses the depth of a small bird's breast to bound its contact shadow.
+    float thickness = kind.w < 0. ? kind.w * (tag == 2. || tag == 3. ? .32 : 1.) : 1.;
+    out.color = float4(depth > 0. ? c : throughAir(c, in.offset, air), thickness);
     out.motion = screenMotion(f.clip * float4(in.offset, 1.), in.before, f);
     return out;
 }
 
-vertex float4 castAnimal(uint id [[vertex_id]], uint which [[instance_id]],
-                         const device AnimalVertex *points [[buffer(1)]], constant Creature *all [[buffer(2)]],
-                         constant ShadowView &view [[buffer(4)]], device const Bone *palette [[buffer(5)]]) {
-    return onShadow(posed(points[id], all[which], palette, false).place - view.centre.xyz, view);
+struct AnimalShadow {
+    float4 clip [[position]];
+    float2 uv;
+    uint thin [[flat]];
+};
+
+vertex AnimalShadow castAnimal(uint id [[vertex_id]], uint which [[instance_id]],
+                               const device AnimalVertex *points [[buffer(1)]],
+                               constant Creature *all [[buffer(2)]], constant ShadowView &view [[buffer(4)]],
+                               device const Bone *palette [[buffer(5)]]) {
+    AnimalVertex v = points[id];
+    AnimalShadow out;
+    out.clip = onShadow(posed(v, all[which], palette, false).place - view.centre.xyz, view);
+    out.uv = float2(half2(v.uv));
+    out.thin = v.extra[0];
+    return out;
+}
+
+// Shadows use the light model. Clip the empty corners of its broad tail and wing cards.
+fragment void cutAnimal(AnimalShadow in [[stage_in]], texture2d<float> color [[texture(0)]]) {
+    if (in.thin > 127 && color.sample(tiled, in.uv).a < .44)
+        discard_fragment();
 }

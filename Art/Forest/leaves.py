@@ -14,6 +14,7 @@ from scipy import ndimage
 
 from bark import bark, smooth_bark
 from leaf_sheet import DRAW, Sheet
+from foliage import BLADE, BLADE_ROWS
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "Models"))
 from skins import compress  # noqa: E402
@@ -214,9 +215,14 @@ def broad(kind, seed, close=False):
                 t = 0.10 + 0.80 * i / count
                 side = 1 if i % 2 else -1
                 outline = np.sin(np.pi * (0.16 + 0.80 * t) ** 0.85) ** 0.7
-                reach = length * (0.50 if depth == 2 or kind != "beech" else 0.42) * outline * rng.uniform(0.85, 1.1)
+                reach = length * (0.50 if depth == 2 or kind != "beech" else 0.42) * outline
+                # From afar a spray shrinks to its outline. Lost and overlong side twigs keep that from
+                # being an egg, which would read as one large leaf.
+                if rng.random() < 0.20:
+                    continue
+                reach *= rng.uniform(0.5, 1.42)
                 for s in ([side, -side] if kind == "maple" else [side]):
-                    twig(place(t), home + s * spread * rng.uniform(0.8, 1.1), reach, width * 0.6, depth - 1)
+                    twig(place(t), home + s * spread * rng.uniform(0.62, 1.22), reach, width * 0.6, depth - 1)
         add(spots[-1], home + rng.normal(0, 0.12), size * rng.uniform(0.9, 1.1))
         count = max(1, int(length / gap))
         for i in range(count, 0, -1):
@@ -346,6 +352,25 @@ def layers():
     yield bark("moss_wood", (0.19, 0.17, 0.14))
 
 
+def bank_blades():
+    """One detached blade per cell. Leave a gutter around the petiole and the pointed tip."""
+    rng = np.random.default_rng(73)
+    sheet = Sheet()
+    size = DRAW // 4
+    for row, layer in enumerate(BLADE_ROWS):
+        for column in range(4):
+            x, y = (column + .5) * size, (row + 1) * size
+            start = (x, y - 55)
+            sheet.stick((x, y - 5), start, 5., 3., (.11, .094, .034))
+            leaf(sheet, rng, list(SEEDS)[layer], start, -np.pi / 2, size - 78, .82 + .09 * column, .39)
+    color, relief = sheet.finish()
+    table = OUT / "Leaves.json"
+    sprays = json.loads(table.read_text())[:3 * len(SEEDS)]
+    compress(color, OUT / f"Leaves.{BLADE}.ktx", True, True)
+    compress(relief, OUT / f"LeavesRelief.{BLADE}.ktx", False, True)
+    table.write_text(json.dumps(sprays + [coverage(color)]))
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     table = []
@@ -355,6 +380,7 @@ def main():
         compress(color, OUT / f"Leaves.{i}.ktx", True, True)
         compress(relief, OUT / f"LeavesRelief.{i}.ktx", False, True)
     (OUT / "Leaves.json").write_text(json.dumps(table))
+    bank_blades()
 
 
 if __name__ == "__main__":

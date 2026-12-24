@@ -116,9 +116,9 @@ fragment Shaded paintBuilt(BuiltIn in [[stage_in]], bool front [[front_facing]],
     } else {
         float2 uv = item.finish.z < 0. && length(in.offset) < 26. ? stoneUV(in.uv, in.offset, toEye, n, surface)
                                                                   : in.uv;
-        float4 map = surface.sample(tiled, uv);
+        float4 map = surface.sample(tiled, uv, bias(rebuilt));
         Surface s;
-        float4 pigment = color.sample(tiled, uv);
+        float4 pigment = color.sample(tiled, uv, bias(rebuilt));
         if (cuts && item.finish.y < 0. && pigment.a < .39)
             discard_fragment();
         s.albedo = pigment.rgb * in.tint.rgb;

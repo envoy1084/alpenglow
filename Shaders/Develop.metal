@@ -1,4 +1,5 @@
 #include "Film.h"
+#include "Finish.h"
 #include "Grade.h"
 #include "LensDrops.h"
 #include "Light.h"
@@ -77,19 +78,66 @@ inline float3 bicubic(texture2d<float> t, float2 uv) {
 // surroundings.
 inline float localStops(float around, float own) {
     float stops = log2(max(mix(around, own, .06), 1e-4) / .18);
-    return .38 * clamp(-stops - 1.3, 0., 5.) - .22 * clamp(stops - 1.5, 0., 4.);
+    return .56 * clamp(-stops - 1.3, 0., 4.) - .33 * clamp(stops - 1.2, 0., 4.);
+}
+
+// How bright it is around a point. What is several stops brighter lies past an edge and does not count, or
+// trees beside a glittering lake would sink into a black halo.
+inline float surroundings(float2 uv, float aspect, texture2d<float> close, texture2d<float> wide) {
+    float own = log2(max(luminance(close.sample(smooth_, uv, level(0)).rgb), 1e-4)), sum = own * .1, total = .1;
+    for (int i = 0; i < 12; ++i) {
+        float2 o = float2(cos(float(i) * 2.4), sin(float(i) * 2.4)) * sqrt((float(i) + .5) / 12.) * .085;
+        float there =
+            log2(max(luminance(wide.sample(smooth_, uv + o * float2(1. / aspect, 1.), level(0)).rgb), 1e-4));
+        float over = max(there - own - 1.2, 0.), w = exp(-over * over * .7);
+        sum += there * w;
+        total += w;
+    }
+    return exp2(sum / total);
+}
+
+// Light of the open sun that glass and eye scatter over the rest of the picture. It falls with the square of
+// the angle, after the CIE glare equation (Vos, 2002). The pyramid above holds single hot pixels back and
+// misses it.
+inline float3 sunVeil(float2 uv, float gain, constant Frame &f, texture2d<float> scene) {
+    float4 at = f.clip * float4(f.sun.xyz * 1000., 1.);
+    float2 spot = at.xy / at.w * float2(.5, -.5) + .5;
+    if (at.w <= 0. || f.sun.y < -.02 || any(abs(spot - .5) > .56))
+        return 0.;
+    float seen = 0.;
+    const float across = .0032 / (f.up.w * f.size.y);
+    for (int i = 0; i < 6; ++i) {
+        float2 o = float2(cos(float(i) * 1.047), sin(float(i) * 1.047)) * across;
+        float3 c = scene.sample(smooth_, spot + o * float2(f.size.y / f.size.x, 1.), level(0)).rgb;
+        seen += smoothstep(40., 900., luminance(c) * gain) / 6.;
+    }
+    float apart = acos(min(1., dot(normalize(cameraRay(uv, f)), f.sun.xyz))) * 180. / pi;
+    return f.sunlight.rgb * gain * seen * 1.1 / (apart * apart + .22);
 }
 
 fragment float4 develop(Screen in [[stage_in]], constant Frame &f [[buffer(0)]],
                         device const float4 &reading [[buffer(1)]], constant Grade &grade [[buffer(2)]],
-                        texture2d<float> scene [[texture(0)]], texture2d<float> motion [[texture(1)]],
+                        constant Finish &finish [[buffer(3)]], texture2d<float> scene [[texture(0)]],
+                        texture2d<float> motion [[texture(1)]],
                         array<texture2d<float>, 5> glow [[texture(2)]]) {
     float gain = exp2(reading.x + grade.exposure);
-    if (f.sun.w > .01)
-        in.uv += lensDrops(in.uv, f.size.x / f.size.y, f.eye.w, f.sun.w);
-    float2 move = motion.sample(smooth_, in.uv, level(0)).xy * f.jitter.z;
+    float wet = f.sun.w * finish.drops;
+    if (wet > .01)
+        in.uv += lensDrops(in.uv, f.size.x / f.size.y, f.eye.w, wet);
+    float2 move = motion.sample(smooth_, in.uv, level(0)).xy * f.jitter.z * finish.blur;
     move *= min(1., .03 / max(1e-6, length(move)));
     float3 c = bicubic(scene, in.uv);
+    // The rebuild and the step up to the panel both soften edges a little, so some of it is always undone.
+    {
+        float strength = .38 + finish.sharpening;
+        float2 texel = 1. / float2(scene.get_width(), scene.get_height());
+        float3 around = 0.;
+        for (int i = 0; i < 4; ++i)
+            around += scene.sample(smooth_, in.uv + texel * float2((i & 1) * 2 - 1, (i & 2) - 1), level(0)).rgb;
+        // In stops, so that an edge against the sky gains no more than one in the shade.
+        float3 edge = log2(max(c, 1e-5) / max(around * .25, 1e-5));
+        c *= exp2(clamp(edge * strength, -.6, .6));
+    }
     if (length(move * f.size.xy) > 1.) {
         float start = dither(in.clip.xy, f.jitter.w) - .5;
         float3 sum = 0.;
@@ -102,16 +150,26 @@ fragment float4 develop(Screen in [[stage_in]], constant Frame &f [[buffer(0)]],
     const float weight[5] = {.30, .25, .2, .15, .10};
     for (int i = 0; i < 5; ++i)
         haze += glow[i].sample(smooth_, in.uv, level(0)).rgb * weight[i];
-    float around = luminance(glow[2].sample(smooth_, in.uv, level(0)).rgb) * .4 +
-                   luminance(glow[3].sample(smooth_, in.uv, level(0)).rgb) * .6;
-    c = mix(c, haze, .045);
+    float around = surroundings(in.uv, f.size.x / f.size.y, glow[0], glow[2]);
+    c = mix(c, haze, .045 * finish.glare) + sunVeil(in.uv, gain, f, scene) * finish.glare;
     c *= exp2(localStops(around, luminance(c)) * (1. - .7 * f.night.x));
     float2 q = (in.uv - .5) * float2(f.size.x / f.size.y, 1.);
-    c *= 1. - .16 * dot(q, q);
+    c *= max(0., 1. - .16 * finish.vignette * dot(q, q));
     // Eyes lose colour by moonlight and lean towards blue. A lamp is bright enough to keep its own.
     c = mix(c, luminance(c) * float3(.66, .90, 1.42),
             f.night.x * .55 * (1. - smoothstep(.25, 1.2, luminance(c))));
+    float bright = luminance(c);
     c = tone(saturate(filmColor(c)), grade, in.clip.xy, f.jitter.w);
+    if (finish.grain > 0.) {
+        float2 g = in.clip.xy * .62 + fmod(f.jitter.w, 61.) * 17.3;
+        float l = luminance(c);
+        c += (valueNoise(g) + valueNoise(g * 1.9) - 1.) * finish.grain * .11 *
+             (.25 + saturate(4. * l * (1. - l)));
+    }
+    c = finished(saturate(c), finish);
+    // Film presses all that is brighter than paper into white. A display that can go further gets it back.
+    if (finish.peak > 1.)
+        return float4(toLinear(c) * mix(1., finish.peak, smoothstep(1.2, 14., bright) * grade.light), 1.);
     c += (hash(in.clip.xy + fmod(f.jitter.w, 97.)) - .5) / 255.;
     return float4(c, 1.);
 }

@@ -50,7 +50,10 @@ final class PersonRenderer {
 
     /// Mirrors `Folds` in Shaders/Person.metal.
     private struct Folds {
-        var near: (V4, V4, V4, V4, V4, V4, V4, V4) = (.zero, .zero, .zero, .zero, .zero, .zero, .zero, .zero)
+        var near: (V4, V4, V4, V4, V4, V4, V4, V4, V4, V4, V4, V4) = (
+            .zero, .zero, .zero, .zero, .zero, .zero,
+            .zero, .zero, .zero, .zero, .zero, .zero
+        )
         /// Vertices that have folds, and the farthest that one moves in metres.
         var start, count: UInt32
         var reach: Float
@@ -67,6 +70,7 @@ final class PersonRenderer {
 
     private static let head: Set = [
         "Face", "Scalp", "Cap", "Peak", "Hair", "Brows", "Lashes", "Eye", "Teeth", "Gums", "Beard", "Tear",
+        "Lens", "Frame",
     ]
     /// Seen from inside, the head would fill the view.
     private static let headRoom: Float = 0.30
@@ -82,6 +86,8 @@ final class PersonRenderer {
     private var now: [Joint] = []
     private var before: [Joint] = []
     private var inside = false
+    /// Colours of shirt, vest and cap, and whether the sunglasses and the spray deck are on.
+    var clothes = Outfit()
     /// How wet all of them is, and the clock that moves the water.
     private var water = SIMD2<Float>.zero
     private var last: [Matrix]?
@@ -236,6 +242,9 @@ final class PersonRenderer {
         case "Brows": return plain(.hair, 0x46362A, 0.5, "Hair")
         case "Lashes": return plain(.hair, 0x1E1712, 0.5, "Hair")
         case "Eye": return plain(.eye, 0xFFFFFF, 0.08, "Jersey")
+        // A mirror coating over dark glass.
+        case "Lens": return plain(.steel, 0x5E5648, 0.055, "Jersey")
+        case "Frame": return plain(.hard, 0x15171A, 0.36, "Jersey")
         case "Steel": return plain(.steel, 0xB8BABD, 0.32, "Jersey")
         case "Teeth": return plain(.hard, 0x8C7865, 0.45, "Jersey")
         default: return plain(.hard, 0x1C1E21, name == "Rubber" ? 0.5 : 0.42, "Jersey")
@@ -263,6 +272,21 @@ final class PersonRenderer {
         let near: Float = level == 0 ? 1.1 : 0.98
         let far: Float = level == 2 ? 5.8 : 6.4
         level = halfHeight < near ? 0 : (halfHeight < far ? 1 : 2)
+    }
+
+    /// The colours the player chose in place of the ones the parts came with. Seams stay darker than the cloth.
+    private func dressed(_ look: Look, as name: String) -> Look {
+        let paints: [String: (Paint, Float)] = [
+            "Shirt": (clothes.shirt, 1), "Vest": (clothes.vest, 1), "Cap": (clothes.cap, 1),
+            "Peak": (clothes.cap, 0.55),
+        ]
+        guard let (paint, share) = paints[name], paint != .asMade else { return look }
+        // Cloth swallows more light than varnish of the same colour.
+        let color = paint.linear * 0.68 * share
+        var look = look
+        look.color = V4(color, look.color.w)
+        look.trim = V4(color * 0.5, look.trim.w)
+        return look
     }
 
     private func bind(_ encoder: MTLRenderCommandEncoder, _ joints: [Joint], at slot: Int) {
@@ -293,8 +317,10 @@ final class PersonRenderer {
         let headless = inside && !mirror
         for part in parts where part.level == detail && (headless || part.name != Self.floor) {
             if headless, Self.head.contains(part.name) { continue }
+            guard part.name != "Neoprene" || clothes.sprayDeck else { continue }
+            guard clothes.sunglasses || !(part.name == "Lens" || part.name == "Frame") else { continue }
             encoder.setRenderPipelineState(part.look.color.w == Kind.hair.rawValue ? paintHair : paint)
-            encoder.set(part.look, at: 2)
+            encoder.set(dressed(part.look, as: part.name), at: 2)
             encoder.set(UInt32(part.name == "Shirt" ? 1 : 0), at: 15)
             encoder.setFragmentTexture(part.color, index: 0)
             encoder.setFragmentTexture(part.weave, index: 1)

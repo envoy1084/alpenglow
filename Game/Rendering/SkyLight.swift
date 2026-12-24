@@ -21,7 +21,7 @@ final class SkyLight {
     private var airEye = V3.zero
     private var seeded = false
 
-    init(_ device: MTLDevice, _ library: MTLLibrary) throws {
+    init(_ device: MTLDevice, _ library: MTLLibrary, cloudWidth: Int) throws {
         transmit = try library.kernel("bakeTransmittance")
         many = try library.kernel("bakeManyScatter")
         view = try library.kernel("bakeSky")
@@ -31,7 +31,7 @@ final class SkyLight {
         scattered = try device.computeTarget(.rgba16Float, 32, 32, label: "Scattered light")
         sky = try device.computeTarget(.rgba16Float, 1536, 768, label: "Sky", mipmaps: true)
         blue = try device.computeTarget(.rgba16Float, 1536, 768, label: "Clear sky")
-        clouds = try CloudLayer(device, library)
+        clouds = try CloudLayer(device, library, width: cloudWidth)
         air = try device.computeTarget(.rgba16Float, 64, 32, depth: 32, label: "Aerial perspective")
         guard let buffer = device.makeBuffer(length: 9 * MemoryLayout<V4>.stride, options: .storageModePrivate)
         else { throw MetalFailure.allocation("skylight") }

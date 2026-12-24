@@ -49,7 +49,11 @@ class Pad:
         u, v = np.meshgrid(np.linspace(low[0], high[0], n[0]), np.linspace(low[1], high[1], n[1]))
         flat = np.stack([u.ravel(), v.ravel()], 1)
         d, _, nearest = distance(flat, self.outline)
+        # The first row inside the edge follows it too, or the stitches beside the edge would run in zigzag.
+        row = (d >= step * 0.45) & (d < step * 1.45)
         flat = np.where((d < step * 0.45)[:, None], nearest, flat)
+        flat[row] = nearest[row] + (flat[row] - nearest[row]) * (step / d[row])[:, None]
+        d[row] = step
         quads = np.arange(len(flat)).reshape(n[1], n[0])
         quads = np.stack([quads[:-1, :-1], quads[:-1, 1:], quads[1:, 1:], quads[1:, :-1]], -1).reshape(-1, 4)
         quads = quads[(d[quads] > step * 0.45).any(1)]

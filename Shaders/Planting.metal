@@ -27,6 +27,7 @@ struct Stage {
     device Drawing *drawings;
     constant Bucket *buckets;
     device Planted *seen;
+    float reach; // how far things lie, against the usual
 };
 
 inline void put(Planted p, int view, int level_, Stage s) {
@@ -43,7 +44,7 @@ inline void offer(Planted p, Stage s) {
     float radius = k.shape.y * p.size;
     float3 o = float3(p.place) + spin(turnOf(p), float3(0., k.shape.x * p.size, 0.)) - f.eye.xyz;
     float range = length(o), pixels = radius / max(range, .1) / f.up.w;
-    if (range - radius > k.shape.z || pixels < 1.3)
+    if (range - radius > k.shape.z * s.reach || pixels < 1.3 / min(1., s.reach))
         return;
     int level_ = k.use.z != 0 ? (pixels > 208.  ? 0
                                  : pixels > 44. ? 1
@@ -66,8 +67,9 @@ inline void offer(Planted p, Stage s) {
 kernel void siftScatter(constant Frame &f [[buffer(0)]], constant Kind *kinds [[buffer(1)]],
                         constant int &count [[buffer(2)]], device Drawing *drawings [[buffer(3)]],
                         constant Bucket *buckets [[buffer(4)]], device Planted *seen [[buffer(5)]],
-                        const device Planted *all [[buffer(6)]], uint id [[thread_position_in_grid]]) {
-    offer(all[id], Stage{&f, kinds, count, drawings, buckets, seen});
+                        const device Planted *all [[buffer(6)]], constant float &reach_ [[buffer(9)]],
+                        uint id [[thread_position_in_grid]]) {
+    offer(all[id], Stage{&f, kinds, count, drawings, buckets, seen, reach_});
 }
 
 // The order of Art/Shore/kinds.json.
@@ -160,11 +162,18 @@ inline Choice stones(Site s) {
     return {kinds[int(s.second * 3.99)], size, .5, .12 * size};
 }
 
-inline Choice carpet(Site s) {
+inline Choice carpet(Site s, bool bank) {
     if (s.height < .35 || s.normal.y < .62 || s.wet > .42)
         return nothing;
     if (s.lakeside && s.height < 3. && s.wood > .24 && s.luck < .20 && brokenNoise(s.at * 1.4) > .44)
         return {cushion, .65 + .72 * s.size, 1., .014};
+    // Litter collects in pockets between the tufts on sheltered shelves.
+    if (bank && s.wet < .28) {
+        float pocket = brokenNoise(s.at * .65 + 14.);
+        if (s.luck < .12 + .76 * smoothstep(.38, .69, pocket))
+            return {fallenLeaves, .61 + .61 * s.size, 1., .004};
+        return nothing;
+    }
     if (s.wood < .3 && (s.green > .012 || (s.height < 5. && brokenNoise(s.at * .31 + 90.) > .38))) {
         float patch = brokenNoise(s.at * .19 + 60.);
         if (s.second < .10 && patch > .5)
@@ -176,7 +185,7 @@ inline Choice carpet(Site s) {
     return nothing;
 }
 
-inline Choice undergrowth(Site s) {
+inline Choice undergrowth(Site s, bool bank) {
     float steep = 1. - s.normal.y, clump = brokenNoise(s.at * .17 + 80.);
     // Reeds stand in the few bays where the bed is almost flat.
     if (s.height > -.9 && s.height < .22 && s.normal.y > .982 && brokenNoise(s.at * .034 + 20.) > .54)
@@ -193,6 +202,10 @@ inline Choice undergrowth(Site s) {
         return s.second < .72 ? Choice{turf, .75 + .5 * s.size, .25, .03, true}
                               : Choice{rootlets, .7 + .7 * s.size, .4, .05, true};
     if (s.lakeside && s.height < 4. && steep < .52 && s.wood + edge > .6) {
+        // Ferns grow together in damp hollows. Leave dry patches open down to the litter.
+        float hollow = brokenNoise(s.at * .58 + 34.);
+        if (bank && hollow > .43 && s.luck < .73 && steep < .43)
+            return {s.second < .73 ? malefern : fernA, .78 + .64 * s.size, .26, .028};
         if (s.second < .30 && clump > .38)
             return {hartstongue, .88 + .24 * s.size, .34, .012};
         if (s.second > .84 && s.height > .48)
@@ -233,6 +246,28 @@ inline Choice undergrowth(Site s) {
     return nothing;
 }
 
+// Ferns can reach 130 m. Restore the old cover between 40 and 60 m, one site at a time.
+inline Choice groundCover(Site s, int group, float range) {
+    auto choose = [&](bool bank) { return group == 2 ? carpet(s, bank) : undergrowth(s, bank); };
+    if (!s.lakeside || s.height >= 4. || s.wood <= .24 || range >= 60.)
+        return choose(false);
+    float offset = range - (44. + 12. * fract(s.luck * 29.));
+    Choice c = choose(offset < 0.);
+    if (c.kind < 0 || abs(offset) >= 4.)
+        return c;
+    Choice other = choose(offset >= 0.);
+    float grown = smoothstep(0., 4., abs(offset));
+    if (c.kind != other.kind) {
+        c.size *= grown;
+    } else {
+        float share = .5 * (1. - grown);
+        c.size = mix(c.size, other.size, share);
+        c.follow = mix(c.follow, other.follow, share);
+        c.bury = mix(c.bury, other.bury, share);
+    }
+    return c;
+}
+
 inline Choice under(Site s) {
     if (s.lakeside && s.height < -.4 && s.height > -3. && s.normal.y > .86 &&
         s.luck < .46 * smoothstep(.49, .67, brokenNoise(s.at * .32 + 18.)))
@@ -248,11 +283,11 @@ kernel void growScatter(constant Frame &f [[buffer(0)]], constant Kind *kinds [[
                         constant int &count [[buffer(2)]], device Drawing *drawings [[buffer(3)]],
                         constant Bucket *buckets [[buffer(4)]], device Planted *seen [[buffer(5)]],
                         constant Survey &survey [[buffer(6)]], constant Field &field [[buffer(7)]],
-                        const device uchar *lakeside [[buffer(8)]], texture2d<float> basin [[texture(0)]],
-                        texture2d<float> shore [[texture(1)]], texture2d<float> falls [[texture(2)]],
-                        texture2d<float> cover [[texture(3)]], texture2d<float> fallsCover [[texture(4)]],
-                        texture2d<float> photo [[texture(5)]], texture2d_array<float> reliefs [[texture(6)]],
-                        uint2 id [[thread_position_in_grid]]) {
+                        const device uchar *lakeside [[buffer(8)]], constant float &reach_ [[buffer(9)]],
+                        texture2d<float> basin [[texture(0)]], texture2d<float> shore [[texture(1)]],
+                        texture2d<float> falls [[texture(2)]], texture2d<float> cover [[texture(3)]],
+                        texture2d<float> fallsCover [[texture(4)]], texture2d<float> photo [[texture(5)]],
+                        texture2d_array<float> reliefs [[texture(6)]], uint2 id [[thread_position_in_grid]]) {
     float2 cell = floor(f.eye.xz / field.spacing) - float(field.cells / 2) + float2(id);
     float2 key = cell + float(field.group) * 17.;
     Site s;
@@ -292,8 +327,7 @@ kernel void growScatter(constant Frame &f [[buffer(0)]], constant Kind *kinds [[
         return;
     Choice c = field.group == 0   ? pebbles(s)
                : field.group == 1 ? stones(s)
-               : field.group == 2 ? carpet(s)
-               : field.group == 3 ? undergrowth(s)
+               : field.group <= 3 ? groundCover(s, field.group, range)
                                   : under(s);
     if (c.kind < 0)
         return;
@@ -306,7 +340,7 @@ kernel void growScatter(constant Frame &f [[buffer(0)]], constant Kind *kinds [[
         if (all(abs(s.at - float2(-936.8, 604.)) < float2(3.2, 2.15)))
             return;
     }
-    float reach = min(field.reach, kinds[c.kind].shape.z);
+    float reach = min(field.reach, kinds[c.kind].shape.z * reach_);
     float grown = smoothstep(reach, reach * .75, range);
     if (grown <= .05)
         return;
@@ -324,7 +358,7 @@ kernel void growScatter(constant Frame &f [[buffer(0)]], constant Kind *kinds [[
     p.kind = ushort(c.kind);
     p.seed = ushort(a.x * 65535.);
     p.brushed = 0.;
-    offer(p, Stage{&f, kinds, count, drawings, buckets, seen});
+    offer(p, Stage{&f, kinds, count, drawings, buckets, seen, reach_});
 }
 
 // Never draw more than were stored.

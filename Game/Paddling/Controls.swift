@@ -35,5 +35,7 @@ struct Controls {
     var pitch: Float = 0
     /// Forward stroke from 0, low and relaxed, to 1, high and close. Nil follows the effort.
     var steepness: Float?
+    /// Off, hard strokes cost no strength.
+    var tires = true
     var rollStyle = RollMotion.Style.sweep
 }

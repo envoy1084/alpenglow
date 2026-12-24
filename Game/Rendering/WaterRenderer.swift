@@ -10,7 +10,7 @@ final class WaterRenderer {
     private let raise, seed, rows, columns, store: MTLComputePipelineState
     private let place, paint: MTLRenderPipelineState
     private let cover: MTLDepthStencilState
-    private let grid: TerrainClipmap
+    private var grid: TerrainClipmap
     private let slope, ripples, leans, ripple, square: MTLTexture
     /// Sideways and upward shift of the swell, and the foam on its crests.
     let shape: MTLTexture
@@ -21,6 +21,7 @@ final class WaterRenderer {
     private(set) var bed: MTLTexture?
     /// Where the picture is lake, for the temporal rebuild.
     private(set) var restless: MTLTexture?
+    private(set) var hull: HullField
     /// Where the nearest water of each pixel is, while the lake is drawn.
     private(set) var places: [MTLTexture] = []
     private var swirls: [WakeField.Swirl] = []
@@ -33,7 +34,7 @@ final class WaterRenderer {
     }
     private static let placeFormats: [MTLPixelFormat] = [.rgba32Float, .rg32Float, .rgba16Float]
 
-    init(_ device: MTLDevice, _ library: MTLLibrary) throws {
+    init(_ device: MTLDevice, _ library: MTLLibrary, hull: HullField, cells: Int) throws {
         let n = Self.ripplePoints
         raise = try library.kernel("raiseSwell")
         seed = try library.kernel("seedRipples")
@@ -44,7 +45,8 @@ final class WaterRenderer {
         place = try library.pipeline("raiseWater", "placeWater", configure: Self.addTargets)
         paint = try library.pipeline("fullscreen", "paintWater", configure: Self.addTargets)
         cover = try device.depthTest(.always, write: false)
-        grid = try TerrainClipmap(device: device, halfCells: 128, spacing: 0.04, levels: 13)
+        self.hull = hull
+        grid = try Self.surface(device, cells: cells)
         shape = try device.computeTarget(.rgba16Float, 512, 512, label: "Swell", mipmaps: true)
         slope = try device.computeTarget(.rgba16Float, 512, 512, label: "Swell slope", mipmaps: true)
         ripples = try device.computeTarget(.rgba32Float, n, n, label: "Ripple spectrum")
@@ -58,8 +60,9 @@ final class WaterRenderer {
 
     func update(
         _ command: MTLCommandBuffer, _ frame: Frame, swell: Swell, hull: WakeField.Hull, contact: WaterContact,
-        solids: [Obstacle], terrain: TerrainRenderer
+        solids: [Obstacle], terrain: TerrainRenderer, sprayShare: Float, outfit: Outfit
     ) throws {
+        self.hull.wear(outfit)
         try command.compute("Waves") { encoder in
             let waves = swell.packed
             encoder.setList(waves, at: 0)
@@ -79,11 +82,20 @@ final class WaterRenderer {
             encoder.run(store, over: ripple)
         }
         try command.mipmaps(shape, slope, ripple, square)
-        try spray.update(command, frame, spouts: contact.spouts, shape: shape, wake: wake)
+        try spray.update(command, frame, spouts: contact.spouts, shape: shape, wake: wake, share: sprayShare)
         try wake.advance(
             command, frame, hull: hull, contact: contact, solids: solids, swell: shape, terrain: terrain)
         swirls = contact.swirls
         try caustics.update(command, frame, waves: [slope, ripple, square, wake.shape, wake.trail])
+    }
+
+    func remesh(_ device: MTLDevice, cells: Int) throws {
+        grid = try Self.surface(device, cells: cells)
+    }
+
+    /// Rings that reach equally far however fine they are.
+    private static func surface(_ device: MTLDevice, cells: Int) throws -> TerrainClipmap {
+        try TerrainClipmap(device: device, halfCells: cells, spacing: 0.04 * 128 / Float(cells), levels: 13)
     }
 
     /// The water bends light from what lies under it, so it needs a copy of the picture so far.
@@ -129,6 +141,8 @@ final class WaterRenderer {
             slope, wake.shape, ripple, square, mirror, behind, bed, sky.sky, sky.air, terrain.ridges, shadows.map,
             wake.trail, terrain.basin, terrain.shore, shape, mirrorDepth, terrain.falls,
         ])
+        encoder.setFragmentTexture(hull.grid, index: HullField.slot)
+        encoder.set(hull.look, at: 8)
         encoder.setFragmentTexture(caustics.map, index: CausticMap.slot)
         let eye = simd_make_float3(frame.eye)
         let sides = ViewSides(frame.clip)

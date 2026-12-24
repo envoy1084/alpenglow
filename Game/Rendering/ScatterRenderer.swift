@@ -155,9 +155,10 @@ final class ScatterRenderer {
         }
     }
 
-    /// Choose what to draw. Runs before the shadow maps.
+    /// Choose what to draw. Runs before the shadow maps. `reach` is how far things lie, against the usual.
     func update(
-        _ command: MTLCommandBuffer, _ frame: Frame, terrain: TerrainRenderer, craft: [ModelRenderer.Placed]
+        _ command: MTLCommandBuffer, _ frame: Frame, terrain: TerrainRenderer, craft: [ModelRenderer.Placed],
+        reach: Float
     ) throws {
         brush = Brush(lastHull: craft[0].before.inverse)
         if craft.count > 1 {
@@ -175,6 +176,7 @@ final class ScatterRenderer {
             encoder.setBuffer(buckets, offset: 0, index: 4)
             encoder.setBuffer(seen, offset: 0, index: 5)
             encoder.setBuffer(planted, offset: 0, index: 6)
+            encoder.set(reach, at: 9)
             encoder.setComputePipelineState(sift)
             let group = MTLSize(width: 64, height: 1, depth: 1)
             encoder.dispatchThreads(MTLSize(width: count, height: 1, depth: 1), threadsPerThreadgroup: group)
@@ -182,7 +184,11 @@ final class ScatterRenderer {
             encoder.setTextures(terrain.land + [terrain.photo, terrain.reliefs])
             encoder.setBuffer(lakeside, offset: 0, index: 8)
             encoder.setComputePipelineState(grow)
-            for field in Self.fields {
+            for usual in Self.fields {
+                var field = usual
+                field.reach *= reach
+                // More places are tried where the square would end before the reach does.
+                field.cells = Int32(min(512, (Float(usual.cells) * max(1, reach) / 4).rounded(.up) * 4))
                 encoder.set(field, at: 7)
                 encoder.dispatchThreads(
                     MTLSize(width: Int(field.cells), height: Int(field.cells), depth: 1),

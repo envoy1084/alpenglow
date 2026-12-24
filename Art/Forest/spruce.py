@@ -5,7 +5,7 @@ import numpy as np
 from foliage import FIR, FIR_BARK, LARCH, SNAG, SPRUCE, SPRUCE_BARK, TWIG, UP, Mesh, unit
 
 # At each level: share of the sprays kept and how much larger they are. The first is made of single shoots.
-DETAIL = [(2.2, 0.64), (0.76, 1.06), (0.34, 1.53), (0.13, 2.08)]
+DETAIL = [(2.2, 0.64), (0.76, 1.06), (0.52, 1.26), (0.29, 1.56)]
 
 
 def conifer(seed, level, height, skirt, spread, layer=SPRUCE, dead=False):
@@ -23,7 +23,7 @@ def conifer(seed, level, height, skirt, spread, layer=SPRUCE, dead=False):
     # A silver fir has horizontal limbs. Use more, smaller fans at distance
     # so the open outline never reads as one solid shelf.
     if fir and level:
-        keep, grow = [(0.95, 1.0), (0.49, 1.33), (0.22, 1.80)][level - 1]
+        keep, grow = [(0.95, 1.0), (0.64, 1.18), (0.38, 1.44)][level - 1]
     spread *= 1.16 if fir else 1.18 if larch else 1.07
     small = min(1, height / 16) ** 0.5
     # Some sides of a crown are starved by neighbours.

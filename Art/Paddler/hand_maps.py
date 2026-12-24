@@ -38,7 +38,9 @@ def paint(figure, column, nails):
     def cloud(size, seed, points=None):
         return noise((q if points is None else points).reshape(-1, 3), size, seed).reshape(low, low)
 
-    blood = 0.02 + 0.13 * cloud(0.022, 1) + 0.13 * cloud(0.007, 2) + 0.05 * cloud(0.0025, 3)
+    # Hands are blotchy, arms far less.
+    calm = 1 - 0.62 * step(0.60, 0.50, along)
+    blood = 0.02 + (0.13 * cloud(0.022, 1) + 0.13 * cloud(0.007, 2) + 0.05 * cloud(0.0025, 3)) * calm
     pigment = 0.13 + 0.07 * cloud(0.030, 4) + 0.04 * cloud(0.006, 5)
     # Summers on the water: the outside of the forearm is tanned, the inside and the skin under the sleeve are not.
     outside = step(-0.7, 0.6, np.sign(q[..., 0]) * n[..., 0] + 0.4 * n[..., 2])
@@ -84,12 +86,14 @@ def paint(figure, column, nails):
     color *= 1 - veins[..., None] * np.array([0.120, 0.045, 0.005])
 
     color = np.stack([enlarged(color[..., k]) for k in range(3)], -1)
-    fields = (nail, folds, wrinkles, step(0.912, 0.840, q[..., 1]), veins * share)
-    nail, folds, wrinkles, fingers, raised = map(enlarged, fields)
+    # The chart is stretched along the arm, so its freckles are laid out in space.
+    spots = step(1.9, 2.7, cloud(0.0017, 41)) * share * outside
+    fields = (nail, folds, wrinkles, step(0.912, 0.840, q[..., 1]), veins * share, share, spots)
+    nail, folds, wrinkles, fingers, raised, share, spots = map(enlarged, fields)
     color *= 1 - wrinkles[..., None] * np.array([0.20, 0.34, 0.36])
     hairs = arm_hair.painted(figure, q, n, along, rng)
     color *= 1 - hairs[..., None] * np.array([0.52, 0.58, 0.64])
-    freckle = step(2.0, 2.6, grain(rng, 4.0, SIDE)) * (1 - nail)
+    freckle = np.maximum(step(2.0, 2.6, grain(rng, 4.0, SIDE)) * (1 - nail) * (1 - share), spots)
     color *= 1 - freckle[..., None] * np.array([0.16, 0.24, 0.30])
     pore = np.minimum(grain(rng, 1.7, SIDE) + 0.6, 0) * 0.55
     net = -np.abs(grain(rng, (1.1, 4.0), SIDE)) * 0.48 - np.abs(grain(rng, (4.0, 1.1), SIDE)) * 0.48

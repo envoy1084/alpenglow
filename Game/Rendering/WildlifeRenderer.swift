@@ -32,7 +32,7 @@ final class WildlifeRenderer {
         let outlineColor: V4
         var near: AnimalModel?
         let rig: AnimalRig
-        /// Light let through feathers or fins, fish (+1) or bird (-1), rim strength.
+        /// Transmission, fish (+1) or bird (-1), rim strength, optional negative contact thickness.
         let finish: V4
     }
 
@@ -69,7 +69,7 @@ final class WildlifeRenderer {
         paint = try library.pipeline("placeAnimal", "paintAnimal") {
             $0.colorAttachments.addSceneTargets()
         }
-        cast = try library.pipeline("castAnimal", nil)
+        cast = try library.pipeline("castAnimal", "cutAnimal", color: .invalid)
         palettes = try (0..<copies).map { _ in
             guard let buffer = device.makeBuffer(length: Self.paletteSize * MemoryLayout<Rows>.stride) else {
                 throw MetalFailure.allocation("animal bones")
@@ -94,7 +94,7 @@ final class WildlifeRenderer {
         let finish: V4 =
             switch creature.gesture {
             case .fish: V4(0.8, 1, 0, 0)
-            case .bird: V4(0.35, -1, 0.8, 0)
+            case .bird: V4(0.35, -1, 0.8, creature.kind == .wagtail ? -0.041 : 0)
             case .grazer: V4(0.1, 0, 1.6, 0)
             case .insect: V4(0.7, 0, 0, 0)
             }
@@ -125,6 +125,14 @@ final class WildlifeRenderer {
         let eye = simd_make_float3(frame.eye)
         let forward = simd_make_float3(frame.forward)
         let pixel = frame.up.w
+        let view = ViewSides(frame.clip)
+        let reflection = ViewSides(frame.mirror)
+        let sunRight = simd_make_float3(frame.sunRight)
+        let sunUp = simd_make_float3(frame.sunUp)
+        func casts(_ offset: V3, radius: Float, in cascade: V4) -> Bool {
+            let p = offset - simd_make_float3(cascade)
+            return max(abs(dot(p, sunRight)), abs(dot(p, sunUp))) <= cascade.w + radius
+        }
         batches = [:]
         var remembered: [Int: Memory] = [:]
         for creature in creatures {
@@ -138,7 +146,20 @@ final class WildlifeRenderer {
             // Things behind still show in the lake and throw shadows when they are close.
             guard dot(offset, forward) > -reach - 12 || distance < 25 else { continue }
             let detailed: Bool
-            if case .grazer = creature.gesture {
+            var shadow = distance < 60 + reach * 20
+            if case .bird = creature.gesture {
+                // Leave room for a straightened neck or a raised wing. Off-screen birds
+                // need at most the light mesh, even if the camera is beside them.
+                let radius = reach * 1.6
+                let visible = view.sees(offset, reach: radius)
+                shadow =
+                    distance < 60
+                    && (casts(offset, radius: radius, in: frame.cascade.0)
+                        || casts(offset, radius: radius, in: frame.cascade.1))
+                let image = V3(offset.x, -offset.y - 2 * eye.y, offset.z)
+                guard visible || shadow || reflection.sees(image, reach: radius) else { continue }
+                detailed = visible && distance < 17
+            } else if case .grazer = creature.gesture {
                 detailed = distance < reach * 55 + 1
             } else {
                 detailed = distance < 17
@@ -177,7 +198,7 @@ final class WildlifeRenderer {
             if detailed, let near = kind.near, kind.outline != nil || hinge.w > 0 {
                 append(
                     instance, to: creature.model, model: near, kind: kind, coverage: detailedShare,
-                    shadow: true)
+                    shadow: shadow)
                 if detailedShare < 1 {
                     append(
                         instance, to: creature.model + "Far", model: kind.far, kind: kind,
@@ -197,7 +218,7 @@ final class WildlifeRenderer {
                 append(
                     instance, to: creature.model + (detailed ? "" : "Far"),
                     model: detailed ? kind.near ?? kind.far : kind.far, kind: kind,
-                    shadow: distance < 60 + reach * 20)
+                    shadow: shadow)
             }
         }
         memory = remembered
@@ -244,7 +265,7 @@ final class WildlifeRenderer {
                 encoder.setFragmentBytes($0.baseAddress!, length: $0.count, index: 2)
             }
             drawInstances(
-                encoder, batch, of: mirror && batch.finish.w == 0 ? model.mesh : batch.mesh, batch.instances.count)
+                encoder, batch, of: mirror && batch.finish.w <= 0 ? model.mesh : batch.mesh, batch.instances.count)
         }
     }
 
@@ -252,7 +273,10 @@ final class WildlifeRenderer {
         encoder.setRenderPipelineState(cast)
         encoder.setCullMode(.none)
         encoder.setVertexBuffer(palette, offset: 0, index: 5)
-        for batch in batches.values { drawInstances(encoder, batch, of: batch.far.mesh, batch.shadows) }
+        for batch in batches.values where batch.shadows > 0 {
+            encoder.setFragmentTexture(batch.far.color, index: 0)
+            drawInstances(encoder, batch, of: batch.far.mesh, batch.shadows)
+        }
     }
 
     /// Inline constants hold 4 KB, so long batches go in pieces.

@@ -1,4 +1,4 @@
-"""The arms in 24 strokes of the game, from which the shirt's folds and the shape of bent arms are learned.
+"""The arms in 38 stretches of play, from which the shirt's folds and the shape of bent arms are learned.
 
 `stroke_poses.npz` was recorded from `Body.turns` at 15 frames a second: for each frame the left and the right arm, each as
 turns of clavicle, shoulder, upper arm, elbow, forearm and hand in the chest's axes. The left arm is stored mirrored.

@@ -112,11 +112,11 @@ inline void express(uint id, thread float3 &p, thread float3 &n, const device Sh
     }
 }
 
-constant uint poseKeys = 16;
+constant uint poseKeys = 24;
 
 // Mirrors `PersonRenderer.Folds` in Swift.
 struct Folds {
-    float4 near[8]; // how near the left arm is to each key pose, then the right arm
+    float4 near[12]; // how near the left arm is to each key pose, then the right arm
     uint start, count;
     float reach;
 };
@@ -129,7 +129,7 @@ inline void fold(uint id, thread float3 &p, thread float3 &n, const device Shape
         return;
     float right = smoothstep(-.06, .06, p.x);
     for (uint k = 0; k < poseKeys; ++k) {
-        float w = mix(folds.near[k / 4][k % 4], folds.near[4 + k / 4][k % 4], right);
+        float w = mix(folds.near[k / 4][k % 4], folds.near[6 + k / 4][k % 4], right);
         if (w < .004)
             continue;
         const device ShapeOffset &o = offsets[row * poseKeys + k];
@@ -300,8 +300,9 @@ fragment Shaded paintPerson(PersonIn in [[stage_in]], constant Frame &f [[buffer
                             texture2d<float> nearPlace [[texture(22)]]) {
     int kind = int(look.color.w + .5);
     float3 toEye = normalize(-in.offset), smoothNormal = normalize(in.normal);
+    // Seen from behind it is the inside of cloth, or the rounded edge of a shape.
     if (dot(smoothNormal, toEye) < 0.)
-        smoothNormal = normalize(smoothNormal - dot(smoothNormal, toEye) * 1.02 * toEye);
+        smoothNormal = normalize(smoothNormal - dot(smoothNormal, toEye) * 2. * toEye);
     float3 world = in.offset + f.eye.xyz;
     float seam = in.more.x, pixel = length(in.offset) * f.up.w;
     Tangents t = tangents(smoothNormal, in.offset, in.uv);
@@ -316,10 +317,12 @@ fragment Shaded paintPerson(PersonIn in [[stage_in]], constant Frame &f [[buffer
 
     float transmission = 0.;
     if (kind == skinKind) {
-        float4 m = map.sample(smooth_, in.uv);
-        float4 skin = color.sample(smooth_, in.uv);
-        transmission = mix(skin.a, in.more.z, .54);
-        float3 pore = pores.sample(tiled, in.uv * 23.).xyz;
+        float4 m = map.sample(smooth_, in.uv, bias(rebuilt));
+        float4 skin = color.sample(smooth_, in.uv, bias(rebuilt));
+        // Four millimetres of flesh let a third of the red through: ears and the edges of fingers, not a whole
+        // hand.
+        transmission = powr(in.more.z, 2.2) * smoothstep(.02, .12, skin.a);
+        float3 pore = pores.sample(tiled, in.uv * 23., bias(rebuilt)).xyz;
         s.albedo = skin.rgb;
         float2 slope = (m.xy * 2. - 1.) * float2(1., -1.) + .32 * (pore.xy * 2. - 1.);
         s.normal = relief(smoothNormal, t, slope);
@@ -331,11 +334,11 @@ fragment Shaded paintPerson(PersonIn in [[stage_in]], constant Frame &f [[buffer
     } else if (kind == eyeKind) {
         float2 slant = float2(dot(toEye, t.u), dot(toEye, t.v));
         s.albedo = eyeColor(in.uv, slant);
-        s.albedo *= mix(1., .48, smoothstep(.5, 1.15, abs(in.uv.x)));
+        s.albedo *= mix(1., .62, smoothstep(.6, 1.2, abs(in.uv.x)));
         // The upper lid and its lashes shade the top of the ball.
-        s.open = mix(.62, .16, smoothstep(-.28, .29, in.uv.y));
+        s.open = mix(.80, .30, smoothstep(-.28, .34, in.uv.y));
     } else if (kind == hairKind) {
-        float4 m = map.sample(smooth_, in.uv);
+        float4 m = map.sample(smooth_, in.uv, bias(rebuilt));
         // Hairs thinner than a pixel only glitter. Skin that carries them painted takes over.
         float thin = look.trim.w * smoothstep(.00016, .00034, pixel);
         if (cuts && (m.w < .31 + .22 * dither(in.clip.xy, f.jitter.w) || thin > dither(in.clip.yx, f.jitter.w)))
@@ -344,7 +347,7 @@ fragment Shaded paintPerson(PersonIn in [[stage_in]], constant Frame &f [[buffer
             look.color.rgb * mix(.5, 1.3, m.x) * mix(float3(.62, .60, .58), float3(1.30, 1.30, 1.30), seam);
         s.open *= mix(.45, 1., in.uv.y);
     } else {
-        float4 m = map.sample(tiled, in.uv * look.finish.y);
+        float4 m = map.sample(tiled, in.uv * look.finish.y, bias(rebuilt));
         float strength = look.trim.w;
         s.normal = relief(smoothNormal, t, (m.xy * 2. - 1.) * strength);
         // Past the seam lies the other panel.
@@ -445,7 +448,10 @@ fragment Shaded paintPerson(PersonIn in [[stage_in]], constant Frame &f [[buffer
         k.toEye = toEye;
         k.smoothNormal = smoothNormal;
         k.cast = cast;
-        k.behind = farShadow(world, ridges).x;
+        // The sun that comes out on this side went in a few centimetres farther up its rays.
+        k.behind = transmission < .03 ? 0.
+                                      : farShadow(world, ridges).x *
+                                            nearShadow(in.offset + f.sun.xyz * .045, 0., in.clip.xy, f, shadow);
         k.wet = wet;
         k.transmission = transmission;
         k.curvature = saturate(turn / max(.00001, metres * 160.));

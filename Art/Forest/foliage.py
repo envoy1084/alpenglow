@@ -18,6 +18,8 @@ SPRUCE, BEECH, MAPLE, HAZEL, ASH, WILLOW, ALDER, FIR, LARCH, LIME, WHITEBEAM, YE
 # Each spray has a single twig of it, painted for close by, this many layers on.
 CLOSE = 12
 SPRUCE_BARK, BEECH_BARK, MAPLE_BARK, FIR_BARK, ASH_BARK, WILLOW_BARK, HAZEL_BARK, ALDER_BARK, SNAG = range(36, 45)
+BLADE = 45
+BLADE_ROWS = (ALDER, BEECH, HAZEL, ASH)
 # Width in metres, U limits enclosing both twig maps, and the covered fractions
 # reported for each by leaves.py. Trim empty margins without stretching the leaves.
 TWIG = {
@@ -95,7 +97,7 @@ class Mesh:
         self.uv.append(np.asarray(uv, np.float32))
         self.tag.append(np.asarray(tag, np.float32))
         self.faces.append(np.asarray(faces, np.uint32) + self.count)
-        self.groups.append(self.group if tag[0][1] < SPRUCE_BARK else 0)
+        self.groups.append(0 if SPRUCE_BARK <= tag[0][1] <= SNAG else self.group)
         self.count += len(place)
 
     def tube(self, spots, radii, sides, layer, sway=0.0, turns=1):
@@ -150,22 +152,33 @@ class Mesh:
         across = unit(np.cross(way, flat))
         flat = unit(np.cross(across, way))
         place, uv, normal = [], [], []
+        # Every other spray shows the map mirrored, so that neighbours differ in outline.
+        turned = 1 if self.count // 4 % 2 else -1
         for t in (0., 1.):
             middle = root + way * length * t - UP * droop * length * t * t
             face = unit(flat + way * droop * t * 1.4)
             for s in (-0.5, 0.5):
                 place.append(middle + across * s * width)
                 normal.append(face)
-                uv.append([s + 0.5, 1 - t])
+                uv.append([s * turned + 0.5, 1 - t])
         faces = [[0, 1, 2], [1, 3, 2]]
         self.middles.append(root + way * length * 0.5)
         self.areas.append(length * width * 0.5)
         self.add(place, normal, uv, np.tile([0, layer, 1.0, hue], (len(place), 1)), faces)
 
-    def twig(self, root, way, flat, scale, layer, droop, fold, hue):
+    def twig(self, root, way, flat, scale, layer, droop, fold, hue, variant=None):
         """A single twig as two wings that fold along the stem and sink towards the tip."""
         span, left, right, coverage = TWIG[layer]
-        span *= scale
+        if variant is None:
+            variant = 1 + (self.count // 6) % 2
+        self.folded(root, way, flat, span * scale, left, right, droop, fold, layer + variant * CLOSE,
+                    hue, coverage[variant - 1])
+
+    def blade(self, root, way, face, span, layer, hue, column):
+        self.folded(root, way, face, span, 0., 1., .24, .17, BLADE, hue, .27)
+        self.uv[-1] = (self.uv[-1] * .98 + .01 + [column, BLADE_ROWS.index(layer)]) * .25
+
+    def folded(self, root, way, flat, span, left, right, droop, fold, layer, hue, coverage):
         way = unit(way)
         across = unit(np.cross(way, flat))
         flat = unit(np.cross(across, way))
@@ -181,10 +194,9 @@ class Mesh:
         faces = [[c * 2 + a, c * 2 + b, c * 2 + d] for c in range(2) for a, b, d in ((0, 2, 1), (2, 3, 1))]
         normal = np.concatenate(normal)
         self.middles.append(stem.mean(0))
-        variant = 1 + (self.count // 6) % 2
-        self.areas.append(span * span * coverage[variant - 1])
+        self.areas.append(span * span * coverage)
         self.add(np.concatenate(place), normal / np.linalg.norm(normal, axis=1, keepdims=True), np.concatenate(uv),
-                 np.tile([0, layer + variant * CLOSE, 1.0, hue], (6, 1)), faces)
+                 np.tile([0, layer, 1.0, hue], (6, 1)), faces)
 
     def finish(self, name, height, clump, crown=None):
         """Only the finest model casts local shade. Every level looks up light in that same volume."""

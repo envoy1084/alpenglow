@@ -14,9 +14,10 @@ from PIL import Image
 from scipy import ndimage
 from scipy.spatial import cKDTree
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "Lake"))
+sys.path[:0] = [str(Path(__file__).resolve().parents[1] / folder) for folder in ("Lake", "Shore")]
 import bake  # noqa: E402
 import survey  # noqa: E402
+from scatter import Bank  # noqa: E402
 
 import clearings  # noqa: E402
 import grow  # noqa: E402
@@ -30,6 +31,8 @@ WIDE = {"Spruce": 0.16, "Beech": 0.24, "Maple": 0.27, "Ash": 0.23, "Fir": 0.16, 
 REACH = 4600.0
 # The Giessbach is visited up close, so the wood around it is as thick as at home, and the ground as finely drawn.
 FALLS, FALLS_WOOD, FALLS_FINE = (3650.0, -2050.0), 900.0, 480.0
+# So are the woods above Bönigen, where one of the outings starts.
+TOWN, TOWN_WOOD = (-5650.0, 3300.0), 1300.0
 SPACING = 0.5
 SIZE = int(2 * bake.GROVE / SPACING) + 200
 RECORD = np.dtype([("place", "<f4", 3), ("height", "<f4"), ("kind", "u1"), ("heading", "u1"), ("hue", "u1"),
@@ -217,17 +220,61 @@ def bank(rng, g):
     return np.concatenate(parts)
 
 
-def beyond(rng, stand):
-    """Trees that stand out of the canopy surface past the grove, thinner with distance."""
+class Basin:
+    """Six metre surveys of the whole basin."""
+
     size, spacing = 4096, 6.0
-    ground = bake.holes(survey.tiles("ground", size, spacing)[0] - survey.LEVEL)
-    surface = survey.tiles("surface-4m", size, spacing)[0] - survey.LEVEL
-    canopy = np.clip(np.where(np.isnan(surface), 0, surface - ground), 0, 45)
-    photo = np.stack([bake.holes(b) for b in survey.tiles("photo", size, spacing)], -1).astype(np.float32) / 255
-    luma = ndimage.uniform_filter(photo @ np.array([0.21, 0.72, 0.07], np.float32), 3)
-    green = photo[..., 1] - 0.5 * (photo[..., 0] + photo[..., 2])
-    # Roofs stand as high as trees but are not green.
-    canopy *= ndimage.uniform_filter(green, 3) > 0.0
+
+    def __init__(self):
+        size, spacing = self.size, self.spacing
+        self.ground = bake.holes(survey.tiles("ground", size, spacing)[0] - survey.LEVEL)
+        surface = survey.tiles("surface-4m", size, spacing)[0] - survey.LEVEL
+        self.canopy = np.clip(np.where(np.isnan(surface), 0, surface - self.ground), 0, 45)
+        photo = np.stack([bake.holes(b) for b in survey.tiles("photo", size, spacing)], -1).astype(np.float32) / 255
+        self.luma = ndimage.uniform_filter(photo @ np.array([0.21, 0.72, 0.07], np.float32), 3)
+        green = photo[..., 1] - 0.5 * (photo[..., 0] + photo[..., 2])
+        # Roofs stand as high as trees but are not green.
+        self.canopy *= ndimage.uniform_filter(green, 3) > 0.0
+
+    def infill(self, rng, stand, odds):
+        """Trees at random spots of the closed canopy, with where each stands: x, z, height, kind and grid cell."""
+        size, spacing = self.size, self.spacing
+        j, i = np.nonzero((self.canopy > 6) & (rng.random(self.canopy.shape) < odds))
+        px = (i + rng.random(len(i)) - size / 2) * spacing
+        pz = (j + rng.random(len(j)) - size / 2) * spacing
+        high = self.canopy[j, i] * rng.uniform(.94, 1.15, len(i)) + 4
+        dark = self.luma[j, i] + 0.05 * rng.normal(size=len(i)) < np.quantile(self.luma[self.canopy > 6], 0.22)
+        # Slim spruces stand singly among the broad crowns and rise over them.
+        lone = ~dark & (rng.random(len(i)) < 0.15)
+        dark |= lone
+        high = np.where(lone, high * rng.uniform(1.03, 1.16, len(i)), high)
+        # Keep the tallest estimates within the same 50 m envelope as the measured crowns.
+        high = np.where(high > 36, 36 + 14 * np.tanh((high - 36) / 14), high)
+        drift = stand[(j // 2) % len(stand), (i // 2) % len(stand)]
+        kind = species(rng, dark, np.maximum(high, 12), np.zeros(len(i)), drift, self.ground[j, i])
+        return px, pz, high, kind, j, i
+
+
+def town(rng, stand, basin):
+    """The woods and gardens round Bönigen, thinner up the slope."""
+    x, z = bake.axes(basin.size, basin.spacing)
+    away = np.hypot(x - TOWN[0], z - TOWN[1])
+    # The rest of the basin has its trees from `beyond`.
+    odds = np.interp(away, [0, TOWN_WOOD, 2600, 3300], [0.62, 0.5, 0.22, 0]) * (np.hypot(x, z) > REACH)
+    parts = []
+    for _ in range(3):
+        px, pz, high, kind, j, i = basin.infill(rng, stand, odds)
+        keep = basin.ground[j, i] > .4
+        slope = np.where(high > 14, 3, 1)
+        parts.append(record(rng, px, basin.ground[j, i] - slope * .4, pz, high, kind, np.full(len(i), 0.6))[keep])
+    parts = np.concatenate(parts)
+    print("town", len(parts), flush=True)
+    return parts
+
+
+def beyond(rng, stand, basin):
+    """Trees that stand out of the canopy surface past the grove, thinner with distance."""
+    size, spacing, ground, canopy = basin.size, basin.spacing, basin.ground, basin.canopy
     Image.fromarray(np.round(np.clip(canopy / 40, 0, 1) * 255).astype(np.uint8)).save(OUT / "Canopy.png")
     x, z = bake.axes(size, spacing)
     there = np.hypot(x - FALLS[0], z - FALLS[1])
@@ -236,6 +283,7 @@ def beyond(rng, stand):
     odds = np.interp(reach, [bake.GROVE - 60, bake.GROVE, 2400, REACH], [0, 0.95, 0.62, 0.22]) * (reach < REACH)
     # Keep measured trees by the falls. The six metre grid only fills the gaps there.
     seen = np.fromfile(OUT.parent / "Lake/Falls.trees", "<f4").reshape(-1, 8)
+    seen = seen[seen[:, 1] > 0.12]
     fx, fy, fz, fh, fc = seen[:, :5].T
     wet = np.clip(1 - fy / 12, 0, 1)
     kind = species(rng, fc > 0.5, fh, wet, rng.normal(size=len(fh)), fy)
@@ -243,45 +291,53 @@ def beyond(rng, stand):
     gap = np.ones_like(odds, bool)
     gap[cell(fz, spacing, size), cell(fx, spacing, size)] = False
     odds[~gap & (there < FALLS_FINE)] = 0
-    # The coarse grid can put a tree three metres under the lake beside the falls.
+    # Crowns hang out over the lake, so the canopy survey finds trees where there is only water below.
     # Read the same carved ravine as the game for the roots of infill trees.
     raw = (OUT.parent / "Lake/Falls.height").read_bytes()
     n, step, low, span = struct.unpack_from("<Ifff", raw, 4)
     ravine = np.frombuffer(raw, "<u2", offset=20).reshape(n, n) / 65535 * span + low
     for _ in range(3):
-        j, i = np.nonzero((canopy > 6) & (rng.random(canopy.shape) < odds * 0.5))
-        px = (i + rng.random(len(i)) - size / 2) * spacing
-        pz = (j + rng.random(len(j)) - size / 2) * spacing
-        high = canopy[j, i] * rng.uniform(.94, 1.15, len(i)) + 4
-        dark = luma[j, i] + 0.05 * rng.normal(size=len(i)) < np.quantile(luma[canopy > 6], 0.22)
-        # Slim spruces stand singly among the broad crowns and rise over them.
-        lone = ~dark & (rng.random(len(i)) < 0.15)
-        dark |= lone
-        high = np.where(lone, high * rng.uniform(1.03, 1.16, len(i)), high)
-        # Keep the tallest estimates within the same 50 m envelope as the measured crowns.
-        high = np.where(high > 36, 36 + 14 * np.tanh((high - 36) / 14), high)
+        px, pz, high, kind, j, i = basin.infill(rng, stand, odds * 0.5)
         fine = there[j, i] < FALLS_FINE
         foot = ground[j, i] - 3
         coords = np.stack([pz[fine] - FALLS[1], px[fine] - FALLS[0]]) / step + n / 2 - .5
         foot[fine] = ndimage.map_coordinates(ravine, coords, order=1)
-        keep = ~fine | (foot > .06)
-        drift = stand[(j // 2) % len(stand), (i // 2) % len(stand)]
-        kind = species(rng, dark, np.maximum(high, 12), np.zeros(len(i)), drift, ground[j, i])
+        keep = np.where(fine, foot > .06, ground[j, i] > .4)
         parts.append(record(rng, px, foot, pz, high, kind, np.full(len(i), 0.7))[keep])
     parts = np.concatenate(parts)
     print("beyond", len(parts), flush=True)
     return parts
 
 
+def rooted(plants):
+    """Stands every tree on the ground the game draws, deep enough that no root shows on the lower side. Where that
+    ground is under the lake nothing grows. Those by the water are seated in bank.py."""
+    ground, (x, _, z) = Bank(), plants["place"].T.astype(float)
+    foot, steep = ground.at(x, z), np.linalg.norm(ground.slope(x, z), axis=1)
+    free = plants["spare"][:, 0] == 0
+    sunk = 0.04 + np.minimum(steep, 2.5) * plants["height"] * 0.022
+    out = plants.copy()
+    out["place"][free, 1] = (foot - sunk)[free]
+    keep = (foot > 0.08) | ~free
+    print("in the lake", int((~keep).sum()), flush=True)
+    return out[keep]
+
+
+def in_tiles(plants):
+    """Neighbouring threads in findPlants should see the same hillside and take the same path."""
+    tile = np.floor(plants["place"][:, [0, 2]] / 32).astype(int)
+    return plants[np.argsort(tile[:, 0] * 1024 + tile[:, 1], kind="stable")]
+
+
 def main():
     rng = np.random.default_rng(1084)
     grove = Grove()
     stand = noise((SIZE, SIZE), 70, rng)
-    plants = np.concatenate([crowns(rng, grove, stand), understorey(rng, grove), bank(rng, grove), beyond(rng, stand)])
-    plants = clearings.clear(plants, WIDE, REACH + 100)
-    # Neighbouring threads in findPlants should see the same hillside and take the same path.
-    tile = np.floor(plants["place"][:, [0, 2]] / 32).astype(int)
-    plants = plants[np.argsort(tile[:, 0] * 1024 + tile[:, 1], kind="stable")]
+    basin = Basin()
+    wood = [crowns(rng, grove, stand), understorey(rng, grove), bank(rng, grove), beyond(rng, stand, basin), town(rng, stand, basin)]
+    plants = np.concatenate(wood)
+    plants = clearings.clear(plants, WIDE, 9000)
+    plants = in_tiles(rooted(plants))
     plants.tofile(OUT / "Plants.bin")
     print("Plants.bin", len(plants), "plants", {n: int((plants["kind"] == k).sum()) for n, k in KIND.items()})
 

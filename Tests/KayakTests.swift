@@ -57,8 +57,9 @@ enum Trials {
     /// Runs the trials named in the arguments, or all of them.
     static func main() throws {
         let trials: [(name: String, run: () throws -> Void)] = [
-            ("input", input), ("strokes", strokes), ("keys", keys), ("tour", tour), ("cameras", cameras),
-            ("kayak", kayak),
+            ("settings", settings), ("input", input), ("strokes", strokes), ("keys", keys), ("tour", tour),
+            ("cameras", cameras),
+            ("kayak", kayak), ("outfit", outfit),
             ("world", world), ("handling", handling), ("capsizes", capsizes), ("shore", shore),
             ("wildlife", wildlife),
         ]
@@ -231,7 +232,8 @@ enum Trials {
                 arms.watch(scene)
             }
         }
-        check("never wrings a forearm", arms.twist * 180 / .pi, 40...95, "degrees")
+        // A forearm turns 90 degrees from thumb up, wrist and palm a few more.
+        check("never wrings a forearm", arms.twist * 180 / .pi, 40...108, "degrees")
         check("never folds an elbow shut", arms.bend * 180 / .pi, 60...146, "degrees")
         check("keeps both hands on the shaft", arms.slip * 1000, 0...4, "mm")
         let tips = poses.map { $0.blade(.left) }
@@ -297,12 +299,13 @@ private struct ArmExtremes {
 
     mutating func watch(_ scene: Scene) {
         let body = scene.body
-        let pose = scene.kayak.paddler.pose
+        let pose = body.paddle
         for side in Side.allCases {
             func place(_ bone: Skeleton.Arm) -> V3 { body.places[Skeleton.index(side, bone)] }
             let angles = ArmAngles(
                 side, chest: body.turns[Skeleton.Trunk.chest.rawValue], upper: place(.elbow) - place(.shoulder),
-                lower: place(.hand) - place(.elbow), thumb: pose.axis * -side.sign)
+                lower: place(.hand) - place(.elbow),
+                thumb: body.turns[Skeleton.index(side, .hand)].act([-side.sign, 0, 0]))
             twist = max(twist, abs(angles.twist))
             bend = max(bend, angles.bend)
             let grip = Skeleton.shaft + V3(side.sign * PaddlePose.gripReach, 0, 0)

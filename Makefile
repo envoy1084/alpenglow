@@ -23,7 +23,7 @@ BAKES := $(shell find Assets -type f ! -name 'Basin.png' ! -name '.DS_Store' 2>/
 # A fast build for daily work: only what changed is compiled, and the assets are linked instead of copied.
 DEV := $(OUT)/Dev.app/Contents
 
-.PHONY: dev app run engine format lint test check assets forest waterfront pack-models paddler people wildlife
+.PHONY: dev app run engine format lint test check assets forest bank waterfront pack-models paddler people wildlife
 dev: $(DEV)/MacOS/Alpenglow $(OUT)/Alpenglow.metallib
 	@mkdir -p $(DEV)/Resources
 	@cp App/Info.plist $(DEV)/
@@ -96,7 +96,7 @@ lint: $(ENGINE)/libEngine.a
 	$(SWIFT) -typecheck $(MODULES) $(GAME) $(APP)
 
 # All trials side by side, or a few: make test ONLY="kayak shore"
-TRIALS := input strokes keys tour cameras kayak world handling capsizes shore wildlife
+TRIALS := settings input strokes keys tour cameras kayak outfit world handling capsizes shore wildlife
 test: $(addprefix trial-,$(or $(ONLY),$(TRIALS)))
 trial-%: $(OUT)/Tests
 	@$(OUT)/Tests $*
@@ -123,6 +123,10 @@ MAKEHUMAN ?= research/scratchpad/human/mh
 export KAYAK_ASSETS ICT_FACE MAKEHUMAN
 BLENDER := blender -b --disable-autoexec --python-exit-code 1
 EXPORT := --python Art/Models/export_model.py --
+
+bank:
+	$(PYTHON) Art/Forest/scans.py
+	$(PYTHON) Art/Forest/bank.py
 
 forest:
 	$(PYTHON) Art/Forest/scans.py
@@ -186,13 +190,15 @@ waterfront:
 	$(PYTHON) Art/Waterfront/bake_skins.py
 	$(PYTHON) Art/Models/skins.py $(KAYAK_SOURCES)/assets/boats/textures T_Boats_ 2048
 	$(PYTHON) Art/Models/skins.py $(KAYAK_SOURCES)/assets/gear/textures T_Gear_
-	$(BLENDER) $(KAYAK_SOURCES)/assets/boats/blender/RowingBoats.blend --python Art/Waterfront/export_craft.py -- boats
-	$(BLENDER) $(KAYAK_SOURCES)/assets/gear/blender/DeckStates.blend --python Art/Waterfront/export_craft.py -- gear
+	$(BLENDER) $(KAYAK_SOURCES)/assets/boats/blender/RowingBoats.blend --python Art/Waterfront/export_craft.py
+	$(BLENDER) $(KAYAK_SOURCES)/assets/gear/blender/DeckStates.blend --python Art/Gear/export.py
+	$(PYTHON) Art/Gear/build.py
 	$(PYTHON) Art/Waterfront/build.py
 	$(PYTHON) Art/Waterfront/place.py
 	$(PYTHON) Art/Forest/plant.py
 	$(PYTHON) Art/Forest/shade.py
 	$(PYTHON) Art/Shore/scatter.py
+	$(MAKE) bank
 	$(MAKE) pack-models
 
 pack-models:
@@ -203,6 +209,7 @@ paddler:
 	mkdir -p $(PADDLER) Assets/Models Assets/Skins
 	$(BLENDER) $(BODY_MESHES) --python Art/Paddler/extract.py -- body $(PADDLER)
 	$(BLENDER) $(KAYAK_SOURCES)/assets/kayak/blender/Kayak.blend --python Art/Paddler/extract.py -- kayak $(PADDLER)
+	$(PYTHON) Art/Models/hull_field.py $(PADDLER)/kayak.npz Assets/Models/Kayak.field
 	$(PYTHON) Art/Paddler/body.py $(PADDLER)
 	$(PYTHON) Art/Paddler/shirt.py $(PADDLER)
 	for run in 0 1 2; do $(BLENDER) --python Art/Paddler/drape.py -- $(PADDLER) $$run || exit 1; done

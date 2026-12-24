@@ -9,7 +9,7 @@ import simd
 /// [--weather clear|fair|breezy|mist|overcast|rain]
 /// [--rain 0] [--shot crane, with --view 3] [--beside x,y,z --at x,y,z]
 /// [--passes] [--script "drive=1:6 slide=1:0.8"] [--place x,z,heading] [--watch grebe --from 2,0.5,3]
-/// [--size 3024x1964] [--frames 60] [--steady]
+/// [--size 3024x1964] [--frames 60] [--steady] [--set graphics.water=low]
 /// `--smooth` draws 30 frames a second and also writes the frame before, `out.before.png`, and the generated picture
 /// between the two, `out.middle.png`. A film gets all of them.
 /// `--captures list.txt` loads the game once and draws every line of the list: "out.png --view 0 --after 4".
@@ -89,6 +89,7 @@ enum Capture {
         if let focus = value("focus").flatMap(Float.init) { scene.lens.focus = focus }
         if let veil = value("veil").flatMap(Float.init) { scene.lens.veil = veil }
         if let spot = vector("lantern") { scene.lantern = SIMD2(spot.x, spot.z) }
+        scene.adopt(settings)
         // Let the boat find its stroke before the first frame.
         for _ in 0..<Int((value("after").flatMap(Float.init) ?? 0) * 60) { scene.update(1.0 / 60) }
         if let script = value("script") { try ControlScript(script).play(scene) }
@@ -151,9 +152,12 @@ enum Capture {
             ?? Renderer(
                 device, resources: resources, lake: lake, farShore: scene.farShore, output: .bgra8Unorm)
         self.renderer = renderer
-        var quality = renderer.quality
+        let settings = Capture.settings
+        var quality = GraphicsQuality(settings.graphics, settings.display)
         quality.isMotionSmoothed = Capture.isSmooth
         try renderer.adopt(quality)
+        scene.kayak.outfit = Capture.outfit
+        renderer.finish = Finish(settings, headroom: value("headroom").flatMap(Float.init) ?? 1)
         renderer.governor.fixed = value("scale").flatMap(Float.init) ?? 0.5
         let spec = MTLTextureDescriptor.texture2DDescriptor(
             pixelFormat: .bgra8Unorm, width: size[0], height: size[1], mipmapped: false)

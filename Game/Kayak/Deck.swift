@@ -47,7 +47,7 @@ struct Deck {
     }
 
     private static func gaps(_ pose: PaddlePose) -> [Float] {
-        stride(from: -neck, through: neck, by: 0.06).map { s -> Float in
+        stride(from: -neck, through: neck, by: 0.04).map { s -> Float in
             let p = pose.centre + pose.axis * s
             return p.y - top(p.x, p.z) - shaft
         }

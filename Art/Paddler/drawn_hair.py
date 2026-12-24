@@ -31,6 +31,10 @@ def drawn(place, share, count, flow, length, rng, dark=1.0, fine=2):
     reach = length(root) * rng.uniform(0.55, 1.15, count)
     step, row, column, reach = step[good], row[good], column[good], reach[good]
     path = step * reach[:, None] * fine
+    # Where the chart is stretched, one hair would be drawn over half the texture.
+    long = np.linalg.norm(path, axis=1)
+    fit = long < 4 * np.median(long)
+    path, row, column = path[fit], row[fit], column[fit]
     bend = np.stack([-path[:, 1], path[:, 0]], 1) * rng.normal(0, 0.16, len(path))[:, None]
     tone = dark * rng.uniform(0.45, 1.0, len(path))
     out = np.zeros((side * fine, side * fine), np.float32)

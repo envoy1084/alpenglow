@@ -17,6 +17,8 @@ struct Item {
     float4 glow;     // rgb: emitted light, w: signed coverage
     float2x4 film;   // metres of water on the kayak's fore deck, bow first
     float2x4 damp;   // how wet the deck there still is
+    float4 paint;    // w: what makes the skin's brightest channel 1, 0 without paint
+    float4 accent;   // w: pattern, as in Outfit.Pattern
 };
 
 struct ModelPoint {

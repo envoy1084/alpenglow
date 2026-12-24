@@ -7,6 +7,8 @@ enum Palette {
     static let snow = Color(red: 0.965, green: 0.955, blue: 0.935)
     static let glow = Color(red: 1.0, green: 0.68, blue: 0.53)
     static let shade = Color(red: 0.62, green: 0.71, blue: 0.83)
+    /// Ground of the row in focus.
+    static let lit = glow.opacity(0.16)
 
     /// The light catches the tops first, as it does on the summits.
     static let summit = LinearGradient(
@@ -32,6 +34,12 @@ enum Typeface {
         .custom("Jost", fixedSize: size).weight(weight)
     }
 
+    /// Points that words take in one line, for things that are placed by hand.
+    static func width(_ text: String, _ size: Double) -> Double {
+        let font = NSFont(name: "Jost", size: size) ?? .systemFont(ofSize: size)
+        return (text as NSString).size(withAttributes: [.font: font]).width
+    }
+
     /// The voice of the tour.
     static func spoken(_ size: Double) -> Font { .custom("Newsreader", fixedSize: size).italic() }
 }
@@ -46,11 +54,27 @@ extension EnvironmentValues {
     }
 }
 
+private struct SolidGroundKey: EnvironmentKey { static let defaultValue = false }
+
+extension EnvironmentValues {
+    /// The player wants high contrast: a dark ground behind words, not only a shade.
+    var solidGround: Bool {
+        get { self[SolidGroundKey.self] }
+        set { self[SolidGroundKey.self] = newValue }
+    }
+}
+
 /// Text over a moving picture needs its own shade to stay readable.
 struct Legible: ViewModifier {
+    @Environment(\.solidGround) private var solid
+
     func body(content: Content) -> some View {
-        content.shadow(color: Palette.ink.opacity(0.55), radius: 1.2, y: 0.5)
-            .shadow(color: Palette.ink.opacity(0.45), radius: 12)
+        if solid {
+            content.background(RoundedRectangle(cornerRadius: 5).fill(Palette.ink.opacity(0.86)).padding(-8))
+        } else {
+            content.shadow(color: Palette.ink.opacity(0.55), radius: 1.2, y: 0.5)
+                .shadow(color: Palette.ink.opacity(0.45), radius: 12)
+        }
     }
 }
 
@@ -62,7 +86,7 @@ struct Wordmark: View {
     let size: Double
 
     var body: some View {
-        Text("Alpenglow").font(Typeface.plain(size, .light)).tracking(-size * 0.022)
+        Text("Alpenglow").fixedSize().font(Typeface.plain(size, .light)).tracking(-size * 0.022)
             .foregroundStyle(Palette.summit)
             .accessibilityAddTraits(.isHeader)
     }

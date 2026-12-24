@@ -3,43 +3,94 @@ import EngineMetal
 import Foundation
 import simd
 
-/// Puts the kayak and its paddle in the picture and tells the lake how they push it.
+/// Puts the kayak, what it carries and its paddle in the picture and tells the lake how they push it.
 final class CraftView {
-    private let hull, hullFar, paddle, paddleFar, gear, gearFar, tow, towFar: Model
+    private typealias Pair = (near: Model, far: Model)
+
+    /// Brightest channel of the colour each skin was baked with, linear.
+    private static let bases: (deck: Float, hull: Float, blade: Float, bag: Float) = (0.80, 0.744, 0.223, 0.81)
+
+    private let kayak, tow: Pair
+    private let gear: [Pair]
+    private let paddles: [PaddleKind: Pair]
     private var last: (hull: Matrix, paddle: Matrix)?
 
     init(_ models: ModelRenderer) throws {
-        hull = try models.load("Kayak")
-        hullFar = try models.load("KayakFar")
-        paddle = try models.load("Paddle")
-        paddleFar = try models.load("PaddleFar")
-        gear = try models.load("DeckGear")
-        gearFar = try models.load("DeckGearFar")
-        tow = try models.load("TowLine")
-        towFar = try models.load("TowLineFar")
+        func pair(_ name: String) throws -> Pair { (try models.load(name), try models.load(name + "Far")) }
+        kayak = try pair("Kayak")
+        tow = try pair("TowLine")
+        gear = [try pair("DeckGear"), try pair("DeckCords"), try pair("ExtraGear")]
+        paddles = [
+            .touring: try pair("Paddle"), .wing: try pair("PaddleWing"), .greenland: try pair("PaddleGreenland"),
+        ]
     }
 
-    /// Matrices are relative to the eye, so far shores do not cost precision near the camera.
-    func objects(_ kayak: Kayak, deck: DeckWater, eye: V3, moved: Bool) -> [ModelRenderer.Placed] {
+    /// Matrices are relative to the eye, so far shores do not cost precision near the camera. The kayak comes first.
+    /// `held` is where the hands have the paddle. `dusk` is how bright a lamp on board burns, 0 to 1.
+    func objects(_ kayak: Kayak, held: PaddlePose, deck: DeckWater, eye: V3, dusk: Float, moved: Bool)
+        -> [ModelRenderer.Placed]
+    {
+        let outfit = kayak.outfit
+        let aboard = Set(outfit.gear.map(\.part))
         let boat = translation(kayak.position) * Matrix(kayak.attitude)
-        let pose = kayak.paddler.pose
-        let shaft = boat * translation(pose.centre) * Matrix(pose.rotation)
+        let shaft = boat * translation(held.centre) * Matrix(held.rotation)
         let present = (hull: boat, paddle: shaft)
         let before = moved ? last ?? present : present
         last = present
         let shift = translation(-eye)
-        let drop = rotation(-kayak.skeg * 1.0 + 1.0, [1, 0, 0])
-        let objects = [
+        func onBoat(_ pair: Pair) -> ModelRenderer.Placed {
             ModelRenderer.Placed(
-                model: hull, far: hullFar, now: shift * boat, before: shift * before.hull,
-                moves: ["SM_Kayak_Skeg": drop], wetLine: 0.05 + 0.03 * min(2, abs(kayak.speed)), deck: deck),
-            ModelRenderer.Placed(
-                model: paddle, far: paddleFar, now: shift * shaft, before: shift * before.paddle, wetLine: 0.4),
-            ModelRenderer.Placed(
-                model: gear, far: gearFar, now: shift * boat, before: shift * before.hull, deck: deck),
-            ModelRenderer.Placed(model: tow, far: towFar, now: shift * boat, before: shift * before.hull),
-        ]
-        return kayak.unmanned ? [objects[0]] : objects
+                model: pair.near, far: pair.far, now: shift * boat, before: shift * before.hull, gear: aboard)
+        }
+        var hull = onBoat(self.kayak)
+        hull.moves["SM_Kayak_Skeg"] = rotation(-kayak.skeg * 1.0 + 1.0, [1, 0, 0])
+        hull.wetLine = 0.05 + 0.03 * min(2, abs(kayak.speed))
+        hull.deck = deck
+        hull.coats["Kayak_Shell.1001"] = ModelRenderer.Coat(
+            paint: outfit.deck, accent: outfit.accent, pattern: outfit.pattern, base: Self.bases.deck)
+        // Only what runs round the whole boat goes on below the seam.
+        let whole = outfit.pattern == .bow
+        hull.coats["Kayak_Shell.1002"] = ModelRenderer.Coat(
+            paint: outfit.hull, accent: outfit.accent, pattern: whole ? .bow : .plain, base: Self.bases.hull)
+        var objects = [hull]
+        for pair in gear {
+            var piece = onBoat(pair)
+            piece.deck = deck
+            piece.lamp = dusk
+            if outfit.bags != .asMade {
+                piece.coats["Gear_Coated"] = ModelRenderer.Coat(paint: outfit.bags, base: Self.bases.bag)
+            }
+            objects.append(piece)
+        }
+        if outfit.gear.contains(.towLine) { objects.append(onBoat(tow)) }
+        // Without anybody there is nobody to hold it.
+        if !kayak.unmanned { objects += paddle(outfit, now: shift * shaft, before: shift * before.paddle) }
+        return objects
+    }
+
+    /// How far from the middle the rings sit that keep water off the hands.
+    private static let dripRing: Float = 0.5
+
+    private func paddle(_ outfit: Outfit, now: Matrix, before: Matrix) -> [ModelRenderer.Placed] {
+        let extra = (outfit.paddleLength - PaddleKind.usualLength) / 2
+        // Where the blades begin.
+        let neck: Float = outfit.paddle == .greenland ? 0.37 : 0.61
+        var stretch = identity
+        stretch.columns.0.x = 1 + extra / neck
+        let moves = ["Left": translation([-extra, 0, 0]), "Right": translation([extra, 0, 0]), "Shaft": stretch]
+        // The wing blades sit on the shaft of the touring paddle.
+        let kinds: [PaddleKind] = outfit.paddle == .wing ? [.touring, .wing] : [outfit.paddle]
+        return kinds.compactMap { paddles[$0] }.map { pair in
+            var placed = ModelRenderer.Placed(model: pair.near, far: pair.far, now: now, before: before)
+            placed.moves = moves
+            placed.wetLine = outfit.paddle == .greenland ? -0.4 : -Self.dripRing
+            placed.gear = outfit.paddle == .touring ? ["Touring"] : []
+            if outfit.blades != .asMade {
+                placed.coats["Paddle_GlassFibre"] = ModelRenderer.Coat(
+                    paint: outfit.blades, base: Self.bases.blade)
+            }
+            return placed
+        }
     }
 
     func hull(_ kayak: Kayak) -> WakeField.Hull {

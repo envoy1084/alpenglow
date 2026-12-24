@@ -5,14 +5,16 @@ import Metal
 /// Exposure, glare and film. The meter lives on the GPU, so no frame waits for a reading.
 final class LensStage {
     private let meter, spread: MTLComputePipelineState
-    private let film: MTLRenderPipelineState
+    private let library: MTLLibrary
+    private var films: [MTLPixelFormat: MTLRenderPipelineState]
     private let reading: MTLBuffer
     private var glow: [MTLTexture] = []
 
     init(_ device: MTLDevice, _ library: MTLLibrary, output: MTLPixelFormat) throws {
         meter = try library.kernel("meterLight")
         spread = try library.kernel("spreadGlow")
-        film = try library.pipeline("fullscreen", "develop", color: output, depth: .invalid)
+        self.library = library
+        films = [output: try library.pipeline("fullscreen", "develop", color: output, depth: .invalid)]
         guard let buffer = device.makeBuffer(length: 16, options: .storageModePrivate) else {
             throw MetalFailure.allocation("light meter")
         }
@@ -47,14 +49,20 @@ final class LensStage {
     }
 
     func develop(
-        _ command: MTLCommandBuffer, _ frame: Frame, scene: MTLTexture, grade: Grade, motion: MTLTexture,
-        output: MTLTexture
+        _ command: MTLCommandBuffer, _ frame: Frame, scene: MTLTexture, grade: Grade, finish: Finish,
+        motion: MTLTexture, output: MTLTexture
     ) throws {
+        let film =
+            try films[output.pixelFormat]
+            ?? library.pipeline(
+                "fullscreen", "develop", color: output.pixelFormat, depth: .invalid)
+        films[output.pixelFormat] = film
         try command.render("Film", color: output) { encoder in
             encoder.setRenderPipelineState(film)
             encoder.set(frame, at: 0)
             encoder.setFragmentBuffer(reading, offset: 0, index: 1)
             encoder.set(grade, at: 2)
+            encoder.set(finish, at: 3)
             encoder.setFragmentTextures([scene, motion] + glow)
             encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
         }

@@ -108,7 +108,8 @@ struct Sample {
 inline Sample matter(int layer, Spot spot, float size, float2 seed, texture2d_array<float> colors,
                      texture2d_array<float> reliefs) {
     const float2x2 turn = float2x2(.8, .6, -.6, .8) * .87;
-    float2 p = spot.at / size, across = spot.across / size, down = spot.down / size;
+    float2 p = spot.at / size, across = spot.across * exp2(rebuilt) / size,
+           down = spot.down * exp2(rebuilt) / size;
     gradient2d step(across, down), turned(turn * across, turn * down);
     float pick = smoothstep(.35, .65, brokenNoise(seed * .13 + float(layer) * 5.1));
     float2 q = turn * p + 3.7;
