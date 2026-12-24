@@ -231,10 +231,13 @@ fragment Shaded paintCard(CardIn in [[stage_in]], constant Frame &f [[buffer(0)]
     leaf.rough = .62;
     float3 q = in.local + in.toEye * a.depth;
     float3 offset = in.offset + t.out((q - in.local) * t.scale.xyx);
+    Near nigh = {float3(0.), 1., 1.};
+    if (f.air.z <= 0. && in.before.w < 900.)
+        nigh = nearTo(in.before, f, nearLight, nearPlace);
     Shaded out;
-    out.color = float4(lightFoliage(leaf, p, nearTo(in.before, f, nearLight, nearPlace), q.y / k.height + .5,
-                                    offset, in.clip.xy, f, sh, air, ridges, shadow),
-                       1.);
+    out.color = float4(
+        lightFoliage(leaf, p, nigh, q.y / k.height + .5, offset, in.clip.xy, f, sh, air, ridges, shadow, true),
+        1.);
     float4 before = in.before + f.previous * float4(offset - in.offset, 0.);
     out.motion = screenMotion(f.clip * float4(offset, 1.), before, f);
     return out;

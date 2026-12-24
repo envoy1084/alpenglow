@@ -46,7 +46,8 @@ final class ForestRenderer {
     private let paint, paintMirror, card, cast, castCard: MTLRenderPipelineState
     private static let arguments = MemoryLayout<MTLDrawIndexedPrimitivesIndirectArguments>.stride
     private var picturesAt: Int { meshes.parts.count * Self.arguments }
-    private var branchesAt: Int { picturesAt + MemoryLayout<MTLDrawPrimitivesIndirectArguments>.stride }
+    private var closeAt: Int { picturesAt + MemoryLayout<MTLDrawPrimitivesIndirectArguments>.stride }
+    private var branchesAt: Int { closeAt + MemoryLayout<MTLDrawPrimitivesIndirectArguments>.stride }
 
     init(_ device: MTLDevice, _ library: MTLLibrary, forest: Forest, queue: MTLCommandQueue) throws {
         let textures = TextureLibrary(device)
@@ -86,6 +87,11 @@ final class ForestRenderer {
         withUnsafeBytes(of: &item) { draws.append(contentsOf: $0) }
         let rows = (meshes.kinds.map(\.count).max()! + 31) / 32
         withUnsafeBytes(of: &item) { trunks.append(contentsOf: $0) }
+        // Nearby cards fill depth before the long line of trees on the slope.
+        item.baseInstance += UInt32(count)
+        withUnsafeBytes(of: &item) {
+            draws.append(contentsOf: $0); trunks.append(contentsOf: $0)
+        }
         let grid: [UInt32] = [0, rows, 1]
         grid.withUnsafeBytes {
             draws.append(contentsOf: $0); trunks.append(contentsOf: $0)
@@ -96,9 +102,10 @@ final class ForestRenderer {
         else { throw MetalFailure.allocation("tree draws") }
         self.blank = blank
         self.wood = wood
-        findings = try (0..<(Self.shadow + ShadowMaps.widths.count)).map { _ in
+        findings = try (0..<(Self.shadow + ShadowMaps.widths.count)).map { index in
+            let entries = room + (index < Self.shadow ? forest.count : 0)
             guard let draws = device.makeBuffer(length: blank.length, options: .storageModePrivate),
-                let seen = device.makeBuffer(length: room * 8, options: .storageModePrivate)
+                let seen = device.makeBuffer(length: entries * 8, options: .storageModePrivate)
             else { throw MetalFailure.allocation("tree lists") }
             return Finding(draws: draws, seen: seen)
         }
@@ -173,7 +180,7 @@ final class ForestRenderer {
                 far: V4(0.0009, 0, Self.pictureLevel, 0.06), lens: lens),
             // The lake breaks up what it reflects, so it can do with less.
             Sight(
-                planes: Self.sides(mirror?.clip ?? frame.clip), near: Self.swaps * V4(repeating: 0.4),
+                planes: Self.sides(mirror?.clip ?? frame.clip), near: Self.swaps * V4(repeating: 0.21),
                 far: V4(0.003, 3, Self.pictureLevel, 0.06), lens: lens),
         ]
         for (index, view) in shadows.enumerated() {
@@ -198,6 +205,7 @@ final class ForestRenderer {
             encoder.setTexture(depths.map, index: 0)
             encoder.set(frame, at: 0)
             encoder.setBuffer(plants, offset: 0, index: 1)
+            encoder.setBuffer(meshes.groups, offset: 0, index: 8)
             meshes.kinds.withUnsafeBytes { encoder.setBytes($0.baseAddress!, length: $0.count, index: 2) }
             for (index, (sight, finding)) in zip(sights, findings).enumerated()
             where needed(index) {
@@ -276,6 +284,8 @@ final class ForestRenderer {
         encoder.setRenderPipelineState(card)
         encoder.setFragmentTextures([pictures.colors, pictures.reliefs])
         encoder.setFragmentTexture(pictures.views, index: 5)
+        encoder.drawPrimitives(
+            type: .triangleStrip, indirectBuffer: finding.draws, indirectBufferOffset: closeAt)
         drawPictures(encoder, finding)
     }
 

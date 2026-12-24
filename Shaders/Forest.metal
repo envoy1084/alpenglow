@@ -24,8 +24,18 @@ struct FlatArguments {
 kernel void findPlants(uint id [[thread_position_in_grid]], constant Frame &f [[buffer(0)]],
                        const device Plant *plants [[buffer(1)]], constant Kind *kinds [[buffer(2)]],
                        constant Sight &sight [[buffer(3)]], device DrawArguments *draws [[buffer(4)]],
-                       device FlatArguments &pictures [[buffer(5)]], device Seen *seen [[buffer(6)]],
-                       device atomic_uint &trees [[buffer(7)]], texture2d<float> pyramid [[texture(0)]]) {
+                       device FlatArguments *pictures [[buffer(5)]], device Seen *seen [[buffer(6)]],
+                       device atomic_uint &trees [[buffer(7)]], device const float4 *groups [[buffer(8)]],
+                       texture2d<float> pyramid [[texture(0)]]) {
+    float4 patch = groups[id / 32];
+    float3 where = patch.xyz - f.eye.xyz;
+    where.y -= dot(where.xz, where.xz) / 1.272e7;
+    for (int i = 0; i < 4; ++i)
+        if (dot(sight.planes[i], float4(where, 1.)) < -patch.w)
+            return;
+    float depth = dot(sight.depth.xyz, where);
+    if (depth < sight.span.x - patch.w || depth > sight.span.y + patch.w)
+        return;
     Plant p = plants[id];
     Kind k = kinds[p.kind];
     Stance t = stand(p, k, f);
@@ -50,8 +60,9 @@ kernel void findPlants(uint id [[thread_position_in_grid]], constant Frame &f [[
         ++level;
     auto list = [&](int l, float share) {
         if (l == meshLevels) {
-            uint at = atomic_fetch_add_explicit(&pictures.instances, 1, memory_order_relaxed);
-            seen[pictures.offset + at] = {id, share};
+            device FlatArguments &row = pictures[uint(sight.far.x > 0. && away < 340.)];
+            uint at = atomic_fetch_add_explicit(&row.instances, 1, memory_order_relaxed);
+            seen[row.offset + at] = {id, share};
         } else {
             device DrawArguments &d = draws[p.kind * meshLevels + l];
             uint at = atomic_fetch_add_explicit(&d.instances, 1, memory_order_relaxed);
@@ -170,7 +181,9 @@ inline Shaded paint(LeafIn in, bool wood, constant Frame &f, constant float *cov
             saturate(brokenNoise(in.uv * float2(3., 5.)) * 1.7 - .45 - in.light.z * 1.6 - a.normal.z * .25);
         a.albedo = mix(a.albedo, float3(.030, .048, .012), moss * .8);
     }
-    Near nigh = nearTo(float4(in.before.xy, 0., in.before.z), f, nearLight, nearPlace);
+    Near nigh = {float3(0.), 1., 1.};
+    if (f.air.z <= 0.)
+        nigh = nearTo(float4(in.before.xy, 0., in.before.z), f, nearLight, nearPlace);
     Shaded out;
     out.color = float4(
         lightFoliage(a, plants[in.plant], nigh, in.light.z, in.offset, in.clip.xy, f, sh, air, ridges, shadow),

@@ -37,7 +37,7 @@ struct TreeMeshes {
     private(set) var kinds: [Kind] = []
     /// By kind, then level.
     private(set) var parts: [Part] = []
-    let vertices, indices, branches: MTLBuffer
+    let vertices, indices, branches, groups: MTLBuffer
 
     init(_ device: MTLDevice, _ forest: Forest) throws {
         var points = Data()
@@ -105,8 +105,31 @@ struct TreeMeshes {
             }
         }
         self.branches = try upload(branches.withUnsafeBytes { Data($0) }, "Tree branches")
+        let bounds = Self.groves(forest, kinds)
+        groups = try upload(bounds.withUnsafeBytes { Data($0) }, "Grove bounds")
         vertices = try upload(points, "Tree vertices")
         indices = try upload(faces, "Tree triangles")
+    }
+
+    // The planting pass stores neighbours together. Every SIMD group can reject its whole patch
+    // before reading individual plants. A group crossing a tile edge simply gets a wider sphere.
+    private static func groves(_ forest: Forest, _ kinds: [Kind]) -> [V4] {
+        let slopes = kinds.map { $0.radius / $0.height * 1.26 }
+        let batch = 32
+        return forest.plants.withUnsafeBytes { bytes in
+            Swift.stride(from: 0, to: forest.count, by: batch).map { first in
+                var low = V3(repeating: .infinity), high = -low
+                for index in first..<min(first + batch, forest.count) {
+                    let at = index * Forest.stride
+                    let tree = bytes.loadUnaligned(fromByteOffset: at, as: V4.self)
+                    let radius = tree.w * slopes[Int(bytes[at + 16])]
+                    let base = simd_make_float3(tree)
+                    low = min(low, base - V3(radius, 0, radius))
+                    high = max(high, base + V3(radius, tree.w, radius))
+                }
+                return V4((low + high) * 0.5, distance(low, high) * 0.505 + 1)
+            }
+        }
     }
 
     func part(_ kind: Int, _ level: Int) -> Part { parts[kind * Forest.levels + level] }
