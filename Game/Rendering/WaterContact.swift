@@ -227,7 +227,7 @@ final class WaterContact {
         pushes.append(
             WakeField.Push(place: V4(top.x, top.z, 0.35, 0), force: V4(0.05 * churn, 0, 0, churn * 1.6)))
         guard top.y < surface else { return }
-        let count = drops(churn * 1100, dt, 5), clouds = drops(churn * 17, dt, 7)
+        let count = drops(churn * 1100, dt, 5), clouds = drops(churn * 60, dt, 7)
         for z in [Float(-0.7), 0.1] {
             spouts.append(
                 .init(
@@ -238,7 +238,7 @@ final class WaterContact {
                 .init(
                     .plume, from: kayak.point([-0.3, 0.1, z]), to: kayak.point([0.3, 0.75, z + 0.6]),
                     count: clouds, speed: kayak.pointVelocity([0, 0.4, z]) * 0.4, scatter: 0.25,
-                    radius: 0.05...0.16, life: 2.8))
+                    radius: 0.04...0.13, life: 2.4))
         }
     }
 

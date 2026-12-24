@@ -190,9 +190,14 @@ fragment float4 paintDrop(DropPoint in [[stage_in]], constant Frame &f [[buffer(
         float torn = brokenNoise(float2(q.x * 2.6, q.y * 1.3) + in.seed * 57.);
         shape = (1. - smoothstep(.3, 1., r2)) * smoothstep(.30 + in.age * .34, .42 + in.age * .34, torn);
     }
-    if (cloud)
-        shape = (1. - smoothstep(0., 1., r2)) * smoothstep(.2, .75, brokenNoise(q * 1.9 + in.seed * 57.)) * .5 *
+    if (cloud) {
+        // Froth has no outline: torn wisps, each a haze of bubbles too small to see one by one.
+        float c = cos(in.seed * 40.), z = sin(in.seed * 40.);
+        float2 w = float2(c * q.x - z * q.y, z * q.x + c * q.y) * float2(1., 1.6) + in.seed * 57.;
+        float torn = brokenNoise(w * 1.7) * .62 + brokenNoise(w * 5.3 + 9.) * .38;
+        shape = smoothstep(.0, .42, torn - .62 * r2 - .16) * (1. - r2) * (.5 + valueNoise(w * 34.)) * .42 *
                 smoothstep(0., .08, in.age) * (1. - in.age);
+    }
     float room = .05 / max(depth.sample(smooth_, in.uv), 1e-6) - dot(in.offset, normalize(f.forward.xyz));
     shape *= smoothstep(-.004, cloud ? .15 : .008, room);
     if (shape <= .002)
