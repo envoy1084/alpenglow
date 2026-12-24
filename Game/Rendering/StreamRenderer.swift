@@ -68,6 +68,16 @@ final class StreamRenderer {
         (self.rows, self.triangles) = (rows, triangles)
         water = try library.pipeline("pourStream", "paintStream") {
             $0.colorAttachments[1].pixelFormat = .rg16Float
+            // Ground and stones are already painted, and the curtains come back to front. The motion blends too, so
+            // the bed seen through thin water stays sharp.
+            for index in 0...1 {
+                let target = $0.colorAttachments[index]!
+                target.isBlendingEnabled = true
+                target.sourceRGBBlendFactor = .sourceAlpha
+                target.destinationRGBBlendFactor = .oneMinusSourceAlpha
+                target.sourceAlphaBlendFactor = .zero
+                target.destinationAlphaBlendFactor = .one
+            }
         }
         func layer(_ vertex: String, _ fragment: String) throws -> MTLRenderPipelineState {
             try library.pipeline(vertex, fragment, depth: .invalid) {

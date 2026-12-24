@@ -44,9 +44,12 @@ vertex SprayPoint throwSpray(uint id [[vertex_id]], uint one [[instance_id]], co
     } else {
         // Air dragged down by the fall blows the mist outwards. It slows, rises and joins the wind.
         float slow = (1. - exp(-1.6 * age)) / 1.6;
-        speed.y = (.25 + .5 * b.z) * hard;
-        centre = root + speed * slow + float3(f.wind.x, .10, f.wind.y) * min(f.wind.z, 6.) * .35 * age * share;
-        size = (.35 + .16 * power * .6) * (.5 + a.z) * (.35 + 1.9 * sqrt(share));
+        // Half of it boils along the foot of the fall and never leaves.
+        float free = which % 2 ? 1. : .3;
+        speed.y = (.25 + .5 * b.z) * hard * free;
+        centre = root + speed * slow +
+                 float3(f.wind.x, .10, f.wind.y) * min(f.wind.z, 6.) * .35 * age * share * free;
+        size = (.35 + .16 * power * .6) * (.5 + a.z) * (.35 + 1.9 * sqrt(share)) * mix(.5, 1., free);
         centre.y += size * .3;
     }
     float2 corner =

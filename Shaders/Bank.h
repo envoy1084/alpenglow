@@ -78,7 +78,7 @@ inline Sample bank(float3 world, float footprint, float3 n, float3 fine, float2 
         Sample chip = matter(rock, side / .97, side * 3., colors, reliefs);
         crag.color *= clamp(luminance(chip.color) / .2, .45, 1.7);
         crag.relief.xy += chip.relief.xy * .7;
-        crag.color *= float3(.66, .68, .70) * mix(1., .52, shady);
+        crag.color *= float3(.72, .675, .60) * mix(1., .52, shady);
         // Water runs down in dark and chalky streaks. Moss sits on every ledge that holds soil.
         float along = side.x + grain * .6;
         float dark = smoothstep(.50, .72, brokenNoise(float2(along * .55, world.y * .14)));

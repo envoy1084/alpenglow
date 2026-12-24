@@ -70,6 +70,12 @@ vertex StreamPoint pourStream(uint id [[vertex_id]], uint layer [[instance_id]],
     return out;
 }
 
+// Both are blended over the bed by their last number, how much of it the water hides.
+struct Poured {
+    float4 color [[color(0)]];
+    float4 motion [[color(1)]];
+};
+
 // Strands of white water. Noise is laid out over seconds of travel, so it stretches as the water gains speed.
 inline float strands(float2 at, float layer, float footprint) {
     float2 p = float2(at.x + (valueNoise(float2(at.x * .9, at.y * 1.3)) - .5) * .5 + layer * 31., at.y);
@@ -80,7 +86,7 @@ inline float strands(float2 at, float layer, float footprint) {
     return sum;
 }
 
-fragment Shaded paintStream(StreamIn in [[stage_in]], constant Frame &f [[buffer(0)]],
+fragment Poured paintStream(StreamIn in [[stage_in]], constant Frame &f [[buffer(0)]],
                             constant Survey &survey [[buffer(2)]], device const float4 *sh [[buffer(3)]],
                             texture2d<float> sky [[texture(0)]], texture3d<float> air [[texture(1)]],
                             texture2d<float> ridges [[texture(2)]], depth2d_array<float> shadow [[texture(3)]],
@@ -106,7 +112,7 @@ fragment Shaded paintStream(StreamIn in [[stage_in]], constant Frame &f [[buffer
     float edge = .02 + .98 * pow(1. - saturate(dot(n, toEye)), 5.);
     float glass = clear * saturate(.35 + edge);
     float seen = foam + (1. - foam) * glass;
-    if (seen < dither(in.clip.xy, f.jitter.w))
+    if (seen < .02)
         discard_fragment();
     float share = foam / max(seen, .001);
     Surface s;
@@ -125,8 +131,8 @@ fragment Shaded paintStream(StreamIn in [[stage_in]], constant Frame &f [[buffer
     float lit = far.x * nearShadow(in.offset, n, in.clip.xy, f, shadow);
     float3 c = shade(s, toEye, lit * heightLight(world.y, f), f, sh, sky);
     c += s.albedo * leafLight(roof, world.y, f, sh) * hollow;
-    Shaded out;
-    out.color = float4(throughAir(c, in.offset, air), 1.);
-    out.motion = screenMotion(f.clip * float4(in.offset, 1.), in.before, f);
+    Poured out;
+    out.color = float4(throughAir(c, in.offset, air), seen);
+    out.motion = float4(screenMotion(f.clip * float4(in.offset, 1.), in.before, f), 0., seen);
     return out;
 }
