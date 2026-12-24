@@ -113,6 +113,12 @@ struct Weather: Equatable {
             * (1 - simd_smoothstep(4, 9, windSpeed))
     }
 
+    /// The purple light that comes back to the summits some minutes after they have lost the sun.
+    var secondGlow: Float {
+        simd_smoothstep(0.03, 0.055, -sun.y) * (1 - simd_smoothstep(0.07, 0.1, -sun.y))
+            * (1 - simd_smoothstep(0.5, 0.9, clouds))
+    }
+
     /// Illuminance of the sun above the air. Everything else in the picture is relative to it.
     static let sunPower: Float = 12
 

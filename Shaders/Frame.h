@@ -28,7 +28,7 @@ struct Frame {
     float4x4 boat;   // metres relative to the eye to kayak axes
     float4 steamer;  // stem XZ, way ahead XZ
     float4 wash;     // her speed, radians turned per metre, height and shift of the mirror's picture
-    float4 veil;     // haze lying in the valley, free, share of a closed sky, base of the clouds in km
+    float4 veil;     // haze lying in the valley, second glow, share of a closed sky, base of the clouds in km
     float4x4 mirror; // from metres relative to the eye, below the lake, to the mirror's last picture
 };
 

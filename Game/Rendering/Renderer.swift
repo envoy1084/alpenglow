@@ -189,7 +189,7 @@ final class Renderer {
         frame.night = V4(weather.night, weather.hour * .pi / 12, scene.airPath.x, scene.airPath.y)
         frame.day = V4(weather.sun, elapsed)
         frame.high = V4(weather.sunlight(above: 3) / simd_max(low, V3(repeating: 1e-6)), 1)
-        frame.veil = V4(weather.valleyHaze, 0, weather.closed, weather.cloudBase)
+        frame.veil = V4(weather.valleyHaze, weather.secondGlow, weather.closed, weather.cloudBase)
         let wind = weather.windDirection
         frame.wind = V4(wind.x, wind.y, weather.windSpeed, 4000 + scene.time * 3)
         frame.air = V4(weather.dust, weather.clouds, 0, weather.rain)
