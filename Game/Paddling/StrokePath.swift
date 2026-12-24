@@ -88,25 +88,26 @@ struct StrokePath {
             }, wet: (1 - wet.upperBound)...(1 - wet.lowerBound), seconds: seconds)
     }
 
-    /// Low angle: the shaft at about 45 degrees and the top hand at the chin, blade well out from the hull.
+    /// Low angle: the shaft at about 38 degrees, the top hand no higher than the shoulder and on its own side of the
+    /// boat, so that the lake stays in sight from the seat. The blade runs well out from the hull.
     /// The top arm ends its push nearly straight, as film of paddlers shows (elbow 30 degrees from straight).
     static let touring = StrokePath(
         keys: [
             // Where the other side's stroke leaves this blade.
-            Key(at: 0, blade: [0.74, 0.47, -0.90], up: [-0.87, 0.10, 0.49], face: [0, 0, 1], trunk: -26),
-            Key(at: 0.11, blade: [0.76, 0.32, -0.91], up: [-0.82, 0.27, 0.50], face: [0, 0, 1], trunk: -29),
-            Key(at: 0.185, blade: [0.74, 0.13, -0.86], up: [-0.76, 0.45, 0.46], face: [0, -0.1, 1], trunk: -29),
+            Key(at: 0, blade: [0.76, 0.44, -0.90], up: [-0.875, 0.08, 0.48], face: [0, 0, 1], trunk: -28),
+            Key(at: 0.11, blade: [0.78, 0.32, -0.91], up: [-0.83, 0.24, 0.49], face: [0, 0, 1], trunk: -32),
+            Key(at: 0.185, blade: [0.76, 0.13, -0.89], up: [-0.785, 0.41, 0.445], face: [0, -0.1, 1], trunk: -31),
             // The blade already travels aft at the boat's own speed when it touches, so it spears in cleanly.
-            Key(at: 0.24, blade: [0.73, -0.01, -0.79], up: [-0.72, 0.58, 0.39], face: [0, 0, 1], trunk: -27),
-            Key(at: 0.31, blade: [0.74, -0.12, -0.63], up: [-0.70, 0.67, 0.23], face: [0, 0, 1], trunk: -21),
-            Key(at: 0.47, blade: [0.81, -0.15, -0.20], up: [-0.71, 0.67, -0.22], face: [0, 0, 1], trunk: 0),
+            Key(at: 0.24, blade: [0.76, -0.01, -0.79], up: [-0.75, 0.53, 0.39], face: [0, 0, 1], trunk: -30),
+            Key(at: 0.31, blade: [0.77, -0.12, -0.63], up: [-0.75, 0.61, 0.23], face: [0, 0, 1], trunk: -23),
+            Key(at: 0.47, blade: [0.84, -0.15, -0.20], up: [-0.76, 0.61, -0.22], face: [0, 0, 1], trunk: 0),
             Key(
-                at: 0.61, blade: [0.82, -0.04, 0.10], up: [-0.64, 0.55, -0.54], face: [-0.05, 0.1, 1], trunk: 18),
+                at: 0.61, blade: [0.85, -0.04, 0.10], up: [-0.675, 0.50, -0.54], face: [-0.05, 0.1, 1], trunk: 20),
             // Beside the hip the blade leaves edge first: its face holds no water on the way up and out.
             Key(
-                at: 0.7, blade: [0.84, 0.10, 0.19], up: [-0.66, 0.39, -0.64], face: [-0.38, 0.32, 0.88], trunk: 23),
-            Key(at: 0.82, blade: [0.85, 0.34, 0.10], up: [-0.78, 0.18, -0.60], face: [-0.1, 0.2, 1], trunk: 25),
-            Key(at: 1, blade: [0.80, 0.65, -0.03], up: [-0.87, -0.10, -0.49], face: [0, 0, 1], trunk: 26),
+                at: 0.7, blade: [0.86, 0.10, 0.19], up: [-0.68, 0.35, -0.64], face: [-0.38, 0.32, 0.88], trunk: 26),
+            Key(at: 0.82, blade: [0.86, 0.32, 0.10], up: [-0.78, 0.16, -0.60], face: [-0.1, 0.2, 1], trunk: 28),
+            Key(at: 1, blade: [0.80, 0.60, -0.03], up: [-0.875, -0.08, -0.48], face: [0, 0, 1], trunk: 28),
         ], wet: 0.235...0.68, seconds: 1.05)
 
     /// High angle: the shaft at about 60 degrees, the top hand at the eyes, the blade close and drifting out.

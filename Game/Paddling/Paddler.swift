@@ -59,7 +59,7 @@ struct Paddler {
     private var transition = PoseTransition()
     private var width = Follow(0)
     /// 0 for a low touring stroke, 1 for a high racing one.
-    private var height = Follow(0.2)
+    private var height = Follow(0.05)
     private var resistance: Float = 0
     private var rudderPitch = Follow(0)
     private var press = Follow(0)
@@ -286,7 +286,7 @@ struct Paddler {
         let steering = stroke == .sternRudder || stroke == .bowRudder || stroke == .hangingDraw
         let target: Float = !steering ? 0 : controls.direct ? controls.pitch : controls.turn * side.sign
         rudderPitch.pull(to: target, speed: 9, dt)
-        let hard = controls.steepness ?? (controls.sprint ? 1 : 0.55 * max(0, abs(controls.drive) - 0.3) / 0.7)
+        let hard = controls.steepness ?? (controls.sprint ? 1 : 0.12 * max(0, abs(controls.drive) - 0.3) / 0.7)
         height.pull(to: hard * (1 - 0.6 * fatigue), speed: 2.5, dt)
         // Only the outside blade goes wide. The same on the inside would undo the turn.
         width.pull(to: stroke == .forward ? max(0, -controls.turn * side.sign) * 0.4 : 0, speed: 7, dt)

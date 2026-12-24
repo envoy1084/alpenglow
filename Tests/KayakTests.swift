@@ -265,7 +265,7 @@ enum Trials {
         stride(from: Float(-0.6), through: 0.6, by: 0.05).map { along -> Float in
             let p = pose.centre + pose.axis * along
             if abs(p.x) < 0.16, (-1.1 ... -0.6).contains(p.z) { return p.y - 0.43 }
-            return abs(p.x) < 0.3 && abs(p.z) < 0.4 ? p.y - 0.28 : 1
+            return abs(p.x) < 0.26 && abs(p.z) < 0.4 ? p.y - 0.28 : 1
         }.min()!
     }
 
