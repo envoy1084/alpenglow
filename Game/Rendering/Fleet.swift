@@ -56,18 +56,31 @@ final class Fleet {
             let middle = simd_make_float3(item.place * V4(far.middle, 1))
             let range = length(middle - eye)
             guard far.reach / max(range, 1) > 0.0012 else { continue }
-            let relative = simd_make_float3((translation(-eye) * item.place).inverse.columns.3)
+            let relative = simd_make_float3((shift * item.place).inverse.columns.3)
             let gap = far.distanceToBox(relative)
-            let close: Float = index == items.count - 1 ? 150 : 30
-            var model: Model?
-            if gap < close * 1.35 {
+            let isShip = index == items.count - 1
+            var model = far
+            if isShip && gap < 190 {
+                // Keep the silhouette of the paddle boxes at middle distance without loading the full deck skins.
+                let key = "LotschbergMid"
+                wanted.insert(key)
+                if let mid = try shelf.model(
+                    key, waiting: jumped && gap < 150, distant: true, source: steamer.name),
+                    gap < 150
+                {
+                    model = mid
+                }
+            }
+            if gap < 42 {
                 wanted.insert(item.pair.name)
-                model = try shelf.model(item.pair.name, waiting: jumped && gap < close)
+                if let near = try shelf.model(item.pair.name, waiting: jumped && gap < 30), gap < 30 {
+                    model = near
+                }
             }
             var placed = ModelRenderer.Placed(
-                model: gap < close ? model ?? far : far, far: far,
+                model: model, far: far,
                 now: shift * item.place, before: shift * before.places[index], wetLine: item.wet)
-            if index == items.count - 1 {
+            if isShip {
                 placed.moves["Wheel"] = spun
                 placed.movesBefore["Wheel"] = before.wheel
             }
