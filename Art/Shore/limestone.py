@@ -89,6 +89,17 @@ def finish(p, faces):
     for i in range(3):
         np.add.at(normal, faces[:, i], cross)
     normal /= np.maximum(np.linalg.norm(normal, axis=1, keepdims=True), 1e-12)
+    # On the narrow lip of a fracture the broad face opposite can pull all
+    # three smooth normals behind the lip. Restore its direction locally.
+    outward = cross / np.linalg.norm(cross, axis=1, keepdims=True)
+    for _ in range(3):
+        alignment = (normal[faces].mean(1) * outward).sum(1)
+        if alignment.min() > .01:
+            break
+        lip = alignment < .02
+        for i in range(3):
+            np.add.at(normal, faces[lip, i], outward[lip] * (.08 - alignment[lip, None]))
+        normal /= np.linalg.norm(normal, axis=1, keepdims=True)
     # The shader projects the scan in metres. The two spare coordinates hold the bed
     # and how far this vertex sits inside or outside its neighbours.
     mid = tri.mean(1)
