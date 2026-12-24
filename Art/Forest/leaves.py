@@ -129,15 +129,16 @@ def leaf(sheet, rng, kind, at, angle, length, light, curl=0.0):
     sheet.stamp(x0, y0, cover, tone.astype(np.float32), normal.astype(np.float32), transmission)
 
 
-# Leaf length in pixels, gap between leaves along a twig, spread of a side twig, how full the outline is.
+# Leaf length in pixels, gap between leaves along a twig, spread of a side twig, how far apart leaves keep.
+# A tight spray would read as one brush stroke from a boat. The gaps show the shade behind it.
 HABIT = {
-    "willow": (292, 78, 0.62, 0.27),
-    "lime": (267, 122, 0.90, 0.49),
-    "whitebeam": (222, 100, 0.85, 0.42),
-    "alder": (198, 100, 0.87, 0.49),
-    "beech": (196, 84, 0.86, 0.40),
-    "maple": (310, 128, 0.90, 0.46),
-    "hazel": (262, 112, 0.90, 0.42),
+    "willow": (292, 101, 0.62, 0.36),
+    "lime": (267, 159, 0.90, 0.66),
+    "whitebeam": (222, 130, 0.85, 0.57),
+    "alder": (198, 130, 0.87, 0.66),
+    "beech": (196, 109, 0.86, 0.54),
+    "maple": (310, 166, 0.90, 0.62),
+    "hazel": (262, 146, 0.90, 0.57),
     "ash": (190, 330, 0.92, 0.66),
 }
 # The same for single twigs seen from close by, about a third of a metre long.

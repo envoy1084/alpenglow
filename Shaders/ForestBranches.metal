@@ -72,7 +72,8 @@ void chooseBoughs(object_data Boughs &out [[payload]], mesh_grid_properties grid
     }
 }
 
-// A folded twig has two wings sharing a stem, a spray has one quad. Both fit evenly into 96 lanes.
+// A folded twig has two wings sharing a stem. A spray, or a twig from a few steps away, has one quad. Both fit
+// evenly into 96 lanes.
 using LeafMesh = metal::mesh<LeafIn, void, 150, 200, topology::triangle>;
 
 // Two wings share the stem. Five rows of cells let the tip droop and each blade turn
@@ -133,7 +134,8 @@ void spreadLeaves(LeafMesh mesh, const object_data Boughs &boughs [[payload]],
         bendTwig(mesh, lane, run, boughs.plant, p, kinds[p.kind], points, f);
         return;
     }
-    bool folded = points[run.first].tag.y >= firstTwig;
+    // The third point of a folded twig lies on its stem.
+    bool folded = points[run.first].tag.y >= firstTwig && points[run.first + 2].uv.x == .5h;
     uint count = uint(run.count);
     uint quads = folded ? count / 3 : count / 4;
     if (lane == 0)

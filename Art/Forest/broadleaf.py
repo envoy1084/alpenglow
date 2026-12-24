@@ -7,7 +7,7 @@ from scipy.spatial import cKDTree
 from foliage import ASH, MAPLE, TWIG, UP, WILLOW, YEW, Mesh, unit
 
 # Number of side shoots kept. Leave the longest shoot on each fork at every level.
-DETAIL = [(0.54, 1.12), (1., 1.), (0.64, 1.22), (0.34, 1.58)]
+DETAIL = [(0.54, 1.12), (0.54, 1.12), (0.64, 1.22), (0.34, 1.58)]
 # How far a spray leans from the outside of the crown. Coarse ones stand for many leaves and show their mean.
 TURN = [0.64, 0.64, 0.48, 0.36]
 
@@ -96,7 +96,7 @@ def wood(mesh, nodes, parent, level, height, stems, bark):
         while chain[-1] in heavy:
             chain.append(heavy[chain[-1]])
         thick = radius[chain[min(1, len(chain) - 1)]]
-        if len(chain) < 2 or thick < [0.007, 0.014, 0.029, 0.064][level]:
+        if len(chain) < 2 or thick < [0.007, 0.011, 0.029, 0.064][level]:
             continue
         anchors[chain] = True
         r = radius[chain].copy()
@@ -113,8 +113,9 @@ def wood(mesh, nodes, parent, level, height, stems, bark):
     return nodes[anchors] if anchors.any() else nodes
 
 
-def shoot(mesh, rng, limb, place, aim, face, length, layer, bark, hue):
-    """A thin branchlet that leaves the nearest limb and carries single twigs left and right."""
+def shoot(mesh, rng, limb, place, aim, face, length, layer, bark, hue, near):
+    """A thin branchlet that leaves the nearest limb and carries single twigs left and right. When it is not `near`
+    the branchlet itself is too thin to see, and every other twig is left out for a larger neighbour."""
     root = place - aim * length * 0.5
     s = np.linspace(0, 1, 3)[:, None]
     stem = root + aim * length * s - UP * 0.16 * length * s * s + rng.normal(0, 0.012, (3, 3)) * (s > 0)
@@ -129,7 +130,8 @@ def shoot(mesh, rng, limb, place, aim, face, length, layer, bark, hue):
     stem = np.concatenate([curve, stem])
     radii = np.linspace(0.0047, 0.0017, len(stem))
     radii[0] *= 1.55
-    mesh.tube(stem, radii, 3, bark, 0.8)
+    if near:
+        mesh.tube(stem, radii, 3, bark, 0.8)
     stem = stem[-3:]
     across = unit(np.cross(aim, face))
     gap = TWIG[layer][0] * 0.36
@@ -139,8 +141,15 @@ def shoot(mesh, rng, limb, place, aim, face, length, layer, bark, hue):
         spot = np.array([np.interp(t, s[:, 0], stem[:, c]) for c in range(3)])
         side = 1 if i % 2 else -1
         way = aim * rng.uniform(0.35, 0.9) + across * side + face * rng.normal(0.05, 0.30) - UP * 0.12
-        mesh.twig(spot, way, face + rng.normal(0, 0.32, 3), rng.uniform(0.85, 1.25), layer, rng.uniform(0.10, 0.45),
-                  rng.uniform(0.1, 0.5), np.clip(hue + rng.normal(0, 0.16), 0, 1))
+        flat, scale, droop = face + rng.normal(0, 0.32, 3), rng.uniform(0.85, 1.25), rng.uniform(0.10, 0.45)
+        fold, tone = rng.uniform(0.1, 0.5), np.clip(hue + rng.normal(0, 0.16), 0, 1)
+        if near:
+            mesh.twig(spot, way, flat, scale, layer, droop, fold, tone)
+        elif i % 2 == 0:
+            mesh.flat_twig(spot, way, flat, scale * 1.38, layer, droop, tone, 1 + i // 2 % 2)
+    if not near:
+        mesh.flat_twig(stem[-2], stem[-1] - stem[-2], face + rng.normal(0, 0.2, 3), 1.3, layer, 0.3, hue, 1)
+        return
     mesh.twig(stem[-2], stem[-1] - stem[-2], face + rng.normal(0, 0.2, 3), 1.0, layer, 0.3, 0.3, hue)
 
 
@@ -163,7 +172,7 @@ def broadleaf(seed, level, height, layer, bark, bole, spread, stems=1, spray=0.5
         # Give every level the same anchors and angles, including the end of each bough.
         dress = np.random.default_rng(seed * 10000 + group)
         fine = np.random.default_rng(seed * 10000 + group + 5000)
-        share = keep * (0.65 if level == 0 and spray < 0.45 else 1.0)
+        share = keep * (0.65 if level < 2 and spray < 0.45 else 1.0)
         count = max(2, round(dense * (14.0 if layer in (WILLOW, ASH) else 10.0) * (r / spray)**2 * share))
         side = np.cross(out, UP)
         slope = dress.uniform(-0.35, 0.42)
@@ -181,9 +190,9 @@ def broadleaf(seed, level, height, layer, bark, bole, spread, stems=1, spray=0.5
             long = spray * dress.uniform(0.72, 1.26) * grow
             shade = np.clip(hue * 0.67 + reach * 0.3 + dress.normal(0, 0.12), 0, 1)
             root = place - aim * long * 0.5
-            if level == 0:
+            if level < 2:
                 limb = anchors[tree.query(root)[1]]
-                shoot(mesh, fine, limb, place, aim, face, long, layer, bark, shade)
+                shoot(mesh, fine, limb, place, aim, face, long, layer, bark, shade, level == 0)
             else:
                 # Attach to wood surviving this level. A twig must still project outwards when
                 # the nearest retained fork lies beyond it. Limit the stretch of the leaves.
