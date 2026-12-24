@@ -3,6 +3,7 @@
 import sys
 from pathlib import Path
 
+import knuckles
 import numpy as np
 import skeleton as sk
 from hands import Hand, shaft_contact, unit
@@ -40,7 +41,7 @@ def seat(folder):
     joints = sk.seated(eyes)
     place = rest.copy()
     weights = sk.weights(len(place))
-    nails, held = [], []
+    nails, heads, held = [], [], []
     for side, column, sign in (("L", 2, -1), ("R", 0, 1)):
         mine = quads[(tile == [2, column]).all(1)]
         ids, inverse = np.unique(mine, return_inverse=True)
@@ -54,7 +55,7 @@ def seat(folder):
             return ((p - hand.centre) * mirror) @ rotation.T + grip
 
         share = hand.weights()
-        closed = bind(hand.grip(share))
+        closed = bind(knuckles.shape(hand, hand.grip(share)))
         shaft_contact(closed, inverse.reshape(-1, 4), grip)
         place[ids] = closed
         wrist_bone = sk.arm(side, sk.HAND)
@@ -64,11 +65,13 @@ def seat(folder):
         for finger, angles in zip(hand.fingers, hand.angles):
             start = sk.extra(side, finger.name + ".1")
             joints[start : start + 3] = bind(hand.chain(finger, angles)[1][:3])
-            second, last, tip = finger.joints[1:]
+            first, second, last, tip = finger.joints
             ahead = unit(tip - last)
             out = -hand.palm if finger.name != "thumb" else unit(np.cross(hand.across, ahead))
             out = unit(out - ahead * (out @ ahead))
             nails.append(np.array([last * 0.32 + tip * 0.68, ahead, out, second, last]) * mirror)
+            if finger.name != "thumb":
+                heads.append(np.array([first, unit(second - first), -hand.palm]) * mirror)
         wrist, elbow = joints[wrist_bone], joints[sk.arm(side, sk.ELBOW)]
         distance = (place[ids] - wrist) @ unit(wrist - elbow)
         # A wrist can deviate while a closed fist stays square to the shaft. Blend that deviation
@@ -96,6 +99,7 @@ def seat(folder):
         standing=rest,
         eyes=eyes,
         nails=nails,
+        heads=heads,
         held=held,
     )
 

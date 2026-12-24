@@ -26,7 +26,7 @@ SIDE = 4096
 WRINKLES = ((5, 0.0021, 0.0100), (3, 0.0015, 0.0066))
 
 
-def paint(figure, column, nails):
+def paint(figure, column, nails, heads):
     """Colour, slopes, roughness, hollows and transmission of the hands or the arms."""
     rng = np.random.default_rng(11 + column)
     low = SIDE // 2
@@ -72,6 +72,16 @@ def paint(figure, column, nails):
                 line *= step(reach * 1.25, reach * 0.7, across) * (1 - 0.22 * abs(lie)) * step(-1.2, 0.1, broken)
                 wrinkles = np.maximum(wrinkles, line)
         blood += 0.18 * np.exp(-((np.linalg.norm(q - middle, axis=-1) / 0.012) ** 2))
+    for joint, ahead, out in heads:
+        # Taut over the bone, so the blood is pressed out there and shows round it.
+        e = q - joint
+        a = e @ ahead
+        b = np.linalg.norm(e - a[..., None] * ahead - (e @ out)[..., None] * out, axis=-1)
+        away = np.hypot(a / 0.0080, b / 0.0062)
+        back = step(0.1, 0.6, n @ out)
+        round_it = back * np.exp(-(((away - 1.7) / 0.75) ** 2))
+        blood += 0.17 * round_it * (1 + 0.35 * cloud(0.004, 34)) - 0.30 * back * np.exp(-(away**2))
+        folds = np.maximum(folds, 0.55 * back * step(2.4, 1.0, away))
     # Redder at knuckles and tips, with pale veins.
     blood += folds * 0.42 + rim * 0.18
     pigment += folds * 0.16
@@ -139,9 +149,9 @@ def main(folder):
         pixels = np.rint(255 * np.clip(values, 0, 1)).astype(np.uint8)
         compress(Image.fromarray(pixels), OUT / f"Paddler_{name}.surface.ktx", False)
     figure = shirt.load(folder)
-    nails = np.load(folder / "seated.npz")["nails"]
-    write("Hands", *paint(figure, arms.HAND, nails), preview=folder / "hands.jpg")
-    write("Arms", *paint(figure, arms.ARM, []), preview=folder / "arms.jpg")
+    seated = np.load(folder / "seated.npz")
+    write("Hands", *paint(figure, arms.HAND, seated["nails"], seated["heads"]), preview=folder / "hands.jpg")
+    write("Arms", *paint(figure, arms.ARM, [], []), preview=folder / "arms.jpg")
 
 
 if __name__ == "__main__":

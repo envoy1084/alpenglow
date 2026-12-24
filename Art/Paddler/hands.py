@@ -9,6 +9,7 @@ from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import dijkstra
 
 SHAFT = 0.0145
+KNUCKLE_DEPTH = 0.0085
 # Bone lengths from the tip back to the knuckle, thumb first, for a hand 0.19 m long.
 BONES = {
     "thumb": (0.031, 0.036, 0.046),
@@ -101,6 +102,16 @@ class Hand:
         # Knuckles stand in an arch: the lowest one decides how deep the shaft can sit.
         while self.off(knuckles).min() < SHAFT + 0.0085:
             self.centre = self.centre + self.palm * 0.0005
+        self.bury_knuckles()
+
+    def bury_knuckles(self):
+        """Set each knuckle under the skin. The line through a curled finger can leave the back of the hand before it
+        gets there, and a finger that turns about such a point swings off its bone."""
+        for finger in self.fingers[1:]:
+            q = self.place - finger.joints[0]
+            near = np.hypot(q @ self.ahead, q @ self.across) < 0.004
+            deep = (q[near] @ -self.palm).max()
+            finger.joints[0] += self.palm * max(0, KNUCKLE_DEPTH - deep)
 
     def chain(self, finger, angles):
         """Rotations and joint places of one finger bent by `angles`."""
