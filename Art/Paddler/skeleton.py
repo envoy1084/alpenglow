@@ -8,8 +8,8 @@ CLAVICLE, SHOULDER, UPPER, ELBOW, FOREARM, HAND = range(6)
 NAMES = ["hull", "pelvis", "spine", "ribs", "chest", "neck", "head"] + [
     f"{n}.{s}" for s in "LR" for n in ("clavicle", "shoulder", "upper", "elbow", "forearm", "hand")
 ]
-EYE, LID, JAW, DECK = 19, 21, 23, 24
-NAMES += ["eye.L", "eye.R", "lid.L", "lid.R", "jaw", "deck"]
+EYE, DECK = 19, 21
+NAMES += ["eye.L", "eye.R", "deck"]
 DIGITS = ["index", "middle", "ring", "little", "thumb"]
 SECONDARY = [
     "scapula",
@@ -21,9 +21,6 @@ SECONDARY = [
     "thigh",
     "knee",
     "foot",
-    "brow",
-    "corner",
-    "lowerLid",
 ]
 SECONDARY += [f"{f}.{i}" for f in DIGITS for i in range(1, 4)]
 SECONDARY.append("palm")
@@ -36,7 +33,7 @@ REST_WRIST = np.array([-0.388, 0.915, -0.065])
 REST_HEAD = np.array([0, 1.565, 0])
 # Facial landmarks and paint are in the head's own frame.
 SKULL = np.array([0, 0.7211, 0.1012])
-LIFT = np.array([0, 0.020, 0.0])
+LIFT = np.array([0, 0.007, 0.0])
 UPPER_LENGTH, LOWER_LENGTH = 0.314, 0.262
 
 
@@ -45,7 +42,7 @@ def arm(side, bone):
 
 
 def extra(side, name):
-    return 25 + len(SECONDARY) * "LR".index(side) + SECONDARY.index(name)
+    return DECK + 1 + len(SECONDARY) * "LR".index(side) + SECONDARY.index(name)
 
 
 def weights(count):
@@ -99,7 +96,7 @@ def seated(eyes):
         [0, 0.652, 0.104],
         SKULL + LIFT,
     ]
-    joints[EYE:DECK] = np.vstack([eyes, eyes, [0, 0.748, 0.045]]) + LIFT
+    joints[EYE:DECK] = eyes + LIFT
     joints[DECK] = [0, 0.265, -0.14]
     return joints
 
@@ -108,7 +105,7 @@ def fit_arm(joints, side, hand):
     sign = 1 if side == "R" else -1
     mirror = [-sign, 1, 1]
     grip = SHAFT_BIND + [sign * GRIP, 0, 0]
-    shoulder = np.array([sign * 0.185, 0.598, 0.095])
+    shoulder = np.array([sign * 0.182, 0.562, 0.093])
     point = np.array([0, 0.3, -1.0])
     for _ in range(12):
         rotation = frame(np.array([-sign, 0, 0.0]), point) @ frame(hand.axis * mirror, hand.ahead * mirror).T
@@ -117,7 +114,7 @@ def fit_arm(joints, side, hand):
         point = wrist - elbow
     first = arm(side, CLAVICLE)
     joints[first : first + 6] = [
-        [sign * 0.028, 0.605, 0.04],
+        [sign * 0.028, 0.588, 0.035],
         shoulder,
         shoulder + (elbow - shoulder) * 0.38,
         elbow,
@@ -125,7 +122,7 @@ def fit_arm(joints, side, hand):
         wrist,
     ]
     start = extra(side, "scapula")
-    joints[start : start + 12] = [
+    joints[start : start + 9] = [
         shoulder,
         shoulder,
         shoulder + (elbow - shoulder) * 0.68,
@@ -135,9 +132,6 @@ def fit_arm(joints, side, hand):
         [0.086 * sign, 0.096, 0.127],
         [0.132 * sign, 0.153, -0.315],
         [0.091 * sign, 0.026, -0.753],
-        [0.035 * sign, 0.826, -0.040],
-        [0.026 * sign, 0.724, -0.043],
-        joints[EYE + "LR".index(side)],
     ]
     joints[extra(side, "palm")] = grip
     return rotation, grip
