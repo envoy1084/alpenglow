@@ -217,6 +217,10 @@ kernel void growScatter(constant Frame &f [[buffer(0)]], constant Kind *kinds [[
     float range = distance(s.at, f.eye.xz);
     if (range > field.reach)
         return;
+    // Both Giessbach platforms sit over grass in the aerial survey. Leave the track and stairs clear.
+    if (((s.at.x > 3349. && s.at.x < 3368.) || (s.at.x > 3662. && s.at.x < 3692.)) &&
+        abs(s.at.y + 1992.5 + (s.at.x - 3363.) * (46.8 / 305.)) < 3.55)
+        return;
     Land land{basin, shore, falls};
     s.height = groundHeight(s.at, .5, survey, land);
     if (s.height < -7. || s.height > 420.)

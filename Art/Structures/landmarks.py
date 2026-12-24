@@ -12,6 +12,7 @@ import roofing
 from house import House, Style, spread
 from joinery import CREAM
 from mesh import swatch
+from stations import Landing, UpperStation
 from surveyed import UP
 
 WHITE_PLASTER = (1.75, 1.75, 1.7)
@@ -286,55 +287,6 @@ class RuinChurch(Church):
     belfry = ("Built_Rubble", (0.85, 0.85, 0.85))
 
 
-class Landing(House):
-    """Giessbach See: a waiting hall, a roofed ramp on a limestone wall and the funicular's lower station."""
-
-    dress = Style(lower=("Built_Ashlar", (1.75, 1.8, 1.85)), upper=("Built_GreyBoard", (1.5, 1.35, 1.2)), base=("Built_Ashlar", (1.75, 1.8, 1.85)), base_high=0,
-                  windows=False, chimneys=0, trim=(0.6, 0.5, 0.42), roof=roofing.Look(tint=(0.76, 0.46, 0.36), moss=0.25))
-
-    def furnish(self, wall, show):
-        a, foot, b, top = wall.shape.bounds
-        mesh, style = self.mesh, self.style
-        ramp = top - wall.shape.centroid.y > 0 and b - a > 20 and top > 7.2
-        if b - a < 1.2:
-            self.surfaces(wall, 7.6 if top > 9.5 else 2.2, a, b, foot, top)
-            return
-        if top > 10 and not ramp:
-            # The octagon: a band of windows on the stone tower.
-            for left in spread(b - a, 1.15, 0.95, False):
-                if wall.room_for(a + left, 9.35, 0.95, 1.2, 0.08):
-                    joinery.window(wall, a + left, 9.35, 0.95, 1.2, replace(style, panes=3))
-            self.surfaces(wall, 8.6, a, b, foot, top)
-            return
-        # Open sides: posts carry the roof above a wall or a parapet.
-        line = np.array(shapely.get_parts(wall.shape)[0].exterior.coords)
-        roof_at = lambda u: shapely.intersection(wall.shape, shapely.LineString([(u, -50), (u, 50)])).bounds[3]
-        us = np.linspace(a + 0.15, b - 0.15, max(2, int((b - a) / 2.4) + 1))
-        tops = np.array([roof_at(u) for u in us])
-        us, tops = us[np.isfinite(tops)], tops[np.isfinite(tops)]
-        if len(us) < 2:
-            return
-        rail_at = tops - 2.45
-        solid = shapely.Polygon([(us[0] - 0.15, foot - 1), (us[-1] + 0.15, foot - 1), *zip(us[::-1] + 0.0, rail_at[::-1])]).buffer(0)
-        mesh.sheet("Built_Ashlar", solid, wall.at(0, 0), wall.u, UP, 1.3 if self.near else 6, tint=style.lower[1], grime=0.6, moss=0.4)
-        for u, y, t in zip(us, rail_at, tops):
-            wall.box("Built_Beam", (u - 0.07, u + 0.07), (y, t), (-0.14, 0), "", tint=style.trim)
-            if self.near:
-                for s in (-1, 1):
-                    joinery.rail(wall, "Built_Beam", style.trim, (u, t - 0.75), (u + s * 0.6, t - 0.12), 0.09, (-0.11, -0.03))
-        for k in range(len(us) - 1):
-            p, q = (us[k], rail_at[k]), (us[k + 1], rail_at[k + 1])
-            for up, wide in ((0.95, 0.09), (0.12, 0.07), (2.25, 0.16)):
-                joinery.rail(wall, "Built_Beam", style.trim, (p[0], p[1] + up), (q[0], q[1] + up), wide, (-0.11, -0.03))
-            for s in np.linspace(0, 1, 14)[1:-1] if self.near else ():
-                u, y = p[0] + (q[0] - p[0]) * s, p[1] + (q[1] - p[1]) * s
-                wall.box("Built_Beam", (u - 0.035, u + 0.035), (y + 0.12, y + 0.92), (-0.085, -0.055), tint=style.trim)
-            if self.near and k % 2 == 0:
-                joinery.flower_box(wall, (p[0] + 0.3, q[0] - 0.3), (p[1] + q[1]) / 2 + 0.62, 0.0, style)
-        cap = shapely.LineString(list(zip(us, rail_at))).buffer(0.09, cap_style="flat").intersection(shapely.box(a, -9, b, 99))
-        mesh.prism("Built_Limestone", cap, wall.at(0, 0, -0.35), wall.u, UP, 0.42, tint=(1.3, 1.3, 1.3), grime=0.5, moss=0.4)
-
-
 class Barn(House):
     """A farm barn under a shingle roof weighted with stones, firewood stacked along one side."""
 
@@ -375,8 +327,7 @@ LANDMARKS = [
     (1492, "ChurchRinggenberg", RuinChurch),
     (4581, "GrandhotelGiessbach", Giessbach),
     (4838, "GiessbachLanding", Landing),
-    (4225, "GiessbachUpperStation", chalet(lower=("Built_Ashlar", (1.6, 1.6, 1.65)), upper=("Built_GreyBoard", (1.4, 1.25, 1.1)), balconies=False,
-                                           shutter=None, roof=roofing.Look(tint=(0.66, 0.42, 0.34)), chimneys=0)),
+    (4225, "GiessbachUpperStation", UpperStation),
     (5614, "StrandhotelIseltwald", Strand),
     (5615, "GuesthouseIseltwald", type("Guesthouse", (Strand,), {"sign": None, "dress": replace(
         Strand.dress, lower=("Built_Plaster", (1.65, 1.5, 1.25)), upper=("Built_Plaster", (1.65, 1.5, 1.25)), shutter=swatch("4C5A48"))})),
