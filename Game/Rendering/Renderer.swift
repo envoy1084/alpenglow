@@ -399,7 +399,7 @@ final class Renderer {
             terrain.draw(encoder, frame, sky: sky, shadows: shadows, mirror: false, pixel: frame.up.w)
         }
         scatter.draw(encoder, mirror ? .near : .seen, terrain: terrain, sky: sky, shadows: shadows)
-        streams.draw(encoder, sky: sky, shadows: shadows, ridges: terrain.ridges)
+        streams.draw(encoder, sky: sky, shadows: shadows, terrain: terrain)
         wildlife.draw(encoder, sky: sky, shadows: shadows, ridges: terrain.ridges, mirror: mirror)
         lantern.draw(encoder, sky: sky, shadows: shadows, ridges: terrain.ridges)
         farShore.drawSolids(encoder, frame, sky: sky, terrain: terrain, shadows: shadows)
