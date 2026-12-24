@@ -81,7 +81,7 @@ inline Facets waterFacets(float2 at, float2 dx, float2 dy, float range, float ca
     s.slope = near.xy * sqrt(1. - far) + lean * sqrt(far);
     s.spread =
         max(0., near.zw - near.xy * near.xy) * (1. - far) + max(0., other.zw - other.xy * other.xy) * far;
-    float gust = gustiness(at, f) * (1. - .55 * saturate(calm));
+    float gust = gustiness(at, f) * (1. - .4 * saturate(calm));
     // Two copies of each tile, traded by noise, never line up twice.
     float pick = smoothstep(.40, .54, brokenNoise(at * .11 + 31.)), a = sqrt(pick) * gust,
           b = sqrt(1. - pick) * gust;
@@ -96,7 +96,7 @@ inline Facets waterFacets(float2 at, float2 dx, float2 dy, float range, float ca
     // The boat leaves short, crossed ripples behind where it smoothed the wind's.
     if (calm > .02)
         addRipples(s, ripple, square, at, dx, dy, float2(-.31, .951), rippleSpan.y * 1.6, true,
-                   .10 * saturate(calm) / sqrt(.012 * max(f.wind.z, .8)) * .25);
+                   .045 * saturate(calm) / sqrt(.012 * max(f.wind.z, .8)));
     if (f.air.w > 0.) {
         float seen = saturate(1.4 - (length(dx) + length(dy)) * 40.);
         if (seen > 0.)

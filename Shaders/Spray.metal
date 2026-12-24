@@ -145,7 +145,7 @@ vertex DropPoint placeDrop(uint corner [[vertex_id]], uint id [[instance_id]], c
     float speed = length(along);
     along = speed > .05 ? along / speed : normalize(f.up.xyz);
     float3 across = normalize(cross(along, toEye));
-    float smear = int(d.kind) >= bubble ? 0. : speed * (int(d.kind) == sheet ? .02 : .0025);
+    float smear = int(d.kind) >= bubble ? 0. : speed * (int(d.kind) == sheet ? .02 : .004);
     float half_ = drawn + smear;
     if (int(d.kind) == stream)
         half_ = .5 * speed * d.share; // end to end: where two clear pieces overlap, a rung shows
@@ -203,7 +203,7 @@ fragment float4 paintDrop(DropPoint in [[stage_in]], constant Frame &f [[buffer(
     float3 h = normalize(f.sun.xyz + toEye);
     // Once from the front and once from inside the far wall, where the sun comes to a point.
     float glint =
-        pow(saturate(dot(n, h)), 260.) * 3. + .5 * pow(saturate(dot(normalize(lean * 1.3 - toEye), -h)), 90.);
+        pow(saturate(dot(n, h)), 260.) * 3. + .25 * pow(saturate(dot(normalize(lean * 1.3 - toEye), -h)), 90.);
     float3 bright = sun * (glint + .10 * pow(saturate(dot(-toEye, f.sun.xyz)), 6.));
     float3 c = mix(inside, above, edge);
     // Water is clear: what lies behind shows through the middle, and only the rim bends light from elsewhere.
