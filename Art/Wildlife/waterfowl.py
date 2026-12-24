@@ -3,6 +3,7 @@
 import numpy as np
 
 import birds as part
+import mallards
 from birds import B, Bird
 from patterns import cloud, mix, noise, ramp, rgb
 from plumage import WHITE, blank, contour, crest, down, painter, plume, web
@@ -79,7 +80,7 @@ def mallard(drake, eclipse=False):
         return mix(c, rgb("1C1712"), ramp(0.93, 0.96, along))
 
     spec = dict(
-        cell=.0038, soft=.0046, seed=3 + drake,
+        cell=.0038, soft=.0046, seed=3 + drake, close=mallards.adult,
         body=[(-.185, .052, .016, 1.5), (-.125, .044, .044, 1.38), (-.05, .030, .068, 1.24), (.045, .014, .070, 1.18), (.105, .017, .071, 1.10)],
         neck=[(.129, .066, .035, 1.0), (.132, .092, .024, .94), (.132, .117, .024, .92), (.144, .142, .030, .93)],
         head=[(.165, .162, .035, .88), (.185, .157, .026, .88), (.200, .150, .0135, .96)],
@@ -121,7 +122,7 @@ def speculum(u, v):
 def duckling():
     yellow, brown = rgb("B0955A"), rgb("3B2C1D")
     spec = dict(
-        cell=.0021, soft=.0030, seed=5,
+        cell=.0021, soft=.0030, seed=5, close=mallards.chick,
         body=[(-.056, .022, .010, 1.2), (-.035, .018, .024, 1.18), (0, .013, .030, 1.1), (.028, .018, .024, 1.05)],
         neck=[(.036, .036, .0170, 1), (.042, .050, .0132, 1), (.045, .062, .0118, 1), (.048, .073, .0126, .96)],
         head=[(.053, .0870, .0196, .94), (.0645, .0840, .0138, .92), (.071, .0808, .0070, 1)],
@@ -145,6 +146,8 @@ def duckling():
         c = mix(c, rgb("D2B25C"), face * .8)
         line = np.exp(-(((y - .0893 - (f - .06) * .05) / .0021) ** 2))
         c = mix(c, brown * .7, np.maximum(line, ramp(.0968, .0995, y)) * face * .95)
+        if "contour" in spec:
+            c = mallards.markings(f, y, fluff)
         look = blank(t, yellow, .9)
         look["color"] = c * (.6 + .8 * fluff)[:, None]
         look["height"] = fluff * .0009
