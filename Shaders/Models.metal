@@ -66,6 +66,22 @@ float patternShare(float3 at, float edge, int pattern) {
     return smoothstep(-edge, edge, d);
 }
 
+// Lacquer and water lie smooth over the weave of a paddle, and drops stand on it. Returns how wet it is.
+inline float paddleWater(float3 offset, float3 n, constant Item &item, float wet, float dry, float pixel,
+                         thread Surface &s) {
+    float3 along = normalize(item.now[0].xyz), up = normalize(item.now[1].xyz), side = cross(along, up);
+    float3 p = offset - item.now[3].xyz;
+    float3 at = float3(dot(p, along), dot(p, up), dot(p, side));
+    float3 girth = normalize(cross(along, n));
+    // Round the shaft the drops follow its girth, on a blade they lie on its face.
+    bool tube = length(at.yz) < .021 && abs(at.x) < .66;
+    float across = tube ? atan2(at.z, at.y) * .0145 : dot(p, girth);
+    float3 drop = dropletsOn(float2(across, abs(at.x)), .62 * smoothstep(.10, -.02, dry), pixel);
+    s.normal = normalize(mix(s.normal, n, .94 * max(wet, saturate(item.finish.x))));
+    s.normal = normalize(s.normal + (girth * drop.x + along * sign(at.x) * drop.y) * drop.z);
+    return max(wet * .75, drop.z);
+}
+
 fragment Shaded paintModel(ModelIn in [[stage_in]], bool front [[front_facing]],
                            constant Frame &f [[buffer(0)]], constant Item &item [[buffer(2)]],
                            device const float4 *sh [[buffer(3)]], texture2d<float> color [[texture(0)]],
@@ -120,7 +136,9 @@ fragment Shaded paintModel(ModelIn in [[stage_in]], bool front [[front_facing]],
         float3 lean = flank ? float3(0., drop.y, drop.x) : float3(drop.x, 0., drop.y);
         s.normal = normalize(s.normal + (float4(lean, 0.) * f.boat).xyz * drop.z);
         wet = max(wet, drop.z);
-    } else
+    } else if (held)
+        wet = paddleWater(in.offset, n, item, wet, dry, length(in.offset) * f.up.w, s);
+    else
         wet = max(wet, smoothstep(.70, .78, valueNoise(in.uv * 610.)) * smoothstep(.12, 0., dry));
     // Splash remains on the bottom boards between the ribs.
     if (item.finish.x < 0. && world.y < .20) {

@@ -387,10 +387,11 @@ fragment Shaded paintPerson(PersonIn in [[stage_in]], constant Frame &f [[buffer
     // Splashed up to a ragged line. Cloth soaks it up and darkens, skin only shines.
     float ragged = (brokenNoise(in.uv * (kind == skinKind ? 26. : 11.)) - .5) * .13;
     float wet = smoothstep(.03, -.03, world.y - look.finish.w - ragged);
-    float drops = (kind == skinKind ? smoothstep(.70, .74, valueNoise(in.uv * 420.))
-                                    : max(beadLayer(in.uv, .0052, .34, pixel).cover,
-                                          beadLayer(in.uv + 2.3, .0026, .30, pixel).cover)) *
-                  smoothstep(.55, .0, world.y - look.finish.w) * saturate(1.4 - pixel / .001);
+    float splash = smoothstep(.55, .0, world.y - look.finish.w);
+    float drops = kind == skinKind ? 0.
+                                   : max(beadLayer(in.uv, .0052, .34, pixel).cover,
+                                         beadLayer(in.uv + 2.3, .0026, .30, pixel).cover) *
+                                         splash * saturate(1.4 - pixel / .001);
     wet = max(wet, water.x * smoothstep(-.1, .25, water.x - brokenNoise(in.uv * 6. + 4.) * .2));
     float beads = 0.;
     if (kind == sheetKind) {
@@ -409,9 +410,9 @@ fragment Shaded paintPerson(PersonIn in [[stage_in]], constant Frame &f [[buffer
         s.albedo *= mix(1., .52, wet);
     else if (kind == hairKind)
         s.albedo *= mix(1., .55, water.x);
-    if (kind == skinKind && water.x > .02) {
-        // Drops cling to a wet face, and now and then one runs down.
-        Beads b = faceDrops(in.uv, water.y, water.x, pixel);
+    if (kind == skinKind && max(water.x, splash) > .02) {
+        // Drops cling to wet skin, and now and then one runs down.
+        Beads b = faceDrops(in.uv, water.y, max(water.x, .45 * splash), pixel);
         s.normal = relief(s.normal, t, b.slope);
         s.roughness = mix(s.roughness, .22, wet * .7);
         drops = max(drops, b.cover);
