@@ -78,7 +78,7 @@ inline float3 bicubic(texture2d<float> t, float2 uv) {
 // surroundings.
 inline float localStops(float around, float own) {
     float stops = log2(max(mix(around, own, .06), 1e-4) / .18);
-    return .38 * clamp(-stops - 1.3, 0., 5.) - .22 * clamp(stops - 1.5, 0., 4.);
+    return .56 * clamp(-stops - 1.3, 0., 4.) - .22 * clamp(stops - 1.5, 0., 4.);
 }
 
 // How bright it is around a point. What is several stops brighter lies past an edge and does not count, or trees
