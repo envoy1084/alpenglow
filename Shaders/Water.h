@@ -96,7 +96,8 @@ inline Facets waterFacets(float2 at, float2 dx, float2 dy, float range, float ca
     // Capillary ripples a finger long ride on the rest. They break the sun's image into sparks close by.
     float fur = smoothstep(16., 5., range) * gust;
     if (fur > .01)
-        addRipples(s, ripple, square, at + f.wind.xy * f.eye.w * .11, dx, dy, float2(.82, .572), .83, true, .55 * fur);
+        addRipples(s, ripple, square, at + f.wind.xy * f.eye.w * .11, dx, dy, float2(.82, .572), .83, true,
+                   .55 * fur);
     // The boat leaves short, crossed ripples behind where it smoothed the wind's.
     if (calm > .02)
         addRipples(s, ripple, square, at, dx, dy, float2(-.31, .951), rippleSpan.y * 1.6, true,

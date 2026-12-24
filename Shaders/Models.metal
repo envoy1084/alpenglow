@@ -95,7 +95,8 @@ fragment Shaded paintModel(ModelIn in [[stage_in]], bool front [[front_facing]],
     s.leaf = 0.;
     bool enamel = item.finish.x == 4.;
     s.coat = enamel ? .32 : saturate(abs(item.finish.x));
-    // Splashed up to a ragged line above the water. A paddle is wet from its blades in to the drip rings instead.
+    // Splashed up to a ragged line above the water. A paddle is wet from its blades in to the drip rings
+    // instead.
     bool held = item.finish.y < 0. && item.finish.y > -5.;
     float dry = held ? -item.finish.y - abs(dot(in.offset - item.now[3].xyz, normalize(item.now[0].xyz)))
                      : world.y - item.finish.y;

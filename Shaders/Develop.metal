@@ -81,8 +81,9 @@ inline float localStops(float around, float own) {
     return .38 * clamp(-stops - 1.3, 0., 5.) - .22 * clamp(stops - 1.5, 0., 4.);
 }
 
-// Light of the open sun that glass and eye scatter over the rest of the picture. It falls with the square of the
-// angle, after the CIE glare equation (Vos, 2002). The pyramid above holds single hot pixels back and misses it.
+// Light of the open sun that glass and eye scatter over the rest of the picture. It falls with the square of
+// the angle, after the CIE glare equation (Vos, 2002). The pyramid above holds single hot pixels back and
+// misses it.
 inline float3 sunVeil(float2 uv, float gain, constant Frame &f, texture2d<float> scene) {
     float4 at = f.clip * float4(f.sun.xyz * 1000., 1.);
     float2 spot = at.xy / at.w * float2(.5, -.5) + .5;
