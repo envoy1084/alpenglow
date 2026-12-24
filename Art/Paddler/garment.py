@@ -168,6 +168,7 @@ def build(figure, keys, data, runs):
     piece.seam = seams(lines)[ids]
     edge = np.zeros(len(weights))
     edge[hems.rim] = 1
+    piece.tags["sleeve"] = data["along"][hems.source][ids] > -0.5
     piece.tags["edge"], piece.tags["neck"] = edge[ids], lines[ids, 0]
     under = np.zeros(len(weights))
     under[count:] = np.repeat(hems.ROWS[:, 1], len(hems.rim))
@@ -185,6 +186,8 @@ def tuck(shirt, over, trunk):
     start = (shirt.place - normal * 0.012).astype(np.float32)
     far = np.full(len(start), 0.05, np.float32)
     covered = (scene.run(start, normal.astype(np.float32), far, query="DISTANCE") < 0.049).astype(float)
+    # A sleeve only lies against the vest in this pose. Held there it would tear away from a raised arm.
+    covered[shirt.tags["sleeve"]] = -1
     _, spot = np.unique(np.round(shirt.place, 5), axis=0, return_inverse=True)
     spot = spot.ravel()
     ends = spot[shirt.triangles[:, [0, 1, 1, 2, 2, 0]].reshape(-1, 2)]
