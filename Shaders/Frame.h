@@ -38,8 +38,8 @@ struct Screen {
 
 constant float pi = 3.14159265;
 constexpr sampler smooth_(filter::linear, mip_filter::linear, address::clamp_to_edge);
-// The temporal rebuild makes half as many pixels again out of what is drawn, each way. Colours and reliefs are read
-// that much finer than the drawn pixels ask, or the rebuilt picture stays soft.
+// The temporal rebuild makes half as many pixels again out of what is drawn, each way. Colours and reliefs are
+// read that much finer than the drawn pixels ask, or the rebuilt picture stays soft.
 constant float rebuilt = -.7;
 constexpr sampler tiled(filter::linear, mip_filter::linear, address::repeat, max_anisotropy(8));
 constexpr sampler around(filter::linear, mip_filter::linear, s_address::repeat, t_address::clamp_to_edge);

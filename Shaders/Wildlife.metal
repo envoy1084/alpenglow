@@ -266,13 +266,18 @@ fragment Shaded paintAnimal(AnimalIn in [[stage_in]], bool front [[front_facing]
         c *= exp(-float3(4., 1.9, 1.6) * depth);
     } else if (depth > 0.) {
         float nv = saturate(dot(s.normal, toEye));
+        // Fish are dark along the back, where the silver layers lie flat to the eye above and let the skin
+        // show. Seen from a boat they are shadows that flash only when they roll.
+        float back = through ? smoothstep(-.35, .45, s.normal.y) : 0., glow = through ? .2 : 1.;
+        s.albedo *= 1. - .7 * back;
+        shine *= 1. - .85 * back;
         // Half of the light comes straight down, half is scattered light from all round.
         float3 down = normalize(float3(f.sun.x, f.sun.y + 1.1, f.sun.z));
         float3 fill = f.sunlight.rgb * sun * saturate(f.sun.y) * saturate(dot(s.normal, down) * .85 + .15) +
                       skylight(s.normal, sh) * s.open;
         // Diffuse Lake Brienz light reaches the downward-facing belly too. The scales reflect
         // an additional, narrow strip of the bright refracted sky as the fish rolls.
-        fill += pi * lightUnder(s.normal, day) * .28 + day * mix(.18, .38, nv);
+        fill += (pi * lightUnder(s.normal, day) * .28 + day * mix(.18, .38, nv)) * glow;
         c = s.albedo / pi * fill;
         c += s.leaf / pi * day * saturate(.55 - .45 * dot(s.normal, down));
         // Silver scales are stacks of tiny upright mirrors: they hand back the light from beside the fish,
@@ -285,7 +290,7 @@ fragment Shaded paintAnimal(AnimalIn in [[stage_in]], bool front [[front_facing]
             float3 h = normalize(down + toEye);
             float flash = pow(saturate(dot(m, h)), mix(125., 35., s.roughness)) * 4.;
             float3 reflected = lightUnder(r, day) + f.sunlight.rgb * sun * flash / pi;
-            c = mix(c, tint * (reflected + .38 * day / pi), shine * .55);
+            c = mix(c, tint * (reflected + .38 * glow * day / pi), shine * .55);
         }
         float3 reflected = reflect(-toEye, s.normal);
         float coat = 1. - smoothstep(.08, .20, s.roughness);
