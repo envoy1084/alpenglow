@@ -112,7 +112,8 @@ struct DropPoint {
     float3 offset;
     float2 corner;
     float2 uv;
-    float share; // part of the drawn size the drop really fills
+    float round_ [[flat]]; // its width over the length it is smeared to
+    float share;           // part of the drawn size the drop really fills
     float seed;
     float age;
     float kind [[flat]];
@@ -141,6 +142,12 @@ vertex DropPoint placeDrop(uint corner [[vertex_id]], uint id [[instance_id]], c
     }
     float drawn = max(size, range * f.up.w * .45);
     // Smear along the path for the time the shutter is open.
+    // The camera travels too, so it is the path over the screen that counts.
+    float4 now = f.clip * float4(offset, 1.), then = f.previous * float4(offset - v * f.wake.w, 1.);
+    if (f.forward.w > 0. && f.wake.w > 0. && now.w > .06 && then.w > .06) {
+        float2 step_ = now.xy / now.w - f.jitter.xy - then.xy / then.w;
+        v = (f.right.xyz * step_.x + f.up.xyz * step_.y) * now.w / f.wake.w;
+    }
     float3 along = v - toEye * dot(v, toEye);
     float speed = length(along);
     along = speed > .05 ? along / speed : normalize(f.up.xyz);
@@ -150,6 +157,7 @@ vertex DropPoint placeDrop(uint corner [[vertex_id]], uint id [[instance_id]], c
     if (int(d.kind) == stream)
         half_ = .5 * speed * d.share; // end to end: where two clear pieces overlap, a rung shows
     out.across = across;
+    out.round_ = drawn / half_;
     out.offset = offset + across * out.corner.x * drawn + along * out.corner.y * half_;
     float4 clip = f.clip * float4(out.offset, 1.);
     clip.xy -= f.jitter.xy * clip.w;
@@ -170,6 +178,13 @@ fragment float4 paintDrop(DropPoint in [[stage_in]], constant Frame &f [[buffer(
     bool film = int(in.kind) == sheet, jet = int(in.kind) == stream, cloud = int(in.kind) == plume;
     if (jet)
         shape = 1. - smoothstep(.8, 1., abs(q.x));
+    bool flying = int(in.kind) == droplet;
+    float round_ = min(in.round_, 1.);
+    if (flying) {
+        // While the shutter is open a drop draws itself out into a rod with faint ends.
+        float rod = (1. - smoothstep(.6, 1., q.x * q.x)) * saturate((1. - abs(q.y)) / round_);
+        shape = mix(rod, shape, smoothstep(.6, 1., round_));
+    }
     if (film) {
         // A sheet tears into strings, then beads.
         float torn = brokenNoise(float2(q.x * 2.6, q.y * 1.3) + in.seed * 57.);
@@ -183,7 +198,12 @@ fragment float4 paintDrop(DropPoint in [[stage_in]], constant Frame &f [[buffer(
     if (shape <= .002)
         discard_fragment();
     float3 toEye = normalize(-in.offset), side = normalize(f.right.xyz), up = normalize(f.up.xyz);
-    float3 lean = jet ? in.across * q.x : side * q.x - up * q.y;
+    float3 flight = cross(toEye, in.across);
+    float3 lean = jet      ? in.across * q.x
+                  : flying ? in.across * q.x + flight * q.y * round_
+                           : side * q.x - up * q.y;
+    if (flying)
+        r2 = min(1., q.x * q.x + q.y * q.y * round_ * round_);
     if (jet)
         r2 = q.x * q.x;
     float3 n = normalize(lean + toEye * sqrt(max(.05, 1. - r2)));
@@ -193,11 +213,16 @@ fragment float4 paintDrop(DropPoint in [[stage_in]], constant Frame &f [[buffer(
         farShadow(in.offset + f.eye.xyz, ridges).x * nearShadow(in.offset, float3(0.), in.clip.xy, f, shadow);
     float3 sun = f.sunlight.rgb * lit, soft = skylight(float3(0., 1., 0.), sh);
     // A drop is a strong lens: it holds the whole view upside down, sky below and lake above.
-    float3 through = normalize(-toEye - lean * (film ? .5 : 1.5));
-    float3 inside =
-        mix(waterGlow / pi * (f.sunlight.rgb * saturate(f.sun.y) + soft),
-            sky.sample(around, skySpot(float3(through.x, abs(through.y), through.z)), level(1.)).rgb,
-            smoothstep(-.04, .10, through.y));
+    float3 lake = waterGlow / pi * (f.sunlight.rgb * saturate(f.sun.y) + soft), inside = 0.;
+    // In a rod every place along the flight has shown a whole run of that view. Two looks stand for it.
+    float run = flying ? .6 * (1. - round_) * sqrt(max(0., 1. - q.x * q.x)) : 0.;
+    for (int look = -1; look <= 1; look += 2) {
+        float3 through = normalize(-toEye - (lean + flight * run * float(look)) * (film ? .5 : 1.5));
+        inside +=
+            .5 * mix(lake,
+                     sky.sample(around, skySpot(float3(through.x, abs(through.y), through.z)), level(1.)).rgb,
+                     smoothstep(-.6, .7, through.y));
+    }
     float edge = .02 + .98 * pow(1. - saturate(dot(n, toEye)), 5.);
     float3 above = sky.sample(around, skySpot(reflect(-toEye, n)), level(1.)).rgb;
     float3 h = normalize(f.sun.xyz + toEye);
