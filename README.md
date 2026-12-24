@@ -46,7 +46,9 @@ Wildlife models come from `Art/Wildlife/`. The renderer loads the close meshes a
 | V, P, H | Camera, photo mode, readouts |
 | R | Hold to start again |
 
-Every key can be changed in the settings. With a controller, the right trigger paddles, the left trigger backs up and the left stick steers. The control sheet in the game lists the rest.
+The boat is yours to dress: under Your boat, gear comes off and goes on, with its weight and its wind. Hull, deck and clothes take new colours, and there are three kinds of paddle.
+
+Every key can be changed in the settings. With a controller, the right trigger paddles, the left trigger backs up and the left stick steers. The page Controls in the game lists the rest, and the paddler shows every stroke there.
 
 ## Pictures and films without a window
 

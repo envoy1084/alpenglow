@@ -4,8 +4,8 @@ import Metal
 import SwiftUI
 
 /// Photographs a screen of the game without a window:
-/// Alpenglow --capture out.png --screen title|main|places|...|pause|hud|tour|name|photo|loading
-/// [--size 3024x1964] [--row 2] [--drive 1] [--after 8] [--view 0] [--text large] [--stop 2]
+/// Alpenglow --capture out.png --screen title|main|places|graphics|gear|strokes|...|pause|hud|tour|photo|loading
+/// [--size 3024x1964] [--row 2] [--drive 1] [--after 8] [--view 0] [--set reading.text=1.5] [--stop 2]
 @MainActor
 enum ScreenCapture {
     static func run(_ screen: String, to url: URL, resources: URL) throws {
@@ -18,23 +18,29 @@ enum ScreenCapture {
         )
         defer { try? FileManager.default.removeItem(at: saves.folder) }
         let director = Director(saves: saves)
-        if let text = Capture.value("text").flatMap(Settings.TextSize.init) {
-            director.settings.textSize = text
-            director.settings.subtitleSize = text
+        director.interface.isStill = true
+        director.interface.size = CGSize(width: size[0] / 2, height: size[1] / 2)
+        director.settings = Capture.settings
+        director.outfits.worn = Capture.outfit
+        // The same share every time makes two pictures comparable.
+        if director.settings.display.resolution == .automatic { director.settings.display.resolution = .medium }
+        let world = try World.load(resources, device: device, scale: 0.5, settings: director.settings) {
+            director.interface.skyline = $0
         }
-        let world = try World.load(resources, device: device, scale: 0.5) { director.interface.skyline = $0 }
         let spec = MTLTextureDescriptor.texture2DDescriptor(
             pixelFormat: .bgra8Unorm, width: size[0], height: size[1], mipmapped: false)
         spec.usage = [.renderTarget, .shaderRead]
         guard let output = device.makeTexture(descriptor: spec) else { throw MetalFailure.allocation("capture") }
         if screen != "loading" {
             director.enter(world)
-            world.renderer.governor.fixed = 0.5
             settle(director, seconds: 5)
             open(screen, director)
             director.wish.drive = Capture.value("drive").flatMap(Float.init) ?? 0
             settle(director, seconds: Capture.value("after").flatMap(Float.init) ?? 3)
-            if let row = Capture.value("row").flatMap(Int.init) { director.interface.point(at: row) }
+            if let row = Capture.value("row").flatMap(Int.init) {
+                director.focus(on: row)
+                settle(director, seconds: 3)
+            }
             for _ in 0..<48 {
                 director.tick(1.0 / 60)
                 try director.draw(1.0 / 60, to: output)?.waitUntilCompleted()
@@ -51,13 +57,22 @@ enum ScreenCapture {
 
     private static func open(_ screen: String, _ director: Director) {
         let pages: [String: Interface.Page] = [
-            "places": .places, "tours": .tour, "conditions": .conditions, "settings": .settings,
-            "picture": .picture, "view": .view, "sound": .sound, "paddling": .paddling, "comfort": .comfort,
-            "controls": .controls, "keys": .keys(.steering), "credits": .credits,
+            "places": .places, "tours": .tour, "credits": .credits, "journal": .journal, "find": .find,
         ]
         if screen == "title" { return }
         director.showMenu()
-        if let page = pages[screen] { return director.interface.open(page) }
+        if let page = pages[screen] ?? Interface.ControlPage(rawValue: screen).map(Interface.Page.controls)
+            ?? SettingPage(rawValue: screen).map(Interface.Page.settings)
+            ?? OutfitPage(rawValue: screen).map(Interface.Page.boat)
+        {
+            if Capture.value("paused") != nil {
+                director.begin(at: Start.all[0])
+                settle(director, seconds: 6)
+                director.pause()
+            }
+            director.interface.query = Capture.value("query") ?? ""
+            return director.interface.open(page)
+        }
         guard ["hud", "tour", "pause", "photo"].contains(screen) else { return }
         if screen == "tour" {
             director.beginTour(from: Capture.value("stop").flatMap(Int.init) ?? 0)

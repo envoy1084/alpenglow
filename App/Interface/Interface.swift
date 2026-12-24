@@ -10,8 +10,71 @@ final class Interface {
     enum Stage { case loading, title, menu, playing, paused, photo }
 
     enum Page: Hashable {
-        case main, places, tour, conditions, settings, picture, view, sound, paddling, comfort
-        case controls, keys(Action.Group), credits, pause, photo
+        case main, places, tour, journal, credits, pause, photo, find
+        case settings(SettingPage), boat(OutfitPage), controls(ControlPage)
+
+        /// The pages that share one heading, in the order of their tabs. Empty for a page on its own.
+        var tabs: [Page] {
+            switch self {
+            case .settings(.world): []
+            case .settings, .find: SettingPage.tabs.map(Page.settings)
+            case .boat: OutfitPage.allCases.map(Page.boat)
+            case .controls: ControlPage.allCases.map(Page.controls)
+            default: []
+            }
+        }
+
+        /// Stands on the right, beside a live picture.
+        var isPanel: Bool { self != .main && self != .pause }
+        /// The boat fills the picture beside the page, and the player can walk round it.
+        var turnsBoat: Bool {
+            if case .boat = self { return true }
+            return self == .controls(.strokes)
+        }
+
+        /// The rows of the others say everything themselves.
+        var hasNote: Bool { ![.places, .tour, .journal, .credits].contains(self) }
+        var isWide: Bool {
+            switch self {
+            case .settings(.world): false
+            case .settings, .controls, .find, .credits, .journal: true
+            default: false
+            }
+        }
+    }
+
+    enum ControlPage: String, CaseIterable {
+        case strokes, keys, buttons, feel
+
+        var title: String {
+            switch self {
+            case .strokes: "Strokes"
+            case .keys: "Keys and mouse"
+            case .buttons: "Controller"
+            case .feel: "Feel"
+            }
+        }
+    }
+
+    /// A place or a peak that the picture can point at.
+    struct Mark: Equatable {
+        let name: String
+        let place: V3
+        let isPeak: Bool
+    }
+
+    /// The blade as the player of the advanced controls needs it.
+    struct Blade: Equatable {
+        /// Middles of the left and right blade seen from above, metres right and ahead of the cockpit.
+        var left = SIMD2<Float>.zero
+        var right = SIMD2<Float>.zero
+        var isLeftWet = false
+        var isRightWet = false
+        /// Between 0 and 1.
+        var effort: Float = 0
+        var steepness: Float = 0
+        /// From -1, closed, to 1, open.
+        var pitch: Float = 0
     }
 
     /// A key or button with what it does.
@@ -35,8 +98,9 @@ final class Interface {
         var place = SIMD2<Float>.zero
         var hour: Float = 12
         var skegDown = false
-        /// Name of the stroke in advanced controls, and how hard it pulls.
+        /// Name of the stroke in advanced controls.
         var stroke: String?
+        var blade: Blade?
     }
 
     struct Name: Equatable {
@@ -49,16 +113,48 @@ final class Interface {
     var pages: [Page] = []
     /// Row in focus for each open page.
     var focus: [Int] = []
-    /// The action that waits for a new key.
-    var binding: Action?
+    /// First row that shows, for each open page.
+    var tops: [Int] = []
+    /// What the player types on the page that finds settings.
+    var query = ""
+    /// Where a trip from the menu starts.
+    var start = Start.all[0]
+    /// Side that the stroke school shows.
+    var side = Side.right
+    /// One of the places for keys that an action has.
+    struct Slot: Equatable {
+        let action: Action
+        let device: Bindings.Device
+        let place: Int
+    }
+    /// The place that waits for a new key.
+    var binding: Slot?
+    /// Which of its two places the row in focus shows as chosen.
+    var place = 0
+    /// Seconds until a change to the display goes back by itself.
+    var trialLeft: Int?
 
     var settings = Settings()
-    var bindings = Bindings()
+    var bindingSets = BindingSets()
+    var outfits = OutfitBook()
+    var bindings: Bindings { bindingSets[settings.controlMode] }
+    var machine = SettingRow.Machine()
     /// The controller in use, if there is one.
     var pad: GCExtendedGamepad?
     var credits: [CreditSection] = []
 
+    /// Points of the window, and what the camera sees in it.
+    var size = CGSize(width: 1512, height: 982)
+    var aspect: Float { size.height > 0 ? Float(size.width / size.height) : 1.54 }
+    /// Drawn once for a picture, so nothing may be on its way.
+    var isStill = false
+    var eye: EyeFrame?
     var skyline: Skyline?
+    var marks: [Mark] = []
+    /// Milliseconds the graphics chip takes for a frame, and what it took when the page was opened.
+    var chip: (now: Double, before: Double)?
+    var progress = Progress()
+    var lakeShape: LakeShape?
     var failure: String?
 
     var readout = Readout()
@@ -79,11 +175,23 @@ final class Interface {
 
     /// Glyphs for the device in the player's hands.
     func glyphs(_ action: Action) -> [Hint.Glyph] {
-        if let pad {
-            let symbols = action.symbols(pad, settings.controlMode)
-            if !symbols.isEmpty { return symbols.map { .symbol($0) } }
-        }
-        return [.key(bindings[action].label)]
+        guard let pad else { return keyGlyphs(action) }
+        if let trigger = bindings.triggers(action, .pad).first { return [trigger.glyph(pad)] }
+        // What has no button of its own is made of two others.
+        let together: [Action: [Action]] = [
+            .roll: [.leanLeft, .leanRight], .braceLeft: [.brace, .leanLeft], .braceRight: [.brace, .leanRight],
+            .sideLeft: [.sideways, .pullLeft], .sideRight: [.sideways, .pullRight],
+        ]
+        let parts = (together[action] ?? []).map { bindings.triggers($0, .pad).first }
+        guard !parts.isEmpty, !parts.contains(nil) else { return keyGlyphs(action) }
+        return parts.compactMap { $0?.glyph(pad) }
+    }
+
+    /// A part of the controller as it is drawn on the one in use.
+    func symbols(_ part: Trigger.Pad) -> [Hint.Glyph] { [Trigger.pad(part).glyph(pad)] }
+
+    private func keyGlyphs(_ action: Action) -> [Hint.Glyph] {
+        bindings.triggers(action, .hands).prefix(1).map { $0.glyph(nil) }
     }
 
     func hint(_ actions: [Action], _ label: String) -> Hint {
@@ -92,24 +200,46 @@ final class Interface {
         return Hint(glyphs: all, label: label)
     }
 
+    func setEye(_ next: EyeFrame?) { if eye != next { eye = next } }
+
     // Assigning an equal value would still redraw the views, sixty times a second.
     func setCaption(_ next: String?) { if caption != next { caption = next } }
     func setHints(_ next: [Hint]) { if hints != next { hints = next } }
 
+    var layout: PanelLayout {
+        PanelLayout(
+            size: size, fit: RootView.fit(size), textSize: Double(settings.reading.text),
+            isWide: page?.isWide ?? false,
+            hasNote: page?.hasNote ?? true)
+    }
+
     func open(_ page: Page, at row: Int = 0) {
         pages.append(page)
         focus.append(row)
+        tops.append(0)
+    }
+
+    /// Another tab of the same page.
+    func turn(to page: Page) {
+        guard !pages.isEmpty else { return open(page) }
+        pages[pages.count - 1] = page
+        focus[focus.count - 1] = 0
+        tops[tops.count - 1] = 0
+        binding = nil
     }
 
     func show(_ page: Page?) {
         pages = page.map { [$0] } ?? []
         focus = page == nil ? [] : [0]
+        tops = focus
         binding = nil
     }
 
     func close() {
         _ = pages.popLast()
         _ = focus.popLast()
+        _ = tops.popLast()
+        binding = nil
     }
 
     func point(at row: Int) {

@@ -16,7 +16,7 @@ final class PaddlerSound {
         self.board = board
         jacket = board.add(
             Emitter(
-                .water, near: 0.7, falloff: 0.9, recording: try board.library.first("Cloth"), grain: 0.2, seed: 53)
+                .voice, near: 0.7, falloff: 0.9, recording: try board.library.first("Cloth"), grain: 0.2, seed: 53)
         )
         inhale = try board.library.all("BreathIn")
         exhale = try board.library.all("BreathOut")
@@ -41,7 +41,7 @@ final class PaddlerSound {
         var dice = board.noise
         board.play(
             Shot(
-                clip: (full ? exhale : inhale).any(&dice), group: .water, place: kayak.point([0, 0.72, -0.08]),
+                clip: (full ? exhale : inhale).any(&dice), group: .voice, place: kayak.point([0, 0.72, -0.08]),
                 gain: (0.012 + 0.05 * paddler.effort * paddler.effort) * dice.between(0.7, 1.2) * (full ? 1 : 0.7),
                 pace: dice.between(0.9, 1.08), near: 0.7, falloff: 0.9, delay: dice.between(0.02, 0.12)))
         board.noise = dice

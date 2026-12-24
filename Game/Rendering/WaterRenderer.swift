@@ -9,7 +9,7 @@ final class WaterRenderer {
 
     private let raise, seed, rows, columns, store: MTLComputePipelineState
     private let paint: MTLRenderPipelineState
-    private let grid: TerrainClipmap
+    private var grid: TerrainClipmap
     private let slope, ripples, leans, ripple, square: MTLTexture
     /// Sideways and upward shift of the swell, and the foam on its crests.
     let shape: MTLTexture
@@ -23,7 +23,7 @@ final class WaterRenderer {
     private var swirls: [WakeField.Swirl] = []
     private let mark: MTLComputePipelineState
 
-    init(_ device: MTLDevice, _ library: MTLLibrary) throws {
+    init(_ device: MTLDevice, _ library: MTLLibrary, cells: Int) throws {
         let n = Self.ripplePoints
         raise = try library.kernel("raiseSwell")
         seed = try library.kernel("seedRipples")
@@ -34,7 +34,7 @@ final class WaterRenderer {
         paint = try library.pipeline("raiseWater", "paintWater") {
             $0.colorAttachments[1].pixelFormat = .rg16Float
         }
-        grid = try TerrainClipmap(device: device, halfCells: 128, spacing: 0.04, levels: 13)
+        grid = try Self.surface(device, cells: cells)
         shape = try device.computeTarget(.rgba16Float, 512, 512, label: "Swell", mipmaps: true)
         slope = try device.computeTarget(.rgba16Float, 512, 512, label: "Swell slope", mipmaps: true)
         ripples = try device.computeTarget(.rgba32Float, n, n, label: "Ripple spectrum")
@@ -48,7 +48,7 @@ final class WaterRenderer {
 
     func update(
         _ command: MTLCommandBuffer, _ frame: Frame, swell: Swell, hull: WakeField.Hull, contact: WaterContact,
-        solids: [Obstacle], terrain: TerrainRenderer
+        solids: [Obstacle], terrain: TerrainRenderer, sprayShare: Float
     ) throws {
         try command.compute("Waves") { encoder in
             let waves = swell.packed
@@ -68,11 +68,20 @@ final class WaterRenderer {
             encoder.run(store, over: ripple)
         }
         try command.mipmaps(shape, slope, ripple, square)
-        try spray.update(command, frame, spouts: contact.spouts, shape: shape, wake: wake)
+        try spray.update(command, frame, spouts: contact.spouts, shape: shape, wake: wake, share: sprayShare)
         try wake.advance(
             command, frame, hull: hull, contact: contact, solids: solids, swell: shape, terrain: terrain)
         swirls = contact.swirls
         try caustics.update(command, frame, waves: [slope, ripple, square, wake.shape, wake.trail])
+    }
+
+    func remesh(_ device: MTLDevice, cells: Int) throws {
+        grid = try Self.surface(device, cells: cells)
+    }
+
+    /// Rings that reach equally far however fine they are.
+    private static func surface(_ device: MTLDevice, cells: Int) throws -> TerrainClipmap {
+        try TerrainClipmap(device: device, halfCells: cells, spacing: 0.04 * 128 / Float(cells), levels: 13)
     }
 
     /// The water bends light from what lies under it, so it needs a copy of the picture so far.

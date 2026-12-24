@@ -13,10 +13,10 @@ enum Startup {
             exit(1)
         }
         let windowed = CommandLine.arguments.contains("--windowed")
-        let saved: Settings? = SaveFolder.standard.read("Settings")
+        let saved = SaveFolder.standard.read("Settings", over: Settings())
         GameHost.run(
             title: "Alpenglow", aspect: 1.54, minimum: NSSize(width: 960, height: 600),
-            fullScreen: !windowed && (saved ?? Settings()).fullScreen
+            fullScreen: !windowed && saved.display.fullScreen
         ) { frame, gpu in
             let view = GameView(frame: frame, gpu: gpu, resources: resources)
             Rehearsal.startIfAsked(view)

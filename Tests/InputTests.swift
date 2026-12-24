@@ -83,6 +83,18 @@ extension Trials {
         let cut = try call(.pull, held: 0.45, then: 2)
         check(
             "letting go lifts the blade out", cut.speed / max(0.01, pull.speed), -0.5...0.85, "of a whole stroke")
+
+        // The menu tells the player which keys to hold. They have to give the stroke it shows.
+        let (rest, way) = (try calm(), try calm())
+        way.controls = Controls(drive: 1)
+        run(way, 8)
+        let wrong = StrokeLesson.all.flatMap { lesson in
+            Side.allCases.filter { side in
+                let kayak = (lesson.needsSpeed ? way : rest).kayak
+                return StrokeBoard.stroke(lesson.row, side, lesson.wish(side), kayak) != lesson.stroke
+            }.map { "\(lesson.title) \($0)" }
+        }
+        check("the keys of every lesson call its stroke \(wrong)", Float(wrong.count), 0...0, "wrong")
     }
 
     static func keys() throws {

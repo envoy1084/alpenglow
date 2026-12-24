@@ -30,13 +30,43 @@ struct Outing: Codable, Equatable {
         }
     }
 
+    /// Light of the year: how high the sun climbs and how long the day lasts. The woods stay in summer leaf.
+    enum Season: String, Codable, CaseIterable {
+        case may, july, september, october
+
+        var dayOfYear: Float {
+            switch self {
+            case .may: 130
+            case .july: 196
+            case .september: 262
+            case .october: 288
+            }
+        }
+    }
+
     var moment = Moment.afternoon
+    /// An hour set by hand. Nil goes by the moment.
+    var clock: Float?
+    var season = Season.july
     var weather = Weather.Kind.fair
     var passing = Passing.slow
     /// The weather turns by itself while time passes.
     var changing = true
+    /// Share of the birds, fish and grazing animals that are about.
+    var wildlife: Float = 1
+    /// Share of the other boats and people.
+    var company: Float = 1
 
-    var opening: Weather { Weather(weather, hour: moment.hour) }
+    var hour: Float {
+        get { clock ?? moment.hour }
+        set { clock = newValue == moment.hour ? nil : newValue }
+    }
+
+    var opening: Weather {
+        var day = Weather(weather, hour: hour)
+        day.dayOfYear = season.dayOfYear
+        return day
+    }
 
     func apply(to days: inout DayCycle) {
         days.pace = passing.pace

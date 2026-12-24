@@ -1,4 +1,5 @@
 #include "Film.h"
+#include "Finish.h"
 #include "Grade.h"
 #include "LensDrops.h"
 #include "Light.h"
@@ -82,14 +83,25 @@ inline float localStops(float around, float own) {
 
 fragment float4 develop(Screen in [[stage_in]], constant Frame &f [[buffer(0)]],
                         device const float4 &reading [[buffer(1)]], constant Grade &grade [[buffer(2)]],
-                        texture2d<float> scene [[texture(0)]], texture2d<float> motion [[texture(1)]],
+                        constant Finish &finish [[buffer(3)]], texture2d<float> scene [[texture(0)]],
+                        texture2d<float> motion [[texture(1)]],
                         array<texture2d<float>, 5> glow [[texture(2)]]) {
     float gain = exp2(reading.x + grade.exposure);
-    if (f.sun.w > .01)
-        in.uv += lensDrops(in.uv, f.size.x / f.size.y, f.eye.w, f.sun.w);
-    float2 move = motion.sample(smooth_, in.uv, level(0)).xy * f.jitter.z;
+    float wet = f.sun.w * finish.drops;
+    if (wet > .01)
+        in.uv += lensDrops(in.uv, f.size.x / f.size.y, f.eye.w, wet);
+    float2 move = motion.sample(smooth_, in.uv, level(0)).xy * f.jitter.z * finish.blur;
     move *= min(1., .03 / max(1e-6, length(move)));
     float3 c = bicubic(scene, in.uv);
+    if (finish.sharpening > 0.) {
+        float2 texel = 1. / float2(scene.get_width(), scene.get_height());
+        float3 around = 0.;
+        for (int i = 0; i < 4; ++i)
+            around += scene.sample(smooth_, in.uv + texel * float2((i & 1) * 2 - 1, (i & 2) - 1), level(0)).rgb;
+        // In stops, so that an edge against the sky gains no more than one in the shade.
+        float3 edge = log2(max(c, 1e-5) / max(around * .25, 1e-5));
+        c *= exp2(clamp(edge * finish.sharpening, -.6, .6));
+    }
     if (length(move * f.size.xy) > 1.) {
         float start = dither(in.clip.xy, f.jitter.w) - .5;
         float3 sum = 0.;
@@ -104,14 +116,25 @@ fragment float4 develop(Screen in [[stage_in]], constant Frame &f [[buffer(0)]],
         haze += glow[i].sample(smooth_, in.uv, level(0)).rgb * weight[i];
     float around = luminance(glow[2].sample(smooth_, in.uv, level(0)).rgb) * .4 +
                    luminance(glow[3].sample(smooth_, in.uv, level(0)).rgb) * .6;
-    c = mix(c, haze, .045);
+    c = mix(c, haze, .045 * finish.glare);
     c *= exp2(localStops(around, luminance(c)) * (1. - .7 * f.night.x));
     float2 q = (in.uv - .5) * float2(f.size.x / f.size.y, 1.);
-    c *= 1. - .16 * dot(q, q);
+    c *= max(0., 1. - .16 * finish.vignette * dot(q, q));
     // Eyes lose colour by moonlight and lean towards blue. A lamp is bright enough to keep its own.
     c = mix(c, luminance(c) * float3(.66, .90, 1.42),
             f.night.x * .55 * (1. - smoothstep(.25, 1.2, luminance(c))));
+    float bright = luminance(c);
     c = tone(saturate(filmColor(c)), grade, in.clip.xy, f.jitter.w);
+    if (finish.grain > 0.) {
+        float2 g = in.clip.xy * .62 + fmod(f.jitter.w, 61.) * 17.3;
+        float l = luminance(c);
+        c += (valueNoise(g) + valueNoise(g * 1.9) - 1.) * finish.grain * .11 *
+             (.25 + saturate(4. * l * (1. - l)));
+    }
+    c = finished(saturate(c), finish);
+    // Film presses all that is brighter than paper into white. A display that can go further gets it back.
+    if (finish.peak > 1.)
+        return float4(toLinear(c) * mix(1., finish.peak, smoothstep(1.2, 14., bright) * grade.light), 1.);
     c += (hash(in.clip.xy + fmod(f.jitter.w, 97.)) - .5) / 255.;
     return float4(c, 1.);
 }

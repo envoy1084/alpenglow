@@ -16,7 +16,8 @@ final class ForestRenderer {
         var span = SIMD2<Float>(-1, 1)
         /// How much larger this view shows things than the one the distances are for.
         var lens: Float = 1
-        var padding: Float = 0
+        /// Share of the plants that stand.
+        var share: Float = 1
     }
 
     /// What one view found: draw arguments for each kind and level, then for the pictures, and the plants they list.
@@ -181,25 +182,27 @@ final class ForestRenderer {
     /// and those that are not `redrawn` keep the picture they have. So does a missing mirror.
     func find(
         _ command: MTLCommandBuffer, _ frame: Frame, mirror: Frame?, shadows: [ShadowMaps.View],
-        redrawn: (Int) -> Bool
+        redrawn: (Int) -> Bool,
+        quality: GraphicsQuality
     ) throws {
         // Half the height of the view at one metre, against that of the lens the distances are meant for.
-        let lens = frame.up.w * frame.size.y / 2 / tan(24 * .pi / 180)
+        let lens = frame.up.w * frame.size.y / 2 / tan(24 * .pi / 180) / quality.treeReach
+        let share = quality.treeShare
         var sights = [
             Sight(
                 planes: Self.sides(frame.clip), near: Self.swaps,
-                far: V4(0.0009, 0, Self.pictureLevel, 0.06), lens: lens),
+                far: V4(0.0009, 0, Self.pictureLevel, 0.06), lens: lens, share: share),
             // The lake breaks up what it reflects, so it can do with less.
             Sight(
                 planes: Self.sides(mirror?.clip ?? frame.clip), near: Self.swaps * V4(repeating: 0.21),
-                far: V4(0.003, 3, Self.pictureLevel, 0.06), lens: lens),
+                far: V4(0.003, 3, Self.pictureLevel, 0.06), lens: lens, share: share),
         ]
         for (index, view) in shadows.enumerated() {
             let level = index < Self.meshShadows ? Float(index + 2) : Self.pictureLevel
             sights.append(
                 Sight(
                     planes: Self.sides(view), near: .zero, far: V4(0, level, level, 0),
-                    depth: view.sun, span: Self.casting(view)))
+                    depth: view.sun, span: Self.casting(view), share: share))
         }
         guard let blit = command.makeBlitCommandEncoder() else { throw MetalFailure.encoding("tree draws") }
         func needed(_ index: Int) -> Bool {

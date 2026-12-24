@@ -41,6 +41,8 @@ final class Crowd {
         let colors: [V4]
         let size: Float
         let phase: Float
+        /// Where this one stands in the row of who stays when there are fewer, 0 to 1.
+        let rank: Float
         var gaze = SIMD2<Float>.zero
         var wave: Float = 0
         var waving: Float = 0
@@ -67,6 +69,7 @@ final class Crowd {
     private let moorings: [String]
     private var time: Float = 0
     private var fresh = true
+    private var company: Float = 1
 
     /// Beyond this nobody is drawn.
     static let range: Float = 900
@@ -107,6 +110,7 @@ final class Crowd {
                 hours: hours, lamp: lamp,
                 colors: Wardrobe.colors(who, &seed), size: pose == .paddle ? 1 : 0.96 + seed.next() * 0.08,
                 phase: seed.next() * 100,
+                rank: (Float(members.count) * 0.618034).truncatingRemainder(dividingBy: 1),
                 untilWave: seed.next() * 6))
     }
 
@@ -119,9 +123,11 @@ final class Crowd {
             members[i].place = place(members[i], scene) * scaling(members[i].size)
             let there = simd_make_float3(members[i].place.columns.3)
             let away = distance(there, scene.eye.position)
-            let wanted = members[i].shy <= fair + 0.02 && members[i].hours.contains(weather.hour)
+            let wanted =
+                members[i].shy <= fair + 0.02 && members[i].hours.contains(weather.hour)
+                && members[i].rank < scene.lakeRules.company
             // Nobody appears or vanishes in plain sight.
-            if fresh || away > 300 { members[i].shown = wanted }
+            if fresh || away > 300 || scene.lakeRules.company != company { members[i].shown = wanted }
             guard members[i].shown, away < Self.range else { continue }
             attend(
                 &members[i], dt, to: scene.kayak.position + V3(0, 0.7, 0),
@@ -129,6 +135,7 @@ final class Crowd {
             strike(&members[i])
         }
         fresh = false
+        company = scene.lakeRules.company
         afloat = members.compactMap { member in
             guard member.shown, case .boat(let i) = member.mount else { return nil }
             return i
