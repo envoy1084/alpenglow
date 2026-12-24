@@ -8,7 +8,7 @@
 // camera takes out most of that, or skin looks ill. The gold of evening and the blue after sunset stay.
 inline float3 whiteBalance(float3 fallen, constant Frame &f) {
     float3 cast = fallen / max(luminance(fallen), 1e-6);
-    float share = .42 * smoothstep(.04, .30, f.sun.y) * smoothstep(1., 1.12, cast.b / max(cast.r, 1e-3));
+    float share = .30 * smoothstep(.0, .12, f.sun.y) * smoothstep(1., 1.12, cast.b / max(cast.r, 1e-3));
     float3 gain = pow(max(cast, .05), -share);
     return gain / max(luminance(gain * cast), 1e-3);
 }
@@ -17,8 +17,8 @@ inline float3 whiteBalance(float3 fallen, constant Frame &f) {
 // that falls on the lake keeps it honest, so a dark wood stays dark and does not bleach the water before it.
 kernel void meterLight(constant Frame &f [[buffer(0)]], device float4 &reading [[buffer(1)]],
                        device const float4 *sh [[buffer(2)]], texture2d<float> scene [[texture(0)]],
-                       uint2 at [[thread_position_in_grid]], uint i [[thread_index_in_threadgroup]],
-                       threadgroup float *logs [[threadgroup(0)]],
+                       texture2d<float> ridges [[texture(1)]], uint2 at [[thread_position_in_grid]],
+                       uint i [[thread_index_in_threadgroup]], threadgroup float *logs [[threadgroup(0)]],
                        threadgroup float *weights [[threadgroup(1)]]) {
     float2 uv = (float2(at) + .5) / 32.;
     float2 d = uv - float2(.5, .55);
@@ -46,8 +46,9 @@ kernel void meterLight(constant Frame &f [[buffer(0)]], device float4 &reading [
     float target = log2(.19) - grey - apart + f.right.w;
     bool fresh = f.forward.w == 0. || !isfinite(reading.x);
     reading.x = fresh ? target : mix(reading.x, target, 1. - exp(-f.day.w * 1.6));
-    // Heavy cloud leaves nothing of the sun's own colour.
-    float3 white = whiteBalance(fallen - f.sunlight.rgb * saturate(f.sun.y) * smoothstep(.8, 1.2, f.air.y), f);
+    // Behind a mountain, as under heavy cloud, nothing is left of the sun's own colour.
+    float shaded = max(1. - farShadow(f.eye.xyz, ridges).x, smoothstep(.8, 1.2, f.air.y));
+    float3 white = whiteBalance(fallen - f.sunlight.rgb * saturate(f.sun.y) * shaded, f);
     reading.yzw = fresh ? white : mix(reading.yzw, white, 1. - exp(-f.day.w * .5));
 }
 

@@ -24,7 +24,9 @@ final class LensStage {
         reading = buffer
     }
 
-    func measure(_ command: MTLCommandBuffer, _ frame: Frame, scene: MTLTexture, skylight: MTLBuffer) throws {
+    func measure(
+        _ command: MTLCommandBuffer, _ frame: Frame, scene: MTLTexture, skylight: MTLBuffer, ridges: MTLTexture
+    ) throws {
         if glow.first?.width != scene.width / 2 {
             glow = try (1...5).map {
                 try scene.device.computeTarget(
@@ -37,7 +39,7 @@ final class LensStage {
             encoder.set(frame, at: 0)
             encoder.setBuffer(reading, offset: 0, index: 1)
             encoder.setBuffer(skylight, offset: 0, index: 2)
-            encoder.setTexture(scene, index: 0)
+            encoder.setTextures([scene, ridges])
             encoder.setComputePipelineState(meter)
             for index in 0..<2 { encoder.setThreadgroupMemoryLength(4096, index: index) }
             encoder.dispatchThreadgroups(

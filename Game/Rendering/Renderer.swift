@@ -373,7 +373,7 @@ final class Renderer {
             try mist.drawRain(command, frame, over: resolved, depth: depth, sky: sky)
             let focused = try bokeh.apply(
                 command, scene: resolved, depth: depth, lens: scene.optics, fov: scene.eye.fov)
-            try lens.measure(command, frame, scene: focused, skylight: sky.ambient)
+            try lens.measure(command, frame, scene: focused, skylight: sky.ambient, ridges: terrain.ridges)
             try lens.develop(
                 command, frame, scene: focused, grade: scene.grade, finish: finish, motion: motion, output: output)
             if let between, let middle {
