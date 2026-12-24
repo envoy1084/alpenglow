@@ -62,6 +62,8 @@ def mallard_skin(spec):
         c = mix(c, dark * (0.8 + streak[:, None] * 0.6), np.maximum(crown * 0.85, line * 0.9))
         throat = on_head * ramp(eu - 0.018, eu - 0.028, y)
         c = mix(c, rgb("8F7354"), throat * 0.8)
+        if "contour" in spec:
+            c = c * [.81, .93, 1.14] + (.015 * streak)[:, None]
         c *= (0.84 + 0.32 * tiles.barbs())[:, None]
         look["color"] = c
         look["height"] = tiles.height * np.interp(s, [0, n, h], [0.0012, 0.0005, 0.0002]) + streak * 0.0003 * (1 - body)
@@ -80,6 +82,8 @@ def mallard(drake, eclipse=False):
             c = mix(rgb("9A9430"), rgb("6F7A2C"), cloud(place * 160))
         else:
             c = mix(rgb("C0713A"), rgb("33291E"), ramp(0.42, 0.62, cloud(place * 130)) * ramp(0.95, 0.75, along) * (np.sin(turn) > -0.1))
+            if "contour" in spec:
+                c = mix(c, rgb("312727"), ramp(.05, .66, np.sin(turn)) * ramp(.96, .56, along))
         return mix(c, rgb("1C1712"), ramp(0.93, 0.96, along))
 
     spec = dict(
