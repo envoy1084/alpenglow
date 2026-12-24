@@ -26,7 +26,7 @@ kernel void findPlants(uint id [[thread_position_in_grid]], constant Frame &f [[
                        constant Sight &sight [[buffer(3)]], device DrawArguments *draws [[buffer(4)]],
                        device FlatArguments *pictures [[buffer(5)]], device Seen *seen [[buffer(6)]],
                        device atomic_uint &trees [[buffer(7)]], device const float4 *groups [[buffer(8)]],
-                       texture2d<float> pyramid [[texture(0)]]) {
+                       texture2d<float> pyramid [[texture(0)]], texture2d<float> ridges [[texture(1)]]) {
     if (sight.share < 1. && hash(float2(id % 4099, id / 4099)) >= sight.share)
         return;
     float4 patch = groups[id / 32];
@@ -69,11 +69,14 @@ kernel void findPlants(uint id [[thread_position_in_grid]], constant Frame &f [[
     bool scene = sight.far.y == 0.;
     if (scene && hidden(middle, reach, f, pyramid))
         return;
+    // In the shade of a mountain nothing casts a shadow of its own.
+    if (sight.near.x == 0. && farShadow(t.offset + f.eye.xyz + float3(0., p.height, 0.), ridges).x < .004)
+        return;
     // Leaves are the same size on every tree, so only the coarser levels go by how large the tree is.
     float4 near = sight.near * mix(1., clamp(p.height / 24., .26, 1.35), float4(0., .5, 1., 1.));
-    int level = int(sight.far.y), last = int(sight.far.z);
-    if (shore)
-        last = meshLevels - 1;
+    // Bank trees have no picture. Keep the shadow cascade's own mesh level.
+    int level = !shore && along > sight.depth.w ? meshLevels : int(sight.far.y);
+    int last = shore ? min(int(sight.far.z), meshLevels - 1) : int(sight.far.z);
     while (level < last && away > near[level])
         ++level;
     auto picture = [&](uint row, float share) {
@@ -168,7 +171,8 @@ inline bool cutLeaf(float alpha, float lod, uint layer, float noise, constant fl
     // Once a leaf is smaller than a pixel the map holds only how much of the pixel leaves fill. An edge
     // drawn round that would make one large leaf of the whole spray.
     float blur = smoothstep(2.5, 5., lod);
-    return mix((a - .5) / max(width, .02) + .5, a, blur) < noise;
+    // Few pixels of a nearly full or nearly empty one differ. Those would twinkle against a bright sky.
+    return (a - .5) / mix(max(width, .02), .5, blur) + .5 < noise;
 }
 
 inline Shaded paint(LeafIn in, bool wood, constant Frame &f, constant float *cover, const device Plant *plants,
