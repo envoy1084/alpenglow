@@ -38,7 +38,7 @@ def floor(m, skin, tint, edge, level, a, b, out=0.0, n=70, up=True):
     y = level(z) if callable(level) else np.full_like(z, level)
     points = np.stack(np.broadcast_arrays(np.maximum(edge(z) + out, 0) * across, y + 0.05 * (1 - across**2), z), 2)
     uv = np.stack([points[..., 2] / 2, points[..., 0] * 0.9], 2) if skin == "Deck" else None
-    m.grid(skin, points, tint, uv, flip=not up)
+    m.grid(skin, points, tint, uv, flip=up)
 
 
 def windows(m, x, z0, z1, y, high, count, sign, frame=WHITE, gap=0.16):
@@ -46,7 +46,7 @@ def windows(m, x, z0, z1, y, high, count, sign, frame=WHITE, gap=0.16):
     pitch = (z1 - z0) / count
     for i in range(count):
         z = z0 + (i + 0.5) * pitch
-        m.box("Window", x + sign * 0.012, y, z, 0.02, high, pitch - gap, bevel=0)
+        steamer_joinery.pane(m, (x + sign * .024, y, z), pitch - gap, high, sign * 90, i + 1)
         if m.far:
             continue
         for dz in (-1, 1):
@@ -54,6 +54,7 @@ def windows(m, x, z0, z1, y, high, count, sign, frame=WHITE, gap=0.16):
         for dy in (-1, 1):
             m.box("Paint", x + sign * 0.022, y + dy * high / 2, z, 0.05, 0.05, pitch - gap, frame, 0.004)
         m.box("Paint", x + sign * 0.018, y + high * 0.22, z, 0.04, 0.035, pitch - gap, frame, 0)
+        m.box("Paint", x + sign * .047, y - high / 2 - .025, z, .105, .044, pitch - gap + .109, frame, .006)
 
 
 def house(m, half, z0, z1, low, high, tint, front=True):
@@ -136,6 +137,11 @@ def main_deck(m):
             turn = np.degrees(np.arctan2(q - p, wide))
             x = deck_edge(np.linspace(z - wide / 2, z + wide / 2, 20)).max() + 0.02 if name == "ship" else deck_edge(z) + 0.05
             with m.at(shift(sign * x, deck_level(z) + 0.53, z), spin(sign * (90 - turn))):
+                if name == "ship" and not m.far:
+                    m.box("Paint", 0, 0, -.046, wide + .033, high + .033, .089, WHITE, .009)
+                    for x0 in (-3.11, 3.11):
+                        for y0 in (-.334, .334):
+                            m.bolt(x0, y0, .001, .014, "z", "SteelZinc")
                 m.sign(spot(name), 0, 0, 0, wide, high, (0.96, 0.95, 0.93))
     with m.at(shift(0, deck_level(27) + 0.5, 27.86)):
         m.plate("Paint", [(-0.3, 0.32), (-0.3, -0.05), (0, -0.38), (0.3, -0.05), (0.3, 0.32)], 0.04, (0.55, 0.02, 0.02))
@@ -151,9 +157,14 @@ def houses(m):
     for sign in (-1, 1):
         windows(m, sign * 3.0, 8.6, 20.1, 3.55, 1.15, 9, sign)
         windows(m, sign * 3.1, -9.2, -5.5, 3.5, 1.2, 3, sign)
-    for x in np.linspace(-2.2, 2.2, 4):
-        with m.at(shift(x, 3.5, -9.51)):
-            m.box("Window", 0, 0, 0, 0.9, 1.2, 0.03, bevel=0)
+    for i, x in enumerate(np.linspace(-2.2, 2.2, 4)):
+        steamer_joinery.pane(m, (x, 3.5, -9.53), .9, 1.2, 180, i + 3)
+        if not m.far:
+            for dx in (-.45, .45):
+                m.box("Paint", x + dx, 3.5, -9.536, .053, 1.28, .078, WHITE)
+            for y in (2.9, 3.81, 4.1):
+                m.box("Paint", x, y, -9.536, .93, .05, .078, WHITE)
+            m.box("Deck", x, 2.84, -9.57, 1.04, .05, .14, board=3)
     # Wheel boxes: white walls flush with the bulwark, a fan of slats over each wheel.
     for sign in (-1, 1):
         z = np.linspace(-5.4, 7.4, 30)
@@ -249,9 +260,9 @@ def bridge(m):
     house(m, 1.45, -3.7, -0.4, 7.35, 9.75, WHITE)
     for sign in (-1, 1):
         windows(m, sign * 1.45, -3.6, -0.5, 8.95, 0.95, 3, sign)
-    for x in (-0.95, 0, 0.95):
-        m.box("Window", x, 8.95, -3.715, 0.8, 0.95, 0.03, bevel=0)
-        m.box("Window", x, 8.95, -0.385, 0.8, 0.95, 0.03, bevel=0)
+    for x in (-.95, 0., .95):
+        steamer_joinery.pane(m, (x, 8.95, -3.73), .8, .95, 180, 0)
+        steamer_joinery.pane(m, (x, 8.95, -.37), .8, .95, 0, 0)
     m.box("Paint", 0, 9.80, -2.05, 3.4, 0.1, 3.9, WHITE, 0.03)
     for sign in (-1, 1):
         m.tube("Paint", [[sign * 1.6, 9.85, -3.8], [sign * 1.6, 10.6, -3.8], [sign * 1.6, 10.6, -0.4], [sign * 1.6, 9.85, -0.4]], 0.02, 6, WHITE)

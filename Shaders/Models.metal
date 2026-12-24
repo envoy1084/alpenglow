@@ -66,15 +66,20 @@ fragment Shaded paintModel(ModelIn in [[stage_in]], bool front [[front_facing]],
     s.metal = item.tint.w;
     s.open = map.w;
     s.leaf = 0.;
-    s.coat = item.finish.x;
+    s.coat = saturate(abs(item.finish.x));
     // Splashed up to a ragged line above the water.
     float line = item.finish.y + (brokenNoise(in.uv * 37.) - .5) * .05;
     float wet = smoothstep(line + .03, line - .03, world.y);
     // Beads cling above the edge of the film.
     float beads = smoothstep(.70, .78, valueNoise(in.uv * 610.)) * smoothstep(line + .12, line, world.y);
     wet = max(wet, beads);
+    // Splash remains on the bottom boards between the ribs.
+    if (item.finish.x < 0. && world.y < .20) {
+        float pooled = smoothstep(.38, .67, brokenNoise(in.uv * 7.)) * smoothstep(.20, .065, world.y);
+        wet = max(wet, pooled * saturate(n.y));
+    }
     // Wood and cloth drink water and darken. Gelcoat and paint only turn glossier.
-    s.albedo *= mix(1., mix(.7, .985, smoothstep(.1, .3, item.finish.x)), wet);
+    s.albedo *= mix(1., mix(.7, .985, smoothstep(.1, .3, s.coat)), wet);
     s.roughness = mix(s.roughness, min(s.roughness, .12), wet);
     s.coat = max(s.coat, wet);
     float3 aboard = (f.boat * float4(in.offset, 1.)).xyz;
@@ -82,8 +87,8 @@ fragment Shaded paintModel(ModelIn in [[stage_in]], bool front [[front_facing]],
     if (deck.damp > 0.) {
         float sheet = smoothstep(.0006, .003, deck.film),
               froth = smoothstep(.55, .8, valueNoise(aboard.xz * 160.));
-        s.albedo = mix(s.albedo * mix(1., mix(.72, .96, smoothstep(.1, .3, item.finish.x)), deck.damp),
-                       float3(.75), .55 * froth * smoothstep(.006, .016, deck.film));
+        s.albedo = mix(s.albedo * mix(1., mix(.72, .96, smoothstep(.1, .3, s.coat)), deck.damp), float3(.75),
+                       .55 * froth * smoothstep(.006, .016, deck.film));
         s.roughness = mix(mix(s.roughness, .16, deck.damp * .85), .04, sheet);
         s.coat = max(s.coat, max(deck.damp * .8, sheet));
         // `f.boat` only turns and moves, so its transpose turns back.
@@ -96,6 +101,17 @@ fragment Shaded paintModel(ModelIn in [[stage_in]], bool front [[front_facing]],
     s.open *= nigh.open;
     lit *= nigh.sun;
     float3 c = shade(s, toEye, lit * causticSun(world, range, f, caustics), f, sh, sky);
+    if (item.finish.x > 1.) {
+        float3 r = reflect(-toEye, s.normal);
+        float edge = .075 + .925 * pow(1. - saturate(dot(s.normal, toEye)), 5.);
+        if (item.finish.x > 2.) {
+            float3 light = skylight(n, sh) * s.open + f.sunlight.rgb * lit * saturate(dot(n, f.sun.xyz));
+            float seed = fract(floor(in.uv.x) * .731);
+            float lamp = smoothstep(.05, -.09, f.day.y) * .017;
+            c = roomBehind(fract(in.uv), -toEye, n, seed, light, lamp);
+        }
+        c = mix(c, mirroredView(r, f, sh, sky), edge * s.open);
+    }
     c += s.albedo * (1. - s.metal) * nigh.bounce;
     c += s.albedo * (1. - s.metal) * rippleLight(world, s.normal, range, f, caustics) *
          farShadow(world, ridges).x;

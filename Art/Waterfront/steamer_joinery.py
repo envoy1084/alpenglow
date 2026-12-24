@@ -39,6 +39,14 @@ def guard(m, side, z):
         rivets(m, np.stack([line, np.full_like(line, .105), np.full_like(line, .042)], 1), [0, 0, 1], RED, .011)
 
 
+def pane(m, centre, wide, high, heading, number):
+    """Glazing with one UV square per pane. Its integer U picks the cabin behind the sash."""
+    with m.moving("Cabin", 0, 0, 0), m.at(shift(*centre), spin(heading)):
+        u = np.array([[0, 0], [1, 0], [1, 1], [0, 1]])
+        corners = np.column_stack([(u - .5) * [wide, high], np.zeros(4)])
+        m.add("Window", corners, [[0, 0, 1]] * 4, u + [number, 0], [0, 1, 2, 0, 2, 3])
+
+
 def saloon(m, deck):
     """A pair of glazed doors with brass pulls and the windows either side."""
     with m.at(shift(0, deck, 16.408)):
@@ -46,7 +54,7 @@ def saloon(m, deck):
         for side in (-1, 1):
             with m.at(shift(side * .396, 1.15, .036)):
                 m.box("Deck", 0, 0, 0, .785, 2.12, .067, OAK, board=1)
-                m.box("Window", 0, .32, .036, .629, 1.226, .025)
+                pane(m, (0, .32, .048), .629, 1.226, 0, 2 + side)
                 m.box("Deck", 0, -.643, .038, .601, .508, .016, (.54, .27, .12), board=3)
                 for x in (-.325, .325):
                     m.box("Deck", x, .32, .052, .054, 1.32, .035, OAK, board=2)
@@ -56,7 +64,7 @@ def saloon(m, deck):
                                       ((-.19, .06), (-.19, .141), (.067, .141), (.067, .06))], .016, 10, BRASS)
             for centre in (1.32, 2.17):
                 x = side * centre
-                m.box("Window", x, 1.41, .014, .726, 1.02, .025)
+                pane(m, (x, 1.41, .027), .726, 1.02, 0, int(centre * 2) + side)
                 for dx in (-.38, .38):
                     m.box("Paint", x + dx, 1.41, .043, .058, 1.1, .065, WHITE)
                 for y in (.89, 1.65, 1.94):

@@ -74,9 +74,13 @@ final class ModelRenderer {
         }
     }
 
-    /// A coat below zero marks a window pane. `Item.finish.y` of a building is the light its leaves let through.
+    /// Buildings mark room windows with -1. On boats a negative coat marks planking, 2 plain glass and 3 cabin glass.
     private static func finish(_ skin: String) -> (metal: Float, coat: Float) {
         if skin == "Built_Window" { return (0, -1) }
+        if skin == "Shore_Window" { return (0, 2) }
+        if skin == "Shore_Chrome" { return (1, 0) }
+        if skin == "Shore_Varnish" { return (0, -0.88) }
+        if skin == "Boats_Timber" { return (0, -0.38) }
         if skin == "Built_Metal" { return (0.35, 0) }
         // Zinc that has stood in the rain is dull and mostly grey.
         if skin.contains("Zinc") { return (0.3, 0) }
@@ -100,7 +104,7 @@ final class ModelRenderer {
         return Item(
             now: placed.now * local, before: placed.before * earlier, tint: V4(part.tint, look.metal),
             finish: V4(
-                look.coat, placed.model.dressing == nil ? placed.wetLine : foliage,
+                part.name == "Cabin" ? 3 : look.coat, placed.model.dressing == nil ? placed.wetLine : foliage,
                 placed.relief && placed.model.dressing != nil ? 2 : stone ? -1 : 1, 1),
             glow: V4(V3(repeating: part.name == "Lamp" ? placed.lamp * 14 : 0), placed.coverage),
             film: Self.lanes(placed.deck?.film), damp: Self.lanes(placed.deck?.damp))
