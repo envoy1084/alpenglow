@@ -13,6 +13,8 @@ struct Eye {
     var lens: LensSettings?
     /// Changes when the view cuts, so nothing blends across the cut.
     var shot = 0
+    /// Seen with the paddler's own eyes. They follow what moves close by, and they blink drops away.
+    var naked = false
 }
 
 /// Chooses between the cameras and turns them where the player looks.
