@@ -54,7 +54,7 @@ vertex MotePlace placeMote(uint corner [[vertex_id]], uint id [[instance_id]], c
         size = .003;
         fade = swarm.w;
     }
-    float range = length(out.offset), drawn = max(size, range * f.up.w * .7);
+    float range = length(out.offset), drawn = max(size, range * f.up.w * 1.7);
     out.offset += (normalize(f.right.xyz) * out.corner.x + normalize(f.up.xyz) * out.corner.y) * drawn;
     float4 clip = f.clip * float4(out.offset, 1.);
     clip.xy -= f.jitter.xy * clip.w;
