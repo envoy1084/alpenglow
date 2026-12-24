@@ -174,9 +174,10 @@ fragment Shaded paintCard(CardIn in [[stage_in]], constant Frame &f [[buffer(0)]
     // turns.
     float swap = .5 + (noise - .5) * .36;
     int tilt = min(tilts - 1, int(in.tilt + 1. - swap));
-    int turn = int(in.turn * (tilt < 2 ? 1. : .5) + .5 + (fract(noise * 3.71) - .5) * .36);
+    int turn = int(in.turn * (tilt < 2 ? 1. : .5) + .5 +
+                   (dither(float2(-in.clip.x, in.clip.y), f.jitter.w + 31.) - .5) * .36);
     Look a = lookAt(turn, tilt, in.local, in.toEye, p.kind, k, colors, reliefs);
-    if (notMine(in.share, noise) || a.color.a < .07 + fract(noise * 5.13) * .82) {
+    if (notMine(in.share, noise) || a.color.a < .07 + leafNoise(in.clip.xy, f.jitter.w) * .82) {
         discard_fragment();
         return {};
     }

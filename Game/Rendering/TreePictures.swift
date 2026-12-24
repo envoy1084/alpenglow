@@ -7,7 +7,7 @@ struct TreePictures {
     /// Mirror `turns` and `tilts` in Shaders/Forest.h.
     private static let turns = 16
     private static let tilts = 4
-    private static let tile = SIMD2(192, 384)
+    private static let tile = SIMD2(160, 320)
     /// Drawn this much larger, then averaged down, so that cut-outs become smooth coverage.
     private static let finer = 2
     private static let levels = 4

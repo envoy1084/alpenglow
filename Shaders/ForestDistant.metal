@@ -87,7 +87,8 @@ fragment Shaded paintDistant(Distant in [[stage_in]], constant Frame &f [[buffer
     float2 uv = clamp(at, low, high);
     float4 c = colors.sample(flat_, uv, in.kind, grad);
     float noise = dither(in.clip.xy, f.jitter.w);
-    if (any(abs(at - uv) > inset) || notMine(in.share, noise) || c.a < .07 + fract(noise * 5.13) * .82) {
+    if (any(abs(at - uv) > inset) || notMine(in.share, noise) ||
+        c.a < .07 + leafNoise(in.clip.xy, f.jitter.w) * .82) {
         discard_fragment();
         return {};
     }

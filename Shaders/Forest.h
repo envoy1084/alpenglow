@@ -31,6 +31,12 @@ inline bool notMine(float share, float noise) {
     return share >= 0. ? noise >= share : noise < -share;
 }
 
+// Use a second, perpendicular interleaved gradient for coverage. Taking multiples of
+// the level fade's gradient makes a visible comb along partly covered edges.
+inline float leafNoise(float2 pixel, float frame) {
+    return dither(float2(pixel.y, -pixel.x), frame + 17.);
+}
+
 // Layers of the leaf map from here on are bark.
 constant uint firstTwig = 12;
 constant uint firstBark = 3 * firstTwig;
@@ -107,8 +113,8 @@ inline float3 sway(float3 p, float limb, Plant plant, constant Frame &f, thread 
 inline float3 leafTint(Plant p, Kind k, float limb) {
     float own = (float(p.hue) / 255. - .5) * 1.5 + .5, l = float(p.light) / 255.;
     float h = saturate(own + (limb - .5) * .30), fresh = hash(float2(p.heading, p.hue) + p.kind * 17.);
-    float3 broad = mix(float3(.51, .62, .83), float3(1., .92, .67), h) * mix(.72, 1.18, fresh);
-    float3 dark = mix(float3(.57, .58, .67), float3(.99, .78, .56), h);
+    float3 broad = mix(float3(.48, .60, .85), float3(.93, .84, .69), h) * mix(.62, 1.10, fresh);
+    float3 dark = mix(float3(.52, .54, .68), float3(.93, .73, .57), h);
     return mix(broad, dark, k.conifer) * mix(.46, 1.04, l);
 }
 

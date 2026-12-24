@@ -70,40 +70,50 @@ final class ForestRenderer {
         else { throw MetalFailure.allocation("plants") }
         self.plants = plants
 
-        // Any view may hold every plant at any level, so each list has room for all of them.
+        // The eye may see every level of a kind at once, and keeps a separate list for the mesh
+        // shader. Each mirror or shadow view asks for only one mesh level, so its levels can overlap.
         var room = count
+        var coarse = 0
         var draws = Data(), trunks = Data()
         for (i, part) in meshes.parts.enumerated() {
             var item = MTLDrawIndexedPrimitivesIndirectArguments(
                 indexCount: UInt32(part.indices), instanceCount: 0, indexStart: UInt32(part.first),
-                baseVertex: Int32(part.base), baseInstance: UInt32(room))
+                baseVertex: Int32(part.base), baseInstance: UInt32(coarse))
             withUnsafeBytes(of: &item) { draws.append(contentsOf: $0) }
             item.indexCount = UInt32(part.wood)
+            item.baseInstance = UInt32(room)
             withUnsafeBytes(of: &item) { trunks.append(contentsOf: $0) }
-            room += forest.tally[i / Forest.levels]
+            let size = forest.tally[i / Forest.levels]
+            room += size
+            if (i + 1).isMultiple(of: Forest.levels) { coarse += size }
         }
-        var item = MTLDrawPrimitivesIndirectArguments(
-            vertexCount: 4, instanceCount: 0, vertexStart: 0, baseInstance: UInt32(room))
-        withUnsafeBytes(of: &item) { draws.append(contentsOf: $0) }
-        let rows = (meshes.kinds.map(\.count).max()! + 31) / 32
-        withUnsafeBytes(of: &item) { trunks.append(contentsOf: $0) }
         // Nearby cards fill depth before the long line of trees on the slope.
-        item.baseInstance += UInt32(count)
-        withUnsafeBytes(of: &item) {
-            draws.append(contentsOf: $0); trunks.append(contentsOf: $0)
+        for _ in 0..<2 {
+            var item = MTLDrawPrimitivesIndirectArguments(
+                vertexCount: 4, instanceCount: 0, vertexStart: 0, baseInstance: UInt32(coarse))
+            withUnsafeBytes(of: &item) { draws.append(contentsOf: $0) }
+            item.baseInstance = UInt32(room)
+            withUnsafeBytes(of: &item) { trunks.append(contentsOf: $0) }
+            coarse += count
+            room += count
         }
+        let rows = (meshes.kinds.map(\.count).max()! + 31) / 32
         let grid: [UInt32] = [0, rows, 1]
         grid.withUnsafeBytes {
             draws.append(contentsOf: $0); trunks.append(contentsOf: $0)
         }
-        room += count
         guard let wood = trunks.withUnsafeBytes({ device.makeBuffer(bytes: $0.baseAddress!, length: $0.count) }),
             let blank = draws.withUnsafeBytes({ device.makeBuffer(bytes: $0.baseAddress!, length: $0.count) })
         else { throw MetalFailure.allocation("tree draws") }
         self.blank = blank
         self.wood = wood
         findings = try (0..<(Self.shadow + ShadowMaps.widths.count)).map { index in
-            let entries = room + (index < Self.shadow ? forest.count : 0)
+            let entries: Int
+            switch index {
+            case Self.scene: entries = room
+            case Self.mirror: entries = coarse
+            default: entries = index < Self.shadow + Self.meshShadows ? forest.count : 2 * forest.count
+            }
             guard let draws = device.makeBuffer(length: blank.length, options: .storageModePrivate),
                 let seen = device.makeBuffer(length: entries * 8, options: .storageModePrivate)
             else { throw MetalFailure.allocation("tree lists") }
@@ -222,8 +232,7 @@ final class ForestRenderer {
         }
     }
 
-    /// `near` adds the finest levels, which only the eye's own view holds.
-    private func drawMeshes(_ encoder: MTLRenderCommandEncoder, _ finding: Finding, near: Bool) {
+    private func drawMeshes(_ encoder: MTLRenderCommandEncoder, _ finding: Finding, levels: Range<Int>) {
         encoder.setVertexBuffer(meshes.vertices, offset: 0, index: 1)
         func draw(_ index: Int) {
             encoder.drawIndexedPrimitives(
@@ -231,7 +240,7 @@ final class ForestRenderer {
                 indirectBuffer: finding.draws, indirectBufferOffset: index * Self.arguments)
         }
         // Near trees first, so that they hide what stands behind them before it is painted.
-        for level in (near ? 0 : 2)..<Forest.levels {
+        for level in levels {
             for kind in Forest.kinds.indices { draw(kind * Forest.levels + level) }
         }
     }
@@ -258,7 +267,7 @@ final class ForestRenderer {
         cover.withUnsafeBytes { encoder.setFragmentBytes($0.baseAddress!, length: $0.count, index: 1) }
         encoder.setRenderPipelineState(mirror ? paintMirror : paint)
         encoder.setFragmentTextures([leaves, reliefs, sky.air, ridges, shadows.map])
-        drawMeshes(encoder, finding, near: !mirror)
+        drawMeshes(encoder, finding, levels: (mirror ? 3 : 0)..<Forest.levels)
         if !mirror {
             encoder.setRenderPipelineState(branches)
             var sight = Sight(planes: Self.sides(frame.clip), near: Self.swaps, far: .zero)
@@ -305,7 +314,7 @@ final class ForestRenderer {
             encoder.setRenderPipelineState(cast)
             cover.withUnsafeBytes { encoder.setFragmentBytes($0.baseAddress!, length: $0.count, index: 1) }
             encoder.setFragmentTexture(leaves, index: 0)
-            drawMeshes(encoder, finding, near: false)
+            drawMeshes(encoder, finding, levels: (index + 2)..<(index + 3))
         } else {
             encoder.setRenderPipelineState(castCard)
             encoder.setFragmentTextures([pictures.colors, pictures.reliefs])

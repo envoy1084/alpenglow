@@ -154,7 +154,8 @@ inline Shaded paint(LeafIn in, bool wood, constant Frame &f, constant float *cov
     float4 color = colors.sample(spray, in.uv, in.layer, bias(finer));
     float lod = colors.calculate_unclamped_lod(spray, in.uv) + finer;
     // Asked of every pixel: the cut compares neighbours, and they must all have an answer.
-    bool cut = cutLeaf(color.a, lod, min(uint(in.layer), firstBark - 1), fract(noise * 7.13), cover);
+    bool cut =
+        cutLeaf(color.a, lod, min(uint(in.layer), firstBark - 1), leafNoise(in.clip.xy, f.jitter.w), cover);
     // A flat spray seen along its edge would show as a bright streak.
     float3 plane = normalize(cross(dfdx(in.offset), dfdy(in.offset)));
     float away = length(in.offset), across = abs(dot(plane, in.offset)) / away;
@@ -173,7 +174,7 @@ inline Shaded paint(LeafIn in, bool wood, constant Frame &f, constant float *cov
     }
     float3 normal = mapNormal(normalize(float3(in.normal)), in.offset, in.uv, (relief.xy * 2. - 1.) * 1.15);
     // Most of a spray is empty. Leaving here spares those pixels all that follows.
-    if (!wood && (notMine(in.share, noise) || (leaf && cut) || fract(noise * 3.37 + .5) >= shown)) {
+    if (!wood && (notMine(in.share, noise) || (leaf && cut) || fract(noise + .37) >= shown)) {
         discard_fragment();
         return {};
     }
