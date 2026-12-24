@@ -58,11 +58,21 @@ kernel void findPlants(uint id [[thread_position_in_grid]], constant Frame &f [[
     int level = int(sight.far.y), last = int(sight.far.z);
     while (level < last && away > near[level])
         ++level;
+    auto picture = [&](uint row, float share) {
+        device FlatArguments &d = pictures[row];
+        uint at = atomic_fetch_add_explicit(&d.instances, 1, memory_order_relaxed);
+        seen[d.offset + at] = {id, share};
+    };
     auto list = [&](int l, float share) {
         if (l == meshLevels) {
-            device FlatArguments &row = pictures[uint(sight.far.x > 0. && away < 340.)];
-            uint at = atomic_fetch_add_explicit(&row.instances, 1, memory_order_relaxed);
-            seen[row.offset + at] = {id, share};
+            float limit = 305. * clamp(p.height / 24., .42, 1.35);
+            if (scene && away > .88 * limit && away < limit) {
+                float into = smoothstep(.88 * limit, limit, away);
+                picture(0, into);
+                picture(1, -into);
+            } else {
+                picture(uint(sight.far.x > 0. && away < limit), share);
+            }
         } else {
             device DrawArguments &d = draws[p.kind * meshLevels + l];
             uint at = atomic_fetch_add_explicit(&d.instances, 1, memory_order_relaxed);

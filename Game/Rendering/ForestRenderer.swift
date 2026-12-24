@@ -43,7 +43,7 @@ final class ForestRenderer {
     private let count: Int
     private let findings: [Finding]
     private let search: MTLComputePipelineState
-    private let paint, paintMirror, card, cast, castCard: MTLRenderPipelineState
+    private let paint, paintMirror, card, distant, cast, castCard: MTLRenderPipelineState
     private static let arguments = MemoryLayout<MTLDrawIndexedPrimitivesIndirectArguments>.stride
     private var picturesAt: Int { meshes.parts.count * Self.arguments }
     private var closeAt: Int { picturesAt + MemoryLayout<MTLDrawPrimitivesIndirectArguments>.stride }
@@ -134,6 +134,7 @@ final class ForestRenderer {
         paint = try leafPipeline(mirrored: false)
         paintMirror = try leafPipeline(mirrored: true)
         card = try library.pipeline("placeCard", "paintCard", configure: moving)
+        distant = try library.pipeline("placeDistant", "paintDistant", configure: moving)
         cast = try library.pipeline("castLeaf", "cutCast", color: .invalid)
         castCard = try library.pipeline("castCard", "cutCard", color: .invalid)
     }
@@ -281,11 +282,13 @@ final class ForestRenderer {
                 threadsPerObjectThreadgroup: MTLSize(width: 32, height: 1, depth: 1),
                 threadsPerMeshThreadgroup: MTLSize(width: 96, height: 1, depth: 1))
         }
-        encoder.setRenderPipelineState(card)
+        encoder.setRenderPipelineState(mirror ? distant : card)
+        encoder.setVertexTexture(ridges, index: 0)
         encoder.setFragmentTextures([pictures.colors, pictures.reliefs])
         encoder.setFragmentTexture(pictures.views, index: 5)
         encoder.drawPrimitives(
             type: .triangleStrip, indirectBuffer: finding.draws, indirectBufferOffset: closeAt)
+        encoder.setRenderPipelineState(distant)
         drawPictures(encoder, finding)
     }
 

@@ -1,0 +1,119 @@
+#include "ForestCard.h"
+
+// At a few dozen pixels tall the whole crown sees the same mountains and cloud.
+// Project into its closest atlas view at the four corners and interpolate across it.
+struct Distant {
+    float4 clip [[position]];
+    float4 before;
+    float3 offset;
+    float2 uv;
+    half3 tint [[flat]];
+    half2 turn [[flat]];
+    float2 slide [[flat]];
+    float2 tile [[flat]];
+    half3 sun;
+    half2 light; // open sky and the gap above the neighbours
+    uint kind [[flat]];
+    float share [[flat]];
+};
+
+struct DistantPoint {
+    float4 clip [[position]];
+    float4 before;
+    float3 offset;
+    float2 uv;
+    half3 tint [[flat]];
+    half2 turn [[flat]];
+    float2 slide [[flat]];
+    float2 tile [[flat]];
+    half3 sun;
+    half2 light; // open sky and the gap above the neighbours
+    uint kind [[flat]];
+    float share [[flat]];
+    float above [[clip_distance]][1];
+};
+
+vertex DistantPoint placeDistant(uint id [[vertex_id]], uint instance [[instance_id]],
+                                 constant Frame &f [[buffer(0)]], device const Plant *plants [[buffer(2)]],
+                                 constant Kind *kinds [[buffer(3)]], device const Seen *seen [[buffer(4)]],
+                                 texture2d<float> ridges [[texture(0)]]) {
+    Seen one = seen[instance];
+    Plant plant = plants[one.plant];
+    Kind k = kinds[plant.kind];
+    Stance t = stand(plant, k, f);
+    float3 middle = float3(0., k.height * .5, 0.);
+    Card c = card(id, t.in(-t.offset) / t.scale.xyx - middle, k);
+    int tilt = int(c.tilt + .5), count = tilt < 2 ? turns : turns / 2;
+    int turn = int(c.turn * float(count) / turns + .5) % count;
+    Pose p = pose(turn, tilt, k);
+    float2 cell = float2(tilt == 3 ? turn + count : turn, min(tilt, 2));
+    float2 tile = 1. / float2(turns, tilts - 1);
+    float slant = max(.3, dot(c.toEye, p.toEye));
+    float3 q = c.local - c.toEye * dot(c.local, p.toEye) / slant;
+    float2 size = .5 * tile / p.half_;
+    DistantPoint out;
+    out.tile = cell * tile;
+    out.uv = out.tile + .5 * tile + float2(dot(q, p.right), -dot(q, p.up)) * size;
+    float deep = length(float2(k.radius, k.height * .5));
+    out.slide = float2(dot(c.toEye, p.right), -dot(c.toEye, p.up)) * size * deep / slant;
+    float3 local = (c.local + middle) * t.scale.xyx;
+    out.offset = t.offset + t.out(local);
+    out.clip = f.clip * float4(out.offset, 1.);
+    out.before = f.previous * float4(out.offset, 1.);
+    out.above[0] = f.air.z > 0. ? out.offset.y + f.eye.y + .01 : 1.;
+    out.tint = half3(leafTint(plant, k, .5));
+    out.turn = half2(t.s, t.c);
+    float3 world = out.offset + f.eye.xyz;
+    float2 far = farShadow(world, ridges);
+    out.sun = half3(far.x * heightLight(world.y, f));
+    out.light = half2(far.y, 1. - .70 * float(plant.closed) / 255. * saturate(1. - local.y / plant.height));
+    out.kind = plant.kind;
+    out.share = one.share;
+    return out;
+}
+
+fragment Shaded paintDistant(Distant in [[stage_in]], constant Frame &f [[buffer(0)]],
+                             device const float4 *sh [[buffer(3)]],
+                             texture2d_array<float> colors [[texture(0)]],
+                             texture2d_array<float> reliefs [[texture(1)]], texture3d<float> air [[texture(2)]],
+                             depth2d_array<float> shadow [[texture(4)]],
+                             texture2d_array<float> views [[texture(5)]]) {
+    constexpr sampler flat_(filter::linear, mip_filter::linear, address::clamp_to_edge, lod_clamp(0., 3.));
+    float2 inset = 4. / float2(colors.get_width(), colors.get_height());
+    float2 low = in.tile + inset, high = in.tile + 1. / float2(turns, tilts - 1) - inset;
+    gradient2d grad(dfdx(in.uv) * .5, dfdy(in.uv) * .5);
+    float depth = reliefs.sample(flat_, clamp(in.uv, low, high), in.kind, grad).a * 2. - 1.;
+    float2 at = in.uv + in.slide * depth;
+    float2 uv = clamp(at, low, high);
+    float4 c = colors.sample(flat_, uv, in.kind, grad);
+    float noise = dither(in.clip.xy, f.jitter.w);
+    if (any(abs(at - uv) > inset) || notMine(in.share, noise) || c.a < .07 + fract(noise * 5.13) * .82) {
+        discard_fragment();
+        return {};
+    }
+    float3 v = (reliefs.sample(flat_, uv, in.kind, grad).xyz * 2. - 1.) / c.a;
+    float4 light = views.sample(flat_, uv, in.kind, grad);
+    float s = in.turn.x, co = in.turn.y;
+    float3 mean = float3(co * v.x + s * v.z, v.y, -s * v.x + co * v.z);
+    float open = saturate(light.b / c.a);
+    float2 slope = (light.xy * 4. - 2.) / c.a;
+    float2 sun = float2(co * f.sun.x - s * f.sun.z, s * f.sun.x + co * f.sun.z);
+    float lit = smoothstep(.10, .62, open + dot(sun, slope));
+    float thickness = saturate(light.a / c.a);
+    float3 albedo = c.rgb / c.a * mix(float3(1.), float3(in.tint), saturate(thickness * 5.));
+    float m = dot(mean, f.sun.xyz);
+    float absolute = sqrt(m * m + .25 * saturate(1. - dot(mean, mean)));
+    float3 through = albedo * thickness * float3(.85, .9, .47);
+    float3 direct = .5 * (absolute + m) * albedo + .225 * (absolute - m) * through;
+    float cover = spraySun(in.offset, mean, f, shadow);
+    float3 sky = max(sh[0].rgb * .282095 + sh[1].rgb * .488603 * mean.y, 0.);
+    float3 result =
+        f.sunlight.rgb * float3(in.sun) *
+        (direct * lit * cover + albedo * float3(.064, .091, .055) * saturate(f.sun.y) * (.05 + .95 * open));
+    result += sky * ((.085 + .915 * open) * float(in.light.x * in.light.y)) *
+              (albedo * 1.15 + through * .7 + .023 * thickness);
+    Shaded out;
+    out.color = float4(throughAir(result / pi, in.offset, air), 1.);
+    out.motion = screenMotion(f.clip * float4(in.offset, 1.), in.before, f);
+    return out;
+}
