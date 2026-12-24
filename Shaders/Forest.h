@@ -162,10 +162,10 @@ inline float spraySun(float3 offset, float3 n, constant Frame &f, depth2d_array<
     for (int i = 1; i < 4; ++i) {
         float width = f.cascade[i].w;
         float3 q = (offset - f.cascade[i].xyz) / width + n * ((i == 3 ? 1. : 3.2) / map.get_width());
-        float2 p = float2(dot(q, f.sunRight.xyz), dot(q, f.sunUp.xyz));
+        float2 p = float2(dot(q, f.squareRight[i].xyz), dot(q, f.squareUp[i].xyz));
         if (max(abs(p.x), abs(p.y)) <= .97)
             return map.sample_compare(compare, p * float2(.5, -.5) + .5, uint(i),
-                                      max(0., dot(q, f.sun.xyz) * f.sunRight.w + .5));
+                                      max(0., dot(q, f.squareSun[i].xyz) * f.sunRight.w + .5));
     }
     return 1.;
 }

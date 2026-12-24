@@ -91,7 +91,9 @@ kernel void bakeSky(constant Frame &f [[buffer(0)]], device const float4 *sh [[b
                     texture2d<float> clear [[texture(0)]], texture2d<float> many [[texture(1)]],
                     texture2d<float> older [[texture(2)]], texture2d<float> newer [[texture(3)]],
                     texture2d<float, access::write> out [[texture(4)]],
-                    texture2d<float, access::write> blue [[texture(5)]], uint2 at [[thread_position_in_grid]]) {
+                    texture2d<float, access::write> blue [[texture(5)]], constant uint &row [[buffer(2)]],
+                    uint2 at [[thread_position_in_grid]]) {
+    at.y += row;
     float2 uv = (float2(at) + .5) / float2(out.get_width(), out.get_height());
     float3 d = skyDirection(uv), p = float3(0., earth + lakeHeight + .002, 0.);
     float ground = sphere(p, d, earth + lakeHeight - .01);

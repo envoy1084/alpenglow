@@ -69,42 +69,44 @@ final class CloudLayer {
         encoder.run(cumulus, over: target, size: MTLSize(width: width, height: target.height, depth: 1))
     }
 
-    /// The shade of the same frame comes first: it makes the noise.
-    func paint(
-        _ encoder: MTLComputeCommandEncoder, clear: MTLTexture, ambient: MTLBuffer, whole: Bool
-    ) {
+    /// Paints everything where `slices` is nil. The shade of the same frame comes first: it makes the noise.
+    func paint(_ encoder: MTLComputeCommandEncoder, clear: MTLTexture, ambient: MTLBuffer, slices: Int?) {
         seeded = true
-        for target in whole ? paintings : [paintings[2]] {
-            let width = whole ? target.width : target.width / Self.slices
-            brush(encoder, over: target, from: whole ? 0 : slice * width, width: width, clear, ambient)
-        }
-        guard !whole else {
+        guard let slices else {
+            for target in paintings { brush(encoder, over: target, from: 0, width: target.width, clear, ambient) }
             slice = 0
             return
         }
-        slice += 1
+        let target = paintings[2]
+        let width = target.width / Self.slices
+        let count = min(slices, Self.slices - slice)
+        brush(encoder, over: target, from: slice * width, width: count * width, clear, ambient)
+        slice += count
     }
 
-    func shade(_ command: MTLCommandBuffer, _ frame: Frame, terrain: TerrainRenderer, whole: Bool) throws {
-        let all = whole || terrain.shadeIsNew
-        let mountains = terrain.mountains
-        let height = all ? terrain.ridges.height : terrain.ridges.height / Self.shadeSlices
+    func shade(_ command: MTLCommandBuffer, _ frame: Frame, over ridges: RidgeShade, _ schedule: FrameSchedule)
+        throws
+    {
+        guard schedule.whole || schedule.cloudSlices > 0 else { return }
+        let first = schedule.whole ? 0 : shadeSlice
+        let count = schedule.whole ? Self.shadeSlices : min(schedule.cloudSlices, Self.shadeSlices - first)
+        let height = ridges.maps[0].shade.height / Self.shadeSlices
         try command.compute("Cloud shade") { encoder in
             if !seeded {
                 encoder.setTexture(volume, index: 0)
                 encoder.run(vapour, over: volume)
             }
             encoder.set(frame, at: 0)
-            encoder.set(SIMD2<UInt32>(0, all ? 0 : UInt32(shadeSlice * height)), at: 1)
-            for (extent, heights, shade) in [
-                (terrain.survey.basin, terrain.basin, terrain.ridges),
-                (mountains.extent, mountains.heights, mountains.shade),
-            ] {
-                encoder.set(extent, at: 2)
-                encoder.setTextures([volume, heights, shade])
-                encoder.run(cast, over: shade, size: MTLSize(width: shade.width, height: height, depth: 1))
+            encoder.set(SIMD2<UInt32>(0, UInt32(first * height)), at: 1)
+            encoder.set(!schedule.whole && schedule.isQuick, at: 3)
+            for map in ridges.maps {
+                encoder.set(map.extent, at: 2)
+                encoder.setTextures([volume, map.heights, map.shade, map.clouds])
+                encoder.run(
+                    cast, over: map.shade,
+                    size: MTLSize(width: map.shade.width, height: count * height, depth: 1))
             }
         }
-        shadeSlice = (shadeSlice + 1) % Self.shadeSlices
+        shadeSlice = (first + count) % Self.shadeSlices
     }
 }

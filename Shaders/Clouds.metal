@@ -158,16 +158,22 @@ kernel void bakeClouds(constant Frame &f [[buffer(0)]], constant uint2 &slice [[
     out.write(float4(light * low, mix(1., through, low)), at);
 }
 
-// Shade from the clouds over the whole basin, kept beside the shade of the mountains.
+// Shade from the clouds over the whole basin. It takes its place beside the shade of the mountains at once, or
+// `later`, see moveRidges.
 kernel void castClouds(constant Frame &f [[buffer(0)]], constant uint2 &slice [[buffer(1)]],
-                       constant float4 &basin [[buffer(2)]], texture3d<float> noise [[texture(0)]],
-                       texture2d<float> heights [[texture(1)]],
+                       constant float4 &basin [[buffer(2)]], constant bool &later [[buffer(3)]],
+                       texture3d<float> noise [[texture(0)]], texture2d<float> heights [[texture(1)]],
                        texture2d<float, access::read_write> ridges [[texture(2)]],
+                       texture2d<float, access::write> clouds [[texture(3)]],
                        uint2 at [[thread_position_in_grid]]) {
     at.y += slice.y;
     float2 uv = (float2(at) + .5) / float2(ridges.get_width(), ridges.get_height());
     float height = max(0., heights.sample(smooth_, uv, level(2)).r * basin.y + basin.x);
+    float shade = cloudShade((uv - .5) * basin.z, height, f, noise);
+    clouds.write(shade, at);
+    if (later)
+        return;
     float4 r = ridges.read(at);
-    r.b = cloudShade((uv - .5) * basin.z, height, f, noise);
+    r.b = shade;
     ridges.write(r, at);
 }

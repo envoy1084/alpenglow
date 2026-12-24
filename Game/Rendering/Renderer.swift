@@ -44,6 +44,7 @@ final class Renderer {
     var canSmooth: Bool { smoother != nil }
     /// The clouds have no picture yet at their new size.
     private var repaints = false
+    private var schedule = FrameSchedule()
     /// Nil where macOS or the GPU cannot make pictures between frames.
     let smoother: PictureInterpolating?
     private var color, motion, depth, mirror, mirrorMotion, mirrorDepth: MTLTexture?
@@ -237,13 +238,13 @@ final class Renderer {
         film.update(dt, eye: scene.eye.position, scene.swell, contact, rain: scene.weather.rain)
         var frame = try compose(
             scene, dt: dt, elapsed: elapsed ?? dt, width: width, height: height, output: output)
-        sky.clouds.prepare(&frame, cirrus: scene.weather.cirrus, whole: whole)
-        // The mirror and the shade on the bank take turns, each every other frame.
-        let anew = frame.forward.w == 0 || whole || pictured == nil
-        let mirrors = anew || Int(count) % quality.mirrorInterval == quality.mirrorInterval - 1
+        schedule.begin(
+            frame, number: Int(count), anew: frame.forward.w == 0 || pictured == nil, whole: whole,
+            quality: quality)
+        let mirrors = schedule.mirrors
+        sky.clouds.prepare(&frame, cirrus: scene.weather.cirrus, whole: schedule.whole)
         let views = shadows.prepare(
-            &frame, eye: scene.eye.position, forward: scene.eye.forward, focus: scene.kayak.position,
-            bank: anew || Int(count) % quality.bankShadowInterval == 0)
+            &frame, eye: scene.eye.position, forward: scene.eye.forward, focus: scene.kayak.position, &schedule)
         let shift = translation([frame.jitter.x, frame.jitter.y, 0])
         let fit =
             shift
@@ -285,13 +286,13 @@ final class Renderer {
             below.clip = fit * frame.clip * turn
             below.air.z = 1
             // What the vertices need comes first, so the GPU can raise them while it works on sky and water.
-            try terrain.update(command, frame)
-            try sky.clouds.shade(command, frame, terrain: terrain, whole: whole)
+            try terrain.update(command, frame, &schedule)
+            try sky.clouds.shade(command, frame, over: terrain.ridgeShade, schedule)
             try scatter.update(command, frame, terrain: terrain, craft: craftObjects, reach: quality.groundReach)
             try forest.find(
                 command, frame, mirror: mirrors ? below : nil, shadows: views, redrawn: shadows.redraws,
                 ridges: terrain.ridges, quality: quality)
-            try sky.update(command, frame, weather: scene.weather, whole: whole)
+            try sky.update(command, frame, schedule)
             try sky.fillAir(command, frame, terrain: terrain)
             try water.update(
                 command, frame, swell: scene.swell, hull: craft.hull(scene.kayak), contact: contact,

@@ -18,18 +18,21 @@ struct Frame {
     float4 wind;       // direction towards which it blows on XZ, speed, seconds of cloud drift
     float4 air;        // haze, cloud cover, mirror pass, rain
     float4 cascade[4]; // centre relative to the eye, half width
-    float4 sunRight;
-    float4 sunUp;    // w: mist on the lake
-    float4 wake;     // centre XZ, width, seconds in this step
-    float4 cloud;    // seconds since each cloud painting, blend from older to newer, cirrus
-    float4 high;     // sunlight three kilometres up over that at the lake
-    float4 night;    // share of night, turn of the stars, path of the wind over the lake on XZ
-    float4 day;      // direction of the real sun, which lights the moon, seconds since the last frame
-    float4x4 boat;   // metres relative to the eye to kayak axes
-    float4 steamer;  // stem XZ, way ahead XZ
-    float4 wash;     // her speed, radians turned per metre, height and shift of the mirror's picture
-    float4 veil;     // haze lying in the valley, second glow, share of a closed sky, base of the clouds in km
-    float4x4 mirror; // from metres relative to the eye, below the lake, to the mirror's last picture
+    float4 sunRight;   // axes of the sharpest square of shadow
+    float4 sunUp;      // w: mist on the lake
+    float4 wake;       // centre XZ, width, seconds in this step
+    float4 cloud;      // seconds since each cloud painting, blend from older to newer, cirrus
+    float4 high;       // sunlight three kilometres up over that at the lake
+    float4 night;      // share of night, turn of the stars, path of the wind over the lake on XZ
+    float4 day;        // direction of the real sun, which lights the moon, seconds since the last frame
+    float4x4 boat;     // metres relative to the eye to kayak axes
+    float4 steamer;    // stem XZ, way ahead XZ
+    float4 wash;       // her speed, radians turned per metre, height and shift of the mirror's picture
+    float4 veil;       // haze lying in the valley, second glow, share of a closed sky, base of the clouds in km
+    float4x4 mirror;   // from metres relative to the eye, below the lake, to the mirror's last picture
+    float4 squareRight[4]; // axes of each square of shadow, from when it was drawn
+    float4 squareUp[4];
+    float4 squareSun[4];
 };
 
 struct Screen {
