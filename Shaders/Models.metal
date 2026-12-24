@@ -66,7 +66,8 @@ fragment Shaded paintModel(ModelIn in [[stage_in]], bool front [[front_facing]],
     s.metal = item.tint.w;
     s.open = map.w;
     s.leaf = 0.;
-    s.coat = saturate(abs(item.finish.x));
+    bool enamel = item.finish.x == 4.;
+    s.coat = enamel ? .32 : saturate(abs(item.finish.x));
     // Splashed up to a ragged line above the water.
     float line = item.finish.y + (brokenNoise(in.uv * 37.) - .5) * .05;
     float wet = smoothstep(line + .03, line - .03, world.y);
@@ -101,7 +102,7 @@ fragment Shaded paintModel(ModelIn in [[stage_in]], bool front [[front_facing]],
     s.open *= nigh.open;
     lit *= nigh.sun;
     float3 c = shade(s, toEye, lit * causticSun(world, range, f, caustics), f, sh, sky);
-    if (item.finish.x > 1.) {
+    if (item.finish.x > 1. && !enamel) {
         float3 r = reflect(-toEye, s.normal);
         float edge = .075 + .925 * pow(1. - saturate(dot(s.normal, toEye)), 5.);
         if (item.finish.x > 2.) {
@@ -119,8 +120,15 @@ fragment Shaded paintModel(ModelIn in [[stage_in]], bool front [[front_facing]],
         c *= exp(float3(.30, .115, .105) * world.y);
     float3 bounce = float3(.020, .092, .100) / pi *
                     (f.sunlight.rgb * saturate(f.sun.y) * .9 + skylight(float3(0., 1., 0.), sh));
-    c += s.albedo * (1. - s.metal) * bounce * exp(-max(0., world.y)) * saturate(.5 - .5 * n.y) * s.open +
-         s.albedo * item.glow.rgb;
+    bounce *= exp(-max(0., world.y));
+    if (enamel) {
+        // The sky probe already includes green ground below the horizon. Under the ship that
+        // hemisphere reflects sky and open water. Keep the ripple light and replace the ground.
+        float3 below = skylight(float3(0., -1., 0.), sh) / pi;
+        float3 reflected = .13 * skylight(float3(0., 1., 0.), sh) / pi + .25 * bounce;
+        bounce = reflected - below;
+    }
+    c += s.albedo * (1. - s.metal) * bounce * saturate(.5 - .5 * n.y) * s.open + s.albedo * item.glow.rgb;
     Shaded out;
     out.color = float4(throughAir(c, in.offset, air), 1.);
     out.motion = screenMotion(f.clip * float4(in.offset, 1.), in.before, f);

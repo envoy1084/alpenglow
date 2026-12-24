@@ -12,6 +12,7 @@ from steamer_rig import AXLE, awning_frames, boat_in_davits, bench_row, flag, fu
 
 STRIPE, WHITE = (0.027, 0.048, 0.066), (0.95, 0.94, 0.91)
 RED, DARK, CREAM = (0.33, 0.03, 0.025), (0.05, 0.055, 0.06), (0.86, 0.82, 0.70)
+ANTIFOULING = (0.52, 0.036, 0.023)
 UPPER, WHEEL = 4.75, 1.0
 
 deck_edge = curve((-27.9, 0), (-26, 0.85), (-22, 2.25), (-17, 3.45), (-11, 4.35), (-7, 5.6), (-4, 6.35), (6, 6.4), (10, 5.5),
@@ -27,8 +28,9 @@ def band(m, skin, tint, edge, low, high, a, b, out=0.0, n=90, inside=False, rows
     bottom = low(z) if callable(low) else np.full_like(z, low)
     top = high(z) if callable(high) else np.full_like(z, high)
     y = np.linspace(bottom, top, rows)
+    width = edge(z)
     for sign in (-1, 1):
-        x = np.maximum(edge(z) + out, 0.0) * sign
+        x = np.where(width > 1e-6, np.maximum(width + out, 0.0), 0.) * sign
         m.grid(skin, np.stack(np.broadcast_arrays(x, y, z), 2), tint, scale=scale, flip=(sign < 0) != inside)
 
 
@@ -36,8 +38,13 @@ def floor(m, skin, tint, edge, level, a, b, out=0.0, n=70, up=True):
     z = np.linspace(a, b, n // 3 if m.far else n)
     across = np.linspace(-1, 1, 7)[:, None]
     y = level(z) if callable(level) else np.full_like(z, level)
-    points = np.stack(np.broadcast_arrays(np.maximum(edge(z) + out, 0) * across, y + 0.05 * (1 - across**2), z), 2)
-    uv = np.stack([points[..., 2] / 2, points[..., 0] * 0.9], 2) if skin == "Deck" else None
+    width = np.maximum(edge(z) + out, 0)
+    # Taper the crown to zero where the sides meet at the stem and stern.
+    crown = .05 * np.minimum(width, 1) * (1 - across**2)
+    points = np.stack(np.broadcast_arrays(width * across, y + crown, z), 2)
+    uv = points[..., [2, 0]]
+    if skin == "Deck":
+        uv *= [.5, .9]
     m.grid(skin, points, tint, uv, flip=up)
 
 
@@ -76,6 +83,7 @@ def lines():
 
 def close_fittings(m):
     h = lines()
+    steamer_fittings.transom(m, h)
     for side in (-1, 1):
         steamer_joinery.guard(m, side, WHEEL)
         steamer_joinery.wheel_iron(m, side, AXLE, WHEEL)
@@ -95,16 +103,18 @@ def hull(m):
     # used to pierce each other at the stern where the keel rises through the water.
     s = np.linspace(-1, 1, 40 if m.far else 320)
     top, low = h.sheer(s), h.keel(s)
-    waterline = np.clip((top - 0.16) / (top - low), 0, 1)
+    waterline = np.clip((top - steamer_fittings.WATERLINE) / (top - low), 0, 1)
     split = 2 / np.pi * np.arccos(waterline ** (1 / (2 - h.full)))
-    for tint, start, end in ((RED, np.zeros_like(s), split), (WHITE, split, np.ones_like(s))):
+    for tint, start, end in ((ANTIFOULING, np.zeros_like(s), split), (WHITE, split, np.ones_like(s))):
         grid = h.point(s, np.linspace(start, end, 6 if m.far else 29))
+        uv = grid[..., [2, 1]]
         for sign in (-1, 1):
-            m.grid("Paint", grid * [sign, 1, 1], tint, flip=sign < 0)
+            m.grid("Enamel", grid * [sign, 1, 1], tint, uv, flip=sign < 0)
         for i in (0, -1):
             half = grid[:, i]
             if half[-1, 1] > half[0, 1]:
-                m.grid("Paint", np.stack([half * [-1, 1, 1], half], 1), tint, flip=i == -1)
+                cap = np.stack([half * [-1, 1, 1], half], 1)
+                m.grid("Enamel", cap, tint, cap[..., :2], flip=i == -1)
     portlights(m, h)
     return h
 
@@ -133,8 +143,8 @@ def portlights(m, h):
 def main_deck(m):
     top = lambda z: deck_level(z) + 1.12  # noqa: E731
     floor(m, "Deck", (0.8, 0.8, 0.8), deck_edge, lambda z: deck_level(z) + 0.03, -27.9, 27.8, n=160)
-    floor(m, "Paint", WHITE, deck_edge, lambda z: deck_level(z) - 0.10, -27.9, 27.8, n=160, up=False)
-    band(m, "Paint", WHITE, deck_edge, lambda z: deck_level(z) - 0.10, top, -27.9, 27.8, n=160)
+    floor(m, "Enamel", WHITE, deck_edge, lambda z: deck_level(z) - 0.10, -27.9, 27.8, n=160, up=False)
+    band(m, "Enamel", WHITE, deck_edge, lambda z: deck_level(z) - 0.10, top, -27.9, 27.8, n=160)
     band(m, "Paint", WHITE, deck_edge, deck_level, top, -27.9, 27.8, -0.06, 160, inside=True)
     band(m, "Paint", STRIPE, deck_edge, lambda z: deck_level(z) - 0.10, lambda z: deck_level(z) + 0.045, -27.9, 27.8, 0.004, 160)
     band(m, "Deck", (0.8, 0.45, 0.25), deck_edge, lambda z: top(z) - 0.01, lambda z: top(z) + 0.05, -27.9, 27.8, 0.04, 160)

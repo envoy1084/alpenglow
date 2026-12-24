@@ -88,10 +88,11 @@ final class ModelRenderer {
         }
     }
 
-    /// Buildings mark room windows with -1. On boats a negative coat marks planking, 2 plain glass and 3 cabin glass.
+    /// Buildings mark windows with -1. Boats use negative coats for wet wood, 2 or 3 for glass and 4 for enamel.
     private static func finish(_ skin: String) -> (metal: Float, coat: Float) {
         if skin == "Built_Window" { return (0, -1) }
         if skin == "Shore_Window" { return (0, 2) }
+        if skin == "Shore_Enamel" { return (0, 4) }
         if skin == "Shore_Chrome" { return (1, 0) }
         if skin == "Shore_Varnish" { return (0, -0.88) }
         if skin == "Boats_Timber" { return (0, -0.38) }
