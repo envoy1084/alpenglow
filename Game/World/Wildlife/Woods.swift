@@ -10,7 +10,9 @@ struct Woods {
     private let low: [SIMD2<Int32>: [V4]]
 
     /// How far a plant spreads from its foot, as a share of its height. An overhanging one leans out over the water.
-    private static let spread: [String: Float] = ["HazelA": 0.5, "HazelB": 0.6, "Overhang": 1.3, "Thicket": 1]
+    private static let spread: [String: Float] = [
+        "HazelA": 0.5, "HazelB": 0.6, "HazelC": 0.6, "Overhang": 1.3, "Thicket": 1,
+    ]
     private static let crown: Float = 0.27
     private static let widest: Float = 10
 

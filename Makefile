@@ -23,7 +23,7 @@ BAKES := $(shell find Assets -type f ! -name 'Basin.png' ! -name '.DS_Store' 2>/
 # A fast build for daily work: only what changed is compiled, and the assets are linked instead of copied.
 DEV := $(OUT)/Dev.app/Contents
 
-.PHONY: dev app run engine format lint test check assets waterfront paddler people
+.PHONY: dev app run engine format lint test check assets forest waterfront paddler people
 dev: $(DEV)/MacOS/Alpenglow $(OUT)/Alpenglow.metallib
 	@mkdir -p $(DEV)/Resources
 	@cp App/Info.plist $(DEV)/
@@ -122,6 +122,11 @@ export KAYAK_ASSETS ICT_FACE MAKEHUMAN
 BLENDER := blender -b --disable-autoexec --python-exit-code 1
 EXPORT := --python Art/Models/export_model.py --
 
+forest:
+	$(PYTHON) Art/Forest/scans.py
+	$(PYTHON) Art/Forest/leaves.py
+	$(PYTHON) Art/Forest/grow.py
+
 assets:
 	mkdir -p Assets/Models
 	$(PYTHON) Art/Lake/fetch.py
@@ -147,8 +152,7 @@ assets:
 	$(PYTHON) Art/Structures/build.py
 	$(PYTHON) Art/Structures/village.py
 	$(PYTHON) Art/Structures/pylons.py
-	$(PYTHON) Art/Forest/leaves.py
-	$(PYTHON) Art/Forest/grow.py
+	$(MAKE) forest
 	$(PYTHON) Art/Wildlife/build_birds.py
 	$(PYTHON) Art/Wildlife/fish.py
 	$(PYTHON) Art/Wildlife/grazers.py
