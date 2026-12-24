@@ -20,7 +20,7 @@ final class ModelShelf {
     }
 
     /// The model if it is at hand. Otherwise it is on its way, or read at once when `waiting`.
-    func model(_ name: String, waiting: Bool) throws -> Model? {
+    func model(_ name: String, waiting: Bool, distant: Bool = false, source: String? = nil) throws -> Model? {
         switch slots[name] {
         case .ready(let model): return model
         case .failed(let error): throw error
@@ -28,28 +28,27 @@ final class ModelShelf {
         default: break
         }
         guard !waiting else {
-            let model = try models.load(name)
+            let model = try models.load(source ?? name, distant: distant)
             slots[name] = .ready(model)
             return model
         }
         slots[name] = .reading
         reading.async { [self] in
             let slot: Slot
-            do { slot = .ready(try models.read(name)) } catch { slot = .failed(error) }
+            do { slot = .ready(try models.load(source ?? name, distant: distant)) } catch { slot = .failed(error) }
             lock.withLock { arrived.append((name, slot)) }
         }
         return nil
     }
 
     /// Take in what has been read since the last frame, and let go of everything not in `wanted`.
-    func turn(keeping wanted: Set<String>) throws {
+    func turn(keeping wanted: Set<String>) {
         let fresh = lock.withLock {
             defer { arrived = [] }
             return arrived
         }
         for (name, slot) in fresh {
             guard case .reading? = slots[name] else { continue }
-            if case .ready(let model) = slot { try models.dress(model) }
             slots[name] = slot
         }
         slots = slots.filter { name, slot in

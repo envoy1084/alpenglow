@@ -18,6 +18,15 @@ def fender_pile(m, x, z, top, r=0.17):
     m.tube("Paint", [[x, top - 0.55, z], [x, top, z]], r + 0.004, 20, WHITE)
     m.lathe_at("Paint", (x, top, z), [(r + 0.02, -0.02), (r + 0.02, 0.02), (r + 0.02, 0.02), (r * 0.7, 0.07), (0, 0.09)], 20, WHITE)
     m.box("Pile", x, (top - 1.0) / 2, z - r - 0.05, 0.16, top - 0.2, 0.1, (0.6, 0.6, 0.6))
+    if not m.far:
+        for y in np.linspace(0.18, top - 0.73, 4):
+            m.lathe_at(ZINC, (x, y, z), [(r, 0), (r + 0.009, 0.002), (r + 0.009, 0.064), (r, 0.069)], 32)
+            m.box(RUST, x, y + 0.033, z - r - 0.101, 0.167, 0.071, 0.012)
+            for offset in (-0.044, 0.044):
+                m.bolt(x + offset, y + 0.033, z - r - 0.106, 0.012, "-z", skin=ZINC)
+        for h in (0.08, 0.29):
+            m.lathe_at("Paint", (x, top - h, z), [(r + 0.003, 0), (r + 0.011, 0.004), (r + 0.011, 0.031),
+                       (r + 0.003, 0.033)], 32, GREEN)
     m.solid(x, 0, z, 2 * r + 0.1, 2 * top, 2 * r + 0.2)
 
 
@@ -131,6 +140,15 @@ def iseltwald(m):
         lifebuoy(m, 0, 0, 0.06)
     with m.at(shift(-9.8, top, 5.6), spin(0)):
         bench(m)
+    # At the east end the roadbed drops into the lake behind the landing. Return the retaining
+    # wall under the verge, following the bend until the bank rises above the coping.
+    with m.at(shift(half - 0.14, 0, 5.79), spin(-9)):
+        face(m, 0, 4.22, top - 0.22)
+        coping(m, 0, 4.22, top - 0.06, 0.81)
+        with m.at(shift(4.22, 0, 1.1), spin(-90)):
+            face(m, -1.1, 1.1, top - 0.22)
+            coping(m, -1.1, 1.1, top - 0.06)
+    m.box("Concrete", half - 0.5, top - 0.17, 5.12, 1.0, 0.29, 1.65, bevel=0.018)
 
 
 def giessbach(m):

@@ -19,7 +19,7 @@ def bake(looks):
         a = unit(np.cross(normal, np.where(np.abs(normal[:, 1:2]) < 0.9, [[0, 1.0, 0]], [[1.0, 0, 0]])))
         b = np.cross(normal, a)
         amount = np.zeros(len(place))
-        count = 48 if look in ("Face", "Scalp", "Hands") else 24
+        count = 48 if look in ("Face", "Scalp", "Hands", "Arms") else 24
         start = (place + normal * 0.00065).astype(np.float32)
         for k in np.arange(count) + 0.5:
             angle = np.pi * (1 + np.sqrt(5)) * k
@@ -30,12 +30,12 @@ def bake(looks):
         piece.tags["open"] = np.maximum(0.14, amount / count)
         if look in ("Teeth", "Gums"):
             piece.tags["open"] *= 0.22
-        if look in ("Face", "Scalp", "Hands"):
+        if look in ("Face", "Scalp", "Hands", "Arms"):
             start = (place - normal * 0.00024).astype(np.float32)
             depth = scene.run(
                 start, -normal.astype(np.float32), np.full(len(place), 0.035, np.float32), query="DISTANCE"
             )
             thin = np.exp(-np.maximum(depth, 0) / 0.009)
-            if look != "Hands":
+            if look not in ("Hands", "Arms"):
                 thin *= np.clip((abs(place[:, 0]) - 0.062) / 0.013, 0, 1)
             piece.tags["thin"] = thin

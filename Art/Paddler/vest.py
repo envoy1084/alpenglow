@@ -119,9 +119,9 @@ FLAP = [(0.026, 0.378), (0.142, 0.374), (0.140, 0.414), (0.030, 0.416)]
 RADIO = [(0.066, 0.428), (0.112, 0.428), (0.106, 0.512), (0.070, 0.512)]
 
 
-def build(trunk, jacket):
+def build(trunk, shirt):
     cloth, trim, straps, hard = [], [], [], []
-    shell = cKDTree(jacket.place)
+    shell = cKDTree(shirt.place)
     back = Pad(
         np.vstack([HALF_BACK, np.asarray(HALF_BACK)[::-1] * [-1, 1] + [2 * np.pi * GIRTH, 0]]), 0.024, 0.028, seed=7
     )
@@ -160,18 +160,19 @@ def build(trunk, jacket):
         # Shoulder straps: a padded band sewn on top of the front panel and of the back.
         path, out = harness(trunk, front, back, s)
         # The strap rests on the garment even as the scapula raises the shoulder.
+        for _ in range(6):
+            _, sample = shell.query(path, k=30)
+            top = np.mean(shirt.place[sample], axis=1)
+            blend = np.clip((path[:, 1] - 0.545) / 0.032, 0, 1)[:, None]
+            gap = np.sum((top - path) * out, axis=1, keepdims=True)
+            path = soften(path + out * (gap + 0.007) * blend, 8)
+            ahead = unit(np.gradient(path, axis=0))
+            out = unit(np.cross(ahead, [1, 0, 0]) + [s * 0.31, 0, 0])
         _, sample = shell.query(path, k=30)
-        top = np.mean(jacket.place[sample], axis=1)
-        blend = np.clip((path[:, 1] - 0.553) / 0.032, 0, 1)[:, None]
-        gap = np.sum((top - path) * out, axis=1, keepdims=True)
-        path += out * (gap + 0.006) * blend
-        path = soften(path, 14)
-        ahead = unit(np.gradient(path, axis=0))
-        out = unit(np.cross(ahead, [1, 0, 0]) + [s * 0.31, 0, 0])
         # The pad, tape and webbing bend together. Separate nearest-point weights on the
         # outer strap and its lining let them shear through one another in a high brace.
         weights = trunk.weights(path)
-        weights += blend * (jacket.weights[sample].mean(1) - weights)
+        weights += blend * (shirt.weights[sample].mean(1) - weights)
         weights = gaussian_filter1d(weights, 4, axis=0)
         layers = [
             ("VestSide", 0, len(path), 0.0, 0.046, 0.013),
@@ -234,7 +235,7 @@ def build(trunk, jacket):
         if piece.place[:, 1].max() > 0.56:
             _, near = shell.query(piece.place, k=8)
             follow = np.clip((piece.place[:, 1] - 0.54) / 0.05, 0, 1)[:, None]
-            piece.weights += follow * (jacket.weights[near].mean(1) - piece.weights)
+            piece.weights += follow * (shirt.weights[near].mean(1) - piece.weights)
     return pieces
 
 

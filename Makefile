@@ -23,7 +23,7 @@ BAKES := $(shell find Assets -type f ! -name 'Basin.png' ! -name '.DS_Store' 2>/
 # A fast build for daily work: only what changed is compiled, and the assets are linked instead of copied.
 DEV := $(OUT)/Dev.app/Contents
 
-.PHONY: dev app run engine format lint test check assets waterfront paddler people
+.PHONY: dev app run engine format lint test check assets forest waterfront paddler people
 dev: $(DEV)/MacOS/Alpenglow $(OUT)/Alpenglow.metallib
 	@mkdir -p $(DEV)/Resources
 	@cp App/Info.plist $(DEV)/
@@ -122,6 +122,11 @@ export KAYAK_ASSETS ICT_FACE MAKEHUMAN
 BLENDER := blender -b --disable-autoexec --python-exit-code 1
 EXPORT := --python Art/Models/export_model.py --
 
+forest:
+	$(PYTHON) Art/Forest/scans.py
+	$(PYTHON) Art/Forest/leaves.py
+	$(PYTHON) Art/Forest/grow.py
+
 assets:
 	mkdir -p Assets/Models
 	$(PYTHON) Art/Lake/fetch.py
@@ -147,8 +152,7 @@ assets:
 	$(PYTHON) Art/Structures/build.py
 	$(PYTHON) Art/Structures/village.py
 	$(PYTHON) Art/Structures/pylons.py
-	$(PYTHON) Art/Forest/leaves.py
-	$(PYTHON) Art/Forest/grow.py
+	$(MAKE) forest
 	$(PYTHON) Art/Wildlife/build_birds.py
 	$(PYTHON) Art/Wildlife/fish.py
 	$(PYTHON) Art/Wildlife/grazers.py
@@ -172,7 +176,7 @@ waterfront:
 	mkdir -p Assets/Models Assets/Skins
 	$(PYTHON) Art/Waterfront/fetch.py
 	$(PYTHON) Art/Waterfront/bake_skins.py
-	$(PYTHON) Art/Models/skins.py $(KAYAK_SOURCES)/assets/boats/textures T_Boats_ 1024
+	$(PYTHON) Art/Models/skins.py $(KAYAK_SOURCES)/assets/boats/textures T_Boats_ 2048
 	$(PYTHON) Art/Models/skins.py $(KAYAK_SOURCES)/assets/gear/textures T_Gear_
 	$(BLENDER) $(KAYAK_SOURCES)/assets/boats/blender/RowingBoats.blend --python Art/Waterfront/export_craft.py
 	$(BLENDER) $(KAYAK_SOURCES)/assets/gear/blender/DeckStates.blend --python Art/Gear/export.py
@@ -189,6 +193,8 @@ paddler:
 	$(BLENDER) $(BODY_MESHES) --python Art/Paddler/extract.py -- body $(PADDLER)
 	$(BLENDER) $(KAYAK_SOURCES)/assets/kayak/blender/Kayak.blend --python Art/Paddler/extract.py -- kayak $(PADDLER)
 	$(PYTHON) Art/Paddler/body.py $(PADDLER)
+	$(PYTHON) Art/Paddler/shirt.py $(PADDLER)
+	$(BLENDER) --python Art/Paddler/drape.py -- $(PADDLER)
 	$(PYTHON) Art/Paddler/assemble.py $(PADDLER)
 	$(PYTHON) Art/Paddler/cloth_maps.py
 	$(PYTHON) Art/Paddler/hand_maps.py $(PADDLER)

@@ -26,7 +26,7 @@ struct CrownShape {
         let length = Int(data.withUnsafeBytes { $0.loadUnaligned(fromByteOffset: 4, as: UInt32.self) })
         let head = try JSONDecoder().decode(Head.self, from: data[8..<(8 + length)])
         height = head.height
-        conifer = name.hasPrefix("Spruce")
+        conifer = Forest.conifer(name)
         var found = [[Float]](repeating: [], count: Self.bands * Self.sectors)
         data.withUnsafeBytes { raw in
             for vertex in 0..<head.vertices {

@@ -6,7 +6,9 @@
    0.0,
    409.088
   ],
-  "heading": 0
+  "heading": 0,
+  "farOnly": false,
+  "medium": true
  },
  {
   "model": "ChurchIseltwald",
@@ -15,7 +17,9 @@
    0.0,
    807.141
   ],
-  "heading": 0
+  "heading": 0,
+  "farOnly": true,
+  "medium": false
  },
  {
   "model": "ChurchBoenigen",
@@ -24,7 +28,9 @@
    0.0,
    3651.523
   ],
-  "heading": 0
+  "heading": 0,
+  "farOnly": true,
+  "medium": false
  },
  {
   "model": "ChurchRinggenberg",
@@ -33,7 +39,9 @@
    0.0,
    1810.48
   ],
-  "heading": 0
+  "heading": 0,
+  "farOnly": true,
+  "medium": true
  },
  {
   "model": "GrandhotelGiessbach",
@@ -42,7 +50,9 @@
    0.0,
    -2093.214
   ],
-  "heading": 0
+  "heading": 0,
+  "farOnly": true,
+  "medium": true
  },
  {
   "model": "GiessbachLanding",
@@ -51,7 +61,9 @@
    0.0,
    -2010.99
   ],
-  "heading": 0
+  "heading": 0,
+  "farOnly": false,
+  "medium": true
  },
  {
   "model": "GiessbachUpperStation",
@@ -60,7 +72,9 @@
    0.0,
    -2040.652
   ],
-  "heading": 0
+  "heading": 0,
+  "farOnly": true,
+  "medium": false
  },
  {
   "model": "StrandhotelIseltwald",
@@ -69,7 +83,9 @@
    0.0,
    547.717
   ],
-  "heading": 0
+  "heading": 0,
+  "farOnly": false,
+  "medium": true
  },
  {
   "model": "GuesthouseIseltwald",
@@ -78,7 +94,9 @@
    0.0,
    493.629
   ],
-  "heading": 0
+  "heading": 0,
+  "farOnly": false,
+  "medium": true
  },
  {
   "model": "ChaletHarbour",
@@ -87,7 +105,9 @@
    0.0,
    672.646
   ],
-  "heading": 0
+  "heading": 0,
+  "farOnly": true,
+  "medium": true
  },
  {
   "model": "ChaletBay",
@@ -96,7 +116,9 @@
    0.0,
    668.33
   ],
-  "heading": 0
+  "heading": 0,
+  "farOnly": true,
+  "medium": true
  },
  {
   "model": "ChaletMeadow",
@@ -105,7 +127,9 @@
    0.0,
    742.467
   ],
-  "heading": 0
+  "heading": 0,
+  "farOnly": true,
+  "medium": true
  },
  {
   "model": "ChaletPoint",
@@ -114,7 +138,9 @@
    0.0,
    672.229
   ],
-  "heading": 0
+  "heading": 0,
+  "farOnly": false,
+  "medium": true
  },
  {
   "model": "BarnMeadow",
@@ -123,7 +149,9 @@
    0.0,
    808.418
   ],
-  "heading": 0
+  "heading": 0,
+  "farOnly": true,
+  "medium": true
  },
  {
   "model": "BarnRoad",
@@ -132,7 +160,9 @@
    0.0,
    855.364
   ],
-  "heading": 0
+  "heading": 0,
+  "farOnly": true,
+  "medium": false
  },
  {
   "model": "HayHut",
@@ -141,7 +171,9 @@
    0.0,
    867.603
   ],
-  "heading": 0
+  "heading": 0,
+  "farOnly": true,
+  "medium": false
  },
  {
   "model": "WoodShed",
@@ -150,6 +182,8 @@
    0.0,
    821.261
   ],
-  "heading": 0
+  "heading": 0,
+  "farOnly": true,
+  "medium": true
  }
 ]

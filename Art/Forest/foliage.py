@@ -11,17 +11,24 @@ from pathlib import Path
 import numpy as np
 from scipy import ndimage
 
+from bark import trunk_height
+
 OUT = Path(__file__).resolve().parents[2] / "Assets/Forest"
-SPRUCE, BEECH, MAPLE, HAZEL, ASH = range(5)
+SPRUCE, BEECH, MAPLE, HAZEL, ASH, WILLOW, ALDER, FIR, LARCH, LIME, WHITEBEAM, YEW = range(12)
 # Each spray has a single twig of it, painted for close by, this many layers on.
-CLOSE = 5
-SPRUCE_BARK, BEECH_BARK, MAPLE_BARK = range(10, 13)
-# Metres one map of a single twig spans, and the part of its width that holds leaves.
-TWIG = {SPRUCE: (0.42, 0.06, 0.94), BEECH: (0.30, 0.18, 0.86), MAPLE: (0.40, 0.18, 0.86), HAZEL: (0.33, 0.20, 0.84),
-        ASH: (0.46, 0.02, 1.0)}
+CLOSE = 12
+SPRUCE_BARK, BEECH_BARK, MAPLE_BARK, FIR_BARK, ASH_BARK, WILLOW_BARK, HAZEL_BARK, ALDER_BARK, SNAG = range(36, 45)
+# Width in metres, U limits enclosing both twig maps, and the covered fractions
+# reported for each by leaves.py. Trim empty margins without stretching the leaves.
+TWIG = {
+    SPRUCE: (0.42, 0.06, 0.89, (0.17, 0.15)), BEECH: (0.30, 0.29, 0.75, (0.12, 0.12)),
+    MAPLE: (0.40, 0.21, 0.75, (0.14, 0.20)), HAZEL: (0.33, 0.28, 0.74, (0.20, 0.17)),
+    ASH: (0.46, 0.16, 1.00, (0.18, 0.18)), WILLOW: (0.38, 0.28, 0.75, (0.07, 0.07)),
+    ALDER: (0.33, 0.28, 0.73, (0.11, 0.10)), FIR: (0.37, 0.01, 0.90, (0.20, 0.29)),
+    LARCH: (0.34, 0.07, 0.88, (0.22, 0.20)), LIME: (0.36, 0.25, 0.73, (0.15, 0.13)),
+    WHITEBEAM: (0.33, 0.32, 0.76, (0.10, 0.10)), YEW: (0.30, 0.13, 0.98, (0.26, 0.31)),
+}
 UP = np.array([0.0, 1.0, 0.0])
-# Crowns are cut into this many slices and wedges, the same at every level, so that parts out of view can be left out.
-SLICES, WEDGES = 4, 6
 RECORD = [("p", "<f4", 3), ("n", "<i2", 2), ("t", "<f2", 2), ("g", "u1", 4), ("s", "u1", 4)]
 
 
@@ -38,7 +45,7 @@ def ways_out(count=40):
 
 
 class Crown:
-    """Leaf area on a grid, to look out through and to find which way each clump faces."""
+    """Leaf area per cubic metre, for visibility along rays through individual sprays."""
 
     def __init__(self, middles, areas, cell):
         self.cell = cell
@@ -53,6 +60,13 @@ class Crown:
 
     def view(self, spots):
         """Share of light that gets in, fitted as mean + slope . direction."""
+        # Several vertices share a patch of the same twig.
+        cell = self.cell * 0.65
+        indices = np.rint((spots - self.low) / cell).astype(int)
+        shape = tuple(indices.max(0) - indices.min(0) + 1)
+        key = np.ravel_multi_index((indices - indices.min(0)).T, shape)
+        _, first, lookup = np.unique(key, return_index=True, return_inverse=True)
+        spots = self.low + indices[first] * cell
         ways = ways_out()
         seen = np.zeros((len(spots), len(ways)), np.float32)
         reach = np.linalg.norm(np.array(self.leaf.shape) * self.cell)
@@ -62,21 +76,18 @@ class Crown:
                 deep += self.sample(self.leaf, spots + way * at) * step
                 at += step
                 step *= 1.12
-            seen[:, i] = np.exp(-0.62 * deep)
-        return seen.mean(1), seen @ ways * 3 / len(ways)
-
-    def facing(self, spots, width):
-        """Away from the middle of the clump a leaf belongs to."""
-        soft = ndimage.gaussian_filter(self.leaf, width / self.cell)
-        slope = np.stack([self.sample(-np.gradient(soft, axis=k), spots) for k in range(3)], 1)
-        return slope / (np.linalg.norm(slope, axis=1, keepdims=True) + 1e-6)
+            seen[:, i] = np.exp(-0.78 * deep)
+        return seen.mean(1)[lookup], (seen @ ways * 3 / len(ways))[lookup]
 
 
 class Mesh:
-    def __init__(self):
+    def __init__(self, fine):
+        self.fine = fine
         self.place, self.normal, self.uv, self.tag, self.faces = [], [], [], [], []
         self.middles, self.areas = [], []
         self.count = 0
+        self.group = 0
+        self.groups = []
 
     def add(self, place, normal, uv, tag, faces):
         self.place.append(np.asarray(place, np.float32))
@@ -84,10 +95,19 @@ class Mesh:
         self.uv.append(np.asarray(uv, np.float32))
         self.tag.append(np.asarray(tag, np.float32))
         self.faces.append(np.asarray(faces, np.uint32) + self.count)
+        self.groups.append(self.group if tag[0][1] < SPRUCE_BARK else 0)
         self.count += len(place)
 
     def tube(self, spots, radii, sides, layer, sway=0.0, turns=1):
         spots = np.asarray(spots, float)
+        relief = self.fine and sides >= 14 and np.max(radii) > 0.09
+        if relief:
+            # More rings near the root flare and the first forks, where the paddler can approach the trunk.
+            run = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(spots, axis=0), axis=1))])
+            at = np.unique(np.concatenate([run, np.arange(0, min(5., run[-1]), 0.045)]))
+            radii = np.interp(at, run, radii)
+            spots = np.stack([np.interp(at, run, v) for v in spots.T], 1)
+            sides = max(sides, 48)
         n = len(spots)
         ways = np.gradient(spots, axis=0)
         ways /= np.linalg.norm(ways, axis=1, keepdims=True) + 1e-9
@@ -96,42 +116,55 @@ class Mesh:
         other = np.cross(ways, side)
         a = np.linspace(0, 2 * np.pi, sides + 1)
         ring = side[:, None] * np.cos(a)[None, :, None] + other[:, None] * np.sin(a)[None, :, None]
-        place = spots[:, None] + ring * np.asarray(radii)[:, None, None]
+        # Flutes at the foot follow the grain up the trunk and die away at the first forks.
+        r = np.asarray(radii)[:, None]
+        bulge = 0.13 * np.cos(5 * a + spots[:, 1:2] * 0.28) + 0.06 * np.cos(9 * a)
+        bulge *= np.exp(-np.maximum(spots[:, 1:2], 0) * 0.95) * np.clip((r - 0.04) * 10, 0, 1)
+        place = spots[:, None] + ring * (r * (1 + bulge))[:, :, None]
         run = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(spots, axis=0), axis=1))])
-        uv = np.stack(np.broadcast_arrays(np.linspace(0, turns, sides + 1)[None], run[:, None] / 1.6), -1)
+        # Keep the grain at about the same scale on a twig and the trunk. A whole turn closes the seam.
+        span = np.clip(2 * np.pi * np.max(radii) / turns, 0.18, 1.65)
+        uv = np.stack(np.broadcast_arrays(np.linspace(0, turns, sides + 1)[None], run[:, None] / span), -1)
+        uv += np.mod(spots[0, [0, 2]] * [1.18, 2.61], 1)
+        if relief and layer != BEECH_BARK:
+            field = trunk_height(layer - SPRUCE_BARK)
+            coords = np.moveaxis(uv[..., ::-1], -1, 0) * field.shape[0] - 0.5
+            height = ndimage.map_coordinates(field, coords, order=1, mode="grid-wrap")
+            place += ring * (height * np.minimum(0.0035, r * 0.02))[..., None]
         tag = np.zeros((n, sides + 1, 4))
         tag[..., 1] = layer
         tag[..., 2] = np.linspace(sway * 0.3, sway, n)[:, None]
         i, j = np.meshgrid(np.arange(n - 1), np.arange(sides), indexing="ij")
         q = (i * (sides + 1) + j).ravel()
         faces = np.stack([q, q + 1, q + sides + 1, q + 1, q + sides + 2, q + sides + 1], 1)
-        self.add(place.reshape(-1, 3), ring.reshape(-1, 3), uv.reshape(-1, 2), tag.reshape(-1, 4), faces.reshape(-1, 3))
+        # Keep the cut ends closed when seen against the sky. The starting ring is
+        # embedded in another limb or in the soil.
+        end = (n - 1) * (sides + 1)
+        cap = [[end, end + i, end + i + 1] for i in range(1, sides - 1)]
+        faces = np.concatenate([faces.reshape(-1, 3), cap])
+        self.add(place.reshape(-1, 3), ring.reshape(-1, 3), uv.reshape(-1, 2), tag.reshape(-1, 4), faces)
 
-    def spray(self, root, way, flat, length, width, layer, droop, hue, rows=1):
+    def spray(self, root, way, flat, length, width, layer, droop, hue):
         """A bent card: root at the bottom middle, `flat` the direction its upper side looks."""
         way = unit(way)
         across = unit(np.cross(way, flat))
         flat = unit(np.cross(across, way))
         place, uv, normal = [], [], []
-        for i in range(rows + 1):
-            t = i / rows
+        for t in (0., 1.):
             middle = root + way * length * t - UP * droop * length * t * t
             face = unit(flat + way * droop * t * 1.4)
             for s in (-0.5, 0.5):
                 place.append(middle + across * s * width)
                 normal.append(face)
                 uv.append([s + 0.5, 1 - t])
-        faces = []
-        for i in range(rows):
-            q = i * 2
-            faces += [[q, q + 1, q + 2], [q + 1, q + 3, q + 2]]
+        faces = [[0, 1, 2], [1, 3, 2]]
         self.middles.append(root + way * length * 0.5)
         self.areas.append(length * width * 0.5)
         self.add(place, normal, uv, np.tile([0, layer, 1.0, hue], (len(place), 1)), faces)
 
     def twig(self, root, way, flat, scale, layer, droop, fold, hue):
         """A single twig as two wings that fold along the stem and sink towards the tip."""
-        span, left, right = TWIG[layer]
+        span, left, right, coverage = TWIG[layer]
         span *= scale
         way = unit(way)
         across = unit(np.cross(way, flat))
@@ -148,34 +181,34 @@ class Mesh:
         faces = [[c * 2 + a, c * 2 + b, c * 2 + d] for c in range(2) for a, b, d in ((0, 2, 1), (2, 3, 1))]
         normal = np.concatenate(normal)
         self.middles.append(stem.mean(0))
-        self.areas.append(span * span * (right - left) * 0.3)
+        variant = 1 + (self.count // 6) % 2
+        self.areas.append(span * span * coverage[variant - 1])
         self.add(np.concatenate(place), normal / np.linalg.norm(normal, axis=1, keepdims=True), np.concatenate(uv),
-                 np.tile([0, layer + CLOSE, 1.0, hue], (6, 1)), faces)
+                 np.tile([0, layer + variant * CLOSE, 1.0, hue], (6, 1)), faces)
 
-    def parts(self, height):
-        """Which part each piece belongs to: 0 for long wood, then slice by slice, wedge by wedge."""
-        found = []
-        for place, faces in zip(self.place, self.faces):
-            middle = place.mean(0)
-            level = int(np.clip(middle[1] / height * SLICES, 0, SLICES - 1))
-            wedge = int((np.arctan2(middle[2], middle[0]) / (2 * np.pi) % 1) * WEDGES) % WEDGES
-            long = np.ptp(place, axis=0).max() > 3.0
-            found.append(np.full(len(faces), 0 if long else 1 + level * WEDGES + wedge))
-        return np.concatenate(found)
-
-    def finish(self, name, height, clump, bright=None, own=0.55):
-        """`clump` is the radius of the leaf clumps in metres. `bright` holds a level to how open
-        another is, `own` is how much a leaf keeps of its own tilt."""
-        place, normal = np.concatenate(self.place), np.concatenate(self.normal)
-        uv, tag = np.concatenate(self.uv), np.concatenate(self.tag)
-        leaves = tag[:, 1] < SPRUCE_BARK
-        crown = Crown(np.array(self.middles), np.array(self.areas), max(0.12, clump * 0.30))
+    def finish(self, name, height, clump, crown=None):
+        """Only the finest model casts local shade. Every level looks up light in that same volume."""
+        groups = np.asarray(self.groups)
+        order = np.argsort(groups, kind="stable")
+        sizes = np.array([len(p) for p in self.place])
+        old = sizes.cumsum() - sizes
+        starts = sizes[order].cumsum() - sizes[order]
+        faces = np.concatenate([self.faces[i] - np.uint32(old[i]) + np.uint32(start)
+                                for i, start in zip(order, starts)])
+        wood = sum(len(self.faces[i]) for i in order if groups[i] == 0) * 3
+        def sorted_values(values):
+            return np.concatenate([values[i] for i in order])
+        place, normal, uv, tag = map(sorted_values, [self.place, self.normal, self.uv, self.tag])
+        # Lidar measures the highest tip, including the leaves beyond the last fork.
+        scale = height / place[:, 1].max()
+        place[:, 1] *= scale
+        normal[:, 1] /= scale
+        if crown is None:
+            if self.middles:
+                crown = Crown(np.array(self.middles) * [1, scale, 1], np.array(self.areas), np.clip(clump * 0.21, 0.12, 0.22))
+            else:
+                crown = Crown(np.array([[0, 0, 0]]), np.array([0]), clump)
         mean, slope = crown.view(place)
-        share = float(mean[leaves].mean())
-        if bright:
-            mean, slope, share = mean * bright / share, slope * bright / share, bright
-        # A leaf answers the light by its own tilt and by that of the clump it lies on.
-        normal[leaves] = normal[leaves] * own + crown.facing(place[leaves], clump * 0.6) * (1.3 - own)
         normal /= np.linalg.norm(normal, axis=1, keepdims=True) + 1e-9
         n = normal / np.maximum(np.abs(normal).sum(1, keepdims=True), 1e-9)
         flat = np.where(n[:, 2:3] >= 0, n[:, :2], (1 - np.abs(n[:, 1::-1])) * np.where(n[:, :2] >= 0, 1, -1))
@@ -184,20 +217,19 @@ class Mesh:
         table["p"], table["n"], table["t"] = place, np.round(flat * 32767), uv
         table["g"] = np.stack([byte(mean + slope[:, 1] * 0.6), tag[:, 1], byte(tag[:, 2]), byte(tag[:, 3])], 1)
         table["s"] = np.concatenate([byte(slope * 0.25 + 0.5), byte(mean)[:, None]], 1)
-        faces, part = np.concatenate(self.faces).astype("<u4"), self.parts(height)
-        faces = faces[np.argsort(part, kind="stable")]
-        counts = np.bincount(part, minlength=1 + SLICES * WEDGES)
-        parts, start = [], 0
-        for count in counts:
-            spots = place[np.unique(faces[start : start + count])] if count else np.zeros((1, 3))
+        counts = np.bincount(groups, weights=sizes, minlength=self.group + 1).astype(int)
+        bounds = []
+        for start, count in zip((np.cumsum(counts) - counts)[1:], counts[1:]):
+            spots = place[start:start + count]
             middle = (spots.min(0) + spots.max(0)) / 2
             reach = np.linalg.norm(spots - middle, axis=1).max()
-            parts.append(dict(first=int(start) * 3, count=int(count) * 3, middle=middle.round(3).tolist(), reach=round(float(reach), 3)))
-            start += count
-        head = json.dumps(dict(vertices=len(table), indices=faces.size, height=height, parts=parts,
+            bounds.append([*(np.round(middle, 3).tolist()), round(float(reach) + 0.002, 3)])
+        head = json.dumps(dict(vertices=len(table), indices=faces.size, height=height, bottom=float(place[:, 1].min()),
+                               wood=wood,
+                               clusters=counts[1:].tolist(), bounds=bounds,
                                radius=float(np.hypot(place[:, 0], place[:, 2]).max()))).encode()
         head += b" " * (-(8 + len(head)) % 16)
         with (OUT / name).open("wb") as sink:
             sink.write(b"ATRE" + struct.pack("<I", len(head)) + head + table.tobytes() + faces.tobytes())
-        print(name, len(faces), "triangles, open", round(share, 2), flush=True)
-        return share
+        print(name, len(faces), "triangles, open", round(float(mean.mean()), 2), flush=True)
+        return crown

@@ -1,0 +1,22 @@
+# Trees on Lake Brienz
+
+The trees, leaf masks, transmission maps and smooth beech bark are original. The species mix is an estimate. The lidar records height and the shape of the crown. It cannot identify each species. The scripts use the lake survey in `Assets/Lake` and its source tiles. Tree heights and positions come from swissSURFACE3D and swissALTI3D, with SWISSIMAGE for cover. Credit © swisstopo.
+
+Eight scans include colour, normals, displacement and roughness. All are [CC0](https://polyhaven.com/en/license).
+
+* [Pine Bark](https://polyhaven.com/a/pine_bark) by Dimitrios Savva, Poly Haven.
+* [Bark Brown 02](https://polyhaven.com/a/bark_brown_02) by Rob Tuytel, Poly Haven.
+* [Knotted Pine Bark](https://polyhaven.com/a/knotted_pine_bark) by Dimitrios Savva, Poly Haven.
+* [Bark Brown 01](https://polyhaven.com/a/bark_brown_01) by Rob Tuytel, Poly Haven.
+* [Bark Willow 02](https://polyhaven.com/a/bark_willow_02) by Charlotte Baglioni, Poly Haven.
+* [Tree Bark 03](https://polyhaven.com/a/tree_bark_03) by Rob Tuytel, Poly Haven.
+* [Bark Willow](https://polyhaven.com/a/bark_willow) by Dario Barresi and Dimitrios Savva, Poly Haven.
+* [Moss Wood](https://polyhaven.com/a/moss_wood) by Rob Tuytel, Poly Haven.
+
+Run `make forest` from the repository root to fetch and cache the 2K Poly Haven maps and build the models. This target needs the macOS Metal tools, Python, NumPy, SciPy and Pillow. The textures are visual matches for the trees here. The scan names identify the source material. Individual species share bark with a similar pattern.
+
+`leaves.py` builds two arrays of 45 textures at 2048 pixels square and a table of alpha thresholds. `grow.py` saves four meshes per tree, with wood first and the same branch order at every level. Each branch has a bounding sphere in tree coordinates. All four levels share shade sampled through the finest crown.
+
+The height in each mesh header runs from the trunk foot to the highest tip. The separate lower bound includes branches hanging below the foot. The renderer frames the pictures with the finest mesh and tests visibility against the bounds of all four meshes. Rebuild the whole set together when the header changes.
+
+After the lake and buildings are in place, run `Art/Forest/plant.py`, `Art/Forest/shade.py`, then `Art/Shore/scatter.py`. Start with the cover maps written by the lake bake. Shading adds to the red channel.

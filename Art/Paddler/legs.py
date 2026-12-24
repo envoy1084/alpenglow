@@ -8,7 +8,7 @@ from shapes import Piece, grid, noise, ribbon
 
 
 def seat():
-    """The seat continues behind both hips and tucks inside the lower hem of the jacket."""
+    """The seat continues behind both hips and tucks inside the lower hem of the shirt."""
     # Height, half width, half depth and centre of the seat from the cockpit centre.
     profile = np.array(
         [

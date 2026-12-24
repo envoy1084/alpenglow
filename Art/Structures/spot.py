@@ -39,7 +39,11 @@ class Spot:
         i, j = np.meshgrid(np.arange(n - 1), np.arange(m - 1), indexing="ij")
         a = (i * m + j).ravel()
         faces = np.concatenate([np.stack([a, a + 1, a + m + 1], 1), np.stack([a, a + m + 1, a + m], 1)])
-        self.mesh.add(skin, rings.reshape(-1, 3), normals.reshape(-1, 3), np.zeros((n * m, 2)) if uv is None else uv.reshape(-1, 2), faces, **look)
+        if uv is None:
+            run = np.r_[0, np.cumsum(np.linalg.norm(np.diff(rings, axis=0), axis=2).mean(1))]
+            arc = np.r_[0, np.cumsum(np.linalg.norm(np.diff(rings, axis=1), axis=2).mean(0))]
+            uv = np.stack(np.meshgrid(run, arc, indexing="ij"), 2)
+        self.mesh.add(skin, rings.reshape(-1, 3), normals.reshape(-1, 3), uv.reshape(-1, 2), faces, **look)
 
     def leaves(self, points, size, colour, tone=(0.5, 1.2)):
         """Small leaves turned every way, about points given in the spot's axes."""

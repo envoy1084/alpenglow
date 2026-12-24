@@ -5,9 +5,17 @@ struct Forest {
     /// Names in Assets/Forest, in the order of `KINDS` in Art/Forest/grow.py. Each has levels 0 to 3.
     static let kinds = [
         "SpruceA", "SpruceB", "SpruceC", "SpruceYoung", "BeechA", "BeechB", "BeechC", "BeechYoung", "MapleA",
-        "MapleB",
-        "AshA", "AshB", "HazelA", "HazelB", "Overhang", "Thicket",
+        "MapleB", "AshA", "AshB", "HazelA", "HazelB", "Overhang", "Thicket",
+        "FirA", "FirB", "FirC", "FirD", "LarchA", "LarchB", "LarchC", "LarchD", "MapleC", "MapleD", "AshC", "AshD",
+        "HazelC", "WillowA", "WillowB", "WillowC", "WillowD", "AlderA", "AlderB", "AlderC", "AlderD", "SnagA",
+        "SnagB", "LimeA", "LimeB", "LimeC", "LimeD", "WhitebeamA", "WhitebeamB", "WhitebeamC",
+        "WhitebeamD", "YewA", "YewB", "YewC", "YewD",
     ]
+    static func conifer(_ name: String) -> Bool {
+        name.hasPrefix("Spruce") || name.hasPrefix("Fir") || name.hasPrefix("Larch") || name.hasPrefix("Snag")
+            || name.hasPrefix("Yew")
+    }
+
     static let levels = 4
     /// Bytes per plant. Mirrors `Plant` in Shaders/Forest.h.
     static let stride = 24

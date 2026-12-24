@@ -1,7 +1,7 @@
 """Bring the rowing boats out of Blender.
 
 blender -b --disable-autoexec RowingBoats.blend --python Art/Waterfront/export_craft.py
-Bake their textures first: Art/Models/skins.py ~/Projects/kayak-ue5/assets/boats/textures T_Boats_ 1024
+Bake their textures first: Art/Models/skins.py ~/Projects/kayak-ue5/assets/boats/textures T_Boats_ 2048
 """
 
 import re
@@ -32,10 +32,10 @@ VARIANT = {
 MOORED = r"SM_RowingBoat_{}_(?!QuayRing|MooringLine)"
 # Model, scene, what to keep, share of the triangles kept near and far.
 BOATS = [
-    ("RowLake", "Lake_Moored", MOORED.format("Lake"), 0.26, 0.022),
-    ("RowClassic", "Classic_Moored", MOORED.format("Classic"), 0.26, 0.022),
+    ("RowLake", "Lake_Moored", MOORED.format("Lake"), 0.9, 0.022),
+    ("RowClassic", "Classic_Moored", MOORED.format("Classic"), 0.9, 0.022),
     ("RowLakeCovered", "Lake_Covered",
-     r"Lake_(Keel|Transom|Strake|Rail|Cove|Brass|BowEye|SternEye|Rivets|Decks|Tarp|Ties|Fender)", 0.26, 0.03),
+     r"Lake_(Keel|Transom|Strake|Rail|Cove|Brass|BowEye|SternEye|Rivets|Decks|Tarp|Ties|Fender)", 0.9, 0.03),
 ]
 
 
