@@ -12,7 +12,7 @@ struct StrokeView: View {
         let mode = interface.settings.controlMode
         GeometryReader { space in
             let room = space.size.width * (1 - interface.layout.share)
-            let isNarrow = room < 560 * scale
+            let isNarrow = room < 490 * scale
             ZStack(alignment: .bottomLeading) {
                 LinearGradient(colors: [.clear, Palette.ink.opacity(0.78)], startPoint: .top, endPoint: .bottom)
                     .frame(height: 400 * scale).frame(maxHeight: .infinity, alignment: .bottom)
@@ -22,15 +22,16 @@ struct StrokeView: View {
                         HStack(spacing: 8 * scale) {
                             let keys = interface.hint(lesson.keys(interface.side, mode), "").glyphs
                             ForEach(keys.indices, id: \.self) { index in
-                                if index > 0 { Text("and").font(Typeface.plain(18 * scale)) }
-                                GlyphView(glyph: keys[index], size: 20 * scale)
+                                if index > 0 { Text("and").font(Typeface.plain((isNarrow ? 14 : 18) * scale)) }
+                                GlyphView(glyph: keys[index], size: (isNarrow ? 13 : 20) * scale)
                             }
                             if !isNarrow { name(lesson).padding(.leading, 8 * scale) }
                         }
                         .legible()
                         if isNarrow {
                             // With large text the table has no room. The stroke in focus still shows its way.
-                            name(lesson)
+                            name(lesson).fixedSize(horizontal: false, vertical: true)
+                                .frame(maxWidth: room - 50 * scale, alignment: .leading)
                             StrokeFigure(lesson: lesson, side: interface.side, lit: true)
                                 .frame(width: 150 * scale, height: 150 * scale)
                         }
