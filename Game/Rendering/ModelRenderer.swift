@@ -31,7 +31,7 @@ final class ModelRenderer {
         var movesBefore: [String: Matrix] = [:]
         /// How bright its part named Lamp shines, 0 to 1.
         var lamp: Float = 0
-        /// Height above the lake up to which it is wet.
+        /// Height above the lake up to which it is wet. From -5 to 0, how far from its middle it is dry along X.
         var wetLine: Float = -10
         /// Water on the kayak's fore deck.
         var deck: DeckWater?

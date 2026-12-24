@@ -95,11 +95,14 @@ fragment Shaded paintModel(ModelIn in [[stage_in]], bool front [[front_facing]],
     s.leaf = 0.;
     bool enamel = item.finish.x == 4.;
     s.coat = enamel ? .32 : saturate(abs(item.finish.x));
-    // Splashed up to a ragged line above the water.
-    float line = item.finish.y + (brokenNoise(in.uv * 37.) - .5) * .05;
-    float wet = smoothstep(line + .03, line - .03, world.y);
+    // Splashed up to a ragged line above the water. A paddle is wet from its blades in to the drip rings instead.
+    bool held = item.finish.y < 0. && item.finish.y > -5.;
+    float dry = held ? -item.finish.y - abs(dot(in.offset - item.now[3].xyz, normalize(item.now[0].xyz)))
+                     : world.y - item.finish.y;
+    dry -= (brokenNoise(in.uv * 37.) - .5) * .05;
+    float wet = smoothstep(.03, -.03, held ? min(dry, world.y) : dry);
     // Beads cling above the edge of the film.
-    float beads = smoothstep(.70, .78, valueNoise(in.uv * 610.)) * smoothstep(line + .12, line, world.y);
+    float beads = smoothstep(.70, .78, valueNoise(in.uv * 610.)) * smoothstep(.12, 0., dry);
     wet = max(wet, beads);
     // Splash remains on the bottom boards between the ribs.
     if (item.finish.x < 0. && world.y < .20) {
@@ -108,7 +111,7 @@ fragment Shaded paintModel(ModelIn in [[stage_in]], bool front [[front_facing]],
     }
     // Wood and cloth drink water and darken. Gelcoat and paint only turn glossier.
     s.albedo *= mix(1., mix(.7, .985, smoothstep(.1, .3, s.coat)), wet);
-    s.roughness = mix(s.roughness, min(s.roughness, .12), wet);
+    s.roughness = mix(s.roughness, min(s.roughness, held ? .2 : .12), wet);
     s.coat = max(s.coat, wet);
     DeckWater deck = deckWater(aboard, (f.boat * float4(n, 0.)).y, item, f.eye.w);
     if (deck.damp > 0.) {
