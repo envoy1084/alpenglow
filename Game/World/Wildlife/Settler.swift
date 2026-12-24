@@ -14,6 +14,8 @@ struct Settler {
             place + way * along + SIMD2(-way.y, way.x) * right
         }
         let shoal = spot(7, 2)
+        // The shallow edge of the reed bed east of the Iseltwald slip, outside its boat channel.
+        let reeds = SIMD2<Float>(-871.5, 527)
         let banks = openBank(around: place)
         let heron = banks.isEmpty ? [] : [heron(on: banks, Seed(value: 21))]
         let sky = spot(40, 35)
@@ -30,6 +32,7 @@ struct Settler {
                 at: spot(17, -8),
                 seed: Seed(value: 5)),
             Shoal(.whitefish, count: 34, at: shoal, bed: lake.height(shoal.x, shoal.y), seed: Seed(value: 3)),
+            Shoal(.pike, count: 1, at: reeds, bed: lake.height(reeds.x, reeds.y), seed: Seed(value: 247)),
         ]
     }
 

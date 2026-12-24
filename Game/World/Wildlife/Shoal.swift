@@ -60,8 +60,8 @@ final class Shoal: Band {
             kind: .trout, model: "Trout", length: 0.52, cruise: 0.8, burst: 8, spacing: 6, depth: 0.8...5,
             clearance: 0.5, roam: 22)
         static let pike = Habit(
-            kind: .pike, model: "Pike", length: 0.78, cruise: 0.18, burst: 9, spacing: 8, depth: 0.7...3.5,
-            clearance: 0.25, idle: 0.8, roam: 6)
+            kind: .pike, model: "Pike", length: 0.78, cruise: 0.18, burst: 9, spacing: 8, depth: 0.42...3.5,
+            clearance: 0.25, idle: 0.8, roam: 2.5)
         static let burbot = Habit(
             kind: .burbot, model: "Burbot", length: 0.45, cruise: 0.10, burst: 5, spacing: 5, depth: 2...40,
             clearance: 0.06, idle: 0.9, roam: 3)
@@ -106,7 +106,7 @@ final class Shoal: Band {
         let depth = self.seed.between(habit.depth.lowerBound, (habit.depth.lowerBound + deepest) / 2)
         middle = V3(home.x, -(habit.onBed ? -bed - habit.clearance : depth), home.y)
         goal = middle
-        let radius = habit.length * habit.spacing * pow(Float(count), 0.4)
+        let radius = count == 1 ? 0 : habit.length * habit.spacing * pow(Float(count), 0.4)
         let yaw = self.seed.next() * 2 * .pi
         for _ in 0..<count {
             var p = self.seed.around(home, radius)
