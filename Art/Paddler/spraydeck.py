@@ -1,6 +1,7 @@
 """A neoprene spray deck stretched from the cockpit rim to the waist, with its tunnel up under the vest."""
 
 import numpy as np
+import skeleton as sk
 from scipy.ndimage import gaussian_filter1d
 from shapes import Piece, grid, noise, resample, ribbon, soften, tube
 
@@ -103,3 +104,12 @@ def build(coaming, trunk):
     grab = ribbon("Loop", path, np.tile([0, 1.0, 0.25], (len(path), 1)), 0.022, 0.0026, sides=6)
     grab.tags["share"] = np.zeros(len(grab.place))
     return [deck, band, grab]
+
+
+def loosen(deck):
+    """The sheet between the rim and the waist sags and bounces."""
+    share = deck.tags["share"] ** (1 / 1.5)
+    ahead = sk.step(0.30, -0.10, deck.place[:, 2])
+    loose = np.clip(4 * share * (1 - share), 0, 1) * (0.35 + 0.65 * ahead)
+    deck.weights *= (1 - loose)[:, None]
+    deck.weights[:, sk.DECK] += loose

@@ -240,7 +240,7 @@ def build(trunk, jacket):
 
 def harness(trunk, front, back, sign):
     """One strap crosses a shoulder at constant distance from the neck, over both foam panels."""
-    height = np.linspace(0.504, 0.651, 54)
+    height = np.linspace(0.504, 0.624, 54)
     theta = np.full_like(height, 0.68)
     for _ in range(8):
         theta = np.arcsin(np.clip(0.091 / trunk.radius(theta, height), 0, 1))
@@ -254,8 +254,8 @@ def harness(trunk, front, back, sign):
         end = np.clip((height - 0.504) / 0.025, 0, 1)
         lift = gaussian_filter(panel.top(sample), 4) + 0.006 * end
         path = trunk.wrap(flat, lift)
-        neck = np.clip((height - 0.54) / 0.09, 0, 1)
-        path[:, 0] += neck * (sign * 0.107 - path[:, 0])
+        neck = np.clip((height - 0.53) / 0.08, 0, 1)
+        path[:, 0] += neck * (sign * 0.104 - path[:, 0])
         return path
 
     chest = strap_side(front, sign * theta, False)

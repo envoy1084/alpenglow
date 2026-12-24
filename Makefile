@@ -108,13 +108,17 @@ check: lint test app
 #   KAYAK_SOURCES  the kayak and paddle project
 #   KAYAK_ASSETS   the material library
 #   BODY_MESHES    human_base_meshes_bundle.blend, from the zip named in Art/Paddler/SOURCES.md
+#   ICT_FACE       FaceXModel of ICT-FaceKit, and MAKEHUMAN, a folder with MakeHuman's base mesh and skins.
+#                  Art/Paddler/SOURCES.md says where both come from
 PYTHON ?= research/scratchpad/venv/bin/python
 KAYAK_SOURCES ?= $(HOME)/Projects/kayak-ue5
 KAYAK_ASSETS ?= $(HOME)/Projects/kayak-assets
 BODY_MESHES ?= research/scratchpad/paddler/human_base_meshes_bundle.blend
 PADDLER := research/scratchpad/paddler
 PEOPLE := research/scratchpad/people
-export KAYAK_ASSETS
+ICT_FACE ?= research/scratchpad/human/ict/FaceXModel
+MAKEHUMAN ?= research/scratchpad/human/mh
+export KAYAK_ASSETS ICT_FACE MAKEHUMAN
 BLENDER := blender -b --disable-autoexec --python-exit-code 1
 EXPORT := --python Art/Models/export_model.py --
 
@@ -190,7 +194,8 @@ paddler:
 	$(PYTHON) Art/Paddler/body.py $(PADDLER)
 	$(PYTHON) Art/Paddler/assemble.py $(PADDLER)
 	$(PYTHON) Art/Paddler/cloth_maps.py
-	$(PYTHON) Art/Paddler/skin_maps.py $(PADDLER)
+	$(PYTHON) Art/Paddler/hand_maps.py $(PADDLER)
+	$(PYTHON) Art/Paddler/face_maps.py $(PADDLER)
 
 # The people around the lake, and where they stand. Reads the waterfront and the kayak that `paddler` extracts.
 people:
