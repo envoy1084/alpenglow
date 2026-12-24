@@ -60,7 +60,9 @@ final class ModelRenderer {
     /// The shelf can read ahead while the main thread loads a new view after a jump.
     func load(_ name: String, distant: Bool = false) throws -> Model {
         try Model(device, folder.appendingPathComponent("Models/\(name).model")) { [self] skin in
-            let key = distant && skin.hasPrefix("Built_") ? skin + ".far" : skin
+            let reduced =
+                distant && (skin.hasPrefix("Built_") || skin.hasPrefix("Shore_") || skin.hasPrefix("Boats_"))
+            let key = reduced ? skin + ".far" : skin
             return try lock.withLock {
                 if let known = skins.object(forKey: key as NSString) { return known }
                 let maps = try ModelSkin(textures, folder.appendingPathComponent("Skins/\(key)"))
@@ -96,7 +98,7 @@ final class ModelRenderer {
             now: placed.now * local, before: placed.before * earlier, tint: V4(part.tint, look.metal),
             finish: V4(
                 look.coat, part.skin == "Built_Leaf" ? 1 : placed.model.dressing == nil ? placed.wetLine : 0,
-                placed.relief ? 2 : stone ? -1 : 1, 1),
+                placed.relief && placed.model.dressing != nil ? 2 : stone ? -1 : 1, 1),
             glow: V4(repeating: part.name == "Lamp" ? placed.lamp * 14 : 0),
             film: Self.lanes(placed.deck?.film), damp: Self.lanes(placed.deck?.damp))
     }

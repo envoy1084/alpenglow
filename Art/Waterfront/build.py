@@ -42,6 +42,11 @@ def build(name):
         BUILDERS[name](mesh)
         triangles, parts = mesh.save(ROOT / f"Assets/Models/{name}{'Far' if far else ''}.model")
         print(f"{name}{'Far' if far else ''}: {triangles} triangles, {parts} parts, {len(mesh.solids)} solids", flush=True)
+    if name == "Lotschberg":
+        detail = Mesh(seed=1914)
+        steamer.close_fittings(detail)
+        triangles, parts = detail.save(ROOT / "Assets/Models/LotschbergDetail.model")
+        print(f"LotschbergDetail: {triangles} triangles, {parts} parts", flush=True)
     if mesh.solids:
         folder = ROOT / "Assets/Solids"
         folder.mkdir(exist_ok=True)

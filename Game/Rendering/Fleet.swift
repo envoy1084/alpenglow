@@ -6,17 +6,21 @@ import simd
 /// Draws what floats: moored boats and their lines, buoys, the raft and the steamer.
 final class Fleet {
     private struct Pair {
-        let near, far: Model
+        let name: String
+        let far: Model
     }
 
     private var pairs: [String: Pair] = [:]
     private let ropes: [(sag: Float, pair: Pair)]
     private let steamer: Pair
+    private let shelf: ModelShelf
+    private var lastEye: V3?
     private var last: (places: [Matrix], wheel: Matrix)?
 
     init(_ models: ModelRenderer) throws {
+        shelf = ModelShelf(models)
         func pair(_ name: String) throws -> Pair {
-            Pair(near: try models.load(name), far: try models.load(name + "Far"))
+            Pair(name: name, far: try models.load(name + "Far", distant: true))
         }
         for name in Moorings.Hull.known.keys { pairs[name] = try pair(name) }
         ropes = [
@@ -26,7 +30,7 @@ final class Fleet {
         steamer = try pair("Lotschberg")
     }
 
-    func objects(_ scene: Scene, moved: Bool) -> [ModelRenderer.Placed] {
+    func objects(_ scene: Scene, moved: Bool) throws -> [ModelRenderer.Placed] {
         let eye = scene.eye.position
         var items: [(pair: Pair, place: Matrix, wet: Float)] = []
         for body in scene.moorings.bodies {
@@ -43,19 +47,45 @@ final class Fleet {
         let before = moved ? last ?? now : now
         last = now
         let shift = translation(-eye)
-        return items.enumerated().compactMap { index, item -> ModelRenderer.Placed? in
-            let middle = simd_make_float3(item.place * V4(item.pair.near.middle, 1))
+        let jumped = lastEye.map { distance($0, eye) > 60 } ?? true
+        lastEye = eye
+        var wanted: Set<String> = []
+        var result: [ModelRenderer.Placed] = []
+        for (index, item) in items.enumerated() {
+            let far = item.pair.far
+            let middle = simd_make_float3(item.place * V4(far.middle, 1))
             let range = length(middle - eye)
-            guard item.pair.near.reach / max(range, 1) > 0.0012 else { return nil }
+            guard far.reach / max(range, 1) > 0.0012 else { continue }
+            let close = far.reach * 14 + 12
+            var model: Model?
+            if range < close * 1.35 {
+                wanted.insert(item.pair.name)
+                model = try shelf.model(item.pair.name, waiting: jumped && range < close)
+            }
             var placed = ModelRenderer.Placed(
-                model: range > item.pair.near.reach * 14 + 12 ? item.pair.far : item.pair.near, far: item.pair.far,
+                model: range < close ? model ?? far : far, far: far,
                 now: shift * item.place, before: shift * before.places[index], wetLine: item.wet)
             if index == items.count - 1 {
                 placed.moves["Wheel"] = spun
                 placed.movesBefore["Wheel"] = before.wheel
             }
-            return placed
+            result.append(placed)
         }
+        // The rivet rows, deck seams and wheelhouse fittings do not affect the steamer's silhouette.
+        let aboard = simd_make_float3((shift * course).inverse.columns.3)
+        let away = length(aboard - simd_clamp(aboard, [-6, 0, -28], [6, 9, 28]))
+        if away < 58 {
+            let name = "LotschbergDetail"
+            wanted.insert(name)
+            if let detail = try shelf.model(name, waiting: jumped && away < 37), away < 37 {
+                result.append(
+                    .init(
+                        model: detail, far: steamer.far, now: shift * course,
+                        before: shift * before.places[items.count - 1], wetLine: 0.25, relief: true))
+            }
+        }
+        shelf.turn(keeping: wanted)
+        return result
     }
 
     /// A line hangs in a shallow curve. The nearest of three curves is stretched between its ends.

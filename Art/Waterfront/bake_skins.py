@@ -17,7 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "Models"))
 from atlas import BOARDS, PILE, WALL  # noqa: E402
 from fetch import CACHE  # noqa: E402
 from lettering import signs  # noqa: E402
-from skins import OUT, compress  # noqa: E402
+from skins import OUT, compress, distant  # noqa: E402
 
 
 
@@ -59,6 +59,7 @@ def save(name, color, surface):
     pixels = lambda a: Image.fromarray((np.clip(a, 0, 1) * 255 + 0.5).astype(np.uint8))  # noqa: E731
     compress(pixels(color), OUT / f"{name}.color.ktx", True)
     compress(pixels(surface), OUT / f"{name}.surface.ktx", False)
+    distant(name)
     print(name, color.shape[:2], np.round(color.mean((0, 1)), 3), flush=True)
 
 
@@ -185,28 +186,32 @@ def flat(relief, strength, roughness, open_=1.0):
 
 def paint():
     """White paint with rain streaks down V. A tint gives it its colour."""
-    shape = (1024, 1024)
-    streak = gaussian_filter(np.random.default_rng(61).standard_normal(shape), (90, 2.2), mode="wrap")
+    shape = (2048, 2048)
+    streak = gaussian_filter(np.random.default_rng(61).standard_normal(shape), (164, 3.4), mode="wrap")
     streak = np.clip(0.5 + streak / streak.std() * 0.22, 0, 1)
     broad, fine = noise(shape, 60, 62), noise(shape, 4, 63)
-    level = 0.86 - 0.10 * streak * broad - 0.05 * fine * broad
-    save("Shore_Paint", level[..., None] * [1, 0.995, 0.975], flat(fine * 0.5 + broad * 4, 0.25, 0.3 + 0.22 * broad))
+    pores = noise(shape, 1.4, 65, 2)
+    pits = np.clip((0.24 - pores) * 7 * streak * broad, 0, 1)
+    level = 0.86 - 0.12 * streak * broad - 0.05 * fine * broad - 0.15 * pits
+    save("Shore_Paint", level[..., None] * [1, 0.995, 0.975], flat(fine * 0.6 + broad * 5 - pits * 2, 0.29, 0.26 + 0.22 * broad + 0.32 * pits))
 
 
 def zinc():
     """Galvanised steel gone dull."""
-    shape = (512, 512)
+    from scipy.spatial import cKDTree
+
+    size = 2048
+    shape = (size, size)
     rng = np.random.default_rng(71)
-    seeds, tone = rng.uniform(0, 512, (420, 2)), rng.uniform(0, 1, 420)
-    y, x = np.mgrid[:512, :512]
-    near, flake = np.full(shape, 1e9), np.zeros(shape)
-    for (a, b), t in zip(seeds, tone):
-        away = np.minimum(abs(y - a), 512 - abs(y - a)) ** 2 + np.minimum(abs(x - b), 512 - abs(x - b)) ** 2
-        flake = np.where(away < near, t, flake)
-        near = np.minimum(near, away)
-    broad = noise(shape, 40, 72)
-    level = 0.50 + 0.07 * flake - 0.10 * broad
-    save("Shore_SteelZinc", level[..., None] * [0.97, 1.0, 1.02], flat(broad * 2, 0.4, 0.42 + 0.1 * flake + 0.14 * broad))
+    seeds = rng.uniform(0, size, (12500, 2))
+    y, x = np.indices(shape)
+    # Periodic Voronoi cells conserve the spangle across tile boundaries.
+    index = cKDTree(seeds, boxsize=size).query(np.stack([y, x], 2))[1]
+    flake = rng.random(len(seeds))[index]
+    broad = noise(shape, 54, 72)
+    patina = broad * noise(shape, 13, 73)
+    level = 0.50 + 0.095 * flake - 0.09 * broad - 0.11 * patina
+    save("Shore_SteelZinc", level[..., None] * [0.97, 1.0, 1.02], flat(broad * 2 + 0.12 * flake - patina, 0.4, 0.34 + 0.17 * flake + 0.25 * broad))
 
 
 def rust():
@@ -254,8 +259,8 @@ def ends():
 
 
 def window():
-    shape = (256, 256)
-    dirt = noise(shape, 30, 97)
+    shape = (1024, 1024)
+    dirt = noise(shape, 45, 97) + 0.16 * noise(shape, 3, 98)
     save("Shore_Window", (0.02 + 0.03 * dirt)[..., None] * [0.9, 1, 1], flat(dirt * 3, 0.3, 0.07 + 0.08 * dirt))
 
 
