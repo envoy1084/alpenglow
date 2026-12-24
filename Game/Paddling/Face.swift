@@ -2,14 +2,17 @@ import EngineCore
 import Foundation
 import simd
 
-/// Eyes, lids and mouth. The eyes jump to where the boat will go before the head gets there, and the lids blink.
+/// What the paddler's face does. The eyes jump to where the boat will go before the head gets there, and the lids blink.
 struct Face {
     /// Turn of the eyes in the head: to the left, and up, in radians.
     private(set) var gaze = SIMD2<Float>.zero
     /// 0 open, 1 shut.
     private(set) var shut: Float = 0
-    /// How far the jaw hangs, in radians.
-    private(set) var jaw: Float = 0
+    /// How open the mouth is, how hard the blade is pulled, and how much air is blown out: 0 to 1.
+    private var jaw: Float = 0
+    private var strain: Float = 0
+    private var blow: Float = 0
+    private var squint: Float = 0
     private var aim = SIMD2<Float>.zero
     private var wander = SIMD2<Float>.zero
     private var untilGlance: Float = 1
@@ -42,10 +45,22 @@ struct Face {
         }
         blink = min(1, blink + dt / Self.blinkTime)
         let close = sin(.pi * pow(blink, 0.7))
-        // A little of the lid follows the eye down, and hard work or wind narrows it.
-        shut = max(close * close, min(0.5, max(0, -gaze.y * 0.9)))
+        shut = close * close
 
-        let open = effort * (0.014 + 0.012 * breath)
-        jaw += (max(0, open) - jaw) * (1 - exp(-dt * 6))
+        let out = max(0, -breath)
+        let ease = 1 - exp(-dt * 6)
+        jaw += (effort * (0.10 + 0.10 * max(0, breath)) - jaw) * ease
+        blow += (max(0, effort - 0.35) * out - blow) * ease
+        strain += (effort * max(0, breath) * 0.55 - strain) * ease
+        squint += ((splashed ? 0.9 : 0.12 + 0.30 * effort) - squint) * ease
+    }
+
+    /// How far each shape of the model is pulled, in the order of `SHAPES` in Art/Paddler/visage.py.
+    var shapes: [Float] {
+        let up = max(0, gaze.y) / 0.5, down = max(0, -gaze.y) / 0.5
+        return [
+            shut, shut, squint, up, down, jaw, 0.12 * (1 - strain), 0.5 * up, 0.35 * strain + 0.3 * squint, strain,
+            blow,
+        ]
     }
 }

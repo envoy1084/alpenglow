@@ -15,16 +15,16 @@ SECTIONS = np.array(
         [0.145, 0.147, 0.110, 0.128],
         [0.260, 0.148, 0.109, 0.128],
         [0.320, 0.150, 0.112, 0.121],
-        [0.415, 0.164, 0.122, 0.108],
-        [0.482, 0.172, 0.128, 0.097],
-        [0.527, 0.177, 0.126, 0.093],
-        [0.563, 0.186, 0.116, 0.092],
-        [0.598, 0.189, 0.102, 0.092],
-        [0.618, 0.184, 0.091, 0.090],
-        [0.638, 0.166, 0.078, 0.087],
-        [0.649, 0.129, 0.070, 0.084],
-        [0.657, 0.090, 0.066, 0.082],
-        [0.661, 0.077, 0.062, 0.081],
+        [0.415, 0.162, 0.121, 0.108],
+        [0.480, 0.169, 0.124, 0.098],
+        [0.515, 0.172, 0.121, 0.094],
+        [0.545, 0.174, 0.112, 0.092],
+        [0.572, 0.168, 0.101, 0.091],
+        [0.596, 0.148, 0.091, 0.089],
+        [0.614, 0.124, 0.082, 0.087],
+        [0.632, 0.101, 0.074, 0.085],
+        [0.646, 0.087, 0.068, 0.083],
+        [0.656, 0.077, 0.063, 0.081],
     ]
 )
 PROFILE = PchipInterpolator(SECTIONS[:, 0], SECTIONS[:, 1:], axis=0)
@@ -54,13 +54,13 @@ class Torso:
         x, y, z = place.T
         weights = sk.trunk_weights(place)
         for side, sign in zip("LR", [-1, 1]):
-            follows = step(0.485, 0.635, y) * step(0.055, 0.178, sign * x)
+            follows = step(0.460, 0.600, y) * step(0.055, 0.178, sign * x)
             back = step(0.075, 0.118, z)
             weights *= 1 - follows[:, None]
             weights[:, sk.arm(side, sk.CLAVICLE)] = follows * 0.55
             weights[:, sk.extra(side, "scapula")] = follows * 0.45 * back
             weights[:, sk.extra(side, "pectoral")] = follows * 0.45 * (1 - back)
-        neck = step(0.599, 0.665, y) * step(0.155, 0.06, abs(x))
+        neck = step(0.588, 0.640, y) * step(0.160, 0.085, abs(x))
         weights *= 1 - neck[:, None]
         weights[:, sk.NECK] += neck
         return weights
@@ -70,12 +70,12 @@ class Torso:
         z = z - np.polyval(self.line, y)
         a = np.arctan2(x, -z)
         uv = np.stack([a * 0.15, y], 1)
-        offset = np.hypot(x, z) - self.radius(a, y.clip(0.145, 0.661))
-        free = step(0.48, 0.578, y)
+        offset = np.hypot(x, z) - self.radius(a, y.clip(0.145, 0.656))
+        free = step(0.48, 0.578, y) * step(0.640, 0.612, y)
         wrinkled = noise(uv, 0.029, 31)
         tension = np.sin(169 * y + 11 * np.cos(2 * a) + 2 * wrinkled)
         offset -= -0.003 + free * (0.0019 * tension + 0.002 * wrinkled + 0.0014 * noise(uv, 0.011, 12))
-        return np.maximum.reduce([offset, y - 0.659, 0.154 - y]), uv, 0.57 - y + 0.033 * np.sin(a) ** 2
+        return np.maximum.reduce([offset, y - 0.643, 0.154 - y]), uv, 0.57 - y + 0.033 * np.sin(a) ** 2
 
 
 def neck_seal():
@@ -83,31 +83,33 @@ def neck_seal():
     # The inner lip folds back against the nape. It is narrowest under the jaw.
     rows = np.array(
         [
-            [0.610, 0.103, 0.098],
-            [0.636, 0.102, 0.095],
-            [0.649, 0.097, 0.087],
-            [0.652, 0.099, 0.089],
-            [0.655, 0.098, 0.090],
-            [0.657, 0.092, 0.087],
-            [0.665, 0.078, 0.075],
-            [0.671, 0.076, 0.073],
-            [0.673, 0.077, 0.074],
-            [0.675, 0.075, 0.072],
-            [0.675, 0.067, 0.061],
-            [0.666, 0.052, 0.045],
-            [0.642, 0.069, 0.065],
+            [0.632, 0.0860, 0.0680],
+            [0.631, 0.0965, 0.0775],
+            [0.637, 0.0970, 0.0780],
+            [0.643, 0.0940, 0.0770],
+            [0.648, 0.0880, 0.0745],
+            [0.653, 0.0790, 0.0715],
+            [0.660, 0.0690, 0.0680],
+            [0.667, 0.0640, 0.0650],
+            [0.672, 0.0640, 0.0650],
+            [0.676, 0.0620, 0.0630],
+            [0.676, 0.0570, 0.0570],
+            [0.664, 0.0500, 0.0470],
+            [0.640, 0.0660, 0.0640],
         ]
     )
     y, w, d = rows.T[..., None]
     z = 0.081 - (y - 0.645) * 0.42
-    place = np.stack([w * np.sin(angle), y - 0.004 * np.cos(angle), z - d * np.cos(angle)], -1)
+    # The hem dips at the breastbone and the nape, where the yoke falls away from the neck.
+    hem = 0.015 * np.cos(angle) ** 2 * step(0.646, 0.632, y)
+    place = np.stack([w * np.sin(angle), y - hem - 0.004 * np.cos(angle), z - d * np.cos(angle)], -1)
     uv = np.stack(np.broadcast_arrays(0.076 * angle, y), -1)
     seal = Piece(
         "Cuff",
         place.reshape(-1, 3),
         grid(len(rows), 96, True)[:, ::-1],
         uv.reshape(-1, 2),
-        abs(uv[..., 1] - 0.657).ravel(),
+        abs(uv[..., 1] - 0.650).ravel(),
     )
     rim = tube("Cuff", place[2], 0.0016, closed=True)
     return sk.rigid(seal, sk.NECK), sk.rigid(rim, sk.NECK)
@@ -178,7 +180,7 @@ def arm_cut(points, joints, side):
             length + 0.210,
             length + 0.225,
         ],
-        [0.003, 0.039, 0.060, 0.070, 0.071, 0.066, 0.058, 0.055, 0.058, 0.051, 0.046, 0.046, 0.036],
+        [0.003, 0.036, 0.054, 0.062, 0.063, 0.060, 0.053, 0.051, 0.054, 0.048, 0.041, 0.040, 0.032],
     )(d.clip(path[0], length + 0.225))
     seed = 13 if side == "R" else 57
     grain = noise(uv, 0.035, seed)
@@ -240,21 +242,21 @@ def wrist_seal(side, joints):
     # The gasket and the last sleeve rings share an axis and the same twist ramp.
     rows = np.array(
         [
-            [-0.066, 0.041],
-            [-0.054, 0.051],
-            [-0.052, 0.052],
-            [-0.043, 0.050],
-            [-0.032, 0.047],
-            [-0.030, 0.049],
-            [-0.028, 0.046],
-            [-0.022, 0.042],
-            [-0.010, 0.034],
-            [0.003, 0.033],
-            [0.005, 0.034],
-            [0.008, 0.033],
-            [0.009, 0.025],
-            [0.004, 0.018],
-            [-0.030, 0.022],
+            [-0.0595, 0.034],
+            [-0.0600, 0.0445],
+            [-0.0540, 0.0452],
+            [-0.043, 0.0420],
+            [-0.032, 0.0405],
+            [-0.030, 0.0420],
+            [-0.028, 0.0395],
+            [-0.022, 0.0365],
+            [-0.010, 0.0325],
+            [0.003, 0.0315],
+            [0.005, 0.0325],
+            [0.008, 0.0315],
+            [0.009, 0.0250],
+            [0.004, 0.0180],
+            [-0.030, 0.0220],
         ]
     )
     distance = sk.UPPER_LENGTH + sk.LOWER_LENGTH + rows[:, 0]
@@ -276,3 +278,18 @@ def wrist_seal(side, joints):
     rim = tube("Cuff", place[6], 0.0013, closed=True)
     rim.weights = sleeve_weights(side, np.full(len(rim.place), distance[6]))
     return seal, strap, rim
+
+
+def collar_floor(joints_):
+    """Closes the neck hole, which is only seen with the head left out."""
+    middle = joints_[sk.NECK] + [0, 0.002, -0.024]
+    turn = np.linspace(0, 2 * np.pi, 33)[:-1]
+    rings = [
+        middle + np.stack([np.sin(turn) * r, 0 * turn + 0.006 * (1 - r / 0.066), -np.cos(turn) * r * 1.08], 1)
+        for r in (0.066, 0.045, 0.022, 0.001)
+    ]
+    place = np.array(rings)
+    floor = Piece("Cuff", place.reshape(-1, 3), grid(4, 32, True), place.reshape(-1, 3)[:, [0, 2]].copy())
+    floor.weights = sk.weights(len(floor.place))
+    floor.weights[:, sk.NECK] = 1
+    return floor

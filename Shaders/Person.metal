@@ -1,6 +1,6 @@
 #include "Near.h"
-#include "Light.h"
 #include "Normals.h"
+#include "Skin.h"
 
 struct PersonVertex {
     packed_float3 place;
@@ -76,19 +76,63 @@ inline float3 corrected(const device PersonVertex &v, float4 sleeve) {
     return float3(v.place) + unfold(short2(v.normal)) * (sleeve[v.open.z] * float(v.open.w) / 255.);
 }
 
+constant uint expressionShapes = 11;
+
+struct ShapeOffset {
+    packed_short3 place;
+    packed_char4 normal;
+};
+
+// Mirrors `PersonRenderer.Expression` in Swift.
+struct Expression {
+    float4 shapes[3];
+    float4 globes[2];
+    uint vertices;
+    float reach;
+};
+
+// Moves a point of the face from the pose it was built in.
+inline void express(uint id, thread float3 &p, thread float3 &n, const device ShapeOffset *offsets,
+                    constant Expression &e) {
+    if (id >= e.vertices)
+        return;
+    float3 built = p;
+    for (uint k = 0; k < expressionShapes; ++k) {
+        float w = e.shapes[k / 4][k % 4];
+        if (w < .002)
+            continue;
+        const device ShapeOffset &o = offsets[id * expressionShapes + k];
+        p += float3(short3(o.place)) * (w * e.reach / 32767.);
+        n += float3(char4(o.normal).xyz) * (w * 2. / 127.);
+    }
+    // A lid closes along straight lines, so it is lifted over the ball halfway.
+    for (uint k = 0; k < 2; ++k) {
+        float3 q = p - e.globes[k].xyz, rest = built - e.globes[k].xyz;
+        float r = e.globes[k].w + .0004 + .0016 * smoothstep(.84, .97, -normalize(q).z);
+        float far = length(q);
+        if (far < r && rest.z < 0. && length(rest) > e.globes[k].w - .0002)
+            p = e.globes[k].xyz + q * (r / far);
+    }
+}
+
 vertex PersonPoint placePerson(uint id [[vertex_id]], constant Frame &f [[buffer(0)]],
                                const device PersonVertex *points [[buffer(1)]],
                                constant Joint *now [[buffer(5)]], constant Joint *before [[buffer(6)]],
-                               constant float4 &sleeve [[buffer(8)]],
-                               constant float4 &oldSleeve [[buffer(9)]]) {
+                               constant float4 &sleeve [[buffer(8)]], constant float4 &oldSleeve [[buffer(9)]],
+                               const device ShapeOffset *offsets [[buffer(10)]],
+                               constant Expression &expression [[buffer(11)]],
+                               constant Expression &oldExpression [[buffer(12)]]) {
     const device PersonVertex &v = points[id];
-    float3 p = corrected(v, sleeve);
+    float3 p = corrected(v, sleeve), old = corrected(v, oldSleeve);
+    float3 n = unfold(short2(v.normal)), ignored = n;
+    express(id, p, n, offsets, expression);
+    express(id, old, ignored, offsets, oldExpression);
     Joint m = skinned(v, now);
     PersonPoint out;
     out.offset = moveJoint(m, p);
     out.clip = f.clip * float4(out.offset, 1.);
-    out.before = f.previous * float4(moveJoint(skinned(v, before), corrected(v, oldSleeve)), 1.);
-    out.normal = orient(m, unfold(short2(v.normal)));
+    out.before = f.previous * float4(moveJoint(skinned(v, before), old), 1.);
+    out.normal = orient(m, normalize(n));
     out.uv = v.uv;
     out.more = float3(v.seam, float2(uchar4(v.open).xy) / 255.);
     out.above[0] = f.air.z > 0. ? out.offset.y + f.eye.y + .01 : 1.;
@@ -300,28 +344,22 @@ fragment Shaded paintPerson(PersonIn in [[stage_in]], constant Frame &f [[buffer
     Near nigh = nearTo(in.before, f, nearLight, nearPlace);
     s.open *= nigh.open;
     cast *= nigh.sun;
-    // Shade deep folds while preserving warm light close to the terminator.
-    if (kind == skinKind)
-        cast *= mix(.4, 1., smoothstep(.08, .61, s.open));
 
     float3 l = f.sun.xyz, h = normalize(l + toEye), sun = f.sunlight.rgb;
     float nl = saturate(dot(s.normal, l)), nv = max(.03, dot(s.normal, toEye));
     float3 c;
     if (kind == skinKind) {
-        // Dry skin reflects less than clear varnish. The broad lobe integrates the horizon
-        // over a wide cone so a cheek never carries a sharp image of the lake.
-        float nh = saturate(dot(s.normal, h));
-        float specular = mix(.024, .038, wet);
-        float skyRough = mix(s.roughness, .20, wet);
-        float3 reflected = reflect(-toEye, s.normal);
-        float3 skyLight = skylight(s.normal, sh);
-        float3 environment = mix(skylight(reflected, sh) / pi,
-                                 roughSky(sky, reflected, skyRough, skyRough * 8.), mix(.24, .85, wet));
-        float2 split = splitSum(skyRough, nv);
-        float film = specular + (1. - specular) * pow(1. - saturate(dot(toEye, h)), 5.);
-        c = s.albedo / pi * (sun * cast * nl * .96 + skyLight * s.open);
-        c += sun * cast * nl * film * glint(s.roughness, nl, nv, nh);
-        c += environment * (specular * split.x + split.y) * s.open;
+        float turn = length(dfdx(smoothNormal)) + length(dfdy(smoothNormal));
+        float metres = length(dfdx(in.offset)) + length(dfdy(in.offset));
+        SkinLight k;
+        k.toEye = toEye;
+        k.smoothNormal = smoothNormal;
+        k.cast = cast;
+        k.behind = farShadow(world, ridges).x;
+        k.wet = wet;
+        k.transmission = transmission;
+        k.curvature = saturate(turn / max(.00001, metres * 160.));
+        c = skinShade(s, k, f, sh, sky, diffusion);
     } else if (kind == hairKind) {
         // Strands shine along rings: one pale lobe, one that has been through the hair and took its colour.
         float3 strand = normalize(t.v + smoothNormal * .25);
@@ -347,25 +385,6 @@ fragment Shaded paintPerson(PersonIn in [[stage_in]], constant Frame &f [[buffer
         c += roughSky(sky, bright, .055, 0.) * catchlight * opening * 1.12;
     } else {
         c = shade(s, toEye, cast, f, sh, sky);
-    }
-    if (kind == skinKind) {
-        // Light that enters skin comes out a little farther on, red the farthest: shade ends turn warm and
-        // soft.
-        float radius = length(dfdx(smoothNormal)) + length(dfdy(smoothNormal));
-        float metres = length(dfdx(in.offset)) + length(dfdy(in.offset));
-        float curvature = saturate(radius / max(.00001, metres * 160.));
-        float angle = dot(smoothNormal, l);
-        float3 scatter = diffusion.sample(smooth_, float2(angle * .5 + .5, curvature), level(0)).rgb;
-        float3 spread = mix(float3(nl), scatter, float3(.85, .50, .27));
-        c += sun * s.albedo * .96 / pi * (spread - nl) * cast;
-        // Ears and fingertips glow with the sun behind them.
-        float behind = saturate(dot(-smoothNormal, l) * .7 + .3) * saturate(dot(-toEye, l) * .6 + .4);
-        c += sun * float3(.42, .075, .028) * transmission * behind * farShadow(world, ridges).x * .20;
-        c += skylight(-smoothNormal, sh) * float3(.05, .009, .004) * transmission;
-        // Hollows of a face are lit by the skin around them.
-        c += skylight(smoothNormal, sh) * (1. - s.open) * s.albedo * s.albedo * .35 / pi;
-        // A second, sharper film of oil.
-        c += sun * cast * nl * .004 * glint(s.roughness * .6, nl, nv, saturate(dot(s.normal, h)));
     }
     if (fuzz > 0.) {
         float edge = pow(saturate(1. - nv), 3.5);
