@@ -68,6 +68,8 @@ def painter(spec, skin):
     """Bill, legs, eyes and wings from the colours in the spec. `skin` paints the plumage of head and body."""
 
     def paint(t):
+        if np.all(t["region"] == SKIN):
+            return skin(t)
         out = blank(t, (0.2, 0.2, 0.2))
         part = lambda region: {k: v[t["region"] == region] for k, v in t.items()}
 
@@ -103,6 +105,9 @@ def painter(spec, skin):
         look["rough"] = 0.05 + 0.4 * ramp(1.2, 1.35, a)
         put(EYE, look)
         put(WING, arm(spec, part(WING)))
+        if "contour" in spec:
+            feathered = (t["region"] == SKIN) | (t["region"] == WING)
+            out["rough"][feathered] = .86 + .09 * cloud(t["place"][feathered] * 385, 17, 2)
         return out
 
     return paint

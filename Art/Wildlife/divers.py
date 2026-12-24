@@ -3,6 +3,7 @@
 import numpy as np
 
 import birds as part
+import sawbills
 from birds import B
 from landbirds import coat
 from patterns import mix, ramp, rgb
@@ -28,7 +29,7 @@ def hackles(bird):
 def goosander(drake=False):
     ash, silver, brown, red = rgb("4C5256"), rgb("959BA4"), rgb("662E18"), rgb("942B1B")
     spec = dict(
-        cell=.0046, soft=.005, seed=51, iris=rgb("452412"), pupil=.78,
+        cell=.0046, soft=.005, seed=51, iris=rgb("452412"), pupil=.78, close=sawbills.adult,
         body=[(-.232, .041, .016, 1.3), (-.155, .034, .048, 1.36), (-.06, .023, .067, 1.29),
               (.063, .012, .069, 1.23), (.143, .024, .055, 1.15)],
         neck=[(.157, .062, .036, .98), (.154, .104, .030, .98), (.152, .145, .027, .96), (.151, .181, .032, .98)],
@@ -59,6 +60,8 @@ def goosander(drake=False):
         spec["wing"]["above"] = WHITE * .82
 
     def color(tiles, silk, m):
+        if not drake and "contour" in spec:
+            return sawbills.hen(tiles, silk, m)
         if drake:
             back = ramp(.033, .067, m["y"]) * ramp(.105, .055, m["f"])
             body = mix(silver, ash, back)
@@ -77,11 +80,12 @@ def goosander(drake=False):
         spec["cells"][part.TERTIAL] = plume(WHITE, half=ash)
         spec["cells"][part.CREST] = crest(brown, BLACK)
     return spec, painter(spec, coat(spec, (.016, .005, .0026), .00085, color, .60,
-                                    shine=lambda m: m["head"] * (.37 if drake else 0)))
+                                    shine=lambda m: m["head"] * (.37 if drake and "contour" not in spec else 0)))
 
 
 def chick():
     spec, _ = duckling()
+    spec["close"] = sawbills.chick
     umber, soot = rgb("542915"), rgb("302623")
     spec["bill"]["shape"] = [(a, b * .56, c, d, e) for a, b, c, d, e in spec["bill"]["shape"]]
     spec["bill"].update(length=.026, color=BLACK)
@@ -91,6 +95,8 @@ def chick():
     spec["eye"] = (.064, .0725, .0038)
 
     def color(tiles, silk, m):
+        if "contour" in spec:
+            return sawbills.chick_colour(tiles, silk, m)
         f, y = m["f"], m["y"] + (silk - .5) * .008
         body = mix(WHITE, soot, ramp(-.006, .009, y + .012 * np.sin(154 * f + silk)))
         stripe = np.exp(-(((y - .072 - .13 * (f - .06)) / .0035) ** 2))

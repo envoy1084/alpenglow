@@ -69,7 +69,7 @@ final class WildlifeRenderer {
         paint = try library.pipeline("placeAnimal", "paintAnimal") {
             $0.colorAttachments[1].pixelFormat = .rg16Float
         }
-        cast = try library.pipeline("castAnimal", nil)
+        cast = try library.pipeline("castAnimal", "cutAnimal", color: .invalid)
         palettes = try (0..<copies).map { _ in
             guard let buffer = device.makeBuffer(length: Self.paletteSize * MemoryLayout<Rows>.stride) else {
                 throw MetalFailure.allocation("animal bones")
@@ -252,7 +252,10 @@ final class WildlifeRenderer {
         encoder.setRenderPipelineState(cast)
         encoder.setCullMode(.none)
         encoder.setVertexBuffer(palette, offset: 0, index: 5)
-        for batch in batches.values { drawInstances(encoder, batch, of: batch.far.mesh, batch.shadows) }
+        for batch in batches.values where batch.shadows > 0 {
+            encoder.setFragmentTexture(batch.far.color, index: 0)
+            drawInstances(encoder, batch, of: batch.far.mesh, batch.shadows)
+        }
     }
 
     /// Inline constants hold 4 KB, so long batches go in pieces.
