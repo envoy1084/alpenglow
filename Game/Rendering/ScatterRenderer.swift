@@ -22,6 +22,15 @@ final class ScatterRenderer {
         var reach: Float
     }
 
+    // Mirrors Brush in Fronds.h. Both poses use this frame's eye as the origin.
+    private struct Brush {
+        var lastHull = identity
+        var paddle = Matrix(diagonal: .zero)
+        var lastPaddle = Matrix(diagonal: .zero)
+    }
+
+    private var brush = Brush()
+
     private struct Entry: Decodable {
         let name, sort: String
         let reach: Float
@@ -57,7 +66,7 @@ final class ScatterRenderer {
     private let casts: [Bool]
     private let models: [Model]
     private var skins: [String: Skin] = [:]
-    private let planted, table, buckets, blank, drawings, seen: MTLBuffer
+    private let planted, lakeside, table, buckets, blank, drawings, seen: MTLBuffer
     private let count: Int
 
     init(_ device: MTLDevice, _ library: MTLLibrary, assets: URL) throws {
@@ -68,6 +77,7 @@ final class ScatterRenderer {
         }
         let entries = try JSONDecoder().decode([Entry].self, from: text)
         let records = try Data(contentsOf: folder.appendingPathComponent("Scatter.bin"))
+        let band = try Data(contentsOf: folder.appendingPathComponent("Lakeside.bin"))
         count = Int(records.withUnsafeBytes { $0.loadUnaligned(fromByteOffset: 4, as: UInt32.self) })
         let models = try entries.map {
             try Model(device, folder.appendingPathComponent("\($0.name).model"))
@@ -122,9 +132,13 @@ final class ScatterRenderer {
         guard
             let planted = records.withUnsafeBytes({
                 device.makeBuffer(bytes: $0.baseAddress! + 8, length: records.count - 8)
+            }),
+            let lakeside = band.withUnsafeBytes({
+                device.makeBuffer(bytes: $0.baseAddress!, length: band.count)
             }), let drawings = device.makeBuffer(length: blank.length, options: .storageModePrivate),
             let seen = device.makeBuffer(length: Int(start) * 32, options: .storageModePrivate)
         else { throw MetalFailure.allocation("shore") }
+        self.lakeside = lakeside
         (self.planted, self.drawings, self.seen) = (planted, drawings, seen)
         sift = try library.kernel("siftScatter")
         grow = try library.kernel("growScatter")
@@ -142,7 +156,14 @@ final class ScatterRenderer {
     }
 
     /// Choose what to draw. Runs before the shadow maps.
-    func update(_ command: MTLCommandBuffer, _ frame: Frame, terrain: TerrainRenderer) throws {
+    func update(
+        _ command: MTLCommandBuffer, _ frame: Frame, terrain: TerrainRenderer, craft: [ModelRenderer.Placed]
+    ) throws {
+        brush = Brush(lastHull: craft[0].before.inverse)
+        if craft.count > 1 {
+            brush.paddle = craft[1].now.inverse
+            brush.lastPaddle = craft[1].before.inverse
+        }
         guard let blit = command.makeBlitCommandEncoder() else { throw MetalFailure.encoding("shore") }
         blit.copy(from: blank, sourceOffset: 0, to: drawings, destinationOffset: 0, size: blank.length)
         blit.endEncoding()
@@ -159,6 +180,7 @@ final class ScatterRenderer {
             encoder.dispatchThreads(MTLSize(width: count, height: 1, depth: 1), threadsPerThreadgroup: group)
             encoder.set(terrain.survey, at: 6)
             encoder.setTextures(terrain.land + [terrain.photo, terrain.reliefs])
+            encoder.setBuffer(lakeside, offset: 0, index: 8)
             encoder.setComputePipelineState(grow)
             for field in Self.fields {
                 encoder.set(field, at: 7)
@@ -201,6 +223,9 @@ final class ScatterRenderer {
         _ encoder: MTLRenderCommandEncoder, _ view: View, solid: MTLRenderPipelineState,
         cut: MTLRenderPipelineState, kindSlot: Int, where wanted: (Kind) -> Bool = { _ in true }
     ) {
+        withUnsafeBytes(of: brush) {
+            encoder.setVertexBytes($0.baseAddress!, length: $0.count, index: 6)
+        }
         let stride = MemoryLayout<MTLDrawIndexedPrimitivesIndirectArguments>.stride
         for (index, model) in models.enumerated() where (view == .seen || casts[index]) && wanted(kinds[index]) {
             guard let skin = skins[model.parts[0].skin] else { continue }

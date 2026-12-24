@@ -2,6 +2,7 @@
 
 python Art/Shore/scatter.py    Run after stock.py and Art/Lake/falls.py. Writes to Assets/Shore:
 Scatter.bin  "ASCT", count, then 32 bytes each: place, size, turn as a quaternion of shorts, kind, a random number, spare.
+Lakeside.bin One bit per basin cell within 37 m of the navigable lake, least significant bit first.
 rocks.json   Oriented boxes along the waterline of each solid that the hull can touch.
 kinds.json   what may stand on the shore, in the order `kind` counts.
 """
@@ -15,6 +16,7 @@ import numpy as np
 from scipy import ndimage
 
 from contacts import contacts, vertices
+from deposits import fallen, fan, sunken
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "Assets/Shore"
@@ -85,8 +87,8 @@ class Scatter:
         self.rng = np.random.default_rng(1874)
         self.bank = Bank()
         self.records = []
-        streams = json.loads((ROOT / "Assets/Lake/Streams.json").read_text())
-        self.stream = np.array(next(s for s in streams if s["name"] == "Giessbach")["line"])[-160:, [0, 2]]
+        self.streams = json.loads((ROOT / "Assets/Lake/Streams.json").read_text())
+        self.stream = np.array(next(s for s in self.streams if s["name"] == "Giessbach")["line"])[-160:, [0, 2]]
         self.extent = {n: np.ptp(vertices(n, 0), axis=0) for n, k in zip(self.names, self.kinds) if "grown" not in k}
         # The largest connected water body at kayak draught is the lake, not a pond or a stream.
         labels, _ = ndimage.label(self.bank.basin.grid < -.25)
@@ -147,7 +149,9 @@ class Scatter:
         q = after(leaning(up), spin)
         tall = np.array([self.extent[self.names[k]][1] for k in kind]) * size
         base = self.bank.at(x, z)
-        y = base - tall * bury
+        # A chip on a cliff needs a socket. Only bury its foot on gentler slopes.
+        pocket = new & (size < .55) & (np.linalg.norm(slope, axis=1) > .85)
+        y = base - tall * np.where(pocket, .62, bury)
         # The scans have no underside. On a slope each sinks until its lower edge is in the ground too.
         reach = np.array([max(self.extent[self.names[k]][::2]) for k in kind]) * size * 0.45
         for angle in np.arange(8) * np.pi / 4:
@@ -184,6 +188,10 @@ class Scatter:
         self.forest_floor()
         self.walls()
         self.wood()
+        sunken(self)
+        fallen(self)
+        for stream in self.streams:
+            fan(self, stream)
 
     def faces(self):
         """Scanned walls set into steep ground. Each is fitted: its rim goes under the ground and its middle stands out."""
@@ -328,6 +336,7 @@ class Scatter:
         table["q"] = np.round(q / np.linalg.norm(q, axis=1, keepdims=True) * 32767)
         table["r"] = self.rng.integers(0, 65536, len(place))
         (OUT / "Scatter.bin").write_bytes(b"ASCT" + struct.pack("<I", len(table)) + table.tobytes())
+        np.packbits(self.distance < 37, bitorder="little").tofile(OUT / "Lakeside.bin")
         boxes = contacts(table, self.kinds)
         (OUT / "rocks.json").write_text(json.dumps(boxes, separators=(",", ":")))
         shutil.copy(Path(__file__).parent / "kinds.json", OUT / "kinds.json")

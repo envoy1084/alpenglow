@@ -197,6 +197,9 @@ inline float3 raised(float2 at, float spacing, float range, float h, float wet, 
     }
     stands += (1. - cliff) * smoothstep(.03, .2, 1. - n.y) * smoothstep(.1, .6, h) *
               (brokenNoise(at * .8) - .45) * .6;
+    // On the lowest ledges, an offset greater than the grid step folds triangles
+    // back through the wall and can leave a loose stone clear of its support.
+    stands *= mix(.24, 1., smoothstep(2., 10., h));
     // Streams have worn their beds smooth.
     stands *= shown * (1. - smoothstep(.45, .8, wet));
     return float3(at.x + n.x * stands, h + n.y * stands * .6, at.y + n.z * stands);

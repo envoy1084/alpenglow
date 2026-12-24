@@ -50,5 +50,10 @@
   {"name": "Shingle2", "sort": "rock", "reach": 17, "grown": 1400, "shadow": false},
   {"name": "Shingle3", "sort": "rock", "reach": 17, "grown": 1400, "shadow": false},
   {"name": "Shingle4", "sort": "rock", "reach": 17, "grown": 1400, "shadow": false},
-  {"name": "Shingle5", "sort": "rock", "reach": 17, "grown": 1400, "shadow": false}
+  {"name": "Shingle5", "sort": "rock", "reach": 17, "grown": 1400, "shadow": false},
+  {"name": "Hartstongue", "sort": "leaf", "reach": 30, "grown": 1700, "sway": 0.09},
+  {"name": "Bramble", "sort": "leaf", "reach": 40, "grown": 1400, "sway": 0.07},
+  {"name": "Chara", "sort": "weed", "reach": 18, "grown": 1800, "sway": 0.18, "shadow": false},
+  {"name": "Cushion", "sort": "leaf", "reach": 12, "grown": 900, "sway": 0.04, "shadow": false},
+  {"name": "Shells", "sort": "rock", "reach": 6, "grown": 180, "shadow": false}
 ]

@@ -170,7 +170,11 @@ fragment Shaded paintGround(GroundIn in [[stage_in]], constant Frame &f [[buffer
     // A metre in plan can cover twenty metres of cliff. The canopy map projects the
     // trees above and below across that whole face. Use the slope the camera actually sees.
     float3 facing = normalize(cross(dfdx(in.offset), dfdy(in.offset)));
-    float upright = smoothstep(.64, .32, min(abs(facing.y), broad.y)) * smoothstep(1100., 800., range);
+    // On the fine grid the displaced facets are smaller than the paint. Keep
+    // its projection stable across them and follow the survey's larger breaks.
+    float closeWall = smoothstep(42., 22., range);
+    facing = normalize(mix(abs(facing), abs(broad), closeWall * .87));
+    float upright = smoothstep(.64, .32, min(facing.y, broad.y)) * smoothstep(1100., 800., range);
     float grain = brokenNoise(at * .31);
     Covering on;
     // The walls stand out from the survey and draw a narrow ledge between them upright, so it is rock like

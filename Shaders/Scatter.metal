@@ -1,7 +1,7 @@
 #include "Caustics.h"
 #include "Near.h"
 #include "Normals.h"
-#include "Planted.h"
+#include "Fronds.h"
 #include "Water.h"
 
 // Mirrors `ModelVertex` in Models.metal: the baked model format.
@@ -32,29 +32,10 @@ struct PlantIn {
     float seed [[flat]];
 };
 
-// How far the wind, or the slow water, carries a point `up` metres above the root.
-inline float3 swayed(float3 root, float up, float seed, Kind kind, float time, constant Frame &f) {
-    if (kind.shape.w == 0. || up <= 0.)
-        return 0.;
-    float bend = kind.shape.w * up * (.4 + up);
-    if (kind.use.x == weed) {
-        float a = time * .55 + dot(root.xz, float2(.21, .34));
-        return float3(sin(a), 0., cos(a * .83 + 1.)) * bend + float3(f.wind.x, 0., f.wind.y) * bend * .5;
-    }
-    float2 way = f.wind.xy;
-    float along = dot(root.xz, way);
-    float gust =
-        .5 + .5 * sin(along * .23 - time * (.8 + f.wind.z * .22) + sin(root.x * .11 + root.z * .07) * 2.);
-    float shiver = sin(time * (5. + seed * 3.) + seed * 40.) * .22 + sin(time * 2.3 + seed * 90. + along) * .35;
-    float push = bend * min(f.wind.z * .32, 2.4);
-    float2 side = float2(-way.y, way.x);
-    float2 move = way * push * (.35 + gust * .8 + shiver * .4) + side * push * shiver * .4;
-    return float3(move.x, -dot(move, move) * .5 / max(up, .05), move.y);
-}
-
 vertex PlantPoint placeScatter(uint id [[vertex_id]], uint one [[instance_id]], constant Frame &f [[buffer(0)]],
                                const device ScanVertex *points [[buffer(1)]],
-                               const device Planted *seen [[buffer(2)]], constant Kind &kind [[buffer(4)]]) {
+                               const device Planted *seen [[buffer(2)]], constant Kind &kind [[buffer(4)]],
+                               constant Brush &brush [[buffer(6)]]) {
     ScanVertex v = points[id];
     Planted p = seen[one];
     float4 q = turnOf(p);
@@ -63,8 +44,13 @@ vertex PlantPoint placeScatter(uint id [[vertex_id]], uint one [[instance_id]], 
     PlantPoint out;
     float3 now = root - f.eye.xyz + local;
     out.offset = now + swayed(root, local.y, seed, kind, f.eye.w, f);
+    float3 before = now + swayed(root, local.y, seed, kind, f.eye.w - f.wake.w, f);
+    if (p.brushed > 0.) {
+        out.offset += partStems(out.offset, local.y, f.boat, brush.paddle);
+        before += partStems(before, local.y, brush.lastHull, brush.lastPaddle);
+    }
     out.clip = f.clip * float4(out.offset, 1.);
-    out.before = f.previous * float4(now + swayed(root, local.y, seed, kind, f.eye.w - f.wake.w, f), 1.);
+    out.before = f.previous * float4(before, 1.);
     out.normal = spin(q, unfold(short2(v.normal)));
     out.uv = v.uv;
     out.up = local.y;
@@ -317,10 +303,13 @@ struct Cast {
 
 vertex Cast castScatter(uint id [[vertex_id]], uint one [[instance_id]], constant Frame &f [[buffer(0)]],
                         const device ScanVertex *points [[buffer(1)]], const device Planted *seen [[buffer(2)]],
-                        constant ShadowView &view [[buffer(4)]], constant Kind &kind [[buffer(5)]]) {
+                        constant ShadowView &view [[buffer(4)]], constant Kind &kind [[buffer(5)]],
+                        constant Brush &brush [[buffer(6)]]) {
     Planted p = seen[one];
     float3 local = spin(turnOf(p), float3(points[id].place)) * p.size, root = float3(p.place);
     float3 at = root - f.eye.xyz + local + swayed(root, local.y, float(p.seed) / 65535., kind, f.eye.w, f);
+    if (p.brushed > 0.)
+        at += partStems(at, local.y, f.boat, brush.paddle);
     return {onShadow(at - view.centre.xyz, view), points[id].uv};
 }
 

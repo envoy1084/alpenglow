@@ -8,7 +8,7 @@ struct Planted {
     packed_short4 turn; // quaternion
     ushort kind;
     ushort seed;
-    float spare;
+    float brushed;
 };
 
 enum Sort { stone = 0, wood = 1, leaf = 2, weed = 3 };

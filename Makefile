@@ -147,6 +147,7 @@ assets:
 	$(PYTHON) Art/Shore/limestone.py
 	$(PYTHON) Art/Shore/herbs.py
 	$(PYTHON) Art/Shore/ferns.py
+	$(PYTHON) Art/Shore/margin.py
 	$(PYTHON) Art/Shore/masonry.py
 	$(PYTHON) Art/Shore/water.py
 	$(PYTHON) Art/Structures/skins.py
