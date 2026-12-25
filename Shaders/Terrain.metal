@@ -263,6 +263,7 @@ fragment Shaded paintGround(Screen screen [[stage_in]], GroundPlace in, constant
         int side = pick < share.y ? 1 : pick < share.y + share.x ? 0 : 2;
         Spot face_ = side == 1 ? spot : side == 0 ? Spot{world.zy, dx.zy, dy.zy} : Spot{world.xy, dx.xy, dy.xy};
         Sample ground = bank(world, footprint, broad, n, face_, seen, on, colors, reliefs);
+        fineGround(ground, face_, range, reliefs);
         // Stones darken and shine where the lake or a stream keeps them wet. Algae cover the bed below.
         float line = world.y + (grain - .5) * .12 + (ground.relief.z - .5) * .07;
         // Rock and stones, as against soil, litter and turf.

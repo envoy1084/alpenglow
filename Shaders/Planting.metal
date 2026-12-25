@@ -102,7 +102,18 @@ kernel void siftScatter(constant Frame &f [[buffer(0)]], constant Kind *kinds [[
                         constant Bucket *buckets [[buffer(4)]], device Planted *seen [[buffer(5)]],
                         const device Planted *all [[buffer(6)]], constant float &reach_ [[buffer(9)]],
                         constant Others &others [[buffer(10)]], uint id [[thread_position_in_grid]]) {
-    offer(all[id], Stage{&f, kinds, count, drawings, buckets, seen, reach_, &others});
+    Planted p = all[id];
+    // The baked record uses the brush slot for a shorter reach on loose stone and wood.
+    // Grown plants and older bakes leave it zero. Only visible instances need the brush state.
+    if (p.brushed > 0.) {
+        float range = distance(float3(p.place), f.eye.xyz);
+        float reach = p.brushed * reach_;
+        if (range >= reach)
+            return;
+        p.size *= smoothstep(reach, reach * .8, range);
+        p.brushed = 0.;
+    }
+    offer(p, Stage{&f, kinds, count, drawings, buckets, seen, reach_, &others});
 }
 
 // The order of Art/Shore/kinds.json.

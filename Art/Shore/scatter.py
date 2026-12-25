@@ -1,7 +1,7 @@
 """Lay the boulders, ledges and dead wood of the south shore, from Bönigen to the Giessbach.
 
-python Art/Shore/scatter.py    Run after stock.py and Art/Lake/falls.py. Writes to Assets/Shore:
-Scatter.bin  "ASCT", count, then 32 bytes each: place, size, turn as a quaternion of shorts, kind, a random number, spare.
+python Art/Shore/scatter.py    Run after stock.py, Art/Lake/falls.py and Art/Forest/plant.py. Writes to Assets/Shore:
+Scatter.bin  "ASCT", count, then 32 bytes each: place, size, turn as a quaternion of shorts, kind, a random number, local reach.
 Lakeside.bin One bit per basin cell within 37 m of the navigable lake, least significant bit first.
 rocks.json   Oriented boxes along the waterline of each solid that the hull can touch.
 kinds.json   what may stand on the shore, in the order `kind` counts.
@@ -10,13 +10,17 @@ kinds.json   what may stand on the shore, in the order `kind` counts.
 import json
 import shutil
 import struct
+import sys
 from pathlib import Path
 
 import numpy as np
 from scipy import ndimage
 
-from contacts import contacts, vertices
-from deposits import fallen, fan, outlet, sunken
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from contacts import contacts, vertices  # noqa: E402
+from deposits import fallen, fan, outlet, sunken  # noqa: E402
+from heaps import deposits  # noqa: E402
+from undercut import undercut  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "Assets/Shore"
@@ -163,14 +167,16 @@ class Scatter:
     def lay(self):
         rng = self.rng
         boulders = ["Block", "Wedge", "Round", "Rough", "MossA", "MossB", "MossC", "Flat"]
-        # Boulders gather in heaps along the waterline. Bigger ones are rarer.
+        # Draw the original candidates first. Keeping their random sequence leaves the cliffs and walls alone.
         x, z, h = self.candidates(0.75, -3.0, 1.5)
         steep = np.linalg.norm(self.bank.slope(x, z), axis=1)
+        self.waterline = x, z
         heap = noise(x, z, 17, 1) + 0.35 * noise(x, z, 5, 2)
         keep = rng.uniform(0, 1, len(x)) < np.clip((heap - 0.50) * 2.2, 0.05, 1) * np.clip(steep * 2.2, 0.12, 1)
         x, z = x[keep], z[keep]
         self.place(boulders, x, z, np.clip(rng.lognormal(-0.55, 0.62, len(x)), 0.2, 2.6),
                    rng.uniform(0.18, 0.45, len(x)), broken=True)
+        self.loose = len(x)
         # Ledges and broken slabs that lean with the bank.
         x, z, h = self.candidates(0.085, -1.1, 1.3)
         keep = rng.uniform(0, 1, len(x)) < np.clip((noise(x, z, 38, 3) - 0.36) * 3, 0, 1)
@@ -334,7 +340,7 @@ class Scatter:
         keep = np.ones(len(table), dtype=bool)
         # A loose chip has no shelf to rest on above a bank steeper than 45 degrees.
         chips = (kind >= self.names.index("Karst00")) & (kind <= self.names.index("Karst11"))
-        chips &= (table["s"] < .26) & (table["p"][:, 1] > .35)
+        chips &= (table["n"] == 0) & (table["s"] < .26) & (table["p"][:, 1] > .35)
         keep[chips] = np.linalg.norm(self.bank.slope(*table["p"][chips, ::2].T), axis=1) < 1.
         # The survey is cut away under the falls. A wall scan across this cut exposes its open rim.
         walls = np.isin(kind, [self.names.index("FaceA"), self.names.index("FaceB")])
@@ -353,7 +359,8 @@ class Scatter:
         table["p"], table["s"], table["k"] = place, size, kind
         table["q"] = np.round(q / np.linalg.norm(q, axis=1, keepdims=True) * 32767)
         table["r"] = self.rng.integers(0, 65536, len(place))
-        table = self.seated(table)
+        table = deposits(self, table, self.loose, self.waterline)
+        table = undercut(self, self.seated(table))
         (OUT / "Scatter.bin").write_bytes(b"ASCT" + struct.pack("<I", len(table)) + table.tobytes())
         np.packbits(self.distance < 37, bitorder="little").tofile(OUT / "Lakeside.bin")
         boxes = contacts(table, self.kinds)

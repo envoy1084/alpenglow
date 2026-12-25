@@ -55,5 +55,9 @@
   {"name": "Bramble", "sort": "leaf", "reach": 40, "grown": 1400, "sway": 0.07},
   {"name": "Chara", "sort": "weed", "reach": 18, "grown": 1800, "sway": 0.18, "shadow": false},
   {"name": "Cushion", "sort": "leaf", "reach": 12, "grown": 900, "sway": 0.04, "shadow": false},
-  {"name": "Shells", "sort": "rock", "reach": 6, "grown": 180, "shadow": false}
+  {"name": "Shells", "sort": "rock", "reach": 6, "grown": 180, "shadow": false},
+  {"name": "Twig", "sort": "wood", "reach": 24, "shadow": false},
+  {"name": "Tangle", "sort": "wood", "reach": 50},
+  {"name": "MossBlock", "sort": "rock", "reach": 68},
+  {"name": "MossSlab", "sort": "rock", "reach": 68}
 ]

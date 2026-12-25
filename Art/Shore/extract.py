@@ -11,6 +11,7 @@ import re
 import sys
 from pathlib import Path
 
+import bmesh
 import bpy
 import numpy as np
 
@@ -20,7 +21,7 @@ OUT = HERE.parents[1] / "research/scratchpad/shore"
 AXES = np.array([[1, 0, 0], [0, 0, 1], [0, -1, 0]], np.float32)
 
 
-def arrays(item, budget):
+def arrays(item, budget, shell):
     """Welded vertices, one per place, normal and UV."""
     if budget:
         # Files split the mesh along the seams of its map. Joined first, it does not crack there when thinned.
@@ -29,6 +30,12 @@ def arrays(item, budget):
         if budget < count:
             modifier = item.modifiers.new("Budget", "DECIMATE")
             modifier.ratio = budget / count
+    if shell:
+        # The root scan ends at the lip of a cut bank. Give the exposed rim a bark-covered underside.
+        modifier = item.modifiers.new("Back", "SOLIDIFY")
+        modifier.solidify_mode = "NON_MANIFOLD"
+        modifier.nonmanifold_thickness_mode = "FIXED"
+        modifier.thickness = shell
     mesh = item.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh()
     mesh.calc_loop_triangles()
     count, loops = len(mesh.loop_triangles), len(mesh.loops)
@@ -96,11 +103,18 @@ def main():
         for layer in bpy.context.view_layer.layer_collection.children:
             layer.exclude = layer.hide_viewport = False
         item.hide_viewport = False
+        if name == "Branch":
+            # A one-triangle hole in the fork of the scan lets sunlight through.
+            branch = bmesh.new()
+            branch.from_mesh(item.data)
+            bmesh.ops.holes_fill(branch, edges=[e for e in branch.edges if e.is_boundary], sides=3)
+            branch.to_mesh(item.data)
+            branch.free()
         skin = scan.get("skin", name)
         if skin not in done:
             save_maps(item, skin, scan.get("side", 1024))
             done.add(skin)
-        levels = [arrays(item, budget) for budget in scan["budget"]]
+        levels = [arrays(item, budget, scan.get("shell")) for budget in scan["budget"]]
         points = levels[0][0]
         # Stand it on its lowest point, middle over the origin.
         shift = np.array([*(points[:, :3].min(0) + points[:, :3].max(0)) / 2])

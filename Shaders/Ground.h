@@ -95,7 +95,8 @@ enum Matter {
     path = 6,
     face = 7,
     lichen = 8,
-    mould = 9
+    mould = 9,
+    mineral = 10 // relief only
 };
 
 struct Sample {
@@ -111,7 +112,7 @@ inline Sample matter(int layer, Spot spot, float size, float2 seed, texture2d_ar
     float2 p = spot.at / size, across = spot.across * exp2(rebuilt) / size,
            down = spot.down * exp2(rebuilt) / size;
     gradient2d step(across, down), turned(turn * across, turn * down);
-    float pick = smoothstep(.35, .65, brokenNoise(seed * .13 + float(layer) * 5.1));
+    float pick = smoothstep(.46, .54, brokenNoise(seed * .13 + float(layer) * 5.1));
     float2 q = turn * p + 3.7;
     float4 a = colors.sample(tiled, p, layer, step), b = colors.sample(tiled, q, layer, turned);
     float4 ra = reliefs.sample(tiled, p, layer, step), rb = reliefs.sample(tiled, q, layer, turned);
@@ -124,6 +125,18 @@ inline Sample matter(int layer, Spot spot, float size, float2 seed, texture2d_ar
     s.relief = float3(mix(sa, sb, w), mix(ra.b, rb.b, w));
     s.roughness = mix(ra.a, rb.a, w);
     return s;
+}
+
+// One pass after mixing, so all the ground has the same fine grain at a joint.
+// Use the drawn footprint, without the sharpening bias, to keep the pits still in motion.
+inline void fineGround(thread Sample &ground, Spot spot, float range, texture2d_array<float> reliefs) {
+    float strength = smoothstep(6., 2., range);
+    if (strength <= 0.)
+        return;
+    float3 grain =
+        reliefs.sample(tiled, spot.at / .4, mineral, gradient2d(spot.across / .4, spot.down / .4)).rgb - .5;
+    ground.relief.xy += grain.xy * float2(1., -1.) * strength;
+    ground.color *= 1. + grain.z * .65 * strength;
 }
 
 // The higher of two materials shows first where they meet.
