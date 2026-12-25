@@ -13,6 +13,8 @@ final class Soundscape {
     var volumes = Settings.Volumes()
     /// Rehearsals play to a closed door.
     var muted = false
+    /// A recording runs quicker than the disk.
+    var waitsForDisk = false
 
     init(_ stage: SoundStage) { self.stage = stage }
 
@@ -52,7 +54,7 @@ final class Soundscape {
             nature: volumes.nature * (0.3 + 0.7 * hush), music: volumes.music, interface: volumes.interface,
             press: volumes.range.press, mono: volumes.mono)
         stage.headTurn = turn(enabled: volumes.headTracking && !volumes.mono && !muted)
-        stage.update(scene, eye: scene.eye, dt: dt)
+        stage.update(scene, eye: scene.eye, dt: dt, waiting: waitsForDisk)
         scene.camera.beat = stage.score.bar.map { FilmCamera.Beat(bar: $0.length, left: $0.left) }
     }
 

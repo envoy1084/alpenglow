@@ -1,4 +1,3 @@
-import AVFoundation
 import EngineCore
 import Foundation
 
@@ -33,20 +32,8 @@ enum SoundCapture {
         if let piece = Capture.value("piece") {
             try stage.score.play(piece, turn: number("turn-of-piece").map(Int.init))
         }
-        let settings: [String: Any] = [
-            AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: Double(soundRate), AVNumberOfChannelsKey: 2,
-            AVLinearPCMBitDepthKey: 24,
-        ]
-        let file = try AVAudioFile(forWriting: URL(fileURLWithPath: path), settings: settings)
-        let step = Int(soundRate) / 60
-        guard
-            let buffer = AVAudioPCMBuffer(
-                pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(step)),
-            let out = buffer.floatChannelData
-        else { throw BuildError.resource("No memory for the sound.") }
-        buffer.frameLength = AVAudioFrameCount(step)
+        let file = try SoundFile(URL(fileURLWithPath: path))
         let frames = Int((number("seconds") ?? 60) * 60)
-        var spent: Duration = .zero
         var piece: String?
         for frame in 0..<frames {
             if let act { scene.controls = act.controls(at: Float(frame) / 60) }
@@ -56,12 +43,10 @@ enum SoundCapture {
                 piece = stage.score.name
                 print(String(format: "%.1f s: %@", Float(frame) / 60, piece ?? "silence"))
             }
-            spent += ContinuousClock().measure { stage.mixer.render(out[0], out[1], count: step) }
-            try file.write(from: buffer)
+            try file.add(stage.mixer)
         }
         let seconds = Double(frames) / 60
-        let share = Double(spent.components.seconds) + Double(spent.components.attoseconds) * 1e-18
-        print(String(format: "%.0f s of sound, %.1f%% of one core", seconds, share / seconds * 100))
+        print(String(format: "%.0f s of sound, %.1f%% of one core", seconds, file.spent / seconds * 100))
         return true
     }
 }

@@ -5,7 +5,7 @@ import Metal
 import simd
 
 /// Plays the whole guided day without a window, from the main menu to the last word, and tells how it went:
-/// Alpenglow --playthrough beginner|expert|pad --size 1512x982 [--limit 2400] [--pictures folder]
+/// Alpenglow --playthrough beginner|expert|pad --size 1512x982 [--limit 2400] [--pictures folder] [--sound out.wav]
 /// The beginner reacts late, steers past the mark and rests a lot. The expert calls every stroke with the full
 /// controls. The third holds nothing but a controller. Each goes through the real keys and buttons.
 @MainActor
@@ -35,6 +35,7 @@ final class Playthrough {
     private var slowest: Double = 0
     private var line: String?
     private var chapter = -1
+    private var sound: SoundFile?
 
     private init(_ player: Player, _ director: Director, _ output: MTLTexture) {
         (self.player, self.director, self.output) = (player, director, output)
@@ -48,6 +49,12 @@ final class Playthrough {
     private func run() throws {
         director.settings.ride.choose(player == .beginner ? .calm : player == .pad ? .natural : .expert)
         if player == .expert { director.settings.controlMode = .advanced }
+        if let path = Capture.value("sound") {
+            sound = try SoundFile(URL(fileURLWithPath: path))
+            director.sound?.waitsForDisk = true
+        }
+        // Captures stand still. `--opening` lets the day begin with its flight, as in the window.
+        if Capture.value("opening") != nil { director.interface.isStill = false }
         try openDay()
         let limit = Capture.value("limit").flatMap(Float.init) ?? 2400
         let began = director.world?.scene.kayak.position ?? .zero
@@ -61,7 +68,7 @@ final class Playthrough {
         press([:])
         var isGoingHome = false
         for _ in 0..<(150 * 60) where director.interface.stage != .menu {
-            advance()
+            try advance()
             if time.truncatingRemainder(dividingBy: 20) < 1 / 60 { try picture() }
             if isGoingHome, director.interface.stage == .playing { steerHome() }
             guard !isGoingHome, director.interface.stage == .reel, director.interface.reelWords.canGoHome else {
@@ -72,7 +79,7 @@ final class Playthrough {
             try picture()
             director.reelKey(skips: true, accepts: true)
         }
-        for _ in 0..<240 { advance() }
+        for _ in 0..<240 { try advance() }
         try picture()
         let tracks = director.journey
         note(
@@ -84,12 +91,12 @@ final class Playthrough {
     private func openDay() throws {
         director.showMenu()
         for press in 0..<8 where director.interface.stage == .menu {
-            for _ in 0..<60 { advance() }
+            for _ in 0..<60 { try advance() }
             note("press \(press) on \(director.interface.page.map { "\($0)" } ?? "nothing")")
             director.step(player == .pad ? PlayerHands.step(Trigger.Pad.south)! : PlayerHands.step(Key.enter)!)
         }
         for _ in 0..<(60 * 120) where director.interface.stage != .playing {
-            advance()
+            try advance()
             if director.interface.stage == .opening, time > 12 {
                 director.step(player == .pad ? PlayerHands.step(Trigger.Pad.south)! : PlayerHands.step(Key.enter)!)
             }
@@ -97,10 +104,11 @@ final class Playthrough {
         note("on the water: \(director.interface.stage)")
     }
 
-    private func advance() {
+    private func advance() throws {
         let start = Date()
         director.tick(1.0 / 60)
         slowest = max(slowest, Date().timeIntervalSince(start))
+        if let sound, let mixer = director.world?.sound.mixer { try sound.add(mixer) }
         time += 1.0 / 60
         if Int(time * 60) % 30 == 0 { RunLoop.main.run(until: Date()) }
     }
@@ -118,7 +126,7 @@ final class Playthrough {
             if let line { note("  \u{201C}\(line)\u{201D}") }
         }
         play(scene, guide)
-        advance()
+        try advance()
         if director.momentWanted { try picture() }
         if time.truncatingRemainder(dividingBy: 60) < 1 / 60 {
             try picture()
