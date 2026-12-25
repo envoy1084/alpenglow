@@ -22,8 +22,14 @@ fragment float4 layMist(Screen in [[stage_in]], constant Frame &f [[buffer(0)]],
         float t = (float(i) + 1.) / float(steps);
         float next = span.x + (span.y - span.x) * t * t * t, step = next - before;
         float3 p = f.eye.xyz + d * (before + step * start);
+        // How thick the mist is on the whole step, from the one place where it was looked at.
+        float3 heights = max(f.eye.y + d.y * float3(before + step * start, before, before + step), 0.) / 9.;
+        float climb = abs(heights.z - heights.y);
+        float even = climb < .01 ? 1.
+                                 : (exp(-min(heights.y, heights.z)) - exp(-max(heights.y, heights.z))) / climb *
+                                       exp(heights.x);
+        float amount = mistAt(p, f, noise) * min(even, 4.) * f.sunUp.w * .022;
         before = next;
-        float amount = mistAt(p, f, noise) * f.sunUp.w * .022;
         float share = pass * (1. - exp(-amount * step));
         light += share;
         sunny += share * farShadow(p, ridges).x;

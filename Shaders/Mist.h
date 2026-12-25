@@ -29,12 +29,15 @@ inline float3 mistGlow(float3 way, float sunny, float light, constant Frame &f, 
 // alpha.
 inline float4 mistAlong(float3 from, float3 way, float reach, float amount, float start, constant Frame &f,
                         device const float4 *sh, texture3d<float> noise, texture2d<float> ridges) {
-    float end = min(reach, 60. / max(way.y, .01)), pass = 1., before = 0.;
-    for (int i = 0; i < 4; ++i) {
-        float t = (float(i) + 1.) / 4., next = end * t * t * t;
-        pass *= exp(-mistAt(from + way * mix(before, next, start), f, noise) * amount * .022 * (next - before));
-        before = next;
+    // Mist thins with height, so the places to look at stand close together above the water. Even steps along
+    // the ray met thick and thin air by chance, and the dither showed as a weave.
+    const float thins = 11.;
+    float rise = max(way.y, .004) / thins, end = min(reach, 60. / max(way.y, .01));
+    float whole = 1. - exp(-end * rise), sum = 0.;
+    for (int i = 0; i < 5; ++i) {
+        float left = 1. - whole * (float(i) + start) / 5.;
+        sum += mistAt(from + way * (-log(left) / rise), f, noise) / left;
     }
-    float light = 1. - pass;
+    float pass = exp(-sum / 5. * whole / rise * amount * .022), light = 1. - pass;
     return float4(mistGlow(way, light * farShadow(from + way * min(end, 40.), ridges).x, light, f, sh), pass);
 }
