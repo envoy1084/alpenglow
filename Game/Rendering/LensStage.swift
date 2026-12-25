@@ -6,7 +6,34 @@ import Metal
 final class LensStage {
     private let meter, spread, gather: MTLComputePipelineState
     private let library: MTLLibrary
-    private var films: [MTLPixelFormat: MTLRenderPipelineState]
+    private struct Film: Hashable {
+        let format: MTLPixelFormat
+        let samples: Int32
+        let simple, sharpen, grain, glare, neutral: Bool
+
+        init(_ format: MTLPixelFormat, _ finish: Finish, _ grade: Grade) {
+            self.format = format
+            samples = finish.blur > 0 ? finish.blurSamples : 0
+            simple = finish.blurSamples == 0
+            sharpen = finish.sharpening > 0
+            grain = grade.grain > 0 || finish.grain > 0
+            glare = finish.glare > 0
+            neutral =
+                grade == Grade(exposure: grade.exposure, light: grade.light) && finish.grain == 0
+                && finish.contrast == 1 && finish.saturation == 1 && finish.warmth == 0
+                && finish.brightness == 0 && finish.filter == 0
+        }
+
+        func pipeline(_ library: MTLLibrary) throws -> MTLRenderPipelineState {
+            let constants = MTLFunctionConstantValues()
+            withUnsafePointer(to: samples) { constants.setConstantValue($0, type: .int, index: 0) }
+            for (index, flag) in [simple, sharpen, grain, glare, neutral].enumerated() {
+                withUnsafePointer(to: flag) { constants.setConstantValue($0, type: .bool, index: index + 1) }
+            }
+            return try library.pipeline("expose", "develop", color: format, depth: .invalid, constants: constants)
+        }
+    }
+    private var films: [Film: MTLRenderPipelineState]
     private let shutter: Shutter
     private var nearby: MTLTexture?
     private let reading: MTLBuffer
@@ -20,7 +47,8 @@ final class LensStage {
         spread = try library.kernel("spreadGlow")
         gather = try library.kernel("gatherGlow")
         self.library = library
-        films = [output: try library.pipeline("expose", "develop", color: output, depth: .invalid)]
+        let usual = Film(output, Finish(), Grade())
+        films = [usual: try usual.pipeline(library)]
         guard let buffer = device.makeBuffer(length: 16, options: .storageModePrivate) else {
             throw MetalFailure.allocation("light meter")
         }
@@ -31,7 +59,6 @@ final class LensStage {
         _ command: MTLCommandBuffer, _ frame: Frame, scene: MTLTexture, motion: MTLTexture, skylight: MTLBuffer,
         ridges: MTLTexture
     ) throws {
-        nearby = frame.jitter.z > 0 ? try shutter.travel(command, frame, motion: motion) : nil
         if glow.first?.width != scene.width / 2 {
             glow = try (1...5).map {
                 try scene.device.computeTarget(
@@ -46,7 +73,6 @@ final class LensStage {
             encoder.setBuffer(skylight, offset: 0, index: 2)
             encoder.setTextures([scene, ridges])
             encoder.setComputePipelineState(meter)
-            for index in 0..<2 { encoder.setThreadgroupMemoryLength(4096, index: index) }
             encoder.dispatchThreadgroups(
                 MTLSize(width: 1, height: 1, depth: 1),
                 threadsPerThreadgroup: MTLSize(width: 32, height: 32, depth: 1))
@@ -61,17 +87,16 @@ final class LensStage {
             encoder.setTextures(glow + [gathered])
             encoder.run(gather, over: gathered)
         }
+        nearby = frame.jitter.z > 0 ? try shutter.travel(command, frame, motion: motion) : nil
     }
 
     func develop(
         _ command: MTLCommandBuffer, _ frame: Frame, scene: MTLTexture, grade: Grade, finish: Finish,
         target: SceneTargets, restless: MTLTexture?, output: MTLTexture
     ) throws {
-        let film =
-            try films[output.pixelFormat]
-            ?? library.pipeline(
-                "expose", "develop", color: output.pixelFormat, depth: .invalid)
-        films[output.pixelFormat] = film
+        let options = Film(output.pixelFormat, finish, grade)
+        let film = try films[options] ?? options.pipeline(library)
+        films[options] = film
         try command.render("Film", color: output) { encoder in
             encoder.setRenderPipelineState(film)
             encoder.set(frame, at: 0)

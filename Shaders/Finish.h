@@ -46,12 +46,14 @@ inline float3 helped(float3 c, float filter, float strength) {
     return toCoded(saturate(light + moved * strength));
 }
 
-inline float3 finished(float3 c, constant Finish &p) {
-    c *= 1. + p.warmth * float3(.09, .01, -.12);
-    float l = luminance(c);
-    c = max(l + (c - l) * p.saturation, 0.);
-    c = saturate((c - .42) * p.contrast + .42);
+inline float3 finished(half3 c, constant Finish &p) {
+    c *= 1.h + half(p.warmth) * half3(.09h, .01h, -.12h);
+    half l = luminance(c);
+    c = max(l + (c - l) * half(p.saturation), 0.h);
+    c = saturate((c - .42h) * half(p.contrast) + .42h);
     // Black and white stay where they are. What lies between moves.
-    c = powr(max(c, 1e-5), float3(exp2(-p.brightness * .8)));
-    return helped(c, p.filter, p.strength);
+    float3 adjusted = float3(c);
+    if (p.brightness != 0.)
+        adjusted = powr(max(adjusted, 1e-5), float3(exp2(-p.brightness * .8)));
+    return helped(adjusted, p.filter, p.strength);
 }

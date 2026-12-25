@@ -1,6 +1,10 @@
 #pragma once
 #include "Frame.h"
 
+inline half luminance(half3 c) {
+    return dot(c, half3(.2126h, .7152h, .0722h));
+}
+
 // AgX by Troy Sobotka, using Benjamin Wrensch's polynomial for the curve.
 // Bright colours lose saturation the way film does.
 inline float3 agxCurve(float3 x) {

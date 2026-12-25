@@ -49,7 +49,7 @@ struct Finish: Equatable, BitwiseCopyable {
     var brightness: Float = 0
     var contrast: Float = 1
     var saturation: Float = 1
-    var sharpening: Float = 0
+    var sharpening: Float = 0.2
     /// Glare, dark corners and motion blur against the usual amount.
     var glare: Float = 1
     var vignette: Float = 1

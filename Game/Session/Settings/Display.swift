@@ -66,7 +66,7 @@ extension Settings {
         /// How small the share may get by itself while a view is hard to draw.
         var fewest = Graphics.Level.high
         var upscaling = Upscaling.balanced
-        var sharpening: Float = 0
+        var sharpening: Float = 0.2
         var brightness: Float = 0
         var contrast: Float = 1
         var saturation: Float = 1
