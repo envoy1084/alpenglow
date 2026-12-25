@@ -139,7 +139,10 @@ inline half3 rebuiltColour(texture2d<half> t, float2 uv, thread half3 &mean) {
     half3 rim = (top - centre) * half(m.x * a.y) + (left - centre) * half(a.x * m.y) +
                 (right - centre) * half(d.x * m.y) + (bottom - centre) * half(m.x * d.y);
     float w = 1. - (a.x + d.x) * (a.y + d.y);
-    return clamp(centre + rim / half(w), 0.h, 65504.h);
+    // Beside the glitter of the sun the curve would dip to black. It may go a little below what lies around, no
+    // more.
+    half3 least = min(min(min(top, bottom), min(left, right)), centre) * .7h;
+    return clamp(centre + rim / half(w), least, 65504.h);
 }
 
 // An eye opens in a wide shade and closes a little in a wide glare. Stops of light to add, from the

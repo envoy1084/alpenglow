@@ -1,3 +1,4 @@
+#include "Bow.h"
 #include "Foam.h"
 #include "Streams.h"
 
@@ -118,7 +119,9 @@ fragment float4 paintSpray(SprayPoint in [[stage_in]], constant Frame &f [[buffe
     }
     if (a < .001)
         discard_fragment();
-    float3 c = mistLight(in.offset, in.offset + f.eye.xyz, f, sh, ridges, shadow, in.clip.xy);
+    float3 world = in.offset + f.eye.xyz;
+    float3 c = mistLight(in.offset, world, f, sh, ridges, shadow, in.clip.xy);
+    c += f.sunlight.rgb * farShadow(world, ridges).x * rainbow(normalize(in.offset), f) * .3;
     return float4(c * a, 1. - a);
 }
 

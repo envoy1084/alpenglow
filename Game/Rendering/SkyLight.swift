@@ -28,12 +28,15 @@ final class SkyLight {
     private static let round: [Step] = [.clear, .scattered] + (0..<strips).map(Step.strip) + [.light, .air]
 
     private let transmit, many, view, reach, gather: MTLComputePipelineState
-    private let clear, scattered: MTLTexture
+    let clear: MTLTexture
+    private let scattered: MTLTexture
     private var shown, next: Panorama
     var sky: MTLTexture { shown.sky }
     var blue: MTLTexture { shown.blue }
     let clouds: CloudLayer
     let air: MTLTexture
+    /// The part of its light that comes straight from the sun, for `LitAir` to put right.
+    let beams: MTLTexture
     let ambient: MTLBuffer
     private var step = 0
     /// The sun and the air of the round under way, so that its strips fit together.
@@ -59,6 +62,7 @@ final class SkyLight {
         (shown, next) = (try panorama(), try panorama())
         clouds = try CloudLayer(device, library, width: cloudWidth)
         air = try device.computeTarget(.rgba16Float, 64, 32, depth: 32, label: "Aerial perspective")
+        beams = try device.computeTarget(.rgba16Float, 64, 32, depth: 32, label: "Sunlit air")
         guard let buffer = device.makeBuffer(length: 9 * MemoryLayout<V4>.stride, options: .storageModePrivate)
         else { throw MetalFailure.allocation("skylight") }
         ambient = buffer
@@ -156,7 +160,7 @@ final class SkyLight {
         guard airIsDue || distance(eye, airEye) > 40 else { return }
         try command.compute("Aerial perspective") { encoder in
             encoder.set(frame, at: 0)
-            encoder.setTextures([clear, scattered, air, terrain.ridges, terrain.mountains.shade])
+            encoder.setTextures([clear, scattered, air, terrain.ridges, terrain.mountains.shade, beams])
             encoder.run(reach, over: air)
         }
         airIsDue = false

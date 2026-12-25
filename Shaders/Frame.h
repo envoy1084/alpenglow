@@ -110,6 +110,12 @@ inline float dither(float2 pixel, float frame) {
     return fract(52.9829189 * fract(dot(pixel + 5.588238 * fmod(frame, 64.), float2(.06711056, .00583715))));
 }
 
+// The same for looks along a ray in a small picture that keeps its own past, see SmallAir.metal. Each frame
+// takes the place in the interval that the last ones left out.
+inline float stagger(float2 pixel, float frame) {
+    return fract(hash(pixel) + fmod(frame, 64.) * .61803399);
+}
+
 inline float luminance(float3 c) {
     return dot(c, float3(.2126, .7152, .0722));
 }

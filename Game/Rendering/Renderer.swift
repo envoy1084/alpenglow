@@ -32,6 +32,7 @@ final class Renderer {
     private var contact = WaterContact()
     private var film = LensFilm()
     private let mist: MistRenderer
+    private let litAir: LitAir
     private let near: NearLight
     private let scatter: ScatterRenderer
     private let streams: StreamRenderer
@@ -84,6 +85,7 @@ final class Renderer {
         farShore = try FarShore(
             device, library, life: farShoreLife, lake: lake, assets: lake.folder.deletingLastPathComponent())
         mist = try MistRenderer(library)
+        litAir = try LitAir(library)
         near = try NearLight(device, library)
         scatter = try ScatterRenderer(device, library, assets: lake.folder.deletingLastPathComponent())
         streams = try StreamRenderer(device, library, assets: lake.folder.deletingLastPathComponent())
@@ -400,9 +402,10 @@ final class Renderer {
                 ridges: terrain.ridges)
             try near.gather(command, frame, color: color, depth: depth, motion: motion)
             try water.markSurface(command, depth: depth)
+            try litAir.draw(command, frame, over: color, depth: depth, sky: sky, terrain: terrain)
             try mist.layMist(
                 command, frame, over: color, depth: depth, sky: sky,
-                ridges: terrain.ridges)
+                ridges: terrain.ridges, shadows: shadows)
             temporal.resolve(
                 command, color: color, depth: depth, motion: motion, restless: water.restless,
                 fresh: frame.forward.w == 0)

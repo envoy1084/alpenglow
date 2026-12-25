@@ -1,12 +1,19 @@
 #include "Boathouse.h"
+#include "Bow.h"
 #include "Mist.h"
 
-// Light added in rgb, share of the picture that gets through in alpha.
-fragment float4 layMist(Screen in [[stage_in]], constant Frame &f [[buffer(0)]],
-                        device const float4 *sh [[buffer(3)]], depth2d<float> depth [[texture(0)]],
-                        texture3d<float> noise [[texture(1)]], texture2d<float> ridges [[texture(2)]]) {
-    float3 ray = cameraRay(in.uv, f);
-    float stretch = length(ray), reach = .05 / max(depth.sample(smooth_, in.uv), 1e-6) * stretch;
+// Mist is soft, so half the pixels each way are enough to look for it. Light added in rgb, share of the picture
+// that gets through in alpha.
+kernel void castMist(constant Frame &f [[buffer(0)]], device const float4 *sh [[buffer(3)]],
+                     depth2d<float> depth [[texture(0)]], texture3d<float> noise [[texture(1)]],
+                     texture2d<float> ridges [[texture(2)]], depth2d_array<float> shadow [[texture(3)]],
+                     texture2d<float, access::write> out [[texture(4)]],
+                     texture2d<float, access::write> away [[texture(5)]],
+                     uint2 at [[thread_position_in_grid]]) {
+    float2 uv = (float2(at) + .5) / float2(out.get_width(), out.get_height());
+    float3 ray = cameraRay(uv, f);
+    float stretch = length(ray), reach = min(.05 / max(depth.read(at * 2), 1e-6) * stretch, 60000.);
+    away.write(reach, at);
     float3 d = ray / stretch;
     float2 span = float2(0., min(reach, 5000.));
     const float roof = 60.;
@@ -15,7 +22,7 @@ fragment float4 layMist(Screen in [[stage_in]], constant Frame &f [[buffer(0)]],
     else if (f.eye.y > roof)
         span.x = (roof - f.eye.y) / min(d.y, -1e-4);
     float light = 0., pass = 1., sunny = 0.;
-    float start = dither(in.clip.xy, f.jitter.w);
+    float start = stagger(float2(at), f.jitter.w);
     const int steps = 18;
     float before = span.x;
     for (int i = 0; i < steps && span.y > span.x; ++i) {
@@ -28,15 +35,16 @@ fragment float4 layMist(Screen in [[stage_in]], constant Frame &f [[buffer(0)]],
         float even = climb < .01 ? 1.
                                  : (exp(-min(heights.y, heights.z)) - exp(-max(heights.y, heights.z))) / climb *
                                        exp(heights.x);
-        float amount = mistAt(p, f, noise) * min(even, 4.) * f.sunUp.w * .022;
+        float amount = mistAt(p, f, noise, step) * min(even, 4.) * f.sunUp.w * .022;
         before = next;
         float share = pass * (1. - exp(-amount * step));
         light += share;
-        sunny += share * farShadow(p, ridges).x;
+        // Trees at the bank stand their shadows in the mist, and between them the sun stands too.
+        float near = before < 260. ? thinShadow(p - f.eye.xyz, f, shadow) : 1.;
+        sunny += share * farShadow(p, ridges).x * near;
         pass *= exp(-amount * step);
     }
-    float3 color = mistGlow(d, sunny, light, f, sh);
-    return float4(color, pass);
+    out.write(float4(mistGlow(d, sunny, light, f, sh), pass), at);
 }
 
 // Falling drops, drawn as the streaks a 1/120 s shutter leaves, on shells around the eye.
@@ -82,5 +90,10 @@ fragment float4 drawRain(Screen in [[stage_in]], constant Room &room [[buffer(14
     // Drops too far to tell apart hang like a veil.
     float veil = 1. - exp(-min(reach, 6000.) * f.air.w * .00042);
     float3 c = skylight(float3(0., .6, 0.) - d * .5, sh) / pi * 1.25;
-    return float4(c * (seen + veil * .82 * (1. - seen)), (1. - seen) * (1. - veil));
+    // Rain that the sun still reaches carries a bow, whole where the curtain is thick and faint where it is
+    // thin.
+    float curtain = .35 + .9 * valueNoise(float2(turn * 2.6 + f.eye.w * .006, d.y * 1.7 + 5.));
+    float3 bow =
+        f.sunlight.rgb * rainbow(d, f) * (1. - exp(-min(reach, 3000.) * f.air.w * .0011)) * .036 * curtain;
+    return float4(c * (seen + veil * .82 * (1. - seen)) + bow, (1. - seen) * (1. - veil));
 }

@@ -1,4 +1,4 @@
-#include "Mountains.h"
+#include "LitAir.h"
 
 kernel void bakeTransmittance(constant Frame &f [[buffer(0)]],
                               texture2d<float, access::write> out [[texture(0)]],
@@ -17,6 +17,7 @@ kernel void bakeTransmittance(constant Frame &f [[buffer(0)]],
 struct Scatter {
     float3 light;
     float3 through;
+    float3 beams; // the part of the light that comes straight from the sun
 };
 
 // Under a closed sky the air is lit by the base of the cloud: with a seventh of the light, as the lake is.
@@ -28,7 +29,7 @@ inline float3 underCloud(float3 light, constant Frame &f) {
 template <typename Sunny>
 inline Scatter gather(float3 origin, float3 d, float reach, int steps, constant Frame &f,
                       texture2d<float> clear, texture2d<float> many, Sunny sunny) {
-    Scatter s = {0., 1.};
+    Scatter s = {0., 1., 0.};
     float c = dot(d, f.sun.xyz), done = 0.;
     for (int i = 0; i < steps; ++i) {
         float t = float(i + 1) / float(steps);
@@ -38,15 +39,17 @@ inline Scatter gather(float3 origin, float3 d, float reach, int steps, constant 
         float height = length(p), altitude = max(0., height - earth);
         Medium m = medium(altitude, f);
         float2 spot = transmittanceSpot(altitude, dot(p / height, f.sun.xyz));
-        float3 direct = clear.sample(smooth_, spot).rgb * sunny(float3(p.x, altitude - lakeHeight, p.z));
+        float3 direct =
+            beamLight(clear.sample(smooth_, spot).rgb, m, c) * sunny(float3(p.x, altitude - lakeHeight, p.z));
         float3 wide = many.sample(smooth_, spot).rgb;
-        float3 source =
-            direct * (m.rayleigh * phaseRayleigh(c) + m.mie * phaseMie(c)) + wide * (m.rayleigh + m.mie);
-        float3 pass = exp(-m.loss * step);
-        s.light += s.through * (source - source * pass) / max(m.loss, 1e-7);
+        float3 source = direct + wide * (m.rayleigh + m.mie);
+        float3 pass = exp(-m.loss * step), share = s.through * (1. - pass) / max(m.loss, 1e-7);
+        s.light += source * share;
+        s.beams += direct * share;
         s.through *= pass;
     }
     s.light *= f.sunlight.w;
+    s.beams *= f.sunlight.w;
     // The upper air glows by itself, so no night is black.
     s.light += float3(.42, .60, 1.) * .0007 * f.night.x * (1. - s.through.b);
     return s;
@@ -122,26 +125,19 @@ kernel void bakeSky(constant Frame &f [[buffer(0)]], device const float4 *sh [[b
 kernel void bakeAir(constant Frame &f [[buffer(0)]], texture2d<float> clear [[texture(0)]],
                     texture2d<float> many [[texture(1)]], texture3d<float, access::write> out [[texture(2)]],
                     texture2d<float> ridges [[texture(3)]], texture2d<float> wideShade [[texture(4)]],
+                    texture3d<float, access::write> beams [[texture(5)]],
                     uint3 at [[thread_position_in_grid]]) {
     float3 uv = (float3(at) + .5) / float3(out.get_width(), out.get_height(), out.get_depth());
     float w = float(at.z) / float(out.get_depth() - 1);
     float3 p = float3(0., earth + lakeHeight + .002, 0.);
     // Air in the shade of a mountain is lit by the sky alone, so valleys lie blue under bright summits.
     auto sunny = [&](float3 km) {
-        float3 world = km * 1000. + float3(f.eye.x, 0., f.eye.z);
-        auto shadeAt = [&](float2 xz) {
-            return mix(ridges.sample(smooth_, xz / farSpan + .5, level(0)),
-                       wideShade.sample(smooth_, xz / mountainSpan + .5, level(0)), outsideBasin(xz));
-        };
-        float4 shade = shadeAt(world.xz);
-        float edge = max(shade.a, 150.);
-        // The shade of a cloud is known on the ground, so follow the beam down to it.
-        float2 landing = world.xz - f.sun.xz / max(f.sun.y, .12) * max(0., world.y);
-        return smoothstep(-edge, edge, world.y - shade.r) * shadeAt(landing).b;
+        return beamShade(km * 1000. + float3(f.eye.x, 0., f.eye.z), 150., f, ridges, wideShade);
     };
     Scatter s = gather(p, skyDirection(uv.xy), w * w * airReach, 6 + int(at.z) / 2, f, clear, many, sunny);
     s.light = underCloud(s.light, f);
     out.write(float4(s.light, luminance(s.through)), at);
+    beams.write(float4(s.beams, 1.), at);
 }
 
 // Second order harmonics of all that stands round the lake, for soft light from every side.

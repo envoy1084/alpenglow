@@ -330,8 +330,7 @@ fragment Shaded paintWater(float4 pixel [[position]], WaterPlace in, constant Fr
     image *= shownOnSlip(offset, middle, reach, room) / 6.;
     // The mirrored picture is drawn without the mist that lies between the bank and the water.
     if (f.sunUp.w > .05) {
-        float4 veil =
-            mistAlong(world, middle, reach, f.sunUp.w, dither(pixel.xy, f.jitter.w), f, sh, noise, ridges);
+        float4 veil = mistAlong(world, middle, reach, f.sunUp.w, .5, f, sh, noise, ridges);
         image = image * veil.a + veil.rgb;
     }
 
