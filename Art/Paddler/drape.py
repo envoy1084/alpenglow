@@ -1,6 +1,6 @@
-"""Hang the paddling shirt on the moving body with a cloth simulation, and keep it in every frame.
+"""Hang one of the `tops` on the moving body with a cloth simulation, and keep it in every frame.
 
-blender -b --python Art/Paddler/drape.py -- FOLDER RUN    reads shirt.npz and runRUN.npz, writes drapedRUN.npz
+blender -b --python Art/Paddler/drape.py -- FOLDER TOP RUN    reads TOP.npz and TOP_runRUN.npz, writes TOP_drapedRUN.npz
 """
 
 import sys
@@ -44,11 +44,11 @@ def follow(thing, path):
     cache.frame_start = 1
 
 
-def cloth(shirt, held):
-    group = shirt.vertex_groups.new(name="held")
+def cloth(worn, held, changes):
+    group = worn.vertex_groups.new(name="held")
     for i in np.nonzero(held)[0]:
         group.add([int(i)], float(held[i]), "REPLACE")
-    modifier = shirt.modifiers.new("cloth", "CLOTH")
+    modifier = worn.modifiers.new("cloth", "CLOTH")
     s = modifier.settings
     s.quality = 9
     s.time_scale = 1.0
@@ -65,6 +65,8 @@ def cloth(shirt, held):
     s.pin_stiffness = 1.0
     s.shrink_min = -0.035
     s.shrink_max = -0.035
+    for name, value in changes:
+        setattr(s, name, value)
     c = modifier.collision_settings
     c.collision_quality = 4
     c.distance_min = 0.022
@@ -74,39 +76,39 @@ def cloth(shirt, held):
     return modifier
 
 
-def main(folder, run):
-    cut, data = np.load(folder / "shirt.npz"), np.load(folder / f"run{run}.npz")
+def main(folder, top, run):
+    cut, data = np.load(folder / f"{top}.npz"), np.load(folder / f"{top}_run{run}.npz")
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
     frames = len(data["body"])
     scene.frame_start, scene.frame_end = 1, frames
 
     body = add("body", data["body"][0], data["body_quads"])
-    write_cache(folder / f"body{run}.pc2", data["body"])
-    follow(body, folder / f"body{run}.pc2")
+    write_cache(folder / f"{top}_body{run}.pc2", data["body"])
+    follow(body, folder / f"{top}_body{run}.pc2")
     body.modifiers.new("collision", "COLLISION")
     body.collision.thickness_outer = 0.02
     body.collision.thickness_inner = 0.2
     body.collision.cloth_friction = 12
     body.collision.damping = 0.4
 
-    shirt = add("shirt", cut["place"], cut["quads"])
-    write_cache(folder / f"guide{run}.pc2", data["guide"])
-    follow(shirt, folder / f"guide{run}.pc2")
-    cloth(shirt, cut["held"]).point_cache.frame_end = frames
+    worn = add("worn", cut["place"], cut["quads"])
+    write_cache(folder / f"{top}_guide{run}.pc2", data["guide"])
+    follow(worn, folder / f"{top}_guide{run}.pc2")
+    cloth(worn, cut["held"], zip(cut["cloth"].tolist(), cut["values"].tolist())).point_cache.frame_end = frames
 
     kept = np.empty((frames, len(cut["place"]), 3), np.float32)
     for frame in range(frames):
         scene.frame_set(frame + 1)
-        shown = shirt.evaluated_get(bpy.context.evaluated_depsgraph_get()).data
+        shown = worn.evaluated_get(bpy.context.evaluated_depsgraph_get()).data
         place = np.empty(kept[frame].size, np.float32)
         shown.vertices.foreach_get("co", place)
         place = place.reshape(-1, 3) / SCALE
         kept[frame] = np.stack([place[:, 0], place[:, 2], -place[:, 1]], 1)
         if frame % 50 == 0:
             print("Frame", frame, "of", frames, flush=True)
-    np.savez(folder / f"draped{run}.npz", place=kept)
+    np.savez(folder / f"{top}_draped{run}.npz", place=kept)
 
 
 if __name__ == "__main__":
-    main(Path(sys.argv[-2]), sys.argv[-1])
+    main(Path(sys.argv[-3]), sys.argv[-2], sys.argv[-1])

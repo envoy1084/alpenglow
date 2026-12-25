@@ -6,6 +6,11 @@ from embreex.rtcore_scene import EmbreeScene
 from hands import unit
 from scipy.spatial import cKDTree
 
+# Cards that let light by.
+STRANDS = ("Hair", "Brows", "Lashes", "Tear", "Beard", "Down", "ArmHair")
+# Only one of these is worn at a time. The bare arms go with the shirt.
+SHIRT, JACKET = ("Shirt", "ShirtFloor"), ("Jacket", "Cuff", "JacketFloor", "Strap", "Case", "Bezel", "Dial", "Lume")
+
 
 def hem(piece):
     """Rays from the turned edge of thin cloth start inside its fold. It takes its light from the edge beside it."""
@@ -16,14 +21,20 @@ def hem(piece):
     open_[~outside] = np.maximum(open_[~outside], open_[outside][near] * share)
 
 
-def bake(looks):
+def worn(looks, without):
     scene = EmbreeScene()
     for look, piece in looks.items():
-        if look not in ("Hair", "Brows", "Lashes", "Tear", "Beard", "Down"):
+        if look not in STRANDS + without:
             TriangleMesh(scene, piece.place[piece.triangles].astype(np.float32))
+    return scene
+
+
+def bake(looks):
+    in_shirt, in_jacket = worn(looks, JACKET), worn(looks, SHIRT)
     for look, piece in looks.items():
+        scene = in_jacket if look in JACKET else in_shirt
         place, normal = piece.place, piece.tags["normals"]
-        if look in ("Hair", "Brows", "Lashes", "Eye", "Tear", "Beard", "Down"):
+        if look in (*STRANDS, "Eye"):
             piece.tags["open"] = np.full(len(place), 1 if look in ("Eye", "Tear") else 0.73)
             continue
         a = unit(np.cross(normal, np.where(np.abs(normal[:, 1:2]) < 0.9, [[0, 1.0, 0]], [[1.0, 0, 0]])))

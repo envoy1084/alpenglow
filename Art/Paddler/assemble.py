@@ -20,16 +20,18 @@ import legs
 import numpy as np
 import portrait
 import shade
-import shirt
 import skeleton as sk
 import sleeves
 import spraydeck
+import tailor
 import vest
+import watch
 from hands import shaft_contact, unit
 from correctives import Keys
 from scipy.spatial import cKDTree
 from shapes import join
 from skeleton import step
+from tops import JACKET, SHIRT
 from trunk import Trunk
 from visage import SHAPES
 
@@ -62,18 +64,27 @@ def normals_of(place, triangles):
     return unit(out + 1e-14)
 
 
+def draped(folder, top):
+    """The cloth of a garment as it was cut, and what each simulation got and gave."""
+    names = [(folder / f"{top.name}_run{k}.npz", folder / f"{top.name}_draped{k}.npz") for k in range(tailor.RUNS)]
+    return np.load(folder / f"{top.name}.npz"), [(np.load(a), np.load(b)["place"]) for a, b in names]
+
+
 def dress(folder):
     seated = np.load(folder / "seated.npz")
     joints, eyes = seated["joints"], seated["eyes"]
     rng = np.random.default_rng(4)
-    figure, cloth = shirt.load(folder), np.load(folder / "shirt.npz")
-    runs = [(np.load(folder / f"run{k}.npz"), np.load(folder / f"draped{k}.npz")["place"]) for k in range(shirt.RUNS)]
-    keys = Keys(joints)
-    worn = garment.build(figure, keys, cloth, runs)
-    torso = Trunk(figure, runs[0][1][shirt.DRESS + shirt.SIT], cloth["along"])
-    jacket = vest.build(torso, worn)
-    garment.tuck(worn, jacket, torso)
-    pieces = [worn, legs.seat(), garment.collar_floor(worn), *jacket]
+    figure, keys = tailor.load(folder), Keys(joints)
+    cloth, runs = draped(folder, SHIRT)
+    shirt = garment.build(keys, SHIRT, cloth, runs)
+    jacket = garment.build(keys, JACKET, *draped(folder, JACKET))
+    torso = Trunk(figure, runs[0][1][tailor.DRESS + tailor.SIT - 1], cloth["along"])
+    foam = vest.build(torso, shirt)
+    pieces = [legs.seat(), *foam]
+    for worn, top in ((shirt, SHIRT), (jacket, JACKET)):
+        garment.tuck(worn, foam, torso)
+        pieces += [*garment.cuffed(worn, top), garment.collar_floor(worn, top.look + "Floor")]
+    pieces += watch.build(jacket, joints)
     for side in "LR":
         pieces.extend([legs.trousers(joints, side), *legs.shoe(joints, side)])
     deck = spraydeck.build(np.load(folder / "kayak.npz")["Coaming"], torso)
@@ -82,7 +93,7 @@ def dress(folder):
         piece.weights = torso.weights(piece.place) * share
         piece.weights[:, sk.HULL] += 1 - share[:, 0]
     spraydeck.loosen(deck[0])
-    collar = portrait.Collar(figure, shirt.reach(figure))
+    collar = portrait.Collar(figure, SHIRT.reach(figure))
     head, visage = portrait.build(eyes, collar, rng)
     return [*head, *arms.build(figure, keys, seated), *pieces, *deck], joints, visage, keys
 
@@ -126,7 +137,7 @@ def settled(values, piece, rounds):
 
 
 # Parts the chase camera sees in full.
-WHOLE = ("Webbing", "Peak", "Reflector", "Shirt", "Arms", "Cap")
+WHOLE = ("Webbing", "Peak", "Reflector", "Shirt", "Jacket", "Cuff", "Arms", "Cap")
 
 
 def sparser(piece, table, every=8, wider=6.0):
@@ -146,9 +157,9 @@ def reduced(look, piece, table, level):
         return table, piece.triangles, np.arange(len(table))
     if look == "Hair" and level == 1:
         return sparser(piece, table)
-    if look in ("Beard", "Down", "Tear", "Teeth", "Gums", "Brows", "Lashes", "Hair", "Shoe", "Trousers"):
+    if look in ("Beard", "Down", "ArmHair", "Tear", "Teeth", "Gums", "Brows", "Lashes", "Hair", "Shoe", "Trousers", "Lume"):
         return None
-    if level == 2 and look in ("Frame", "Piping", "Steel", "Plastic", "Zip", "Loop", "Reflector"):
+    if level == 2 and look in ("Frame", "Piping", "Steel", "Plastic", "Zip", "Loop", "Reflector", "Dial", "Bezel"):
         return None
     share = (0.19, 0.029)[level - 1]
     if level == 1 and look in ("Neoprene", "Vest", "VestSide", "Face"):
@@ -211,7 +222,7 @@ def main(folder):
         if look == "Arms":
             # The sleeve that shades the skin here may slide up.
             light = np.maximum(light, 0.55)
-        if look == "Shirt":
+        if look in ("Shirt", "Jacket", "Cuff"):
             # The same holds for a sleeve that lies against the vest here and swings clear in a stroke.
             light = settled(np.maximum(light, 0.62 * piece.tags["grip"][:, 0]), piece, 3)
         table = pack(piece, light, piece.tags.get("thin", 0))

@@ -11,8 +11,8 @@ from pathlib import Path
 import arm_hair
 import arms
 import numpy as np
-import shirt
 import skeleton as sk
+import tailor
 from complexion import MEAN
 from PIL import Image
 from pigment import OUT, chart, compress, enlarged, grain, slopes, tint, write
@@ -148,7 +148,7 @@ def main(folder):
     for name, values in (("Pores", microstructure()), ("Diffusion", diffusion())):
         pixels = np.rint(255 * np.clip(values, 0, 1)).astype(np.uint8)
         compress(Image.fromarray(pixels), OUT / f"Paddler_{name}.surface.ktx", False)
-    figure = shirt.load(folder)
+    figure = tailor.load(folder)
     seated = np.load(folder / "seated.npz")
     write("Hands", *paint(figure, arms.HAND, seated["nails"], seated["heads"]), preview=folder / "hands.jpg")
     write("Arms", *paint(figure, arms.ARM, [], []), preview=folder / "arms.jpg")

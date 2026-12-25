@@ -27,8 +27,11 @@ def axes(joints, side):
 
 def reach(arm, joints):
     """Header entries for both sides, from the drawn skin of the arms."""
+    trunk = [*range(sk.NECK + 1), *(sk.arm(s, sk.CLAVICLE) for s in "LR")]
+    trunk += [sk.extra(s, name) for s in "LR" for name in ("scapula", "pectoral")]
+    limb = arm.weights[:, trunk].sum(1) < 0.35
     scene = EmbreeScene()
-    TriangleMesh(scene, arm.place[arm.triangles].astype(np.float32))
+    TriangleMesh(scene, arm.place[arm.triangles[limb[arm.triangles].all(1)]].astype(np.float32))
     turn = np.arange(TURNS) / TURNS * 2 * np.pi
     out = []
     for side in "LR":

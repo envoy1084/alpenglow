@@ -70,7 +70,7 @@ class Pad:
         triangles = np.vstack([quads[:, [2, 1, 0]], quads[:, [3, 2, 0]]])
         return Piece(look, trunk.wrap(flat, lift), triangles, flat, d + 0.0)
 
-    def piping(self, trunk, look, radius=0.0022, lift=0.0015):
+    def piping(self, trunk, look, radius=0.0013, lift=0.0012):
         path = trunk.wrap(self.outline, self.base(self.outline) + lift)
         return tube(look, path, radius, closed=True, sides=6)
 

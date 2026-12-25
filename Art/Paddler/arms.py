@@ -1,4 +1,4 @@
-"""The bare arms: the sculpt from under the sleeve to the wrist, grown together with the closed hands of `body.py`."""
+"""The bare arms with the shoulder and side they hang from, grown together with the closed hands of `body.py`."""
 
 import arm_hair
 import numpy as np
@@ -10,8 +10,8 @@ from scipy.spatial import cKDTree
 from skeleton import step
 from stroke_poses import recorded, skeleton_in
 
-# The arm starts this far down from the shoulder, where no sleeve rides up to.
-START = 0.012
+# Whoever looks up a short sleeve sees the skin of the trunk, down to this height of the standing sculpt.
+FLANK = 1.17
 # Tiles of the sculpt's texture: hands, and arms.
 HAND, ARM = 2, 3
 
@@ -25,8 +25,10 @@ def layout(quads, uv, tile, column):
 
 
 def shoulder(figure, sleeve, spot):
-    """The rest of the skin under a sleeve belongs to the trunk's texture. It borrows the nearest paint of the arm."""
-    top = (figure.along[figure.quads] > START).all(1) & (figure.tile[:, 1] % 2 == 1)
+    """The skin under a sleeve belongs to the trunk's texture. It borrows the nearest paint of the arm."""
+    p = figure.rest[figure.quads].mean(1)
+    side = (figure.along[figure.quads] > 0).all(1) | ((p[:, 1] > FLANK) & (p[:, 1] < 1.46) & (np.abs(p[:, 0]) > 0.07))
+    top = side & (figure.tile[:, 1] % 2 == 1)
     quads = figure.quads[top]
     ids, first = np.unique(sleeve, return_index=True)
     near = cKDTree(figure.rest[ids]).query(figure.rest[quads].mean(1))[1]

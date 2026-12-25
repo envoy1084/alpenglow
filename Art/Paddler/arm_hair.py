@@ -62,7 +62,7 @@ def cards(figure, arm, rng):
     flow = combed(root, facing, axes(arm.place, along)) + rng.normal(0, 0.30, root.shape)
     length = rng.uniform(0.006, 0.014, len(root))
     width = rng.uniform(0.00006, 0.00010, len(root))
-    piece = strands("Down", root, facing, flow, length, width, rng, curl=0.6, lift=0.34, steps=3)
+    piece = strands("ArmHair", root, facing, flow, length, width, rng, curl=0.6, lift=0.34, steps=3)
     row = cKDTree(root).query(piece.tags.pop("roots"))[1]
     piece.weights = arm.weights[near][row]
     piece.tags["poses"], piece.tags["pose_turns"] = arm.tags["poses"][near][row], arm.tags["pose_turns"][near][row]

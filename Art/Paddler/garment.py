@@ -1,4 +1,4 @@
-"""The simulated shirt as a piece to draw: folded hems, seams, weave and the folds of every key pose."""
+"""A simulated top as pieces to draw: folded hems, seams, weave and the folds of every key pose."""
 
 import numpy as np
 import skeleton as sk
@@ -11,13 +11,11 @@ from portrait import corner_cut, smooth_normals
 from scipy.sparse import coo_matrix, diags
 from scipy.spatial import cKDTree
 from shapes import Piece, grid
-from shirt import CHANGE, DRESS, FINER, SIT
 from skeleton import step
+from tailor import CHANGE, DRESS, FINER, SIT
 
-NECK_BAND, SLEEVE_BAND = 0.017, 0.021
-# Folds are what this many rounds of smoothing take out, up to about three centimetres wide. Between two poses each
-# shows only in part, so they start out deeper than they were.
-FOLD_ROUNDS, FOLDS = 14, 1.5
+# Folds are what this many rounds of smoothing take out, up to about three centimetres wide.
+FOLD_ROUNDS = 14
 
 
 def border(quads):
@@ -127,11 +125,11 @@ def evened(place, quads, lines, link, rim, rounds=2):
     return place
 
 
-def seams(lines):
-    """Signed metres to the nearest sewn edge, negative on the ribbed neckband."""
+def seams(lines, top):
+    """Signed metres to the nearest sewn edge, negative on the collar."""
     neck, sleeve, armhole, shoulder = lines.T
-    ribbed = neck - NECK_BAND
-    others = np.abs(np.stack([sleeve - SLEEVE_BAND, armhole, shoulder]))
+    ribbed = neck - top.collar
+    others = np.abs(np.stack([sleeve - top.cuff, armhole, shoulder]))
     away = np.minimum(others.min(0), np.abs(ribbed))
     return np.where(ribbed < 0, -np.minimum(away, -ribbed), away)
 
@@ -148,7 +146,7 @@ def kept_off(lesson, frame, shown, body, quads, link):
     return lesson.turned_back(frame, push)
 
 
-def creased(lesson, targets, rest, link):
+def creased(lesson, targets, rest, link, depth):
     """What to add to the fitted shapes for folds as deep as in the simulation. Frames near one pose have their
     folds in slightly different places, so the fit averages them away. Each shape takes them from the one frame
     closest to its pose instead."""
@@ -163,19 +161,19 @@ def creased(lesson, targets, rest, link):
     for mine, shares in lesson.groups:
         for key, frame in enumerate(shares.argmax(0)):
             own[mine, key] = targets[frame, mine] - rest[mine]
-    return FOLDS * (own - broad(own)) - (fitted - broad(fitted))
+    return depth * (own - broad(own)) - (fitted - broad(fitted))
 
 
-def build(figure, keys, data, runs):
-    """`runs` are pairs of a simulation's input and what came out of it."""
+def build(keys, top, data, runs):
+    """The garment, and its cuffs if they are of other cloth. `runs` are pairs of a simulation's input and output."""
     quads, count = data["quads"], len(data["place"])
     hems = Hems(quads, count)
     whole = np.vstack([quads, hems.turned])
     lines, weights = data["lines"][hems.source], data["weights"][hems.source]
     # A band of double cloth stands out from the rest, and its seam draws it in.
-    ribbed = lines[:, 0] - NECK_BAND
+    ribbed = lines[:, 0] - top.collar
     band = 0.0012 * step(0.0005, -0.0030, ribbed) - 0.0007 * np.exp(-((ribbed / 0.0025) ** 2))
-    band += 0.0006 * step(0.001, -0.001, lines[:, 1] - SLEEVE_BAND)
+    band += 0.0006 * step(0.001, -0.001, lines[:, 1] - top.cuff)
     # The rib rides just clear of the neck.
     band += 0.0010 * step(0.012, 0.0, lines[:, 0])
     band[count:] = 0
@@ -188,7 +186,7 @@ def build(figure, keys, data, runs):
         return p, smooth_normals(p, whole)
 
     first = DRESS + SIT
-    place, normals = finished(runs[0][1][first - 1 : first + 4].mean(0))
+    place, normals = finished(runs[0][1][first - 1])
     link = linked(whole, len(place))
     frames = [(run, k) for run, (_, draped) in enumerate(runs) for k in range(first + CHANGE, len(draped), FINER)]
     lesson = Lesson(keys, weights, place, np.array([runs[r][0]["arms"][k] for r, k in frames]))
@@ -196,12 +194,12 @@ def build(figure, keys, data, runs):
     for i, (run, k) in enumerate(frames):
         p, n = finished(runs[run][1][k])
         targets[i], turns[i] = lesson.back(i, p), lesson.turned_back(i, n)
-    # The rib of the collar is too stiff for folds of its own.
-    free = step(0.008, 0.034, lines[:, 0])[:, None, None]
-    folds = free * creased(lesson, targets, place, link)
+    # The collar is too stiff for folds of its own.
+    free = step(top.collar - 0.009, top.collar + 0.017, lines[:, 0])[:, None, None]
+    folds = free * creased(lesson, targets, place, link, top.folds)
     shapes = lesson.fit(targets, place) + folds
     error = np.sqrt(np.mean([(lesson.back(i, lesson.shown(i, shapes)) - targets[i]) ** 2 for i in range(0, len(frames), 9)]))
-    print(f"Shirt learned from {len(frames)} frames, {1000 * error:.1f} mm off on average")
+    print(f"{top.look} learned from {len(frames)} frames, {1000 * error:.1f} mm off on average")
     bodies = [run["body"] for run, _ in runs]
     touch = runs[0][0]["body_quads"]
     for _ in range(3):
@@ -214,37 +212,51 @@ def build(figure, keys, data, runs):
         print(f"Skin came through {100 * pushed / len(frames):.2f} % of the cloth")
     shapes[count:] = hems.carried(place, shapes)
     uv = hems.pattern(data["uv"])
-    piece, ids = corner_cut(place, whole, uv, "Shirt")
+    piece, ids = corner_cut(place, whole, uv, top.look)
     piece.uv[:, 1] = 1 - piece.uv[:, 1]
     piece.weights = weights[ids]
-    piece.seam = seams(lines)[ids]
+    piece.seam = seams(lines, top)[ids]
     edge = np.zeros(len(weights))
     edge[hems.rim] = 1
     piece.tags["sleeve"] = data["along"][hems.source][ids] > -0.5
-    piece.tags["edge"], piece.tags["neck"] = edge[ids], lines[ids, 0]
+    piece.tags["edge"], piece.tags["neck"], piece.tags["end"] = edge[ids], lines[ids, 0] - top.collar, lines[ids, 1]
     under = np.zeros(len(weights))
     under[count:] = np.repeat(hems.ROWS[:, 1], len(hems.rim))
     piece.tags["under"] = under[ids]
     piece.tags["grip"] = np.stack(sleeves.grip(data["along"][hems.source], under), 1)[ids]
-    pose_turns = lesson.fit(turns, normals) + free * creased(lesson, turns, normals, link)
+    pose_turns = lesson.fit(turns, normals) + free * creased(lesson, turns, normals, link, top.folds)
     piece.tags.update(normals=normals[ids], poses=shapes[ids], pose_turns=pose_turns[ids])
     return piece
 
 
-def tuck(shirt, over, trunk):
-    """Presses the shirt flat where the pieces `over` it lie. There it moves with the `trunk`, as they do."""
+def cuffed(worn, top):
+    """The garment without its cuffs, and the cuffs."""
+    if not top.cuff_look:
+        return [worn]
+    cuff = worn.tags["end"][worn.triangles].mean(1) < top.cuff
+    out = []
+    for look, mine in ((top.look, ~cuff), (top.cuff_look, cuff)):
+        ids, flat = np.unique(worn.triangles[mine], return_inverse=True)
+        part = Piece(look, worn.place[ids], flat.reshape(-1, 3), worn.uv[ids], worn.seam[ids], worn.weights[ids])
+        part.tags = {name: values[ids] for name, values in worn.tags.items()}
+        out.append(part)
+    return out
+
+
+def tuck(worn, over, trunk):
+    """Presses the garment flat where the pieces `over` it lie. There it moves with the `trunk`, as they do."""
     scene = EmbreeScene()
     for piece in over:
         TriangleMesh(scene, piece.place[piece.triangles].astype(np.float32))
-    normal = shirt.tags["normals"]
-    start = (shirt.place - normal * 0.012).astype(np.float32)
+    normal = worn.tags["normals"]
+    start = (worn.place - normal * 0.012).astype(np.float32)
     far = np.full(len(start), 0.05, np.float32)
     covered = (scene.run(start, normal.astype(np.float32), far, query="DISTANCE") < 0.049).astype(float)
     # A sleeve only lies against the vest in this pose. Held there it would tear away from a raised arm.
-    covered[shirt.tags["sleeve"]] = -1
-    _, spot = np.unique(np.round(shirt.place, 5), axis=0, return_inverse=True)
+    covered[worn.tags["sleeve"]] = -1
+    _, spot = np.unique(np.round(worn.place, 5), axis=0, return_inverse=True)
     spot = spot.ravel()
-    ends = spot[shirt.triangles[:, [0, 1, 1, 2, 2, 0]].reshape(-1, 2)]
+    ends = spot[worn.triangles[:, [0, 1, 1, 2, 2, 0]].reshape(-1, 2)]
     ends = np.vstack([ends, ends[:, ::-1]])
     count = np.maximum(np.bincount(ends[:, 0]), 1)
     share = firm = np.bincount(spot, covered) / np.bincount(spot)
@@ -253,20 +265,20 @@ def tuck(shirt, over, trunk):
         share = 0.5 * share + 0.5 * np.bincount(ends[:, 0], share[ends[:, 1]]) / count
     # A narrow strap must hold the cloth down over its whole width.
     share = np.maximum(share, firm)
-    share = (step(0.25, 0.85, share)[spot] * step(0.018, 0.034, shirt.tags["neck"]))[:, None]
-    shirt.place -= normal * 0.006 * share
-    shirt.weights = shirt.weights * (1 - share) + trunk.weights(shirt.place) * share
-    shirt.tags["poses"] *= 1 - share[..., None]
-    shirt.tags["pose_turns"] *= 1 - share[..., None]
+    share = (step(0.25, 0.85, share)[spot] * step(0.001, 0.017, worn.tags["neck"]))[:, None]
+    worn.place -= normal * 0.006 * share
+    worn.weights = worn.weights * (1 - share) + trunk.weights(worn.place) * share
+    worn.tags["poses"] *= 1 - share[..., None]
+    worn.tags["pose_turns"] *= 1 - share[..., None]
 
 
-def collar_floor(shirt):
+def collar_floor(worn, look):
     """Closes the neckline, which is only seen with the head left out."""
-    rim = shirt.place[(shirt.seam < 0) & (shirt.tags["edge"] > 0)]
+    rim = worn.place[(worn.tags["neck"] < 0) & (worn.tags["edge"] > 0)]
     middle = rim.mean(0)
     order = np.argsort(np.arctan2(rim[:, 0] - middle[0], middle[2] - rim[:, 2]))
     rim = rim[order][:: max(1, len(rim) // 48)]
     rings = np.array([middle + (rim - middle) * share - [0, 0.008, 0] for share in (0.96, 0.5, 0.02)])
     count = len(rim)
-    floor = Piece("Floor", rings.reshape(-1, 3), grid(3, count, True), rings.reshape(-1, 3)[:, [0, 2]].copy())
+    floor = Piece(look, rings.reshape(-1, 3), grid(3, count, True), rings.reshape(-1, 3)[:, [0, 2]].copy())
     return sk.rigid(floor, sk.NECK)

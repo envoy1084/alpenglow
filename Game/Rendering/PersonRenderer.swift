@@ -18,7 +18,7 @@ final class PersonRenderer {
 
     private enum Kind: Float {
         case skin = 0
-        case cloth, hard, hair, eye, steel, sheet, knit
+        case cloth, hard, hair, eye, steel, sheet, knit, dial
     }
 
     /// The two quaternions encode one rigid transform. Even with helpers the palette fits in setVertexBytes.
@@ -74,8 +74,13 @@ final class PersonRenderer {
     ]
     /// Seen from inside, the head would fill the view.
     private static let headRoom: Float = 0.30
-    /// Closes the collar when there is no head in it.
-    private static let floor = "Floor"
+    /// Close the collar when there is no head in it.
+    private static let floors: Set = ["ShirtFloor", "JacketFloor"]
+    /// What only shows with the one top or with the other.
+    private static let onlyShirt: Set = ["Shirt", "ShirtFloor", "Arms", "ArmHair"]
+    private static let onlyJacket: Set = [
+        "Jacket", "Cuff", "JacketFloor", "Strap", "Case", "Bezel", "Dial", "Lume",
+    ]
 
     private let mesh: IndexedMesh
     private let parts:
@@ -85,12 +90,15 @@ final class PersonRenderer {
     private var level = 0
     private var now: [Joint] = []
     private var before: [Joint] = []
-    private var inside = false
+    /// Whether the picture is seen through the paddler's own eyes.
+    private(set) var inside = false
     /// Colours of shirt, vest and cap, and whether the sunglasses and the spray deck are on.
     var clothes = Outfit()
     /// How wet all of them is, and the clock that moves the water.
     private var water = SIMD2<Float>.zero
     private var last: [Matrix]?
+    /// What the watch shows.
+    var hour: Float = 0
     private let shapes: MTLBuffer
     private var expression, previousExpression: Expression
     private let keys: PoseKeys
@@ -219,6 +227,10 @@ final class PersonRenderer {
                 0xA3A8A6, 0x8E9593, "Jersey", repeats: 24, roughness: 0.9, fuzz: 0.24, weave: 0.5, wet: 0.27)
             look.color.w = Kind.knit.rawValue
             return (look, map)
+        case "Jacket":
+            return cloth(
+                0x1C3B43, 0x17323A, "Shell", repeats: 7, roughness: 0.62, fuzz: 0.05, weave: 0.9, wet: 0.27)
+        case "Cuff": return cloth(0x1B1D20, 0x1B1D20, "Jersey", repeats: 26, roughness: 0.84, fuzz: 0.2)
         case "Vest": return cloth(0x253F51, 0x1C3044, "Cordura", repeats: 16, roughness: 0.78)
         case "VestSide": return cloth(0x15232B, 0x15232B, "Cordura", repeats: 16, roughness: 0.8)
         case "Piping", "Webbing", "Zip": return cloth(0x1F2124, 0x1F2124, "Webbing", repeats: 40, roughness: 0.66)
@@ -231,12 +243,13 @@ final class PersonRenderer {
                 0x282B30, 0x282B30, "Jersey", repeats: 20, roughness: 0.82, fuzz: 0.22, wet: 0.21)
             look.color.w = Kind.sheet.rawValue
             return (look, map)
-        case floor: return cloth(0x4A4D4C, 0x4A4D4C, "Jersey", repeats: 20, roughness: 0.9, fuzz: 0.1)
+        case "ShirtFloor", "JacketFloor":
+            return cloth(0x4A4D4C, 0x4A4D4C, "Jersey", repeats: 20, roughness: 0.9, fuzz: 0.1)
         case "Cap": return cloth(0x4A595C, 0x4A595C, "Twill", repeats: 26, roughness: 0.88, fuzz: 0.16)
         case "Peak": return cloth(0x28393E, 0x28393E, "Twill", repeats: 26, roughness: 0.88, fuzz: 0.16)
         case "Tear": return plain(.hard, 0x9A7466, 0.22, "Jersey")
         case "Gums": return plain(.hard, 0x6E2A26, 0.3, "Jersey")
-        case "Down": return plain(.hair, 0x5A4532, 0.5, "Hair", painted: true)
+        case "Down", "ArmHair": return plain(.hair, 0x5A4532, 0.5, "Hair", painted: true)
         case "Beard": return plain(.hair, 0x43372C, 0.6, "Hair", painted: true)
         case "Hair": return plain(.hair, 0x302923, 0.42, "Hair")
         case "Brows": return plain(.hair, 0x46362A, 0.5, "Hair")
@@ -245,6 +258,12 @@ final class PersonRenderer {
         // A mirror coating over dark glass.
         case "Lens": return plain(.steel, 0x5E5648, 0.055, "Jersey")
         case "Frame": return plain(.hard, 0x15171A, 0.36, "Jersey")
+        case "Strap": return plain(.hard, 0x16181B, 0.55, "Jersey")
+        case "Case": return plain(.steel, 0xA9ACB0, 0.24, "Jersey")
+        case "Bezel": return plain(.hard, 0x0C1420, 0.16, "Jersey")
+        // Under glass, so it shines like it.
+        case "Dial": return plain(.dial, 0x0A0D12, 0.06, "Jersey")
+        case "Lume": return plain(.hard, 0xC9D6C4, 0.5, "Jersey")
         case "Steel": return plain(.steel, 0xB8BABD, 0.32, "Jersey")
         case "Teeth": return plain(.hard, 0x8C7865, 0.45, "Jersey")
         default: return plain(.hard, 0x1C1E21, name == "Rubber" ? 0.5 : 0.42, "Jersey")
@@ -277,7 +296,8 @@ final class PersonRenderer {
     /// The colours the player chose in place of the ones the parts came with. Seams stay darker than the cloth.
     private func dressed(_ look: Look, as name: String) -> Look {
         let paints: [String: (Paint, Float)] = [
-            "Shirt": (clothes.shirt, 1), "Vest": (clothes.vest, 1), "Cap": (clothes.cap, 1),
+            "Shirt": (clothes.shirt, 1), "Jacket": (clothes.shirt, 1), "Vest": (clothes.vest, 1),
+            "Cap": (clothes.cap, 1),
             "Peak": (clothes.cap, 0.55),
         ]
         guard let (paint, share) = paints[name], paint != .asMade else { return look }
@@ -287,6 +307,14 @@ final class PersonRenderer {
         look.color = V4(color, look.color.w)
         look.trim = V4(color * 0.5, look.trim.w)
         return look
+    }
+
+    private func isWorn(_ name: String) -> Bool {
+        switch name {
+        case "Neoprene": clothes.sprayDeck
+        case "Lens", "Frame": clothes.sunglasses
+        default: !(clothes.top == .jacket ? Self.onlyShirt : Self.onlyJacket).contains(name)
+        }
     }
 
     private func bind(_ encoder: MTLRenderCommandEncoder, _ joints: [Joint], at slot: Int) {
@@ -303,7 +331,7 @@ final class PersonRenderer {
         bind(encoder, before, at: 6)
         encoder.set(previousFolds, at: 9)
         encoder.set(water, at: 7)
-        encoder.set(V4(clothes.deck.linear, 0), at: 16)
+        encoder.set(V4(clothes.deck.linear, hour), at: 16)
         encoder.setVertexBuffer(shapes, offset: 0, index: 10)
         encoder.setVertexBuffer(shapes, offset: creases, index: 13)
         encoder.setVertexBuffer(sleeves, offset: 0, index: 14)
@@ -316,10 +344,8 @@ final class PersonRenderer {
         encoder.setFragmentTexture(diffusion, index: 7)
         let detail = mirror ? max(1, level) : level
         let headless = inside && !mirror
-        for part in parts where part.level == detail && (headless || part.name != Self.floor) {
-            if headless, Self.head.contains(part.name) { continue }
-            guard part.name != "Neoprene" || clothes.sprayDeck else { continue }
-            guard clothes.sunglasses || !(part.name == "Lens" || part.name == "Frame") else { continue }
+        for part in parts where part.level == detail && isWorn(part.name) {
+            guard headless ? !Self.head.contains(part.name) : !Self.floors.contains(part.name) else { continue }
             encoder.setRenderPipelineState(part.look.color.w == Kind.hair.rawValue ? paintHair : paint)
             encoder.set(dressed(part.look, as: part.name), at: 2)
             encoder.set(UInt32(part.name == "Shirt" ? 1 : 0), at: 15)
@@ -335,6 +361,8 @@ final class PersonRenderer {
         bind(encoder, now, at: 5)
         encoder.set(folds, at: 8)
         encoder.setVertexBuffer(shapes, offset: creases, index: 13)
-        for part in parts where part.level == max(1, level) { mesh.draw(encoder, triangles: part.triangles) }
+        for part in parts where part.level == max(1, level) && isWorn(part.name) {
+            mesh.draw(encoder, triangles: part.triangles)
+        }
     }
 }
