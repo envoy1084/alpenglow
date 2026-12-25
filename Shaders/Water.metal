@@ -124,10 +124,42 @@ inline float3 refracted(float3 offset, float3 toEye, float3 n, float2 uv, float 
     float2 at = screenPlace(from + way * path, f);
     // Past the edge of the picture, fold back in. More bed looks like the bed beside it.
     at = clamp(1. - abs(1. - abs(at)), .001, .999);
-    if (.05 / max(bed.sample(smooth_, at), 1e-6) > from.w + way.w * path - .25)
-        return float3(at, path);
-    // Something nearer hides it, so show what lies straight ahead.
-    return float3(uv, max(.02, .05 / max(bed.sample(smooth_, uv), 1e-6) - from.w));
+    float seen = .05 / max(bed.sample(smooth_, at), 1e-6), over = seen - from.w - way.w * path;
+    // A stone there stands higher than the survey, with less water over it.
+    if (over > -.25)
+        return float3(at, over > 1. || path > 6.
+                              ? path
+                              : clamp((offset.y - cameraRay(at, f).y * seen) / -ray.y, .02, path));
+    // Something nearer hides it, so show what lies straight ahead, under as much water as if the ray went
+    // there.
+    seen = .05 / max(bed.sample(smooth_, uv), 1e-6);
+    return float3(uv, max(.02, seen > from.w ? (offset.y - cameraRay(uv, f).y * seen) / -ray.y : 0.));
+}
+
+// The place on the screen that shows bare bed and how far below the water it lies, or a negative place. The
+// kayak covers what it floats over, so bed that lies hidden is taken from a little further out on the same
+// side: gravel looks like the gravel beside it.
+inline float3 bareBed(float2 at, float3 offset, float3 spot, constant Frame &f, constant HullField &hull,
+                      texture3d<float> field, depth2d<float> bed) {
+    float3 right = float3(f.boat[0].x, f.boat[1].x, f.boat[2].x);
+    float out = (f.boat * float4(spot, 1.)).x < 0. ? -.1 : .1;
+    for (int k = 0; k < 7; ++k) {
+        // A filtered depth between the kayak and the lake bed is a false hit. Check the nearest of the
+        // four texels whose colour would come through, or a little orange paint leaks into open water.
+        float4 z = bed.gather(smooth_, at);
+        float3 shown = cameraRay(at, f) * .05 / max(max(max(z.x, z.y), max(z.z, z.w)), 1e-6);
+        float3 aboard = (f.boat * float4(shown, 1.)).xyz;
+        bool over = shown.y > offset.y && abs(aboard.x) < 1.4 && abs(aboard.z) < 3.4;
+        if (k > 0 && shown.y > offset.y + .3)
+            break;
+        if (!over && hullDistance(aboard, hull, field) > .015)
+            return float3(at, max(.02, offset.y - shown.y));
+        at = screenPlace(f.clip * float4(spot + right * out, 1.), f);
+        if (any(at < 0.) || any(at > 1.))
+            break;
+        out *= 1.55;
+    }
+    return -1.;
 }
 
 // Sun inside the lake along a ray into it, relative to a flat lake in the open. Ripples gather it into beams
@@ -357,15 +389,13 @@ fragment Shaded paintWater(float4 pixel [[position]], WaterPlace in, constant Fr
     else {
         float3 land = refracted(offset, toEye, n, uv, world.y - ground, f, bed);
         path = land.z;
-        // A filtered depth between the kayak and the lake bed is a false hit. Check the nearest of the
-        // four texels whose colour would come through, or a little orange paint leaks into open water.
-        float4 z = bed.gather(smooth_, land.xy);
-        float nearest = max(max(z.x, z.y), max(z.z, z.w));
-        float3 shown = cameraRay(land.xy, f) * .05 / max(nearest, 1e-6);
-        if (beside &&
-            (shown.y > offset.y || hullDistance((f.boat * float4(shown, 1.)).xyz, hull, field) < .015))
-            path = max(.02, world.y - ground) / -dive.y;
-        else
+        if (beside) {
+            float straight = max(.02, world.y - ground) / -dive.y;
+            float3 open = bareBed(land.xy, offset, offset + dive * straight, f, hull, field, bed);
+            path = all(open.xy == land.xy) ? path : open.x < 0. ? straight : open.z / -dive.y;
+            land.xy = open.xy;
+        }
+        if (land.x >= 0.)
             sunken = behind.sample(smooth_, land.xy, level(0)).rgb;
     }
     float depth = path * max(.3, -dive.y);
