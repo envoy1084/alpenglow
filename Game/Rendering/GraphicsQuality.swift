@@ -22,6 +22,13 @@ struct GraphicsQuality: Codable, Equatable {
     var groundReach: Float = 1
     /// Cells from the middle of each ring of the lake's surface to its edge.
     var waterCells = 128
+    /// Points along each side of the grids that move the lake around the boat.
+    struct WaterGrids: Codable, Equatable {
+        var wake = 1024
+        var ripples = 512
+        var caustics = 768
+    }
+    var waterGrids = WaterGrids()
     /// Drops against the usual number.
     var sprayShare: Float = 1
     /// Pixels round the horizon of the painted clouds. Painting takes 256 slices, so it must divide by them.

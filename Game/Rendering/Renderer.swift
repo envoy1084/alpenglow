@@ -68,7 +68,7 @@ final class Renderer {
             device, library,
             hull: HullField(
                 device, lake.folder.deletingLastPathComponent().appendingPathComponent("Models/Kayak.field")),
-            cells: quality.waterCells)
+            cells: quality.waterCells, grids: quality.waterGrids)
         shadows = try ShadowMaps(device, library, texels: quality.shadowTexels)
         lens = try LensStage(device, library, output: output)
         temporal = TemporalImage(device)
@@ -119,15 +119,22 @@ final class Renderer {
             try sky.clouds.resize(device, width: quality.cloudWidth)
             repaints = true
         }
+        let regrids = quality.waterGrids != self.quality.waterGrids
         self.quality = quality
+        if regrids { water = try stillWater() }
     }
 
     /// Leaves nothing of what was drawn before: no wake, drops on the lens or last picture to build on.
     func forget() throws {
-        water = try WaterRenderer(device, library, hull: water.hull, cells: quality.waterCells)
+        water = try stillWater()
         contact = WaterContact()
         film = LensFilm()
         last = nil
+    }
+
+    private func stillWater() throws -> WaterRenderer {
+        try WaterRenderer(
+            device, library, hull: water.hull, cells: quality.waterCells, grids: quality.waterGrids)
     }
 
     /// From where the mirror was last drawn.

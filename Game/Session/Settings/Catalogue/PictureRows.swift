@@ -79,6 +79,9 @@ extension SettingRow {
             \.graphics.nearLight),
         level("Reflections", "Fineness of the shore on the lake.", "Light and water", \.graphics.reflections),
         level("Water", "Fineness of the waves around the boat.", "Light and water", \.graphics.water),
+        level(
+            "Ripples and wake", "Fineness of small waves, the wake and the light they throw on the bed.",
+            "Light and water", \.graphics.waterSimulation),
         level("Spray", "Number of drops from blade and bow.", "Light and water", \.graphics.spray),
         level("Clouds", "Fineness of the clouds.", "Light and water", \.graphics.clouds),
         percent("Motion blur", "Softens what moves fast, as a camera does.", "Lens", \.graphics.motionBlur),
