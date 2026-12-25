@@ -28,7 +28,7 @@ extension Settings {
         display.upscaling = level < .high ? .performance : .balanced
         display.frameLimit =
             switch level {
-            case .low: .sixty
+            case .low: .eighty
             case .medium, .high: .forty
             case .ultra: .thirty
             }
@@ -37,7 +37,7 @@ extension Settings {
     /// Milliseconds a frame takes on one Mac: the opening as `FirstLook` measures it, and each look at the smallest
     /// share it may draw, where the lake costs most. Another Mac is faster or slower by one factor.
     private static let known: (opening: Double, looks: [Graphics.Level: Double]) = (
-        21.9, [.medium: 21.7, .high: 26.7, .ultra: 35.3]
+        21.9, [.low: 13.3, .medium: 21.7, .high: 26.7, .ultra: 35.3]
     )
     /// Milliseconds of a second's pictures that may run over. The times are from the dearest spot of the shore, and few
     /// pictures late there are better than a poorer look everywhere.
@@ -59,6 +59,7 @@ extension Settings {
             return cost * milliseconds / Self.known.opening * Double(rate) < 1000 + Self.slack
         }
         choose(.low)
+        if !keeps(.low, .eighty) { display.frameLimit = .sixty }
         for level in [Graphics.Level.medium, .high, .ultra] {
             var next = self
             next.choose(level)
