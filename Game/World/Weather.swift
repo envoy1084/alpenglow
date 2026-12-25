@@ -173,7 +173,8 @@ extension Weather {
         case .fair: clouds += 0.19 * simd_smoothstep(15, 18, hour) * (1 - simd_smoothstep(20, 22, hour))
         case .breezy: (windSpeed, clouds, cirrus, haze) = (7.5, 0.62, 0.4, 0.6)
         case .mist: (windSpeed, clouds, cirrus, haze, mist) = (0.6, 0.35, 0.6, 1.1, 0.9)
-        case .overcast: (windSpeed, clouds, cirrus, haze) = (3.4, 1.25, 0, 0.6)
+        // Rain has washed the air. On photos of the lake under cloud, slopes 5 km away still stand dark and blue.
+        case .overcast: (windSpeed, clouds, cirrus, haze) = (3.4, 1.25, 0, 0.25)
         case .rain: (windSpeed, clouds, cirrus, haze, mist, rain) = (4.6, 1.3, 0, 1.4, 0.03, 0.8)
         }
     }
