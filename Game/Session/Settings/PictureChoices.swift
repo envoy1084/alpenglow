@@ -33,6 +33,7 @@ extension GraphicsQuality {
         nearLight =
             switch graphics.nearLight {
             case .off: nil
+            case .shadows: NearRays(slices: 0, steps: 0)
             case .on: NearRays(slices: 2, steps: 6)
             case .fine: NearRays(slices: 3, steps: 8)
             }

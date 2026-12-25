@@ -32,7 +32,8 @@ inline uint partsBetween(float low, float high) {
     return first > 31 || count == 0 ? 0 : (count > 31 ? 0xFFFFFFFF : ((1u << count) - 1u) << first);
 }
 
-// Planes through a place, and looks along each of their two sides. Mirrors `GraphicsQuality.NearRays` in Swift.
+// Planes through a place, none for the shadows alone, and looks along each of their two sides. Mirrors
+// `GraphicsQuality.NearRays` in Swift.
 struct Rays {
     int slices, steps;
 };
@@ -126,7 +127,9 @@ kernel void gatherNear(texture2d<float> small [[texture(0)]], texture2d<float> a
             }
         }
     }
-    light.write(float4(sum / float(32 * slices), free_ / float(slices)), at);
+    // Without looks around it every place stands free, and only small things before the sun count.
+    light.write(slices > 0 ? float4(sum / float(32 * slices), free_ / float(slices)) : float4(0., 0., 0., 1.),
+                at);
     place.write(float4(sun, d, 0., 0.), at);
 }
 

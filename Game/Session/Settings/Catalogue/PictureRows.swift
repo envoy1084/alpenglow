@@ -67,7 +67,7 @@ extension SettingRow {
         level("Shadows", "How sharp the edges of the sun’s shadows are.", "Light", \.graphics.shadows),
         pick(
             "Light between things", "Things close together shade and light each other.", "Light",
-            \.graphics.nearLight, ["Off", "On", "Fine"]),
+            \.graphics.nearLight, ["Off", "Shadows", "On", "Fine"]),
         level("Clouds", "How fine the clouds are.", "Light", \.graphics.clouds),
         percent("Blur when moving", "What moves fast goes soft.", "Lens", \.graphics.motionBlur),
         flag(

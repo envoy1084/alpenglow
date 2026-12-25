@@ -11,7 +11,7 @@ extension Settings {
 
         /// Whether things close together shade and light each other, and how closely it is looked at.
         enum NearLight: String, Codable, CaseIterable {
-            case off, on, fine
+            case off, shadows, on, fine
 
             /// Files of earlier versions say true or false.
             init(from decoder: Decoder) throws {
