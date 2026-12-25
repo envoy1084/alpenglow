@@ -375,10 +375,14 @@ struct LensFilm {
     private(set) var wet: Float = 0
     private var under = false
 
-    mutating func update(_ dt: Float, eye: V3, _ swell: Swell, _ contact: WaterContact, rain: Float) {
+    /// Bare eyes have no glass for drops to stand on. They only swim for a moment after a dive.
+    mutating func update(
+        _ dt: Float, eye: V3, naked: Bool, _ swell: Swell, _ contact: WaterContact, rain: Float
+    ) {
         let below = eye.y < 1.6 && swell.surface(eye.x, eye.z).height > eye.y
         if under, !below { wet = 1 }
         under = below
-        wet = below ? 0 : max(rain * 0.35, min(1, wet * exp(-dt / 3.2) + contact.reaching(eye)))
+        wet = below ? 0 : min(1, wet * exp(-dt / 3.2) + (naked ? 0 : contact.reaching(eye)))
+        if !naked, !below { wet = max(wet, rain * 0.35) }
     }
 }

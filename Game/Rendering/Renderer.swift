@@ -259,7 +259,8 @@ final class Renderer {
             others: scene.crowd.pushes(near: scene.kayak.position)
                 + (scene.lead?.pushes ?? []), rain: isInside ? 0 : scene.weather.rain)
         film.update(
-            dt, eye: scene.eye.position, scene.swell, contact, rain: opening == nil ? scene.weather.rain : 0)
+            dt, eye: scene.eye.position, naked: scene.eye.naked, scene.swell, contact,
+            rain: opening == nil ? scene.weather.rain : 0)
         var frame = try compose(
             scene, dt: dt, elapsed: elapsed ?? dt, width: width, height: height, output: output)
         schedule.begin(

@@ -203,8 +203,8 @@ fragment float4 develop(Negative in [[stage_in]], constant Frame &f [[buffer(0)]
                         texture2d<half> restless [[texture(4)]],
                         texture2d<half, access::read> nearby [[texture(5)]]) {
     float wet = f.sun.w * finish.drops;
-    if (wet > .01)
-        in.uv += lensDrops(in.uv, f.size.x / f.size.y, f.eye.w, wet);
+    float2 bend = wet > .01 ? lensDrops(in.uv, f.size.x / f.size.y, f.eye.w, wet) : 0.;
+    in.uv += bend;
     half3 mean, colour = rebuiltColour(scene, in.uv, mean);
     // A newly exposed edge has no history on the far side. Give it coverage across one rebuilt pixel.
     float2 drawn = in.uv + f.jitter.xy * float2(.5, -.5);
@@ -220,6 +220,10 @@ fragment float4 develop(Negative in [[stage_in]], constant Frame &f [[buffer(0)]
         colour = min(colour + clamp((colour - mean) * strength, -.3h * colour, .45h * colour), 65504.h);
     }
     colour = mix(colour, mean, half(.65 * edge * smoothstep(.003, .012, front)));
+    // Water on the glass is far out of focus.
+    if (wet > .01)
+        colour = mix(colour, glow.sample(smooth_, in.uv, level(0)).rgb / half(in.gain),
+                     half(smoothstep(.0, .012, length(bend))));
     if (blurSamples > 0 && f.jitter.z > 0.)
         colour = streak(colour, in.uv, in.clip.xy, f, blurSamples, scene, motion, depth, nearby);
     float3 c = float3(colour) * in.gain;
