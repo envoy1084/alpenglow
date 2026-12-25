@@ -34,6 +34,7 @@ final class SoundStage {
     private var output: SoundOutput?
     private var found: Set<String> = []
     private var submerged: Float = 0
+    private var inMenu = false
 
     /// Places that wake the music the first time the boat comes near: name, place and reach in metres.
     private static let landmarks: [(String, SIMD2<Float>, Float)] = [
@@ -75,7 +76,6 @@ final class SoundStage {
     func discover(_ name: String) {
         guard found.insert(name).inserted else { return }
         touch(.discover)
-        score.arrive(grand: name == "Giessbach")
     }
 
     /// `waiting` lets an offline render wait for the disk.
@@ -95,9 +95,15 @@ final class SoundStage {
         steamer.update(scene.steamer)
         happenings.update(scene, hull: hull, valley: valley, listener: eye.position)
         dive(scene, eye.position)
-        for (name, place, reach) in Self.landmarks
-        where simd_distance(place, [kayak.position.x, kayak.position.z]) < reach { discover(name) }
-        score.update(mood(scene), waiting: waiting, dt)
+        let menu = scene.boathouse.tied || (scene.camera.view == .menu && !scene.frozen)
+        if menu && !inMenu {
+            found.removeAll()
+            score.endTrip()
+        }
+        inMenu = menu
+        if !menu {
+            score.update(mood(scene), waiting: waiting, dt)
+        }
 
         let right = cross(eye.forward, eye.up)
         let hearing = Hearing(
@@ -115,7 +121,25 @@ final class SoundStage {
             hour: weather.hour, sun: weather.sun.y, storm: Storm.anger(weather),
             clear: 1 - simd_smoothstep(0.7, 1.05, weather.clouds), speed: scene.kayak.speed,
             open: min(1, max(0, (shore.distance - 40) / 160)), journey: journey,
-            overboard: scene.kayak.capsized || scene.kayak.crew != .aboard)
+            overboard: scene.kayak.capsized || scene.kayak.crew != .aboard,
+            goal: goal(scene), flash: scene.farShore.storm.strike?.time, hush: hush)
+    }
+
+    /// A lantern takes precedence over a free trip's nearest landmark.
+    private func goal(_ scene: Scene) -> Mood.Goal? {
+        let boat = SIMD2(scene.kayak.position.x, scene.kayak.position.z)
+        var target = scene.lantern
+        for (name, place, reach) in Self.landmarks {
+            let distance = simd_distance(place, boat)
+            if distance < reach { discover(name) }
+            if target == nil, distance < 350 { target = place }
+        }
+        guard let target else { return nil }
+        let distance = simd_distance(target, boat)
+        let falls = simd_distance(target, [3420, -2070]) < 200
+        let point = V3(target.x, 1.5, target.y)
+        let revealed = distance <= 100 && scene.around.sees(scene.eye.position, point)
+        return Mood.Goal(spot: target, distance: distance, revealed: revealed, falls: falls)
     }
 
     private func dive(_ scene: Scene, _ eye: V3) {

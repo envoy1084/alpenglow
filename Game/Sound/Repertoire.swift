@@ -17,6 +17,17 @@ struct Mood {
     /// The paddler is upside down or in the water.
     var overboard: Bool
 
+    struct Goal {
+        var spot: SIMD2<Float>
+        var distance: Float
+        var revealed: Bool
+        var falls: Bool
+    }
+
+    var goal: Goal?
+    var flash: Float?
+    var hush: Float = 0
+
     var morning: Bool { hour < 13 }
 }
 
