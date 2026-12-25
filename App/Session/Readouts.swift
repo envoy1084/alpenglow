@@ -44,7 +44,6 @@ extension Director {
             shownHeading = heading
             showReadouts()
         }
-        var readout = interface.readout
         // The boat surges with each stroke. The number shows its pace, not the surge.
         let pace = abs(kayak.speed)
         readout.speed += (pace - readout.speed) * (1 - exp(-dt * 0.9))
@@ -56,7 +55,8 @@ extension Director {
         readout.skegDown = scene.controls.skeg > 0.5
         readout.stroke = settings.controlMode == .advanced ? kayak.paddler.call : nil
         readout.blade = settings.controlMode == .advanced ? blade(kayak) : nil
-        interface.readout = readout
+        // A new value lays out the whole interface again, so a hidden one waits. A blade is always in sight.
+        if interface.readoutsShown || readout.blade != interface.readout.blade { interface.readout = readout }
         chart(readout.place, scene.lake)
         hints.update(dt, wish: wish)
         for action in hints.learned where !progress.learned.contains(action) { progress.learned.insert(action) }
@@ -111,6 +111,9 @@ extension Director {
             case .fading: readoutsLeft > 0
             case .hidden: false
             }
-        if interface.readoutsShown != shown { interface.readoutsShown = shown }
+        if interface.readoutsShown != shown {
+            interface.readout = readout
+            interface.readoutsShown = shown
+        }
     }
 }

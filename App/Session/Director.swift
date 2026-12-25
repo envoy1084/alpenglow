@@ -21,6 +21,8 @@ final class Director {
     var hints = HintCoach()
     private(set) var fade = Fade()
     private var veil: Float = 0
+    /// What the instruments say now. The interface only gets it while someone can see it.
+    var readout = Interface.Readout()
     var readoutsLeft: Float = 0
     var shownHeading: Float = 0
     var messageLeft: Float = 0
@@ -186,7 +188,7 @@ final class Director {
         strokes = StrokeInput()
         board = StrokeBoard()
         keeper = HeadingKeeper()
-        interface.readout.speed = 0
+        readout.speed = 0
         charted = nil
         interface.stage = .playing
         showReadouts()
@@ -283,6 +285,7 @@ final class Director {
         guard interface.stage == .playing, !fade.busy else { return }
         scene?.frozen = true
         interface.stage = .paused
+        interface.readout = readout
         interface.show(.pause)
         interface.hints = []
     }
@@ -319,7 +322,7 @@ final class Director {
                 scene.restart()
             }
             journey = Journey(from: scene.start.place, guide: journey?.guide)
-            interface.readout.speed = 0
+            readout.speed = 0
             interface.stage = .playing
             showReadouts()
         }
@@ -441,7 +444,8 @@ final class Director {
         let weather = world.scene.weather
         // Someone who drags the sun across the sky wants to see it now, not over the next second.
         let jumped = lastWeather.map {
-            abs($0.hour - weather.hour) > 0.02 || abs($0.clouds - weather.clouds) > 0.05
+            // At midnight the clock starts again, the sun does not.
+            abs(remainder($0.hour - weather.hour, 24)) > 0.02 || abs($0.clouds - weather.clouds) > 0.05
         }
         lastWeather = weather
         return try world.renderer.draw(

@@ -24,12 +24,9 @@ final class TerrainRenderer {
     let bounds: HeightBounds
     private let placeGround, placeMountains, paint: MTLRenderPipelineState
     private let always: MTLDepthStencilState
-    private let cast: MTLComputePipelineState
+    let ridgeShade: RidgeShade
     /// Metres of lake that let nothing of the bed through.
     private static let darkness: Float = 20
-    private var sun: V3?
-    /// The mountain shade was traced again this frame, without its clouds.
-    private(set) var shadeIsNew = false
 
     init(_ device: MTLDevice, _ library: MTLLibrary, lake: LakeSurvey, assets: URL, queue: MTLCommandQueue) throws
     {
@@ -61,25 +58,17 @@ final class TerrainRenderer {
         placeMountains = try pipeline("raiseMountains", "placeGround")
         paint = try pipeline("fullscreen", "paintGround")
         always = try device.depthTest(.always, write: false)
-        cast = try library.kernel("castRidges")
+        ridgeShade = try RidgeShade(
+            device, library,
+            [
+                try .init(device, extent: survey.basin, heights: basin, shade: ridges),
+                try .init(
+                    device, extent: mountains.extent, heights: mountains.heights, shade: mountains.shade),
+            ])
     }
 
-    func update(_ command: MTLCommandBuffer, _ frame: Frame) throws {
-        let towards = simd_make_float3(frame.sun)
-        shadeIsNew = sun.map { distance($0, towards) > 0.004 } ?? true
-        guard shadeIsNew else { return }
-        sun = towards
-        try command.compute("Mountain shade") { encoder in
-            encoder.set(frame, at: 0)
-            encoder.set(mountains.extent, at: 2)
-            for (extent, heights, shade) in [
-                (survey.basin, basin, ridges), (mountains.extent, mountains.heights, mountains.shade),
-            ] {
-                encoder.set(extent, at: 1)
-                encoder.setTextures([heights, mountains.heights, shade])
-                encoder.run(cast, over: shade)
-            }
-        }
+    func update(_ command: MTLCommandBuffer, _ frame: Frame, _ schedule: inout FrameSchedule) throws {
+        try ridgeShade.update(command, frame, &schedule)
     }
 
     /// Marks the pixels where the ground is the nearest thing so far. `pixel` is its size in radians.

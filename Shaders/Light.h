@@ -41,7 +41,8 @@ inline float nearShadow(float3 offset, float3 normal, float2 pixel, constant Fra
         float width = f.cascade[i].w, texel = 2. * width / float(map.get_width());
         // Across the slopes a texel is metres wide, and a whole one would step clear of the crown.
         float3 q = offset + normal * texel * (i == 3 ? .5 : 1.6) - f.cascade[i].xyz;
-        float3 p = float3(dot(q, f.sunRight.xyz), dot(q, f.sunUp.xyz), dot(q, f.sun.xyz)) / width;
+        float3 p =
+            float3(dot(q, f.squareRight[i].xyz), dot(q, f.squareUp[i].xyz), dot(q, f.squareSun[i].xyz)) / width;
         if (max(abs(p.x), abs(p.y)) > .97)
             continue;
         float2 uv = p.xy * float2(.5, -.5) + .5;
