@@ -223,7 +223,12 @@ class Mesh:
             samples = np.concatenate([b[1] for b in extra])[sample]
             points = np.vstack([points, xyz[sample]])
             normals = np.vstack([normals, samples])
-        seen = bake(solid, points, normals, ground)
+        # A wall has corners only at its openings and under its eaves. Let it take its light from its open face.
+        broad = occlusion.Faces([b[0] for _, b in blocks], [b[1] for _, b in blocks], [b[3] for _, b in blocks])
+        own = len(points)
+        seen = bake(solid, np.vstack([points, broad.points]), np.vstack([normals, broad.normals]), ground)
+        seen, open_face = seen[:own], seen[own:]
+        broad.lift(seen[: len(broad.corner)], open_face)
         if extra:
             seen, shade = seen[:-len(sample)], seen[-len(sample):][inverse]
             for b, part in zip(extra, np.split(shade, np.cumsum([len(b[0]) for b in extra])[:-1])):

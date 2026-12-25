@@ -90,9 +90,12 @@ def style_of(building, photo):
         return replace(style, upper=("Built_Log", (0.62, 0.54, 0.48)), window=(0.78, 1.05), pitch=1.55, trim=(0.32, 0.25, 0.2),
                        balcony=(0.42, 0.32, 0.25))
     if age < 0.75:
-        return replace(style, upper=("Built_Log", (1.15, 0.9, 0.7)), balcony=(0.75, 0.5, 0.34))
+        stain, rail = [((1.15, 0.9, 0.7), (0.75, 0.5, 0.34)), ((1.6, 0.92, 0.62), (0.6, 0.3, 0.18))][building.number % 2]
+        return replace(style, upper=("Built_Log", stain), balcony=rail)
     if age < 0.9:
-        return replace(style, upper=("Built_NewBoard", (0.95, 0.85, 0.75)), balcony=(0.9, 0.62, 0.42), window=(1.3, 1.25), pitch=2.7, panes=1)
+        # Many newer houses wear a warm orange stain.
+        stain = [(0.95, 0.85, 0.75), (1.75, 1.05, 0.65)][building.number % 2]
+        return replace(style, upper=("Built_NewBoard", stain), balcony=(0.9, 0.62, 0.42), window=(1.3, 1.25), pitch=2.7, panes=1)
     plaster = [(1.5, 1.45, 1.35), (1.45, 1.3, 1.0), (1.4, 1.25, 1.1)][random.integers(3)]
     return replace(style, lower=("Built_Plaster", plaster), upper=("Built_Plaster", plaster), lower_floors=9, pitch=2.4)
 

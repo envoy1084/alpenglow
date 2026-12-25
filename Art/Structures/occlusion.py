@@ -61,6 +61,42 @@ def bake(meshes, points, normals, ground):
     return np.clip(seen / np.maximum(weight, 1e-6), 0.04, 1)
 
 
+class Faces:
+    """Spots inside the large triangles, whose corners alone would spread a contact shadow over a whole wall."""
+
+    LARGE = 0.8
+    SPOTS = np.array([[1, 1, 1], [4, 1, 1], [1, 4, 1], [1, 1, 4], [3, 3, 1], [3, 1, 3], [1, 3, 3]], np.float32)
+
+    def __init__(self, points, normals, faces):
+        base = np.cumsum([0] + [len(p) for p in points[:-1]])
+        block = np.repeat(np.arange(len(points)), [len(p) for p in points])
+        points, normals = np.concatenate(points), np.concatenate(normals)
+        faces = np.concatenate([f + b for f, b in zip(faces, base)])
+        a, b, c = (points[faces[:, k]].astype(np.float64) for k in range(3))
+        self.area = np.linalg.norm(np.cross(b - a, c - a), axis=1) / 2
+        longest = np.max([np.linalg.norm(e, axis=1) for e in (b - a, c - b, a - c)], axis=0)
+        self.large = np.flatnonzero(longest > self.LARGE)
+        self.faces, spots = faces, self.SPOTS / self.SPOTS.sum(1, keepdims=True)
+        self.points = np.einsum("sk,tkx->tsx", spots, points[faces[self.large]]).reshape(-1, 3).astype(np.float32)
+        self.normals = np.einsum("sk,tkx->tsx", spots, normals[faces[self.large]]).reshape(-1, 3).astype(np.float32)
+        # Corners of one flat face share their light, also where triangles do not share vertices.
+        key = np.column_stack([block, np.round(points / 0.002), np.round(normals * 50)]).astype(np.int64)
+        self.corner = np.unique(key, axis=0, return_inverse=True)[1].ravel()
+
+    def lift(self, seen, spots):
+        """Moves the corners of large triangles to the mean light on the faces around them."""
+        count = self.corner.max() + 1
+        whole, light, large = np.zeros((3, count))
+        inside = spots.reshape(-1, len(self.SPOTS)).mean(1)
+        for k in range(3):
+            np.add.at(whole, self.corner[self.faces[:, k]], self.area)
+            at = self.corner[self.faces[self.large, k]]
+            np.add.at(large, at, self.area[self.large])
+            np.add.at(light, at, self.area[self.large] * inside)
+        share = (0.9 * large / np.maximum(whole, 1e-12))[self.corner]
+        seen += share * ((light / np.maximum(large, 1e-12))[self.corner] - seen)
+
+
 def joinery(meshes, points, normals, ground):
     """Resolve centimetre-scale contact shadows inside reveals and below eaves."""
     from embreex.mesh_construction import TriangleMesh
