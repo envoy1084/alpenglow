@@ -195,13 +195,15 @@ inline float3 starlight(float3 d, constant Frame &f) {
     float2 p = r.xy / abs(r.z);
     float side = float(face * 2) + step(0., r.z);
     float3 sum = 0.;
-    for (int k = 0; k < 3; ++k) {
-        float grid = k == 0 ? 14. : k == 1 ? 42. : 110.;
+    // For every star there are about three a magnitude fainter, so few are bright and most are at the edge of
+    // sight.
+    for (int k = 0; k < 2; ++k) {
+        float grid = k == 0 ? 14. : 42.;
         float2 g = p * grid, id = floor(g);
         float2 spot = hash2(id + side * 31. + float(k) * 57.) * .7 + .15;
-        float bright = hash(id * 1.3 + side * 11. + float(k) * 5.);
-        float away = length(g - id - spot) / grid, size = f.up.w * 1.1;
-        float power = (k == 0 ? 2.4 : k == 1 ? .7 : .2) * pow(bright, k == 0 ? 9. : 16.);
+        float rank = hash(id * 1.3 + side * 11. + float(k) * 5.);
+        float away = length(g - id - spot) / grid, size = f.up.w * .8;
+        float power = min(2.4, (k == 0 ? .016 : .006) * pow(max(rank, k == 0 ? 1e-4 : .08), -.8));
         float warmth = hash(id + 71.);
         sum += power * exp(-away * away / (size * size)) *
                mix(float3(.75, .86, 1.2), float3(1.2, .95, .7), warmth);

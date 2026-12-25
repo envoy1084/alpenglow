@@ -32,7 +32,10 @@ struct Weather: Equatable {
     var moonAge: Float = 0.62
 
     /// Stops of compensation. A closed sky is brighter than the land under it, and a camera opens up for the land.
-    var exposure: Float { 0.35 + 0.6 * simd_smoothstep(0.7, 1.15, clouds) - 1.7 * night }
+    /// After sunset the picture grows darker, or dusk would look like noon.
+    var exposure: Float {
+        0.35 + 0.6 * simd_smoothstep(0.7, 1.15, clouds) - 1.4 * simd_smoothstep(-0.01, 0.07, -sun.y) - 0.7 * night
+    }
 
     var windDirection: SIMD2<Float> {
         let a = windFrom * .pi / 180
