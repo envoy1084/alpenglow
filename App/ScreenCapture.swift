@@ -4,7 +4,7 @@ import Metal
 import SwiftUI
 
 /// Photographs a screen of the game without a window:
-/// Alpenglow --capture out.png --screen title|main|trip|boat|picture|strokes|...|pause|hud|tour|photo|loading
+/// Alpenglow --capture out.png --screen title|main|leaving|trip|boat|picture|strokes|...|pause|hud|tour|photo|loading
 /// [--size 3024x1964] [--row 2] [--drive 1] [--after 8] [--view 0] [--set reading.text=1.5] [--stop 2]
 @MainActor
 enum ScreenCapture {
@@ -12,19 +12,14 @@ enum ScreenCapture {
         try shoot(screen, to: url, load(resources))
     }
 
-    static func load(_ resources: URL) throws -> (World, Skyline?) {
+    static func load(_ resources: URL) throws -> World {
         guard let device = MTLCreateSystemDefaultDevice() else { throw BuildError.resource("No Metal GPU.") }
         Typeface.register(resources)
-        var skyline: Skyline?
-        let world = try World.load(resources, device: device, scale: 0.5, settings: Capture.settings) {
-            skyline = $0
-        }
-        return (world, skyline)
+        return try World.load(resources, device: device, scale: 0.5, settings: Capture.settings)
     }
 
     /// The world serves one screen after another.
-    static func shoot(_ screen: String, to url: URL, _ loaded: (World, Skyline?)) throws {
-        let (world, skyline) = loaded
+    static func shoot(_ screen: String, to url: URL, _ world: World) throws {
         let size = (Capture.value("size") ?? "3024x1964").split(separator: "x").compactMap { Int($0) }
         // Captures start from fresh settings and never touch the player's own.
         let saves = SaveFolder(
@@ -43,7 +38,7 @@ enum ScreenCapture {
         }
         // The same share every time makes two pictures comparable.
         if director.settings.display.resolution == .automatic { director.settings.display.resolution = .medium }
-        director.interface.skyline = skyline
+        director.interface.loaded = Capture.value("loaded").flatMap(Double.init) ?? 0.6
         let spec = MTLTextureDescriptor.texture2DDescriptor(
             pixelFormat: .bgra8Unorm, width: size[0], height: size[1], mipmapped: false)
         spec.usage = [.renderTarget, .shaderRead]
@@ -81,6 +76,14 @@ enum ScreenCapture {
         ]
         if screen == "title" { return }
         director.showMenu()
+        if screen == "leaving" {
+            // The way out through the doors. `--after` picks the moment.
+            director.interface.isStill = false
+            let name = Capture.value("start")
+            director.interface.open(.trip(.free))
+            settle(director, seconds: 2)
+            return director.begin(at: Start.all.first { $0.name == name } ?? Start.all[1])
+        }
         if let page = pages[screen] ?? SettingPage(rawValue: screen).map(Interface.Page.settings) {
             if let name = Capture.value("drawer") { director.interface.drawer = Drawer(rawValue: name) }
             if Capture.value("paused") != nil {
@@ -91,7 +94,7 @@ enum ScreenCapture {
             director.interface.query = Capture.value("query") ?? ""
             return director.interface.open(page)
         }
-        guard ["hud", "tour", "pause", "question", "photo"].contains(screen) else { return }
+        guard ["hud", "tour", "pause", "question", "photo", "map"].contains(screen) else { return }
         if screen == "tour" {
             director.beginTour(from: Capture.value("stop").flatMap(Int.init) ?? 0)
         } else {
@@ -102,8 +105,13 @@ enum ScreenCapture {
             director.scene?.camera.select(view)
         }
         settle(director, seconds: 1)
+        if screen == "map" {
+            director.wish.drive = 1
+            settle(director, seconds: Capture.value("paddle").flatMap(Float.init) ?? 60)
+        }
         if screen == "pause" || screen == "question" { director.pause() }
-        if screen == "question" { director.press(7) }
+        if screen == "map" { director.openMap() }
+        if screen == "question" { director.press(8) }
         if screen == "photo" {
             director.wish.drive = 1
             settle(director, seconds: 5)

@@ -16,6 +16,7 @@ struct PageView: View {
                 case .main: MainMenuView(director: director)
                 case .pause: PauseView(director: director)
                 case .trip: TripView(director: director, page: page)
+                case .map: MapView(director: director)
                 case .journal: JournalView(interface: interface)
                 case .credits: CreditsView(interface: interface)
                 case .question: QuestionView(director: director)

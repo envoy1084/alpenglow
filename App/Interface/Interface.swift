@@ -7,10 +7,11 @@ import simd
 /// What is on screen over the picture. Views read it, the director writes it.
 @MainActor @Observable
 final class Interface {
-    enum Stage { case loading, title, menu, playing, paused, photo }
+    /// `leaving` is the way from the boathouse to the water.
+    enum Stage { case loading, title, menu, leaving, playing, paused, photo }
 
     enum Page: Hashable {
-        case main, trip(Trip), boat, journal, credits, pause, photo, find, question
+        case main, trip(Trip), map, boat, journal, credits, pause, photo, find, question
         case settings(SettingPage), keys(KeyPage)
 
         /// The pages that share one heading, in the order of their tabs. Empty for a page on its own.
@@ -109,6 +110,10 @@ final class Interface {
     }
 
     var stage = Stage.loading
+    /// Share of the game that is loaded. The doors of the boathouse stand open as far.
+    var loaded: Double = 0
+    /// White over the picture, as when one comes out of a dark house.
+    var glare: Double = 0
     /// The open page is the last one. Going back closes it.
     var pages: [Page] = []
     /// Row in focus for each open page.

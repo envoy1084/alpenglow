@@ -128,6 +128,7 @@ extension Director {
     func back() {
         switch interface.stage {
         case .photo: closePhoto()
+        case .paused where interface.page == .map: closeMap()
         case .paused where interface.pages.count == 1: resume()
         // There is nothing behind the first page but the way out.
         case .menu where interface.pages.count == 1:

@@ -6,8 +6,8 @@ import simd
 extension Director {
     /// The light a page is seen in, while no trip waits on the water.
     private enum Light: Equatable {
-        /// The hour of the opening, a day that shows colours well, or the day the player picked.
-        case dawn, studio, day, chosen(Weather)
+        /// A day that shows colours well, or the day the player picked.
+        case studio, day, chosen(Weather)
     }
 
     /// The sun stands behind the eye that looks at the boat from its right side. Little wind keeps the boat still.
@@ -23,16 +23,30 @@ extension Director {
 
     /// Runs in every frame of a menu.
     func stageMenu(_ dt: Float) {
-        guard let scene, let page = interface.page, page != .photo else { return }
+        guard let scene, let page = pageInSight, page != .photo else { return }
         scene.camera.menu.aspect = interface.aspect
         if journey == nil { setScene(page, scene, dt) }
+        if page == .map { scene.boathouse.lightRelief(hour: scene.weather.hour) }
         frame(page, scene, dt)
     }
 
     /// The boat lies where the page wants it, in the light the page wants.
     private func setScene(_ page: Interface.Page, _ scene: Scene, _ dt: Float) {
         guard !fade.busy else { return }
-        let start = place(page) ?? stagedStart ?? Start.all[0]
+        if page.isIndoors {
+            if stagedStart == Boathouse.start {
+                stageRoom(page, scene, dt)
+                stagedPage = page
+            } else {
+                dip { [self] in
+                    if show.lesson != nil { show.turn(to: nil, .right) }
+                    enterRoom(scene)
+                    if let page = pageInSight { place(page, scene, atOnce: true) }
+                }
+            }
+            return
+        }
+        let start = place(page) ?? stagedStart.flatMap { $0 == Boathouse.start ? nil : $0 } ?? Start.all[0]
         let weather = weather(page)
         let isFar = simd_distance(SIMD2(scene.kayak.position.x, scene.kayak.position.z), start.place) > 90
         if stagedStart != start || isFar {
@@ -56,17 +70,19 @@ extension Director {
     private func set(_ start: Start, _ weather: Weather, _ scene: Scene) {
         scene.days.pace = 0
         scene.weather = weather
+        scene.boathouse.tied = false
+        scene.boathouse.lamps = .zero
+        scene.kayak.unmanned = false
         if stagedStart != start || show.lesson != nil { scene.begin(at: start) }
         stagedStart = start
         scene.camera.select(.menu)
-        if let page = interface.page { scene.camera.menu.show(framing(page, scene), atOnce: true) }
+        if let page = pageInSight { place(page, scene, atOnce: true) }
         chart(SIMD2(start.place.x, start.place.y), scene.lake)
     }
 
     private func light(_ page: Interface.Page) -> Light {
         switch page {
-        case .trip, .settings(.world): .chosen(settings.outing.opening)
-        case .main, .journal, .credits, .question: .dawn
+        case .settings(.world): .chosen(settings.outing.opening)
         case .boat: .studio
         default: .day
         }
@@ -74,7 +90,6 @@ extension Director {
 
     private func weather(_ page: Interface.Page) -> Weather {
         switch light(page) {
-        case .dawn: OpeningCamera.weather
         case .studio: Self.studio
         case .day: Self.day
         case .chosen(let weather): weather
@@ -84,12 +99,7 @@ extension Director {
     /// Where the boat lies for the row in focus. Nil leaves it where it is.
     private func place(_ page: Interface.Page) -> Start? {
         switch page {
-        case .main: OpeningCamera.start
-        case .trip(.free): interface.start
-        case .trip(.guided):
-            world.flatMap { world in
-                world.tour.stops.indices.contains(interface.stop) ? world.tour.stops[interface.stop].start : nil
-            }
+        case .settings(.world): interface.start
         default: nil
         }
     }
@@ -99,18 +109,27 @@ extension Director {
     private func frame(_ page: Interface.Page, _ scene: Scene, _ dt: Float) {
         // The trip waits. Only the camera leaves it, and comes back.
         let away = waitingView ?? scene.camera.view
-        let wanted = page == .settings(.view) ? previewed : journey == nil || page.turnsBoat ? .menu : away
+        let wanted =
+            page == .settings(.view) ? previewed : journey == nil || page.turnsBoat || page == .map ? .menu : away
         if journey != nil { waitingView = wanted == away ? nil : away }
         let isFresh = scene.camera.view != wanted
         if isFresh { scene.camera.select(wanted) }
         if wanted == .menu {
-            scene.camera.menu.show(framing(page, scene), atOnce: isFresh)
+            place(page, scene, atOnce: isFresh)
         } else {
             let half = tan(48 * Float.pi / 360) * interface.aspect
             let aside = page.isList ? -atan(Float(interface.layout.share) * half) : 0
             let share = settings.reading.reduceMotion || interface.isStill || isFresh ? 1 : 1 - exp(-dt * 6)
             scene.camera.aside += (aside - scene.camera.aside) * share
         }
+    }
+
+    /// Stands the camera where the page is, once the boat lies there too.
+    private func place(_ page: Interface.Page, _ scene: Scene, atOnce: Bool) {
+        // On the way through the dark the old picture stays as it is.
+        guard journey != nil || page.isIndoors == (stagedStart == Boathouse.start) else { return }
+        if journey == nil || page == .map, stand(page, scene, atOnce: atOnce) { return }
+        scene.camera.menu.show(framing(page, scene), atOnce: atOnce)
     }
 
     /// Puts the camera back where the trip had it.
@@ -143,7 +162,8 @@ extension Director {
             // With large text or a narrow window less of the picture is left, so the camera steps back.
             let room = max(0.38, interface.aspect * (1 - shift) / 0.85)
             return MenuCamera.Framing(
-                around: around, above: above, distance: distance / min(1, room), aim: aim, fov: fov, shift: shift)
+                around: around, above: above, distance: distance / min(1, room), aim: aim, fov: fov, shift: shift,
+                indoors: journey == nil && page.isIndoors)
         }
         func lake(_ turn: Float, up: Float, _ distance: Float, height: Float, fov: Float, shift: Float)
             -> MenuCamera.Framing
@@ -153,8 +173,6 @@ extension Director {
                 onLake: true)
         }
         switch page {
-        case .main: return lake(-6, up: 7, 8.5, height: 1.5, fov: 46, shift: 0.3)
-        case .trip: return lake(0, up: -6, 9, height: 2.4, fov: 44, shift: 0.1)
         case .settings(.world): return lake(0, up: 2, 9, height: 2.4, fov: 44, shift: shift)
         case .boat: return packing(boat)
         case .keys(.strokes):
@@ -220,7 +238,6 @@ extension Director {
 extension Interface.Page {
     /// The player sets the sky on it.
     fileprivate var isDay: Bool {
-        if case .trip = self { return true }
-        return self == .settings(.world)
+        self == .settings(.world)
     }
 }

@@ -37,8 +37,8 @@ final class GameView: GameSurface {
         let settings = director.settings
         DispatchQueue.global(qos: .userInitiated).async { [self, director] in
             let result = Result {
-                try World.load(resources, device: gpu, settings: settings) { skyline in
-                    DispatchQueue.main.async { director.interface.skyline = skyline }
+                try World.load(resources, device: gpu, settings: settings) { share in
+                    DispatchQueue.main.async { director.interface.loaded = share }
                 }
             }
             DispatchQueue.main.async {
@@ -190,6 +190,7 @@ final class GameView: GameSurface {
         switch interface.stage {
         case .loading: break
         case .title: director.showMenu()
+        case .leaving: director.hurry()
         case .menu, .paused: _ = director.menuKey(key)
         case .photo: if !photograph(.key(key)) { _ = director.menuKey(key) }
         case .playing: if key == .escape { director.pause() } else { director.act(.key(key)) }
@@ -214,6 +215,7 @@ final class GameView: GameSurface {
         switch director.interface.stage {
         case .loading: break
         case .title: director.showMenu()
+        case .leaving: director.hurry()
         case .playing: director.act(.pad(part))
         case .photo where photograph(.pad(part)): break
         // The sticks move the camera there.
@@ -227,6 +229,7 @@ final class GameView: GameSurface {
         switch director.interface.stage {
         case .loading: break
         case .title: director.showMenu()
+        case .leaving: director.hurry()
         case .playing: director.pause()
         case .paused: director.resume()
         case .photo: director.closePhoto()
@@ -261,6 +264,7 @@ final class GameView: GameSurface {
         if director.catchTrigger(.mouse(button)) { return }
         switch director.interface.stage {
         case .title: director.showMenu()
+        case .leaving: director.hurry()
         case .playing:
             hands.press(button)
             director.act(.mouse(button))

@@ -19,6 +19,48 @@ final class Boathouse {
         return V3(dot(d, right), dot(d, forward), d.y)
     }
 
+    /// The kayak as it waits in the slip, bow to the doors.
+    static let start = Start(
+        name: "The boathouse", note: "Out through the doors, and the whole lake lies ahead",
+        place: SIMD2(berth.x, berth.z), heading: bearing)
+
+    /// Keeps an eye that walks round the boat inside the walls, over the planks and clear of the table.
+    static func inside(_ place: V3) -> V3 {
+        var p = simd_clamp(local(place), V3(-3.4, -7.8, 0.45), V3(3.4, 1.25, 2.7))
+        if abs(p.x) > 1.5 || p.y < -4.5 { p.z = max(p.z, 0.75) }
+        if p.x < -1.35, p.y > -2.7, p.y < -0.8 { p.z = max(p.z, 1.85) }
+        return world(p)
+    }
+
+    // MARK: The carved lake
+
+    /// The middle of the carving in the room, and its size in metres. See Art/Boathouse/relief.py.
+    private static let table = V3(-2.62, -1.75, 1.22)
+    private static let tableSize = SIMD2<Float>(1.95, 1.95 * 8600 / 16600)
+    private static let tableScale = tableSize.x / 16600
+    /// Height of the pins over the table.
+    static let pin: Float = 0.112
+
+    private static func carved(_ place: SIMD2<Float>) -> SIMD2<Float> {
+        let d = place - SIMD2(350, -1150)
+        let turn = 33 * Float.pi / 180
+        return SIMD2(d.x * cos(turn) - d.y * sin(turn), -d.x * sin(turn) - d.y * cos(turn)) * tableScale
+    }
+
+    static func isOnTable(_ place: SIMD2<Float>) -> Bool {
+        let p = abs(carved(place))
+        return p.x < tableSize.x * 0.49 && p.y < tableSize.y * 0.48
+    }
+
+    /// A place of the lake on the tilted table, in the world. `above` is in metres over the lake, `lift` over the table.
+    static func onTable(_ place: SIMD2<Float>, above: Float = 0, lift: Float = 0) -> V3 {
+        let p = carved(place)
+        let height = above * tableScale * 1.25 + lift
+        let tilt = 17 * Float.pi / 180
+        return world(
+            table + V3(p.x, p.y * cos(tilt) - height * sin(tilt), p.y * sin(tilt) + height * cos(tilt)))
+    }
+
     enum Lamp: Int, CaseIterable { case table, boat, wall, bench }
     var tied = false
     var lamps = V4.zero
@@ -85,7 +127,7 @@ final class Boathouse {
         return boxes
     }()
 
-    struct Camera {
+    struct Camera: Equatable {
         let from, to: V3
         let fov: Float
         var shift = SIMD2<Float>.zero
@@ -96,13 +138,14 @@ final class Boathouse {
     }
 
     enum View: String {
-        case main, table, boat, wall, doors, set, seat, bench
+        case main, table, map, boat, wall, doors, set, seat, bench
 
         var camera: Camera {
             switch self {
             case .main: Camera(from: [-0.75, -7.3, 1.82], to: [-0.75, 1.5, 1.50], fov: 46, shift: [-0.10, 0])
             case .table:
                 Camera(from: [-2.57, -3.55, 2.24], to: [-2.59, -1.77, 1.20], fov: 44, shift: [0, -0.085])
+            case .map: Camera(from: [-2.6, -3.30, 2.42], to: [-2.61, -1.84, 1.34], fov: 41)
             case .boat: Camera(from: [2.05, 1, 1.75], to: [-0.30, -1.35, 0.20], fov: 48, shift: [-0.07, 0])
             case .wall: Camera(from: [-2.45, -0.75, 1.95], to: [-2.75, 1.6, 1.98], fov: 44, shift: [-0.02, 0])
             case .doors: Camera(from: [0, -5.2, 1.6], to: [0, 1.5, 1.62], fov: 46)

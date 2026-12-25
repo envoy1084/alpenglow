@@ -14,6 +14,7 @@ struct TripView: View {
         let edge = layout.margin
         ZStack(alignment: .topLeading) {
             shade
+            if case .trip(let kind) = page { TripTable(director: director, kind: kind) }
             TabRow(director: director, page: page, size: 28)
                 .padding(.leading, edge).padding(.top, 44 * layout.fit)
             if rows.count > 5 {

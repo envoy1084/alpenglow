@@ -226,6 +226,7 @@ fragment Shaded paintBoathouse(RoomIn in [[stage_in]], constant Frame &f [[buffe
                 float2 levels = (exp2(daylight.sample(smooth_, in.coords.zw).rg * 16.) - 1.) / 2048.;
                 skyShare = mix(levels.y, levels.x, room.settings.x);
             }
+            skyShare *= room.settings.w;
             if (kind == 3)
                 skyShare += .013 * (1. - room.settings.x);
             float pool = 0.;

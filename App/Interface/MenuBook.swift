@@ -13,6 +13,7 @@ struct MenuBook {
         case .main, .credits: ""
         case .trip(.guided): "A day on the lake"
         case .trip(.free): "Paddle freely"
+        case .map: "Map"
         case .journal: "Journal"
         case .settings(let page): page.title
         case .boat: "Your boat"
@@ -34,7 +35,7 @@ struct MenuBook {
         case .boat: boat
         case .keys(let page): keys(page)
         case .find: found
-        case .journal, .credits: []
+        case .map, .journal, .credits: []
         case .pause: pause
         case .photo: PhotoBook(director: director).rows
         case .question: answers
@@ -74,6 +75,7 @@ struct MenuBook {
         return [
             .act("Back to the water", verb: "Go on") { director.resume() },
             .act("Photo", "Stop the moment and walk round it", verb: "Open") { director.openPhoto() },
+            .act("Map", "The lake on the table, and the way so far", verb: "Open") { director.openMap() },
             open("Weather and hour", .settings(.world), "\(Self.clock(hour)), \(sky.lowercased())"),
             open("Your boat", .boat, "Everything on deck, and what stays ashore"),
             open("Journal", .journal, "Where you have been on the lake"),

@@ -98,6 +98,9 @@ final class Scene {
         camera.cut()
     }
 
+    /// The boat is under way already, and starts again from there another time.
+    func adopt(_ start: Start) { self.start = start }
+
     func begin(at start: Start) {
         self.start = start
         restart()

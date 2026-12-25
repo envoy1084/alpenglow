@@ -14,9 +14,11 @@ struct RootView: View {
                 case .title: TitleView(interface: interface).transition(.opacity)
                 case .menu, .paused:
                     if let page = interface.page { PageView(director: director, page: page).transition(.opacity) }
+                case .leaving: Color.clear
                 case .playing: WaterView(interface: interface).transition(.opacity)
                 case .photo: PhotoView(director: director).transition(.opacity)
                 }
+                Color(hex: 0xFFF7EA).opacity(interface.glare).allowsHitTesting(false)
                 NoticeView(notice: interface.notice)
                 if let frames = interface.frames { FramesView(words: frames) }
                 ShutterBlink(pictures: interface.pictures)

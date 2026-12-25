@@ -21,6 +21,9 @@ final class BoathouseRenderer {
         var tint, surface: V4
     }
 
+    /// Stops between dusk and noon.
+    private static let lift: Float = 5
+
     private let device: MTLDevice
     private let assets: URL
     private let models: ModelRenderer
@@ -76,9 +79,13 @@ final class BoathouseRenderer {
         }
         room.axes = Boathouse.axes
         room.axes.columns.3 = V4(offset, 1)
-        room.lamps = house.lamps
+        // The film is set for the lake outside. By day a real lamp would vanish and the room would sink into black, so
+        // both rise with the light in the doorway, as they do for an eye that has got used to the shade.
+        let day = simd_smoothstep(-0.10, 0.45, frame.sun.y)
+        let gain = exp2(day * Self.lift)
+        room.lamps = house.lamps * gain
         previousDoors = frame.forward.w > 0 ? room.settings.x : house.doors
-        room.settings = V4(house.doors, 0, range, 0)
+        room.settings = V4(house.doors, gain, range, 1 + day * 2.5)
         if let sun = house.sunLamp {
             room.sun = V4(cos(sun.angle), sin(sun.angle), sun.height, 1)
         } else {

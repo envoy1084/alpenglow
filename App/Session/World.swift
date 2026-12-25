@@ -12,23 +12,25 @@ struct World {
     let tour: Tour
     let credits: [CreditSection]
 
-    /// Blocks for some seconds, so call it off the main thread. `surveyed` gets the first thing worth showing.
+    /// Blocks for some seconds, so call it off the main thread. `passed` gets the share that is done, after each part.
     static func load(
         _ resources: URL, device: MTLDevice, scale: Float? = nil, settings: Settings = Settings(),
-        surveyed: (Skyline) -> Void = { _ in }
+        passed: (Double) -> Void = { _ in }
     ) throws -> World {
         TextureLibrary.halvings = settings.graphics.texturesHalved
         let assets = resources.appendingPathComponent("Assets")
         let lake = try LakeSurvey(assets: assets)
-        let first = OpeningCamera.place
-        surveyed(Skyline(lake, from: SIMD2(first.x, first.z), eye: first.y))
+        passed(0.1)
         let scene = try Scene(lake, assets: assets)
+        passed(0.3)
+        let renderer = try Renderer(
+            device, resources: resources, lake: lake, farShore: scene.farShore, output: .bgra8Unorm,
+            scale: scale, quality: GraphicsQuality(settings.graphics, settings.display))
+        passed(0.9)
+        let sound = try SoundStage(lake, assets: assets)
+        passed(1)
         return World(
-            scene: scene,
-            renderer: try Renderer(
-                device, resources: resources, lake: lake, farShore: scene.farShore, output: .bgra8Unorm,
-                scale: scale, quality: GraphicsQuality(settings.graphics, settings.display)),
-            sound: try SoundStage(lake, assets: assets), places: try Place.load(resources),
+            scene: scene, renderer: renderer, sound: sound, places: try Place.load(resources),
             tour: try Tour.load(resources),
             credits: try CreditSection.load(resources))
     }

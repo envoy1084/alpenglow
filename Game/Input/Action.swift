@@ -6,7 +6,8 @@ enum Action: String, CaseIterable, Codable {
     case pullLeft, pullRight, pushLeft, pushRight, sideLeft, sideRight, sideways
     case placeAhead, placeBehind, placeWide, placeSupport
     case edgeLeft, edgeRight, openBlade, closeBlade, harder, easier, shaft
-    case lookLeft, lookRight, lookUp, lookDown, glance, ahead, camera, nearer, farther, photo, readouts, restart
+    case lookLeft, lookRight, lookUp, lookDown, glance, ahead, camera, nearer, farther, map, photo, readouts,
+        restart
 
     enum Group: String, CaseIterable {
         case paddling = "Paddling"
@@ -95,6 +96,7 @@ enum Action: String, CaseIterable, Codable {
         case .camera: "Change camera"
         case .nearer: "Camera closer"
         case .farther: "Camera farther"
+        case .map: "Map"
         case .photo: "Photo mode"
         case .readouts: "Speed and compass"
         case .restart: "Start again (hold)"

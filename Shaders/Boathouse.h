@@ -4,7 +4,8 @@
 // The Blender room uses X right, Y out over the slip and Z up.
 struct Room {
     float4x4 axes;
-    float4 lamps, sun, settings;
+    float4 lamps, sun;
+    float4 settings; // doors open, strength of the lamps by day, distance, share of the sky inside
     float4 ends[2], before[2];
 };
 
@@ -44,7 +45,7 @@ inline float3 onSlip(float3 c, Surface s, float3 offset, float3 toEye, constant 
     float3 n = roomDirection(s.normal, room), v = roomDirection(toEye, room);
     float3 d = pendants[1] - p;
     float3 wash = s.albedo * saturate(dot(n, normalize(d))) / pi + lampGlint(d, n, v, s.roughness, float3(.04));
-    float daylight = .006 + .18 * room.settings.x * smoothstep(-3.7, 1.9, p.y);
+    float daylight = .006 * room.settings.w + .18 * room.settings.x * smoothstep(-3.7, 1.9, p.y);
     float beam = smoothstep(-1.8, -.35, p.y);
     float3 lit = c * daylight + wash * amber * room.lamps.y * spotAt(d) * (.0015 + .19 * beam);
     return mix(lit, c, smoothstep(-.15, .30, edge));

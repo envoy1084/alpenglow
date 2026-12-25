@@ -41,6 +41,9 @@ final class Director {
     var stagedPage: Interface.Page?
     var stageWait: Float = 0
     var show = StrokeShow()
+    lazy var room = RoomStage(progress.rest)
+    var departure: Departure?
+    private var titleLeft: Float = 0
     /// Frames and seconds since they were last counted.
     var counted: (frames: Int, time: Float, longest: Float) = (0, 0, 0)
     /// Where the pointer lay when a key moved the focus. Until it moves, the keys lead.
@@ -163,30 +166,36 @@ final class Director {
     func showTitle() {
         guard let scene else { return }
         stopJourney()
-        scene.begin(at: OpeningCamera.start)
-        scene.days.pace = 0
-        scene.weather = OpeningCamera.weather
-        scene.camera.select(.title)
-        stagedStart = nil
-        let first = OpeningCamera.place
-        chart(SIMD2(first.x, first.z), scene.lake, eye: first.y)
         interface.stage = .title
         interface.show(nil)
+        enterRoom(scene)
+        // The doors stand as far open as they do in the last picture of the loading screen, and go on from there.
+        scene.boathouse.doors = LoadingView.ajar
+        titleLeft = 3.6
+    }
+
+    /// The boat lies in its house. What the page wants to show follows in the next frame.
+    func enterRoom(_ scene: Scene) {
+        scene.days.pace = 0
+        scene.weather = room.weather
+        scene.begin(at: Boathouse.start)
+        scene.boathouse.tied = true
+        scene.kayak.unmanned = true
+        scene.camera.select(.menu)
+        scene.camera.menu.stand(at: Boathouse.View.main.camera, atOnce: true)
+        stagedStart = Boathouse.start
+        chart(Boathouse.start.place, scene.lake)
     }
 
     /// Puts another picture behind the menu, through a short moment of dark.
     func dip(_ change: @escaping () -> Void) { fade.through(quick: true, change) }
-
-    /// The opening has flown into the seat. The trip starts in the picture on screen, without a cut.
-    private func takeSeat(_ scene: Scene) {
-        scene.camera.sitDown()
-        settings.outing.apply(to: &scene.days)
-        start(scene)
-    }
+    func fadeOut(_ change: @escaping () -> Void) { fade.through(change) }
+    /// Through the white of the open doors.
+    func glare(_ change: @escaping () -> Void) { fade.through(bright: true, change) }
 
     /// Hands over the paddle.
     private func start(_ scene: Scene, guide: TourGuide? = nil) {
-        journey = Journey(from: scene.start.place, guide: guide)
+        journey = Journey(from: SIMD2(scene.kayak.position.x, scene.kayak.position.z), guide: guide)
         strokes = StrokeInput()
         board = StrokeBoard()
         keeper = HeadingKeeper()
@@ -197,9 +206,7 @@ final class Director {
         showCompass()
     }
 
-    /// The picture of the menu comes through the dark, from wherever the opening has flown.
     func showMenu() {
-        stagedStart = nil
         interface.stage = .menu
         interface.stop = max(0, min(progress.tourStop ?? 0, (world?.tour.stops.count ?? 2) - 2))
         interface.show(.main)
@@ -207,16 +214,25 @@ final class Director {
 
     /// `weather` is nil for the day the player picked.
     func begin(at start: Start, tourStop: Int? = nil, weather: Weather? = nil) {
-        interface.show(nil)
-        fade.through { [self] in
+        // For a start close by, the water outside is the place itself, and nothing has to be put anywhere.
+        let isHere =
+            simd_distance(start.place, Boathouse.start.place) < 250 && settings.cameras.view == .seated
+        let sky = weather ?? settings.outing.opening
+        depart(isHere: isHere, in: sky) { [self] in
             guard let world else { return }
             let scene = world.scene
+            let isOut = isHere && departure?.isAboard == true
             stopJourney()
-            scene.weather = weather ?? settings.outing.opening
+            departure = nil
+            scene.weather = sky
             settings.outing.apply(to: &scene.days)
             let guide = tourStop.map { TourGuide(world.tour, from: $0) }
-            scene.begin(at: start)
-            scene.camera.select(settings.cameras.view)
+            if isOut {
+                scene.adopt(start)
+            } else {
+                scene.begin(at: start)
+                scene.camera.select(settings.cameras.view)
+            }
             scene.lantern = guide?.next?.spot
             self.start(scene, guide: guide)
         }
@@ -275,6 +291,9 @@ final class Director {
         scene?.camera.aside = 0
         scene?.lantern = nil
         scene?.frozen = false
+        scene?.boathouse.tied = false
+        scene?.boathouse.lamps = .zero
+        scene?.boathouse.sunLamp = nil
         scene?.kayak.unmanned = false
         scene?.lens = LensSettings()
         scene?.grade = Grade()
@@ -288,15 +307,23 @@ final class Director {
 
     func pause() {
         guard interface.stage == .playing, !fade.busy else { return }
+        halt(on: .pause)
+    }
+
+    func halt(on page: Interface.Page) {
         scene?.frozen = true
         interface.stage = .paused
         interface.readout = readout
-        interface.show(.pause)
+        interface.show(page)
         interface.hints = []
     }
 
     func resume() {
         guard interface.stage == .paused else { return }
+        if interface.page == .map { closeMap() } else { paddleOn() }
+    }
+
+    func paddleOn() {
         if let scene { leaveMenu(scene) }
         scene?.frozen = false
         interface.stage = .playing
@@ -308,7 +335,8 @@ final class Director {
         interface.show(nil)
         fade.through { [self] in
             stopJourney()
-            stagedStart = nil
+            room = RoomStage(progress.rest)
+            if let scene { enterRoom(scene) }
             showMenu()
         }
     }
@@ -411,14 +439,22 @@ final class Director {
                 askToRestart()
             }
         } else {
-            scene.controls = interface.stage == .menu ? demonstrate(dt, scene) : Controls()
+            switch interface.stage {
+            case .menu: scene.controls = demonstrate(dt, scene)
+            case .leaving: scene.controls = leaveRoom(dt, scene)
+            default: scene.controls = Controls()
+            }
         }
         if interface.stage == .menu || interface.stage == .paused { stageMenu(dt) }
+        if interface.stage == .title {
+            room.light(dt, scene.boathouse, [0.3, 0, 0, 0], atOnce: interface.isStill)
+            titleLeft -= dt
+            if titleLeft < 0 { showMenu() }
+        }
         if interface.stage == .photo {
             scene.camera.photo.move(carry * dt, scene.subject)
         }
         scene.update(dt)
-        if interface.stage == .title, scene.camera.opening.isOver { takeSeat(scene) }
         sound?.update(dt, scene, progress: journey?.guide?.progress ?? 0)
         interface.setEye(
             interface.stage == .title || interface.stage == .menu || interface.stage == .paused
@@ -437,7 +473,9 @@ final class Director {
         let isSoft = interface.page == .journal
         veil += ((isSoft ? 0.009 : 0) - veil) * (1 - exp(-dt * (settings.reading.reduceMotion ? 30 : 5)))
         scene.lens.veil = veil
-        scene.grade.light = fade.light
+        scene.grade.light = fade.isBright ? 1 : fade.light
+        let glare = Double(fade.glare)
+        if interface.glare != glare { interface.glare = glare }
     }
 
     // MARK: Pictures
