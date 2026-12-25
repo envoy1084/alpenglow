@@ -97,7 +97,6 @@ enum Capture {
         if let place = vector("place") {
             scene.begin(at: Start(name: "", note: "", place: [place.x, place.y], heading: place.z))
         }
-        if let turn = vector("orbit") { scene.camera.turn(SIMD2(turn.x, turn.y)) }
         if let look = value("film").flatMap(Int.init).flatMap(FilmLook.init) { scene.grade = look.grade }
         if let aperture = value("aperture").flatMap(Float.init) { scene.lens.aperture = aperture }
         if let focus = value("focus").flatMap(Float.init) { scene.lens.focus = focus }
@@ -163,6 +162,8 @@ enum Capture {
         }
         if scene.camera.view == .title { scene.grade.light = scene.camera.opening.light }
         if let script = value("script") { try ControlScript(script).play(scene) }
+        // On the way the view would drift back ahead.
+        if let turn = vector("orbit") { scene.camera.turn(SIMD2(turn.x, turn.y)) }
         return scene
     }
 
