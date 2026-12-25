@@ -269,18 +269,22 @@ fragment Shaded paintGround(Screen screen [[stage_in]], GroundPlace in, constant
         Sample ground = bank(world, footprint, broad, n, face_, seen, on, colors, reliefs);
         fineGround(ground, face_, range, reliefs);
         if (cliff) {
-            float3 marks = cliffMarks(in.stray.x);
-            float seep = marks.y * smoothstep(.24, .69, ground.relief.z);
-            float stain = smoothstep(.52, .74, brokenNoise(world.xy * float2(.92, .15)));
-            // The upward ledges keep the bank's moss. The undersides carry pale mineral streaks instead.
+            float4 marks = cliffMarks(in.stray.x);
+            float seep = marks.y * smoothstep(.12, .54, ground.relief.z);
+            float stain = smoothstep(.51, .71, brokenNoise(world.xy * float2(.92, .15)));
             float shelf = smoothstep(.28, .67, n.y);
-            ground.color =
-                mix(luminance(ground.color) * float3(.99, 1., 1.03), ground.color, .21 + .79 * shelf);
-            ground.color *= mix(1., 2. * marks.z, .84) * mix(1., .32, seep);
-            ground.color *= mix(.68, .94, smoothstep(.18, .63, world.y + grain * .21));
-            ground.color *= mix(float3(1.), float3(1.14, .82, .53), stain * seep);
-            ground.roughness = mix(ground.roughness, .32, seep);
-            s.open *= .09 + .91 * marks.x;
+            // Pale, weathered faces catch the light. Only the upward shelves retain the bank's moss.
+            float wear = smoothstep(.65, .99, marks.x) * (1. - shelf);
+            float3 chalk = float3(1.07, 1., .94) * mix(luminance(ground.color), .24, .26 * wear);
+            float3 stone = mix(chalk, ground.color, shelf);
+            stone *= mix(1., 2. * marks.z, .68) * mix(1., .32, seep);
+            stone *= mix(.45, 1.08, smoothstep(.21, .67, world.y + grain * .21));
+            stone *= mix(float3(1.), float3(1.35, .86, .53), stain * (.22 + .78 * seep));
+            ground.color = mix(ground.color, stone, marks.w);
+            ground.relief.xy *= 1. - .26 * wear * marks.w;
+            ground.roughness = mix(ground.roughness, .32, seep * marks.w);
+            s.open *= mix(1., .06 + .94 * marks.x, marks.w);
+            roof *= 1. - marks.w * smoothstep(.18, -.45, n.y);
         }
         // Stones darken and shine where the lake or a stream keeps them wet. Algae cover the bed below.
         float line = world.y + (grain - .5) * .12 + (ground.relief.z - .5) * .07;

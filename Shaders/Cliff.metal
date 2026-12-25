@@ -81,7 +81,9 @@ void raiseCliff(CliffMesh mesh, const object_data VisibleCliff &set [[payload]],
         uint2 odd = ij & 1;
         if (view.origin.w > 0. && any(odd != 0)) {
             // Every discarded sample is the midpoint of exactly one surviving edge.
-            uint step = (odd.y * columns + (same ? odd.x : -odd.x)) * stride;
+            uint step = (odd.y * columns + odd.x) * stride;
+            if (!same && all(odd != 0))
+                step = (columns - 1) * stride;
             CliffPoint a = points[index - step], b = points[index + step];
             p = mix(p, (float4(a.place) + float4(b.place)) * .5, view.origin.w);
             normal = mix(normal, (float3(a.normal.xyz) + float3(b.normal.xyz)) * .5, view.origin.w);
@@ -119,7 +121,8 @@ fragment GroundPlace placeCliff(CliffIn in [[stage_in]]) {
     if (dot(plane, smooth) < 0.)
         plane = -plane;
     float3 n = normalize(mix(plane, smooth, .75));
-    float3 marks = mix(float3(1., 0., .5), in.marks.xyz, in.marks.w);
-    float packed = cliffTag + dot(round(marks * 255.), float3(1., 256., 65536.));
+    // The scan value stays below 255, leaving room for the tag in the 24-bit mantissa.
+    float4 marks = round(in.marks * float4(127., 31., 255., 15.));
+    float packed = cliffTag + dot(marks, float4(1., 128., 65536., 4096.));
     return {float4(packed, folded(n), 1. / in.clip.w), folded(plane)};
 }

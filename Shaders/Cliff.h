@@ -25,10 +25,10 @@ inline float3 behindCliff(float3 place, float2 at, float h, constant float4 &cor
     return mix(place, float3(at.x, h, at.y + .5), cover);
 }
 
-// Ground offsets never reach 32 m along X. Larger values store three bytes in the exact range of a float.
+// Ground offsets never reach 32 m along X. Use the exact integers above that for the four rock marks.
 constant float cliffTag = 32.;
 
-inline float3 cliffMarks(float value) {
+inline float4 cliffMarks(float value) {
     uint bits = uint(value - cliffTag);
-    return float3(bits & 255, (bits >> 8) & 255, bits >> 16) / 255.;
+    return float4(bits & 127, (bits >> 7) & 31, bits >> 16, (bits >> 12) & 15) / float4(127., 31., 255., 15.);
 }
