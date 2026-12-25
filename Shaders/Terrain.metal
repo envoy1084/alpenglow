@@ -2,7 +2,7 @@
 #include "Near.h"
 #include "FarGround.h"
 #include "Mountains.h"
-#include "Sight.h"
+#include "Cliff.h"
 #include "Slopes.h"
 #include "Bank.h"
 #include "Waterline.h"
@@ -20,17 +20,11 @@ struct GroundIn {
     float3 stray;
 };
 
-// The nearest ground of a pixel, kept in tile memory until everything solid is drawn. Its triangles are often
-// thinner than a pixel, and the GPU shades four pixels for each, so only what stays in sight is painted, once.
-struct GroundPlace {
-    float4 stray [[color(2)]];  // w: metres ahead of the eye, 0 or less where something else is nearer
-    float2 facing [[color(3)]]; // of the triangle, folded onto a square
-};
-
 vertex GroundPoint raiseGround(uint id [[vertex_id]], constant Frame &f [[buffer(0)]],
                                constant float4 *grid [[buffer(1)]], constant Survey &survey [[buffer(2)]],
-                               texture2d<float> basin [[texture(0)]], texture2d<float> shore [[texture(1)]],
-                               texture2d<float> falls [[texture(2)]],
+                               device const CliffPoint *wall [[buffer(3)]],
+                               constant float4 &corner [[buffer(4)]], texture2d<float> basin [[texture(0)]],
+                               texture2d<float> shore [[texture(1)]], texture2d<float> falls [[texture(2)]],
                                texture2d_array<float> reliefs [[texture(3)]],
                                texture2d<float> cover [[texture(4)]],
                                texture2d<float> fallsCover [[texture(5)]],
@@ -50,6 +44,7 @@ vertex GroundPoint raiseGround(uint id [[vertex_id]], constant Frame &f [[buffer
     GroundPoint out;
     float3 place = raised(at, step, range, h, range < 130. ? standing(at, survey, cover, fallsCover).y : 0.,
                           survey, land, reliefs);
+    place = behindCliff(place, at, h, corner, wall);
     float3 rest = float3(at.x, h, at.y) - f.eye.xyz;
     h = place.y + woodsLift(at, step, range, woods);
     out.offset = float3(place.x, h - range * range / 1.272e7, place.z) - f.eye.xyz;
@@ -151,7 +146,9 @@ fragment Shaded paintGround(Screen screen [[stage_in]], GroundPlace in, constant
                             texture2d<float> newer [[texture(17)]], texture2d<float> caustics [[texture(20)]],
                             texture2d<float> nearLight [[texture(21)]],
                             texture2d<float> nearPlace [[texture(22)]]) {
-    float3 sx = dfdx(in.stray.xyz), sy = dfdy(in.stray.xyz);
+    bool cliff = in.stray.x >= cliffTag;
+    float3 stray = cliff ? float3(0.) : in.stray.xyz;
+    float3 sx = dfdx(stray), sy = dfdy(stray);
     float2 pixel = float2(dfdx(screen.uv.x), dfdy(screen.uv.y));
     if (in.stray.w <= 0.) {
         discard_fragment();
@@ -201,7 +198,19 @@ fragment Shaded paintGround(Screen screen [[stage_in]], GroundPlace in, constant
     // On the fine grid the displaced facets are smaller than the paint. Keep
     // its projection stable across them and follow the survey's larger breaks.
     float closeWall = smoothstep(42., 22., range);
-    float3 facing = normalize(mix(abs(plane), abs(broad), closeWall * .87));
+    float projected = closeWall * .87;
+    if (cliff) {
+        // At arm's length a single triangle can cover a hand. Keep the grain continuous across it.
+        float far = smoothstep(3., 10., range);
+        n = broad = normalize(mix(unfolded(in.stray.yz), plane, .25 * far));
+        projected = mix(1., .38, far);
+    }
+    float3 facing = normalize(mix(abs(plane), abs(broad), projected));
+    if (cliff && range < 6.) {
+        // When a fold turns edge-on to a projection its footprint collapses to a line.
+        float3 safe = clamp(facing, .38 * abs(plane), .08 + 1.75 * abs(plane));
+        facing = mix(safe, facing, smoothstep(3., 6., range));
+    }
     float upright = smoothstep(.64, .32, min(facing.y, broad.y)) * smoothstep(1100., 800., range);
     float grain = brokenNoise(at * .31);
     Covering on;
@@ -230,9 +239,14 @@ fragment Shaded paintGround(Screen screen [[stage_in]], GroundPlace in, constant
     s.leaf = 0.;
     s.coat = 0.;
     s.open = 1.;
-    if (on.cliff > 0. && range < 500.)
+    if (cliff) {
+        n = broad;
+        on = Covering{0., 0., 1., 0., 0., 0.};
+        bare = 1.;
+        upright = 1.;
+    } else if (on.cliff > 0. && range < 500.)
         on.earth = lowBank(at, survey, land);
-    if (bare > 0. && range < 6000.) {
+    if (!cliff && bare > 0. && range < 6000.) {
         // Beside an edge the neighbour lies on another slope, and what it strays by says nothing here.
         sx *= step(length_squared(sx), length_squared(dx));
         sy *= step(length_squared(sy), length_squared(dy));
@@ -264,6 +278,24 @@ fragment Shaded paintGround(Screen screen [[stage_in]], GroundPlace in, constant
         Spot face_ = side == 1 ? spot : side == 0 ? Spot{world.zy, dx.zy, dy.zy} : Spot{world.xy, dx.xy, dy.xy};
         Sample ground = bank(world, footprint, broad, n, face_, seen, on, colors, reliefs);
         fineGround(ground, face_, range, reliefs);
+        if (cliff) {
+            float4 marks = cliffMarks(in.stray.x);
+            float seep = marks.y * smoothstep(.12, .54, ground.relief.z);
+            float stain = smoothstep(.51, .71, brokenNoise(world.xy * float2(.92, .15)));
+            float shelf = smoothstep(.28, .67, n.y);
+            // Pale, weathered faces catch the light. Only the upward shelves retain the bank's moss.
+            float wear = smoothstep(.65, .99, marks.x) * (1. - shelf);
+            float3 chalk = float3(1.07, 1., .94) * mix(luminance(ground.color), .24, .26 * wear);
+            float3 stone = mix(chalk, ground.color, shelf);
+            stone *= mix(1., 2. * marks.z, .68) * mix(1., .32, seep);
+            stone *= mix(.45, 1.08, smoothstep(.21, .67, world.y + grain * .21));
+            stone *= mix(float3(1.), float3(1.35, .86, .53), stain * (.22 + .78 * seep));
+            ground.color = mix(ground.color, stone, marks.w);
+            ground.relief.xy *= 1. - .26 * wear * marks.w;
+            ground.roughness = mix(ground.roughness, .32, seep * marks.w);
+            s.open *= mix(1., .06 + .94 * marks.x, marks.w);
+            roof *= 1. - marks.w * smoothstep(.18, -.45, n.y);
+        }
         // Stones darken and shine where the lake or a stream keeps them wet. Algae cover the bed below.
         float line = world.y + (grain - .5) * .12 + (ground.relief.z - .5) * .07;
         // Rock and stones, as against soil, litter and turf.

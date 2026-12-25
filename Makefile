@@ -25,7 +25,7 @@ BAKES := $(shell find Assets -type f ! -name 'Basin.png' ! -name '.DS_Store' 2>/
 # A fast build for daily work: only what changed is compiled, and the assets are linked instead of copied.
 DEV := $(OUT)/Dev.app/Contents
 
-.PHONY: dev app run engine format lint test check assets forest bank waterfront boathouse pack-models paddler people wildlife
+.PHONY: dev app run engine format lint test check assets cliffs forest bank waterfront boathouse pack-models paddler people wildlife
 dev: $(DEV)/MacOS/Alpenglow $(OUT)/Alpenglow.metallib
 	@mkdir -p $(DEV)/Resources
 	@cp App/Info.plist $(DEV)/
@@ -140,6 +140,9 @@ boathouse:
 	mkdir -p "$(BOATHOUSE_OUTPUT)"
 	cp $(BOATHOUSE)/Boathouse* "$(BOATHOUSE_OUTPUT)/"
 
+cliffs:
+	$(PYTHON) -I Art/Shore/cliffs.py
+
 bank:
 	$(PYTHON) Art/Forest/scans.py
 	$(PYTHON) Art/Forest/bank.py
@@ -161,6 +164,7 @@ assets:
 	$(PYTHON) Art/Lake/bake.py
 	$(PYTHON) Art/FarShore/horizon.py
 	$(PYTHON) Art/Lake/falls.py
+	$(MAKE) cliffs
 	xcrun TextureConverter --compression_format=ASTC6x6 --compression_quality=Normal --compressor=ISPC \
 		--gamma_in=sRGB --gamma_out=sRGB --output=Assets/Lake/Basin.ktx Assets/Lake/Basin.png
 	$(PYTHON) Art/Materials/ground.py
