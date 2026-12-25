@@ -28,7 +28,7 @@ struct TreePictures {
                 pixelFormat: format, width: width * scale, height: height * scale, mipmapped: true)
             spec.mipmapLevelCount = fine ? Self.levels + Self.finer.trailingZeroBitCount : Self.levels
             spec.textureType = fine ? .type2D : .type2DArray
-            spec.arrayLength = fine ? 1 : Forest.pictured.count
+            spec.arrayLength = fine ? 1 : Forest.photographed.count
             spec.usage = fine ? [.renderTarget, .shaderRead] : .shaderRead
             spec.storageMode = .private
             // The atlas competes with the landscape for unified memory.
@@ -50,7 +50,7 @@ struct TreePictures {
             $0.colorAttachments[2].pixelFormat = .rgba8Unorm
         }
         let test = try device.depthTest(write: true)
-        for (index, kind) in meshes.kinds.prefix(Forest.pictured.count).enumerated() {
+        for (slice, index) in Forest.photographed.enumerated() {
             guard let command = queue.makeCommandBuffer() else { throw MetalFailure.encoding("tree pictures") }
             // Zero coverage contributes no pigment, normal, thickness or light to a mip.
             let mean = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 0)
@@ -74,7 +74,7 @@ struct TreePictures {
             encoder.setDepthStencilState(test)
             encoder.setCullMode(.none)
             encoder.setVertexBuffer(meshes.vertices, offset: 0, index: 1)
-            encoder.set(kind, at: 2)
+            encoder.set(meshes.kinds[index], at: 2)
             encoder.setFragmentTextures([leaves, surfaces])
             cover.withUnsafeBytes { encoder.setFragmentBytes($0.baseAddress!, length: $0.count, index: 1) }
             let part = meshes.part(index, 0)
@@ -101,7 +101,7 @@ struct TreePictures {
             for (from, to) in [(color, colors), (relief, reliefs), (view, views)] {
                 copy.copy(
                     from: from, sourceSlice: 0, sourceLevel: Self.finer.trailingZeroBitCount, to: to,
-                    destinationSlice: index, destinationLevel: 0, sliceCount: 1, levelCount: Self.levels)
+                    destinationSlice: slice, destinationLevel: 0, sliceCount: 1, levelCount: Self.levels)
             }
             copy.endEncoding()
             command.commit()

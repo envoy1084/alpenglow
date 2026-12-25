@@ -10,7 +10,10 @@ struct Plant {
     float height;
     uchar kind, heading, hue, light;
     uchar closed, wide;
-    uchar bank, spare; // 1 on distant infill, 2 on its close replacement
+    // 1 on distant infill, 2 on its close replacement, 3 on garden plants that keep a mesh at every distance.
+    // The last byte is how the ground climbs under those, and on the others whether a bough gives way to the
+    // boat.
+    uchar bank, spare;
 };
 
 struct TreeVertex {
@@ -38,20 +41,29 @@ inline float leafNoise(float2 pixel, float frame) {
     return dither(float2(pixel.y, -pixel.x), frame + 17.);
 }
 
-// Two sets of twigs follow the sprays, then nine bark scans and the bank blades.
+// Two sets of twigs follow the sprays, then nine bark scans, the bank blades and what grows in gardens.
 constant uint firstTwig = 12;
 constant uint firstBark = 3 * firstTwig;
-constant uint bladeLayer = firstBark + 9;
+constant uint barks = 9;
+constant uint bladeLayer = firstBark + barks;
+constant uint gardenLayer = bladeLayer + 1;
+// Mirrors the order of `Forest.kinds`. Everything planted in the gardens comes last, trees with pictures first.
+constant uint firstBank = 51, firstGarden = 75;
 
 inline bool isLeaf(uint layer) {
-    return layer < firstBark || layer == bladeLayer;
+    return layer < firstBark || layer >= bladeLayer;
+}
+
+// Where the pictures of a kind lie. The bank trees have none.
+inline uint pictureOf(uint kind) {
+    return kind < firstBank ? kind : kind - (firstGarden - firstBank);
 }
 
 // Cut-out that keeps the same share of a spray at every size: one row of `cover` per layer, one value per mip
 // level.
 inline float wholeLeaf(float alpha, float lod, uint layer, constant float *cover) {
-    // Bark has no coverage rows. The individual blades follow the twig entries.
-    layer = min(layer, firstBark);
+    // Bark has no coverage rows. The individual blades follow the twig entries, then the garden.
+    layer = layer < firstBark ? layer : max(layer, bladeLayer) - barks;
     float at = clamp(lod, 0., 11.);
     int low = int(at);
     return alpha * mix(cover[layer * 12 + low], cover[layer * 12 + min(low + 1, 11)], at - float(low));
@@ -76,10 +88,13 @@ struct Stance {
     float s, c;            // heading
     float2 scale;          // width, height
     float3 offset;         // foot, from the eye
+    float climb;           // metres up for each metre along a hedge
     float3 out(float3 p) { // tree axes to the world
         return float3(c * p.x + s * p.z, p.y, -s * p.x + c * p.z);
     }
     float3 in(float3 p) { return float3(c * p.x - s * p.z, p.y, s * p.x + c * p.z); }
+    // From the eye to a place on the tree.
+    float3 at(float3 p) { return offset + out(p) + float3(0., p.x * climb, 0.); }
 };
 
 // 0 where one looks at trees, 1 where one looks at a wood.
@@ -97,10 +112,13 @@ inline Stance stand(Plant p, Kind k, constant Frame &f) {
     float wide = float(p.wide) / 255.;
     t.scale = float2(tall * mix(mix(.80, 1.26, wide), mix(.86, 1.26, wide), k.conifer), tall);
     t.offset = float3(p.place) - f.eye.xyz;
+    t.climb = p.bank == 3 ? (float(p.spare) - 128.) / 256. : 0.;
     // A hillside seen from the lake is a closed roof of round crowns. The trees of the survey leave gaps
     // between them that show from afar as bare trunks, so there each crown takes the room up to its neighbours.
     // Its crown reaches deep into that roof while its tip stays where it was measured.
-    float wood = farWood(length(t.offset.xz)), deep = mix(.34, .08, k.conifer) * wood;
+    // What stands in a garden stands alone at any distance.
+    float wood = p.kind < firstGarden ? farWood(length(t.offset.xz)) : 0.,
+          deep = mix(.34, .08, k.conifer) * wood;
     t.scale *= 1. + float2(mix(.36, .10, k.conifer) * wood, deep);
     t.offset.y -= deep * p.height;
     // The Earth curves away.
@@ -137,15 +155,38 @@ constant float3 sprayColors[firstTwig] = {
     {.82, .68, .78}, {.86, .73, 1.10}, {.70, .63, .84}, {.86, .69, .78}  // larch, lime, whitebeam, yew
 };
 constant uint bladeSpecies[] = {6, 1, 3, 4};
+// Two twigs of apple, cherry laurel, thuja, hydrangea and its flowers, vegetables, border.
+constant float3 gardenColors[] = {{.86, .80, 1.05}, {.86, .80, 1.05}, {.92, .82, .90}, {.95, .86, .80},
+                                  {.90, .80, .90},  {1., 1., 1.},     {.95, .86, .90}, {1., .95, .95}};
 
 inline float3 sprayTint(TreeVertex v) {
     uint species = v.tag.y == bladeLayer ? bladeSpecies[uint(v.uv.y * 4)] : v.tag.y % firstTwig;
-    return sprayColors[species] * mix(float3(.86, .95, 1.10), float3(1.14, 1.05, .90), float(v.tag.w) / 255.);
+    float3 color = v.tag.y >= gardenLayer ? gardenColors[v.tag.y - gardenLayer] : sprayColors[species];
+    return color * mix(float3(.86, .95, 1.10), float3(1.14, 1.05, .90), float(v.tag.w) / 255.);
+}
+
+// The same as `autumnOf` for the kinds of Art/Gardens/plants.py.
+inline float4 gardenAutumn(uint kind) {
+    if (kind < 4)
+        return float4(2.7, 1.50, .70, .52); // apple, pear
+    if (kind < 8)
+        return float4(3.0, 1.60, .60, .34); // walnut
+    if (kind < 10)
+        return float4(4.0, 1.90, .60, .20); // maple
+    if (kind < 12)
+        return float4(1.9, 1.70, .70, .42); // copper beech
+    if (kind < 16)
+        return float4(3.1, 1.12, .75, .44); // beech hedge
+    if (kind >= 28 && kind < 32)
+        return float4(1.7, 1.10, .80, .50); // hydrangea
+    return float4(1., 1., 1., 2.);
 }
 
 // What a kind of tree turns into: the colour it takes, against its summer green, and how late it does.
 // Norway spruce, fir and yew keep their needles green. Alders drop their leaves nearly green.
 inline float4 autumnOf(uint kind) {
+    if (kind >= firstGarden)
+        return gardenAutumn(kind - firstGarden);
     if (kind < 4 || (kind >= 16 && kind < 20))
         return float4(1., 1., 1., 2.);
     if (kind >= 20 && kind < 24)
@@ -183,6 +224,9 @@ inline float3 leafTint(Plant p, constant Frame &f) {
     // The first four kinds are Norway spruce. The same three percent brown in the mirror and on the bank.
     if (p.kind < 4 && (17u * p.heading + p.hue) % 100u < 3)
         tint *= float3(2.1, .95, .70);
+    // The two copper beeches.
+    if (p.kind == firstGarden + 10 || p.kind == firstGarden + 11)
+        tint *= float3(1.45, .44, 1.25);
     return tint * seasonTint(p, f) * mix(.75, 1.25, float(p.light) / 255.);
 }
 

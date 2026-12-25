@@ -40,10 +40,12 @@ kernel void findPlants(uint id [[thread_position_in_grid]], constant Frame &f [[
     if (depth < sight.span.x - patch.w || depth > sight.span.y + patch.w)
         return;
     Plant p = plants[id];
-    // The two widest shadow cascades only draw pictures. The lower storey has no atlas.
-    bool shore = p.bank == 2;
+    // The two widest shadow cascades only draw pictures. The lower storey and the hedges have no atlas.
+    bool shore = p.bank == 2, garden = p.bank == 3;
     float density = 1.;
-    if (p.bank != 0) {
+    if (garden && sight.far.y == meshLevels)
+        return;
+    if (p.bank != 0 && !garden) {
         float blend = sight.far.y == meshLevels ? 1. : smoothstep(40., 60., distance(f.eye.xz, p.place.xz));
         density = shore ? 1. - blend : blend;
         if (density <= 0.)
@@ -70,6 +72,12 @@ kernel void findPlants(uint id [[thread_position_in_grid]], constant Frame &f [[
     float away = max(length(t.offset + float3(0., p.height * .5, 0.)) - size * .5, .1) * sight.lens;
     if (p.height / away < sight.far.x)
         return;
+    // A hedge fades into the lawn once it is three pixels high.
+    if (garden) {
+        density = smoothstep(.0024, .0036, p.height / away);
+        if (density <= 0.)
+            return;
+    }
     bool scene = sight.far.y == 0.;
     if (scene && hidden(middle, reach, f, pyramid))
         return;
@@ -77,10 +85,10 @@ kernel void findPlants(uint id [[thread_position_in_grid]], constant Frame &f [[
     if (sight.near.x == 0. && farShadow(t.offset + f.eye.xyz + float3(0., p.height, 0.), ridges).x < .004)
         return;
     // Leaves are the same size on every tree, so only the coarser levels go by how large the tree is.
-    float4 near = sight.near * mix(1., clamp(p.height / 24., .26, 1.35), float4(0., .5, 1., 1.));
-    // Bank trees have no picture. Keep the shadow cascade's own mesh level.
+    float4 near = sight.near * mix(1., clamp(p.height / 24., garden ? .42 : .26, 1.35), float4(0., .5, 1., 1.));
+    // Bank and garden plants have no picture. Keep the shadow cascade's own mesh level.
     int level = int(sight.far.y);
-    int last = shore ? min(int(sight.far.z), meshLevels - 1) : int(sight.far.z);
+    int last = shore || garden ? min(int(sight.far.z), meshLevels - 1) : int(sight.far.z);
     while (level < last && away > near[level])
         ++level;
     auto picture = [&](uint row, float share) {
@@ -375,7 +383,7 @@ vertex CastPoint castLeaf(uint id [[vertex_id]], uint instance [[instance_id]], 
     Stance t = stand(p, kinds[p.kind], f);
     float3 local = float3(v.place) * t.scale.xyx;
     float3 past, moved = windOnTwig(v, local, t, p, f, past);
-    float3 q = t.offset + t.out(local) + moved - view.centre.xyz;
+    float3 q = t.at(local) + moved - view.centre.xyz;
     CastPoint out;
     out.clip = onShadow(q, view);
     out.uv = float2(v.uv);

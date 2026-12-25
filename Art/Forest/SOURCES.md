@@ -15,7 +15,7 @@ Eight scans include colour, normals, displacement and roughness. All are [CC0](h
 
 Run `make forest` from the repository root to fetch and cache the 2K Poly Haven maps and build the models. This target needs the macOS Metal tools, Python, NumPy, SciPy and Pillow. The textures are visual matches for the trees here. The scan names identify the source material. Individual species share bark with a similar pattern.
 
-`leaves.py` builds two arrays of 46 textures at 2048 pixels square and a table of alpha thresholds. The last layer holds sixteen individual blades in 512 pixel cells. `grow.py` saves four meshes per tree, with wood first and the same branch order at every level. Each branch has a bounding sphere in tree coordinates. All four levels share shade sampled through the finest crown.
+`leaves.py` builds two arrays of 46 textures at 2048 pixels square and a table of alpha thresholds. The last layer holds sixteen individual blades in 512 pixel cells. `Art/Gardens/leaf_maps.py` adds eight more. `grow.py` saves four meshes per tree, with wood first and the same branch order at every level. Each branch has a bounding sphere in tree coordinates. All four levels share shade sampled through the finest crown.
 
 The height in each mesh header runs from the trunk foot to the highest tip. The separate lower bound includes branches hanging below the foot. The renderer frames the pictures with the finest mesh and tests visibility against the bounds of all four meshes. Rebuild the whole set together when the header changes.
 
@@ -23,7 +23,7 @@ After the lake and buildings are in place, run `make woodland`. It plants, shade
 
 Run `make bank` after `Art/Shore/scatter.py`. It checks low stems against the posed rock and wall meshes and looks for a clear site within five metres. It fills any gaps in the bark cache with `Art/Forest/scans.py`. It reads the half-metre shore and tree surveys. It replaces the previous close records in `Plants.bin` and writes four levels each for BankAlder, BankBeech, BankAsh and BankHazel. Each has four individuals. The unsuffixed one leans over the water. B has shed a low fork, C grows sideways into a gap and D has lost its leader. These original forms reuse the bark and twig maps above.
 
-Byte 22 of each record is zero on shared trees, one on infill seen only at distance and two on close bank trees. The last two groups crossfade at 40 to 60 m. Cameras and wildlife use the close forms. The distant pictures and cover maps still use the original stand.
+Byte 22 of each record is zero on shared trees, one on infill seen only at distance, two on close bank trees and three on hedges, shrubs and beds of the village. The middle two groups crossfade at 40 to 60 m. Cameras and wildlife use the close forms. The distant pictures and cover maps still use the original stand.
 
 Planting checks the survey over two metres. On grades steeper than 55°, a tree needs a dry shelf within 1.5 m.
 Above 65° only low yew, spruce and shrubs can move to one. Every shelf has a 1.2 m footprint and a grade below

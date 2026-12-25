@@ -4,7 +4,9 @@ python Art/Structures/village.py
 """
 
 import json
+import sys
 from collections import defaultdict
+from pathlib import Path
 
 import numpy as np
 import shapely
@@ -23,9 +25,14 @@ from mesh import Mesh, unit
 from spot import Spot
 from surveyed import UP
 
+sys.path.append(str(Path(__file__).resolve().parents[1] / "Gardens"))
+import kitchen  # noqa: E402
+
 CELL = 50
 HOME = shapely.box(-1000, 430, -180, 830)
 ROADS = ROOT / "research/scratchpad/geodata/roads.json"
+# The hedges, trees and shrubs that Art/Gardens/lidar.py found.
+GROWN = ROOT / "research/scratchpad/geodata/gardens.json"
 # Half width and lift of each kind of road in swissTLM3D: 3 m and 4 m roads, lanes, footpaths.
 WIDTHS = {9: 3.0, 10: 2.7, 11: 2.1, 15: 1.1, 16: 0.8}
 ASPHALT, GRAVEL, SLABS = ("Built_Asphalt", (1.0, 1.0, 1.02)), ("Built_Limestone", (0.85, 0.8, 0.7)), ("Built_Limestone", (1.05, 1.03, 0.98))
@@ -69,7 +76,7 @@ class Village:
         return self.height(x, z) > 0.8
 
     def run(self, line, draw, step=2.0, small=True):
-        """Fence or hedge along a line. A fence steps down with the ground, a hedge slopes with it."""
+        """A fence along a line. It steps down with the ground."""
         line = shapely.LineString(line)
         count = max(1, round(line.length / step))
         marks = np.array([line.interpolate(k / count, normalized=True).coords[0] for k in range(count + 1)])
@@ -77,11 +84,7 @@ class Village:
             if not (self.dry(*a) and self.dry(*b)):
                 continue
             length = np.linalg.norm(b - a)
-            low, high = self.height(*a), self.height(*b)
-            if draw is garden.hedge:
-                self.put(*a, turned(b - a), lambda spot, n=length, r=high - low: draw(spot, n, r), small, low)
-            else:
-                self.put(*a, turned(b - a), lambda spot, n=length: draw(spot, n), small, min(low, high))
+            self.put(*a, turned(b - a), lambda spot, n=length: draw(spot, n), small, min(self.height(*a), self.height(*b)))
 
     def streetscape(self):
         for kind, line in self.roads:
@@ -132,14 +135,17 @@ class Village:
                 self.put(x, z, heading, draw, small)
         for x, z, cloth in places.PARASOLS:
             self.put(x, z, self.random.uniform(0, 90), lambda spot, c=cloth: (garden.parasol(spot, c), garden.table(spot)), False)
-        for line in places.HEDGES:
-            self.run(line, garden.hedge, small=False)
+        for line in kitchen.BEDS:
+            for middle, way, length in kitchen.lengths(line):
+                self.put(*middle, turned(way), lambda spot, n=length: garden.dug_bed(spot, n, kitchen.BROAD))
         for kind, line in places.FENCES:
             self.run(line, garden.FENCES[kind], small=False)
 
     def gardens(self):
         """A plot around each house, enclosed, with what its people keep in it."""
-        taken = shapely.union_all([self.streets, *self.cars, *[shapely.LineString(k).buffer(1) for k in places.HEDGES + [f for _, f in places.FENCES]]])
+        taken = shapely.union_all([self.streets, *self.cars, *[shapely.LineString(f).buffer(1) for _, f in places.FENCES],
+                                  *[shapely.LineString(b).buffer(kitchen.BROAD) for b in kitchen.BEDS]])
+        self.grown = self.standing()
         for number, foot in self.houses.items():
             x, z = foot.centroid.coords[0]
             random = np.random.default_rng(number)
@@ -155,21 +161,29 @@ class Village:
             self.enclose(plot, foot, random)
             self.furnish(number, plot.difference(foot.buffer(0.9)).buffer(-0.7), foot, random)
 
+    def standing(self):
+        """The ground under hedges, trunks and shrubs, where nothing else can stand."""
+        found = json.loads(GROWN.read_text())
+        rows = [shapely.LineString(row["line"]).buffer(row["wide"] / 2 + 0.2) for row in found["hedges"]]
+        rows += [shapely.Point(tree["place"]).buffer(0.6) for tree in found["trees"]]
+        return shapely.union_all(rows + [shapely.Point(bush["place"]).buffer(bush["radius"]) for bush in found["shrubs"]])
+
     def enclose(self, plot, foot, random):
-        kind = random.choice(["hedge", "picket", "rail", "wire", ""], p=[0.3, 0.24, 0.16, 0.12, 0.18])
+        """A fence where no hedge stands. Many gardens have neither."""
+        kind = random.choice(["picket", "rail", "wire", ""], p=[0.24, 0.16, 0.12, 0.48])
         if not kind:
             return
         ring = np.array(plot.exterior.coords)
         gate = shapely.Point(ring[random.integers(len(ring) - 1)]).buffer(1.6)
         for a, b in zip(ring[:-1], ring[1:]):
-            side = shapely.LineString([a, b]).difference(foot.buffer(1.0)).difference(gate)
+            side = shapely.LineString([a, b]).difference(foot.buffer(1.0)).difference(gate).difference(self.grown)
             for part in shapely.get_parts(side):
                 if part.length > 1.2:
-                    self.run(np.array(part.coords), garden.FENCES[kind], small=kind != "hedge")
+                    self.run(np.array(part.coords), garden.FENCES[kind])
 
     def furnish(self, number, free, foot, random):
-        for chance, room, draw in ((0.6, 1.9, garden.vegetable_bed), (0.45, 1.7, garden.dryer), (0.45, 1.6, lambda s: (garden.parasol(s), garden.table(s))), (0.4, 0.5, None)):
-            open_ = free.buffer(-room)
+        for chance, room, draw in ((0.45, 1.7, garden.dryer), (0.45, 1.6, lambda s: (garden.parasol(s), garden.table(s))), (0.4, 0.5, None)):
+            open_ = free.difference(self.grown).buffer(-room)
             if open_.is_empty or random.random() > chance:
                 continue
             west, north, east, south = open_.bounds

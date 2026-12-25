@@ -30,7 +30,7 @@ vertex SitterPoint sit(uint id [[vertex_id]], const device TreeVertex *points [[
     out.view = float4(v.view) / 255.;
     // Limb by limb variation is painted in, tree by tree variation comes later.
     out.color =
-        v.tag.y < firstBark ? sprayTint(v) : barkTint(float(v.tag.z) / 255., k.conifer, v.place.y / k.height);
+        isLeaf(v.tag.y) ? sprayTint(v) : barkTint(float(v.tag.z) / 255., k.conifer, v.place.y / k.height);
     return out;
 }
 
@@ -45,7 +45,7 @@ fragment Picture paintSitter(SitterPoint in [[stage_in]], constant float *cover 
                              texture2d_array<float> surfaces [[texture(1)]]) {
     float4 c = colors.sample(tiled, in.uv, in.layer);
     float lod = colors.calculate_unclamped_lod(tiled, in.uv);
-    bool leaf = in.layer < firstBark;
+    bool leaf = isLeaf(in.layer);
     float4 surface = surfaces.sample(tiled, in.uv, in.layer);
     float3 n = mapNormal(normalize(in.normal), in.local, in.uv, (surface.xy * 2. - 1.) * .82);
     if (leaf && wholeLeaf(c.a, lod, in.layer, cover) < .5)
@@ -117,7 +117,7 @@ struct Look {
     float2 dx, dy;
 };
 
-inline Look lookAt(int turn, int tilt, float3 local, float3 toEye, uint kind, Kind k,
+inline Look lookAt(int turn, int tilt, float3 local, float3 toEye, uint slice, Kind k,
                    texture2d_array<float> colors, texture2d_array<float> reliefs) {
     constexpr sampler flat_(filter::linear, mip_filter::linear, address::clamp_to_edge, lod_clamp(0., 3.));
     int count = tilt < 2 ? turns : turns / 2;
@@ -139,13 +139,13 @@ inline Look lookAt(int turn, int tilt, float3 local, float3 toEye, uint kind, Ki
         return clamp((cell + at) * tile, cell * tile + inset, (cell + 1.) * tile - inset);
     };
     // Once along the ray to where the crown lies in this picture, so that two pictures agree when mixed.
-    float depth = (reliefs.sample(flat_, spot(0.), kind, gradient2d(dx, dy)).a * 2. - 1.) * deep;
+    float depth = (reliefs.sample(flat_, spot(0.), slice, gradient2d(dx, dy)).a * 2. - 1.) * deep;
     Look out;
     float2 at = spot(depth);
-    out.color = colors.sample(flat_, at, kind, gradient2d(dx, dy));
+    out.color = colors.sample(flat_, at, slice, gradient2d(dx, dy));
     // Past the edge of the picture there is no tree, whatever its last row shows.
     out.color.a *= beyond ? 0. : 1.;
-    float4 relief = reliefs.sample(flat_, at, kind, gradient2d(dx, dy));
+    float4 relief = reliefs.sample(flat_, at, slice, gradient2d(dx, dy));
     float inv = 1. / max(out.color.a, .15);
     float3 mean = (relief.xyz * 2. - 1.) * inv;
     float coherence = length(mean);
@@ -191,7 +191,7 @@ fragment Shaded paintCard(CardIn in [[stage_in]], constant Frame &f [[buffer(0)]
     int tilt = min(tilts - 1, int(in.tilt + 1. - swap));
     int turn = int(in.turn * (tilt < 2 ? 1. : .5) + .5 +
                    (dither(float2(-in.clip.x, in.clip.y), f.jitter.w + 31.) - .5) * .36);
-    Look a = lookAt(turn, tilt, in.local, in.toEye, p.kind, k, colors, reliefs);
+    Look a = lookAt(turn, tilt, in.local, in.toEye, pictureOf(p.kind), k, colors, reliefs);
     if (notMine(in.share, noise) || a.color.a < .07 + leafNoise(in.clip.xy, f.jitter.w) * .82) {
         discard_fragment();
         return {};
@@ -199,7 +199,7 @@ fragment Shaded paintCard(CardIn in [[stage_in]], constant Frame &f [[buffer(0)]
     constexpr sampler smooth(filter::linear, mip_filter::linear, address::clamp_to_edge);
     Stance t = stand(p, k, f);
     Foliage leaf;
-    float4 light = views.sample(smooth, a.at, p.kind, gradient2d(a.dx, a.dy));
+    float4 light = views.sample(smooth, a.at, pictureOf(p.kind), gradient2d(a.dx, a.dy));
     float2 slope = (light.xy * 4. - 2.) / a.color.a;
     leaf.leafy = saturate(light.a / a.color.a);
     leaf.albedo = cardAlbedo(a.color, leafTint(p, f), leaf.leafy);
@@ -258,7 +258,7 @@ fragment Shade cutCard(CardShade in [[stage_in]], constant Kind *kinds [[buffer(
                        texture2d_array<float> reliefs [[texture(1)]]) {
     int tilt = int(in.tilt + .5);
     int turn = int(in.turn * (tilt < 2 ? 1. : .5) + .5);
-    Look a = lookAt(turn, tilt, in.local, in.toEye, in.kind, kinds[in.kind], colors, reliefs);
+    Look a = lookAt(turn, tilt, in.local, in.toEye, pictureOf(in.kind), kinds[in.kind], colors, reliefs);
     if (a.color.a < .4)
         discard_fragment();
     return {in.clip.z + a.depth * in.depthScale};

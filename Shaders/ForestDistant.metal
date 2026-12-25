@@ -13,7 +13,7 @@ struct Distant {
     float2 tile [[flat]];
     half3 sun;
     half3 light; // open sky, the gap above the neighbours, and how much of a wood it is
-    uint kind [[flat]];
+    uint picture [[flat]];
     float share [[flat]];
 };
 
@@ -28,7 +28,7 @@ struct DistantPoint {
     float2 tile [[flat]];
     half3 sun;
     half3 light; // open sky, the gap above the neighbours, and how much of a wood it is
-    uint kind [[flat]];
+    uint picture [[flat]];
     float share [[flat]];
     float above [[clip_distance]][1];
 };
@@ -76,7 +76,7 @@ vertex DistantPoint placeDistant(uint id [[vertex_id]], uint instance [[instance
     float wood = farWood(length(t.offset.xz)),
           rise = saturate((t.offset.y + local.y - float(plant.place.y) + f.eye.y) / plant.height);
     out.light = half3(far.y, (1. - .70 * shut) * mix(1., mix(.04, 1.1, rise), wood), wood);
-    out.kind = plant.kind;
+    out.picture = pictureOf(plant.kind);
     out.share = one.share;
     return out;
 }
@@ -91,18 +91,18 @@ fragment Shaded paintDistant(Distant in [[stage_in]], constant Frame &f [[buffer
     float2 inset = 4. / float2(colors.get_width(), colors.get_height());
     float2 low = in.tile + inset, high = in.tile + 1. / float2(turns, tilts - 1) - inset;
     gradient2d grad(dfdx(in.uv) * .5, dfdy(in.uv) * .5);
-    float depth = reliefs.sample(flat_, clamp(in.uv, low, high), in.kind, grad).a * 2. - 1.;
+    float depth = reliefs.sample(flat_, clamp(in.uv, low, high), in.picture, grad).a * 2. - 1.;
     float2 at = in.uv + in.slide * depth;
     float2 uv = clamp(at, low, high);
-    float4 c = colors.sample(flat_, uv, in.kind, grad);
+    float4 c = colors.sample(flat_, uv, in.picture, grad);
     float noise = dither(in.clip.xy, f.jitter.w);
     if (any(abs(at - uv) > inset) || notMine(in.share, noise) ||
         c.a * (1. + .9 * in.light.z) < .07 + leafNoise(in.clip.xy, f.jitter.w) * .82) {
         discard_fragment();
         return {};
     }
-    float3 v = (reliefs.sample(flat_, uv, in.kind, grad).xyz * 2. - 1.) / c.a;
-    float4 light = views.sample(flat_, uv, in.kind, grad);
+    float3 v = (reliefs.sample(flat_, uv, in.picture, grad).xyz * 2. - 1.) / c.a;
+    float4 light = views.sample(flat_, uv, in.picture, grad);
     float s = in.turn.x, co = in.turn.y;
     float3 mean = float3(co * v.x + s * v.z, v.y, -s * v.x + co * v.z);
     float open = saturate(light.b / c.a);

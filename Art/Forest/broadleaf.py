@@ -4,7 +4,7 @@ import numpy as np
 
 from scipy.spatial import cKDTree
 
-from foliage import ALDER, ASH, BEECH, MAPLE, TWIG, UP, WILLOW, YEW, Mesh, unit
+from foliage import ALDER, APPLE, ASH, BEECH, MAPLE, TWIG, UP, WILLOW, YEW, Mesh, unit
 
 # Number of side shoots kept. Leave the longest shoot on each fork at every level.
 DETAIL = [(0.54, 1.12), (0.54, 1.12), (0.64, 1.22), (0.34, 1.58)]
@@ -88,15 +88,15 @@ def limbs(rng, points, low, height, stems, step, lean):
     return np.array(nodes), np.array(parent)
 
 
-def wood(mesh, nodes, parent, level, height, stems, bark):
+def wood(mesh, nodes, parent, level, height, stems, bark, stout, flare):
     # Da Vinci's rule: a limb is as thick as all it carries.
     flow, thin = np.zeros(len(nodes)), 0.0075
     for i in range(len(nodes) - 1, -1, -1):
         flow[i] = max(flow[i], thin**2.3)
         if parent[i] >= 0:
             flow[parent[i]] += flow[i]
-    # Forest trees are about a fiftieth as thick as they are tall.
-    girth = np.log(height * (0.0105 if stems == 1 else 0.0065) / thin) / np.log(flow.max() / flow.min())
+    # Forest trees are about a fiftieth as thick as they are tall. Those that stand alone are stouter.
+    girth = np.log(height * (0.0105 if stems == 1 else 0.0065) * stout / thin) / np.log(flow.max() / flow.min())
     radius = thin * (flow / flow.min()) ** girth
     # Each chain runs from a fork along its thickest child.
     anchors = np.zeros(len(nodes), bool)
@@ -118,7 +118,7 @@ def wood(mesh, nodes, parent, level, height, stems, bark):
         r[0] = min(r[0], r[1] * 1.25) * (1.45 if p < 0 else 1)
         sides = max(3, int(np.clip(thick * 60, 4, 16) * [1.5, 1, 0.7, 0.5][level]))
         if p < 0:
-            mesh.roots(np.random.default_rng(bark * 1000 + i), nodes[chain[0]], r[0], bark, level)
+            mesh.roots(np.random.default_rng(bark * 1000 + i), nodes[chain[0]], r[0] * flare, bark, level)
         mesh.tube(nodes[chain], r, sides, bark, 0.15 if thick > 0.1 else 0.5, turns=max(1, round(thick * 5)))
     return nodes[anchors] if anchors.any() else nodes
 
@@ -164,9 +164,11 @@ def shoot(mesh, rng, limb, place, aim, face, length, layer, bark, hue, near):
 
 
 def broadleaf(seed, level, height, layer, bark, bole, spread, stems=1, spray=0.50, size=1.25, step=0.45, lean=0.0,
-              skirt=0.45, dense=1.0):
+              skirt=0.45, dense=1.0, stout=1.0, garden=False):
     shape = np.random.default_rng(seed)
     mesh = Mesh(level == 0)
+    # A tree on a lawn has no bed of dead leaves. With light from all sides its crown stays closed.
+    mesh.soil = garden
     low = height * bole
     keep, grow = DETAIL[level]
     # Dense beech forks share a 1024-meshlet budget across 32 neighbouring tufts.
@@ -178,9 +180,10 @@ def broadleaf(seed, level, height, layer, bark, bole, spread, stems=1, spray=0.5
     tufts = list(clumps(shape, low, height, spread, size, lean, skirt))
     points = np.concatenate([spot + shape.normal(0, 0.35 * r, (5, 3)) for spot, r, _, _ in tufts])
     nodes, parent = limbs(shape, points, low, height, stems, step, lean)
-    anchors = wood(mesh, nodes, parent, level, height, stems, bark)
+    # Turf grows over the roots of a garden tree.
+    anchors = wood(mesh, nodes, parent, level, height, stems, bark, stout, 0.55 if garden else 1.0)
     tree = cKDTree(anchors)
-    bare = gaps(tufts, lean, low, height, layer)
+    bare = np.zeros(len(tufts), bool) if garden else gaps(tufts, lean, low, height, layer)
     for group, (spot, r, out, hue) in enumerate(tufts, 1):
         if bare[group - 1]:
             continue
@@ -189,6 +192,8 @@ def broadleaf(seed, level, height, layer, bark, bole, spread, stems=1, spray=0.5
         dress = np.random.default_rng(seed * 10000 + group)
         fine = np.random.default_rng(seed * 10000 + group + 5000)
         share = keep * (0.65 if level < 2 and spray < 0.45 else 1.0)
+        if layer == APPLE and level >= 2:
+            share *= 1.35
         count = max(2, round(dense * (14.0 if layer in (WILLOW, ASH) else 10.0) * (r / spray)**2 * share))
         side = np.cross(out, UP)
         slope = dress.uniform(-0.35, 0.42)
@@ -216,6 +221,10 @@ def broadleaf(seed, level, height, layer, bark, bole, spread, stems=1, spray=0.5
                 pull = anchor - root
                 root += pull * min(1, 0.92 * long / max(np.linalg.norm(pull), 0.01))
                 spoke = place + aim * long * 0.5 - root
+                if layer == APPLE:
+                    # It has no spray of many twigs. Single ones, drawn larger, keep the fruit and the leaf area.
+                    mesh.flat_twig(root, spoke, face, 1.15 * long / TWIG[APPLE][0], APPLE, 0.14, shade, 1 + i % 2)
+                    continue
                 length = np.clip(np.linalg.norm(spoke), 0.70 * long, 1.42 * long)
                 mesh.spray(root, spoke, face, length, long, layer,
                            0.31 if layer == WILLOW else 0.07 if layer == YEW else 0.14, shade)

@@ -22,11 +22,27 @@ struct Forest {
         ["", "B", "C", "D"].flatMap { suffix in
             ["BankAlder", "BankBeech", "BankAsh", "BankHazel"].map { (mesh: $0 + suffix, species: $0) }
         } + overhangs
-    static let kinds = pictured + bank.map(\.mesh)
+    /// Planted in the village, in the order of `TREES` in Art/Gardens/plants.py. These have pictures too.
+    static let gardenTrees = [
+        "AppleA", "AppleB", "PearA", "PearB", "WalnutA", "WalnutB", "WalnutC", "WalnutD", "GlobeA", "GlobeB",
+        "CopperA", "CopperB",
+    ]
+    /// Hedges, shrubs and beds, in the order of `PLANTS` there. They keep a mesh at every distance.
+    static let gardenPlants =
+        ["Beech", "Thuja", "Laurel"].flatMap { kind in
+            ["LowA", "LowB", "TallA", "TallB"].map { "Hedge\(kind)\($0)" }
+        } + [
+            "LaurelA", "LaurelB", "TopiaryBall", "TopiaryCone", "HydrangeaA", "HydrangeaB", "HydrangeaC",
+            "HydrangeaD", "BedSalad", "BedBeans", "BedCabbage", "BedMixed", "BorderA", "BorderB", "BorderC",
+        ]
+    /// Mirrors `firstBank` and `firstGarden` in Shaders/Forest.h, which finds the pictures of a kind by them.
+    static let kinds = pictured + bank.map(\.mesh) + gardenTrees + gardenPlants
+    /// The kinds that have pictures, in the order of the pictures.
+    static let photographed =
+        Array(pictured.indices) + (0..<gardenTrees.count).map { pictured.count + bank.count + $0 }
 
     static func conifer(_ name: String) -> Bool {
-        name.hasPrefix("Spruce") || name.hasPrefix("Fir") || name.hasPrefix("Larch") || name.hasPrefix("Snag")
-            || name.hasPrefix("Yew")
+        ["Spruce", "Fir", "Larch", "Snag", "Yew", "HedgeThuja", "Topiary"].contains { name.hasPrefix($0) }
     }
 
     static let levels = 4

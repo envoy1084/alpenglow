@@ -1,6 +1,8 @@
 #include "ForestLeaf.h"
 
 constant uint silverFir = 7;
+// Layers from here on hold four pictures each.
+constant uint firstPictured = gardenLayer + 5;
 
 struct Branch {
     float4 bounds;
@@ -36,9 +38,9 @@ void chooseBoughs(object_data Boughs &out [[payload]], mesh_grid_properties grid
     uint i = group.y * 32 + lane;
     Stance t = stand(p, k, f);
     Branch b = branches[k.start + min(i, k.count - 1)];
-    float3 centre = t.offset + t.out(b.bounds.xyz * t.scale.xyx);
+    float3 centre = t.at(b.bounds.xyz * t.scale.xyx);
     float radius = b.bounds.w * max(t.scale.x, t.scale.y) + .12 + p.height * .016;
-    if (p.spare)
+    if (p.spare && p.bank != 3)
         radius += 1.32;
     bool show = i < k.count;
     for (int j = 0; j < 4; ++j)
@@ -110,7 +112,7 @@ inline void bendTwig(LeafMesh mesh, uint lane, Sprays run, uint index, Plant p, 
     Stance t = stand(p, k, f);
     for (uint i = lane; i < twigs * 30; i += 96) {
         device const TreeVertex *twig = points + run.first + (i / 30) * 6;
-        float3 root = t.offset + t.out(float3(twig[2].place) * t.scale.xyx);
+        float3 root = t.at(float3(twig[2].place) * t.scale.xyx);
         float curl = 1. - smoothstep(1.8, 4.5, length(root));
         mesh.set_vertex(i, leafVertex(blade(twig, i % 30, curl), Seen{index, float(run.share)}, p, k, f));
     }
@@ -136,9 +138,11 @@ void spreadLeaves(LeafMesh mesh, const object_data Boughs &boughs [[payload]],
         bendTwig(mesh, lane, run, boughs.plant, p, kinds[p.kind], points, f);
         return;
     }
-    // A blade has the same fold as a twig, but its stem sits in one of four atlas columns.
+    // A blade has the same fold as a twig, but its stem sits in one of four atlas columns. So do flowers and
+    // vegetables.
     uint layer = points[run.first].tag.y;
-    bool folded = layer == bladeLayer || (layer >= firstTwig && points[run.first + 2].uv.x == .5h);
+    bool folded = layer == bladeLayer || layer >= firstPictured ||
+                  (layer >= firstTwig && points[run.first + 2].uv.x == .5h);
     uint count = uint(run.count);
     uint quads = folded ? count / 3 : count / 4;
     if (lane == 0)

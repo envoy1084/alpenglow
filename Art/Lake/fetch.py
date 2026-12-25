@@ -18,6 +18,8 @@ BASIN = (7.80, 46.60, 8.145, 46.832)
 SHORE = (7.955, 46.703, 8.005, 46.730)
 # The Giessbach falls and their landing.
 FALLS = (8.012, 46.728, 8.036, 46.742)
+# The houses of Iseltwald, for what grows in their gardens.
+VILLAGE = (7.9622, 46.7097, 7.9722, 46.7134)
 SETS = {
     "ground": ("ch.swisstopo.swissalti3d", "_2_2056_5728.tif", BASIN),
     "surface": ("ch.swisstopo.swisssurface3d-raster", "_0.5_2056_5728.tif", SHORE),
@@ -26,6 +28,8 @@ SETS = {
     "falls-ground": ("ch.swisstopo.swissalti3d", "_0.5_2056_5728.tif", FALLS),
     "falls-surface": ("ch.swisstopo.swisssurface3d-raster", "_0.5_2056_5728.tif", FALLS),
     "mixture": ("ch.bafu.landesforstinventar-waldmischungsgrad", "_2056.tif", SHORE),
+    "village-points": ("ch.swisstopo.swisssurface3d", ".las.zip", VILLAGE),
+    "village-photo": ("ch.swisstopo.swissimage-dop10", "_0.1_2056.tif", VILLAGE),
     "bed": ("ch.swisstopo.swissbathy3d", ".esriasciigrid.zip", (7.96, 46.71, 7.97, 46.72)),
 }
 
