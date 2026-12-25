@@ -90,6 +90,8 @@ kernel void bakeClouds(constant Frame &f [[buffer(0)]], constant uint2 &slice [[
     float3 light = 0.;
     float through = 1., weight = 0., depth = 0.;
     float3 sun = clear.sample(smooth_, transmittanceSpot(f.veil.w + .8, f.sun.y)).rgb * f.sunlight.w;
+    // A roof from ridge to ridge lets no red dawn through: white light from the whole sky lies on top of it.
+    sun = mix(sun, float3(luminance(sun)), f.veil.z);
     float3 above = sh[0].rgb * .282095 / pi, below = above * float3(.30, .36, .34);
     float t = near + hash(float2(at) + .37) * .06;
     bool inside = false;
