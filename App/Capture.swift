@@ -106,6 +106,8 @@ enum Capture {
             let there = scene.kayak.point([spot.y, 0, -spot.x])
             let bow = scene.kayak.forward
             scene.meet(at: [there.x, there.z], heading: atan2(bow.x, -bow.z) + spot.z * .pi / 180)
+            // Her mouth as it is in the middle of a word, 0 to 1.
+            scene.lead?.speaking = value("speaking").flatMap(Float.init) ?? 0
             if let act = value("act") {
                 scene.lead?.ask(["greet": .greet, "point": .point, "knock": .knock][act] ?? .shake)
             }
