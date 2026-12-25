@@ -168,6 +168,9 @@ final class Renderer {
         last = nil
     }
 
+    /// 1 in the boathouse, where the camera opens up for lamplight and not for the sky. Follows as an eye does.
+    private var roof: Float = 0
+
     private func stillWater() throws -> WaterRenderer {
         try WaterRenderer(
             device, library, hull: water.hull, cells: quality.waterCells, grids: quality.waterGrids)
@@ -206,7 +209,9 @@ final class Renderer {
         last = (matrix, eye.position, eye.shot, scene.time, V4(0, Float(width), Float(height), 0))
         frame.eye = V4(eye.position, scene.time)
         frame.year = V4(scene.weather.autumn, scene.weather.spring, scene.weather.melt, scene.runoff)
-        frame.right = V4(simd_make_float3(axes.columns.0) * half * aspect, scene.weather.exposure)
+        frame.right = V4(
+            simd_make_float3(axes.columns.0) * half * aspect,
+            scene.weather.indoorExposure * roof + scene.weather.exposure * (1 - roof))
         frame.up = V4(simd_make_float3(axes.columns.1) * half, 2 * half / Float(height))
         frame.forward = V4(-simd_make_float3(axes.columns.2), frame.forward.w)
         frame.forward += (frame.right * (2 * eye.shift.x / aspect) + frame.up * (2 * eye.shift.y)) * V4(1, 1, 1, 0)
@@ -263,6 +268,7 @@ final class Renderer {
         let opening = BoathouseOpening(eye: scene.eye.position, doors: scene.boathouse.doors)
         let isInside = opening != nil
         let quality = isInside ? quality.indoors : quality
+        roof += ((isInside ? 1 : 0) - roof) * (last == nil || whole ? 1 : 1 - exp(-dt * 1.5))
         governor.update(within: quality.drawn)
         let size = Self.size(governor.fraction, of: output)
         let (width, height) = (size.x, size.y)
