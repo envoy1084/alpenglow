@@ -342,6 +342,7 @@ final class Renderer {
         lantern.prepare(
             scene.beacons, swell: scene.swell, eye: scene.eye.position, time: scene.time,
             weather: scene.weather, moved: frame.forward.w > 0)
+        lantern.glow(round: craftObjects + ashore + company, weather: scene.weather)
         person.pose(
             scene.body, boat: craftObjects[0], time: scene.time, fov: scene.eye.fov,
             seated: scene.kayak.crew == .aboard, moved: frame.forward.w > 0)

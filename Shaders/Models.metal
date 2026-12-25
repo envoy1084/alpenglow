@@ -265,7 +265,11 @@ fragment Shaded paintModel(
     if (world.y < 0.)
         c *= exp(float3(.30, .115, .105) * world.y);
     c = onSlip(c, s, in.offset, toEye, room);
-    c += s.albedo * item.glow.rgb;
+    if (item.glow.g < 0.)
+        c += item.glow.r * flameInGlass(in.offset, toEye, (item.now * float4(item.accent.xyz, 1.)).xyz,
+                                        normalize(item.now[1].xyz), item.accent.w, f);
+    else
+        c += s.albedo * item.glow.rgb;
     Shaded out;
     out.color = float4(throughAir(c, in.offset, air), 1.);
     out.motion = lensMotion(in.clip.xy, in.before, f);

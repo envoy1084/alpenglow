@@ -140,17 +140,21 @@ final class ModelRenderer {
         // Dark trims keep their own colour.
         let coat = part.tint.y > 0.1 ? placed.coats[part.skin] : nil
         let foliage: Float = part.skin == Self.lattice ? -1 : part.skin == "Built_Leaf" ? 1 : 0
+        let flame = part.lanternGlass
         let stone = part.skin == "Built_Ashlar" || part.skin == "Built_Rubble"
         return Item(
             now: placed.now * local, before: placed.before * earlier, tint: V4(part.tint, look.metal),
             finish: V4(
                 part.name == "Cabin" ? 3 : look.coat, placed.model.dressing == nil ? placed.wetLine : foliage,
                 placed.relief && placed.model.dressing != nil ? 2 : stone ? -1 : 1, 1),
-            glow: V4(V3(repeating: part.name == "Lamp" ? placed.lamp * 14 : 0), placed.coverage),
+            glow: V4(
+                flame != nil ? V3(placed.lamp, -1, 0) : V3(repeating: part.name == "Lamp" ? placed.lamp * 14 : 0),
+                placed.coverage),
             film: Self.lanes(placed.deck?.film), damp: Self.lanes(placed.deck?.damp),
             paint: coat.map { V4($0.paint.linear, 1 / $0.base) } ?? .zero,
-            accent: part.skin == Self.cord && part.name.isEmpty
-                ? placed.slack : coat.map { V4($0.accent.linear, Float($0.pattern.number)) } ?? .zero)
+            accent: flame
+                ?? (part.skin == Self.cord && part.name.isEmpty
+                    ? placed.slack : coat.map { V4($0.accent.linear, Float($0.pattern.number)) } ?? .zero))
     }
 
     func draw(

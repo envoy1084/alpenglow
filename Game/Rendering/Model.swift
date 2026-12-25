@@ -31,6 +31,16 @@ struct Model {
         /// The same in pieces along the part. Empty for models that are seen whole.
         let slices: [ModelSlice]
 
+        /// The middle of the glass of a lantern and, in w, its radius. Nil for everything else.
+        var lanternGlass: V4? {
+            guard name == "Lamp", with == [Gear.lantern.part], let first = slices.first else {
+                return nil
+            }
+            let low = slices.reduce(first.low) { simd_min($0, $1.low) }
+            let high = slices.reduce(first.high) { simd_max($0, $1.high) }
+            return V4((low + high) / 2, (high.x - low.x) / 2)
+        }
+
         /// Cords, bolts and buckles cost as much from afar as by the hand and end up smaller than a pixel. `pixel` is
         /// its size in radians.
         func isLost(at distance: Float, pixel: Float) -> Bool {
@@ -85,6 +95,8 @@ struct Model {
         }
     }
     let panels: [Panel]
+
+    var lanternGlass: V4? { parts.lazy.compactMap(\.lanternGlass).first }
 
     /// The corners of a box round the parts that come with this gear. Only sliced models know it.
     func box(of gear: String) -> (low: V3, high: V3)? {

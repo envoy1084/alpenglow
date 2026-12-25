@@ -14,11 +14,12 @@ struct Item {
     float4x4 before; // last frame, relative to this frame's eye
     float4 tint;     // w: metal
     float4 finish;   // coat, wet line height, roughness scale, normal strength
-    float4 glow;     // rgb: emitted light, w: signed coverage
+    float4 glow;     // rgb: emitted light, or r: a flame in the glass where g < 0. w: signed coverage
     float2x4 film;   // metres of water on the kayak's fore deck, bow first
     float2x4 damp;   // how wet the deck there still is
     float4 paint;    // w: what makes the skin's brightest channel 1, 0 without paint
-    float4 accent; // w: pattern, as in Outfit.Pattern. For the deck lines, how the slack one hangs, see `slack`
+    float4 accent;   // w: pattern, as in Outfit.Pattern. For the deck lines, how the slack one hangs, see
+                     // `slack`. For a lantern, the middle of its glass and its radius
 };
 
 struct ModelPoint {
@@ -37,6 +38,25 @@ struct ModelIn {
     float3 normal;
     float2 uv;
 };
+
+// A small flame behind the glass of a lantern, as the ray from the eye passes it. The glass is dull with use,
+// so it glows a little all over and most round the flame. `centre` and `up` are relative to the eye, `radius`
+// is the glass's.
+inline float3 flameInGlass(float3 offset, float3 toEye, float3 centre, float3 up, float radius,
+                           constant Frame &f) {
+    float3 past = offset - centre;
+    past -= dot(past, toEye) * toEye;
+    float t = f.eye.w, y = dot(past, up) / radius + .25;
+    float x = length(past - dot(past, up) * up) / radius;
+    float beat = 1. + .07 * sin(t * 7.3) * sin(t * 3.1) + .06 * sin(t * 1.4);
+    // Round at the wick, drawn out to a tip.
+    float tall = saturate((y + .35) / (1.15 * beat)), wide = .27 * sqrt(tall) * pow(1. - tall, .8) * 1.9;
+    float body = smoothstep(wide + .10, wide * .55, x) * smoothstep(-.42, -.22, y) * step(tall, .999);
+    float glow = exp(-(x * x + y * y * .55) * 2.2);
+    float3 light = float3(1., .60, .22) * body * 1.5 + float3(1., .40, .10) * (glow * .34 + .035);
+    // The eye opens at night, and a lamp that lights a table by dusk would burn a hole in the picture.
+    return light * beat * mix(1., .05, f.night.x);
+}
 
 // Both meshes must use the same sample. The reflection has only the distant shell.
 inline void modelCoverage(float share, float2 pixel, constant Frame &f) {

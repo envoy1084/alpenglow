@@ -63,6 +63,8 @@ final class LanternRenderer {
     private let mesh: IndexedMesh
     private let test: MTLDepthStencilState
     private var placed: [Placed] = []
+    /// The lit lanterns on board, which `ModelRenderer` draws. Only their glow comes from here.
+    private var aboard: [Placed] = []
     private var last: [SIMD2<Float>: Matrix] = [:]
 
     init(_ device: MTLDevice, _ library: MTLLibrary) throws {
@@ -153,6 +155,23 @@ final class LanternRenderer {
         }
     }
 
+    /// The glow round every lit lantern among what is drawn.
+    func glow(round objects: [ModelRenderer.Placed], weather: Weather) {
+        aboard = objects.compactMap { object -> Placed? in
+            guard object.lamp > 0.01, object.gear?.contains(Gear.lantern.part) ?? true,
+                let glass = object.model.lanternGlass
+            else { return nil }
+            var one = Placed()
+            one.now = object.now * translation([glass.x, glass.y, glass.z])
+            let away = simd_length(V3(one.now.columns.3.x, one.now.columns.3.y, one.now.columns.3.z))
+            one.glow = V4(
+                0.16 * object.lamp * mix(1, 0.03, t: weather.night) * (1 + 2 * weather.mist),
+                max(0.20, away * 0.012), 0,
+                0)
+            return one
+        }
+    }
+
     func draw(_ encoder: MTLRenderCommandEncoder, sky: SkyLight, shadows: ShadowMaps, ridges: MTLTexture) {
         guard !placed.isEmpty else { return }
         encoder.setRenderPipelineState(paint)
@@ -167,10 +186,10 @@ final class LanternRenderer {
 
     /// After the lake, which would cover it.
     func drawHalo(_ encoder: MTLRenderCommandEncoder) {
-        guard !placed.isEmpty else { return }
+        guard !placed.isEmpty || !aboard.isEmpty else { return }
         encoder.setRenderPipelineState(halo)
         encoder.setDepthStencilState(test)
-        for one in placed {
+        for one in placed + aboard {
             encoder.set(one, at: 2)
             encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4)
         }
