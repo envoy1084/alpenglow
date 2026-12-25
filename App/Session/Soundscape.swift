@@ -41,7 +41,7 @@ final class Soundscape {
         stage.programme = guide.flatMap(Score.Programme.init(guide:))
         if opening {
             // Water and birds first. The music comes with the sun.
-            stage.programme = Score.Programme(piece: scene.camera.opening.age > 10 ? "Daybreak" : nil)
+            stage.programme = Score.Programme(piece: scene.camera.opening.age > 3 ? "Daybreak" : nil)
         }
         // The boathouse has one piece, once the water under the floor has been heard.
         if let indoors { stage.programme = Score.Programme(piece: indoors) }

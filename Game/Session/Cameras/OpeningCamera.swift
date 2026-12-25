@@ -2,8 +2,8 @@ import EngineCore
 import Foundation
 import simd
 
-/// The guided day begins with 52 seconds in one move: water in the dark, the first summit that takes the sun, down over
-/// the sleeping village, out of the mist behind a kayak, over the paddler's shoulder and into the seat.
+/// The guided day begins with 28 seconds in one move: the first summit that takes the sun, down over the sleeping
+/// village, out of the mist behind a kayak, over the paddler's shoulder and into the seat.
 struct OpeningCamera {
     private struct Key {
         let time: Float
@@ -14,46 +14,41 @@ struct OpeningCamera {
         var aboard = false
     }
 
-    static let seconds: Float = 52
+    static let seconds: Float = 28
     /// From here on a stroke of the paddle takes over.
-    static let handover: Float = 38
+    static let handover: Float = 17
     /// Where the trip begins, and where the boat comes from.
     static let start: Start = {
         let (end, heading): (SIMD2<Float>, Float) = ([-790, 345], 70 * .pi / 180)
-        return Start(name: "", note: "", place: end - SIMD2(sin(heading), -cos(heading)) * 26, heading: heading)
+        return Start(name: "", note: "", place: end - SIMD2(sin(heading), -cos(heading)) * 17, heading: heading)
     }()
-    /// Until then one only hears the water.
-    private static let dark: Float = 4.6
     /// The strokes one sees from afar. Before and after them the boat glides.
-    private static let strokes: ClosedRange<Float> = 22...45.5
+    private static let strokes: ClosedRange<Float> = 8...22.5
     /// The clock at some seconds: slow while the sun comes down the first summit, and half past six at the end.
     private static let hours: [(time: Float, hour: Float)] = [
-        (0, 5.93), (7, 5.97), (14, 6.12), (26, 6.26), (40, 6.4), (50, 6.5),
+        (0, 6.04), (4, 6.12), (10, 6.26), (19, 6.4), (26, 6.5),
     ]
     /// The sun lifts the mist while the kayak comes near.
-    private static let mists: [(time: Float, mist: Float)] = [(32, 0.45), (46, 0.12)]
-    /// The picture as a share of full light at some seconds.
-    private static let lights: [(time: Float, light: Float)] = [
-        (4.6, 0), (7, 0.2), (12, 0.34), (22, 0.5), (32, 0.74), (42, 1),
-    ]
+    private static let mists: [(time: Float, mist: Float)] = [(12, 0.45), (22.5, 0.12)]
+    /// The picture as a share of full light at some seconds. The valley is dim by itself, so it is never held back for long.
+    private static let lights: [(time: Float, light: Float)] = [(0, 0), (1.4, 0.8), (6, 0.9), (12, 1)]
 
     private static let keys = [
-        Key(time: 0, place: [-1236, 112, 566], view: [321, 16.5, 70]),
-        Key(time: 5, place: [-1230, 110, 560], view: [322.5, 16.5, 70]),
-        Key(time: 12, place: [-1206, 103, 540], view: [331, 13.5, 58]),
-        Key(time: 20, place: [-1120, 72, 490], view: [18, -7, 28]),
-        Key(time: 28, place: [-985, 24, 432], view: [60, -5, 26]),
-        Key(time: 34, place: [-7, 3.6, -47], view: [69, -2, 27], aboard: true),
-        Key(time: 41, place: [-2.2, 1.35, -9], view: [70, -4, 28], aboard: true),
-        Key(time: 45.5, place: [-0.75, 0.72, -1.7], view: [72, -8, 26], aboard: true),
-        Key(time: 48, place: [-0.5, 0.3, -0.5], view: [71, -7, 21], aboard: true),
-        Key(time: 50, place: [0, 0, 0], view: [70, -6, 18], aboard: true),
-        Key(time: 52, place: [0, 0, 0], view: [70, -6, 18], aboard: true),
+        Key(time: 0, place: [-1230, 110, 560], view: [323, 16.5, 68]),
+        Key(time: 4, place: [-1206, 103, 540], view: [331, 13.5, 58]),
+        Key(time: 8.5, place: [-1120, 72, 490], view: [18, -7, 28]),
+        Key(time: 13, place: [-985, 24, 432], view: [60, -5, 26]),
+        Key(time: 16.5, place: [-7, 3.6, -47], view: [69, -2, 27], aboard: true),
+        Key(time: 20, place: [-2.2, 1.35, -9], view: [70, -4, 28], aboard: true),
+        Key(time: 22.5, place: [-0.75, 0.72, -1.7], view: [72, -8, 26], aboard: true),
+        Key(time: 24.5, place: [-0.5, 0.3, -0.5], view: [71, -7, 21], aboard: true),
+        Key(time: 26.5, place: [0, 0, 0], view: [70, -6, 18], aboard: true),
+        Key(time: 28, place: [0, 0, 0], view: [70, -6, 18], aboard: true),
     ]
     /// The last part turns to where the paddler looks.
-    private static let landing: ClosedRange<Float> = 45...50
+    private static let landing: ClosedRange<Float> = 22...26.5
     /// Three moments of the move for those who want none, and how long each one stands.
-    private static let stills: (at: [Float], seconds: Float) = ([11, 27, 42], 4)
+    private static let stills: (at: [Float], seconds: Float) = ([4, 12, 20], 4)
     /// Seconds into the seat for who takes the paddle early.
     private static let hurry: Float = 1.4
 
@@ -114,16 +109,13 @@ struct OpeningCamera {
             let now = index < Self.stills.at.count ? Self.stills.at[index] : Self.seconds
             if now != age { (age, cuts) = (now, cuts + 1) }
         } else {
-            if age < Self.dark, clock >= Self.dark { cuts += 1 }
             age = min(Self.seconds, clock)
         }
-        // In the dark one sits in the boat already, and hears it.
-        guard age >= Self.dark else { return seat }
         let path = self.path ?? Self.path(to: start.seat, course: start.course)
         self.path = path
         let view = path.view.value(age)
         // The boat paddles on meanwhile, and the move goes along with it once it is over the water.
-        var spot = path.place.value(age) + (seat.position - start.seat) * simd_smoothstep(24, 34, age)
+        var spot = path.place.value(age) + (seat.position - start.seat) * simd_smoothstep(10.5, 16.5, age)
         spot.y = max(spot.y, subject.swell.surface(spot.x, spot.z).height + 0.4)
         var eye = Eye(
             position: spot, forward: CameraSubject.direction(view.x * .pi / 180, view.y * .pi / 180),

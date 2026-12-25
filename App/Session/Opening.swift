@@ -1,7 +1,7 @@
 import EngineCore
 import Foundation
 
-/// The first minute of the guided day, from the dark boathouse to the first stroke.
+/// The first half minute of the guided day, from the boathouse to the first stroke.
 extension Director {
     /// Whether a trip begins with the opening: the whole day, from its first chapter, in its own light.
     func opens(_ chapter: Int?, _ weather: Weather?) -> Bool {
@@ -29,7 +29,7 @@ extension Director {
         let opening = scene.camera.opening
         let words = OpeningView.words(opening.age)
         if interface.openingWords != words { interface.openingWords = words }
-        if opening.age > 43, let guide = firstGuide(scene) {
+        if opening.age > 19.5, let guide = firstGuide(scene) {
             // Lena comes up from behind on the left and paddles through the picture to where she waits.
             if scene.lead == nil {
                 let there = scene.kayak.point([-12, 0, -4])

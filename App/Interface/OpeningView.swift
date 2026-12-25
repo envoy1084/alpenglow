@@ -9,7 +9,7 @@ struct OpeningView: View {
 
     /// `age` in seconds of the opening.
     static func words(_ age: Float) -> Words {
-        Words(isNamed: (21.5..<26).contains(age), canSkip: age < OpeningCamera.handover)
+        Words(isNamed: (1.8..<8).contains(age), canSkip: age < OpeningCamera.handover)
     }
 
     let interface: Interface
