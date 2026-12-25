@@ -138,11 +138,15 @@ final class Valley {
 
     private func reflect(_ shot: Shot, _ listener: V3, echo: Float, nearby: Bool) {
         guard let place = shot.place else { return }
+        let direct = simd_distance(place, listener)
+        func travel(_ wall: V3) -> Float { simd_distance(place, wall) + simd_distance(wall, listener) }
+        let ordered = nearby ? walls.sorted { travel($0) < travel($1) } : walls
         var count = 0
-        for wall in walls {
-            if nearby && (count == 2 || simd_distance(wall, listener) > 150) { break }
-            let path = simd_distance(place, wall) + simd_distance(wall, listener)
-            guard path > simd_distance(place, listener) + (nearby ? 8 : 70) else { continue }
+        for wall in ordered {
+            if nearby && count == 2 { break }
+            if nearby && simd_distance(wall, listener) > 150 { continue }
+            let path = travel(wall)
+            guard path > direct + (nearby ? 8 : 70) else { continue }
             var back = shot
             count += 1
             back.returning = true
@@ -150,7 +154,8 @@ final class Valley {
             back.tail = 0
             if !nearby { back.group = .nature }
             back.place = wall
-            back.delay += path / Self.soundSpeed
+            // A nearby shot is already timed to arrive by the direct path.
+            back.delay += (path - (nearby ? direct : 0)) / Self.soundSpeed
             // Level for the whole way, while the direction is that of the wall.
             let travelled = pow(shot.near / max(shot.near, path), shot.falloff)
             back.near = simd_distance(wall, listener)

@@ -52,8 +52,10 @@ final class AnimalVoices {
         splashes = try board.library.all("Blade2")
     }
 
-    func update(_ creatures: [Creature], _ pushes: [WakeField.Push], listener: V3, _ dt: Float) {
+    func update(_ creatures: [Creature], _ pushes: [WakeField.Push], listener: V3, night: Float = 0, _ dt: Float) {
         guard dt > 0 else { return }
+        // Keep incidental voices as quiet as the bed on still nights, even just off the bow.
+        let level = 1 - 0.75 * night
         time += dt
         pause -= dt
         var now: Set<Int> = []
@@ -92,17 +94,17 @@ final class AnimalVoices {
             board.play(
                 Shot(
                     clip: bank.any(&noise), group: .wildlife, place: animal.position,
-                    gain: gain * min(1, sqrt(gap) / (near * 1.5)), pace: pace * noise.between(0.95, 1.05),
+                    gain: level * gain * min(1, sqrt(gap) / (near * 1.5)), pace: pace * noise.between(0.95, 1.05),
                     near: near, delay: sqrt(gap) / 343, reflect: strong))
             next[kind] = time + interval
             pause = kind == .swan ? 0.05 : 0.65
         }
         active = now
-        ripples(pushes)
+        ripples(pushes, level)
     }
 
     /// Ripple pushes stay in the wake for several frames. Only the first downstroke makes a sound.
-    private func ripples(_ pushes: [WakeField.Push]) {
+    private func ripples(_ pushes: [WakeField.Push], _ level: Float) {
         var now: Set<SIMD2<Float>> = []
         for push in pushes where push.force.x < 0 && push.force.w > 0 {
             let p = SIMD2(push.place.x, push.place.y)
@@ -112,7 +114,7 @@ final class AnimalVoices {
             board.play(
                 Shot(
                     clip: bank.any(&noise), group: .wildlife, place: [p.x, 0, p.y],
-                    gain: min(0.19, 0.12 * speed), pace: noise.between(0.95, 1.16), near: 2.6))
+                    gain: level * min(0.19, 0.12 * speed), pace: noise.between(0.95, 1.16), near: 2.6))
         }
         wet = now
     }

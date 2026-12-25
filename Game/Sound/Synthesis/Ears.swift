@@ -9,6 +9,17 @@ struct Listener {
     var forward = V3(0, 0, -1)
 }
 
+extension Listener {
+    init(_ eye: Eye, turn: Float) {
+        let right = cross(eye.forward, eye.up)
+        let yaw = simd_quatf(angle: turn, axis: eye.up)
+        self.init(
+            place: eye.position,
+            right: yaw.act(length_squared(right) > 1e-6 ? normalize(right) : [1, 0, 0]),
+            forward: yaw.act(eye.forward))
+    }
+}
+
 /// Puts one mono sound in space for two ears: distance, air, the delay between the ears, the shadow of
 /// the head (Brown and Duda, "A structural model for binaural sound synthesis", 1998) and duller sound from behind.
 struct Ears {

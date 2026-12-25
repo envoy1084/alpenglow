@@ -60,6 +60,10 @@ extension SettingRow {
             "Listening on", "Night keeps drips audible and thunder low.", "", \.volumes.range,
             ["Quiet night", "Speakers", "Headphones"]),
         flag("Same in both ears", "For one good ear, or one earphone.", "", \.volumes.mono),
+        flag(
+            "AirPods head tracking",
+            "Sounds stay in place as you turn your head. Needs compatible headphones and motion access.", "",
+            \.volumes.headTracking),
         flag("Silent when away", "No sound while another app is in front.", "", \.volumes.silentInBackground),
     ]
 

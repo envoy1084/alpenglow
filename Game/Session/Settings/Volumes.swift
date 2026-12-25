@@ -24,6 +24,7 @@ extension Settings {
         var interface: Float = 0.8
         var range = Range.headphones
         var mono = false
+        var headTracking = false
         var silentInBackground = true
     }
 }

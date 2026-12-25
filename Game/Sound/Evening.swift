@@ -23,7 +23,7 @@ final class Evening {
         guard wait <= 0 else { return }
         wait = noise.between(32, 66)
         let villages: [V3] = [[-900, 5, 640], [-6100, 5, 3600], [3690, 10, -4340], [3480, 4, -2110]]
-        let people = scene.crowd.members.filter { $0.shown && $0.mount == .ground }.map {
+        let people = scene.crowd.members.filter { $0.shown && $0.mount == .ground && $0.pose != .swim }.map {
             simd_make_float3($0.place.columns.3)
         }
         let boats = scene.crowd.afloat.map { scene.crowd.boats[$0].spot }.map { V3($0.x, 0, $0.y) }

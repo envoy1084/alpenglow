@@ -9,6 +9,8 @@ final class SoundStage {
     }
 
     var levels = Levels()
+    /// Headphone yaw relative to the last connection. Does not move the camera.
+    var headTurn: Float = 0
     /// 1 closes a room around the listener wherever they are. Boathouses do it by themselves.
     var enclosed: Float = 0
     /// Share of the guided tour that is done.
@@ -32,6 +34,8 @@ final class SoundStage {
     private let wildlife: Wildlife
     private let animals: AnimalVoices
     private let evening: Evening
+    private let companion: LeadSound
+    private let lanterns: LanternSound
     private let valley: Valley
     private let trains: Trains
     private let steamer: SteamerSound
@@ -63,6 +67,8 @@ final class SoundStage {
         wildlife = try Wildlife(board, lake, forest)
         animals = try AnimalVoices(board)
         evening = try Evening(board)
+        companion = try LeadSound(board)
+        lanterns = try LanternSound(board)
         valley = try Valley(board, lake)
         trains = Trains(board)
         steamer = try SteamerSound(board)
@@ -91,10 +97,7 @@ final class SoundStage {
     /// `waiting` lets an offline render wait for the disk.
     func update(_ scene: Scene, eye: Eye, dt: Float, waiting: Bool = false) {
         let kayak = scene.kayak
-        let right = cross(eye.forward, eye.up)
-        let listener = Listener(
-            place: eye.position, right: length_squared(right) > 1e-6 ? normalize(right) : [1, 0, 0],
-            forward: eye.forward)
+        let listener = Listener(eye, turn: headTurn)
         paddle.update(kayak, dt)
         hull.update(kayak, scene.swell, dt)
         paddler.update(kayak, dt)
@@ -104,8 +107,10 @@ final class SoundStage {
         air.update(scene.weather, listener: listener, kayak: kayak, path: scene.airPath, dt)
         wildlife.update(
             scene.weather, eye: eye.position, rain: scene.weather.rain, animals: scene.wildlife.animals, dt)
+        let night = scene.weather.night * (1 - simd_smoothstep(0, 3, scene.weather.windSpeed))
         if !scene.frozen && !scene.boathouse.tied {
-            animals.update(scene.wildlife.creatures, scene.wildlife.pushes, listener: eye.position, dt)
+            animals.update(
+                scene.wildlife.creatures, scene.wildlife.pushes, listener: eye.position, night: night, dt)
             if hush == 0 { evening.update(scene, listener: eye.position, dt) }
         }
         valley.update(scene.weather, listener: eye.position, dt)
@@ -123,8 +128,12 @@ final class SoundStage {
             score.update(mood(scene), waiting: waiting, dt)
         }
 
+        let aboard = !menu && !scene.frozen
+        companion.update(aboard ? scene.lead : nil, listener: eye.position, quiet: hush > 0, dt)
+        if aboard {
+            lanterns.update(scene.beacons, scene.swell, listener: eye.position, piece: score.name, dt)
+        }
         room.update(scene, dt)
-        let night = scene.weather.night * (1 - simd_smoothstep(0, 3, scene.weather.windSpeed))
         let hearing = Hearing(
             listener: listener, levels: levels, stems: score.levels, submerged: submerged,
             enclosed: max(enclosed, scene.boathouse.tied ? 1 : shelter.cover(eye.position)), hush: max(hush, night)

@@ -1,3 +1,4 @@
+import CoreMotion
 import EngineCore
 import Foundation
 
@@ -7,6 +8,8 @@ final class Soundscape {
     private let stage: SoundStage
     private var hush: Float = 1
     private var tied = false
+    private var headphones: CMHeadphoneMotionManager?
+    private var centre: Double?
     var volumes = Settings.Volumes()
     /// Rehearsals play to a closed door.
     var muted = false
@@ -33,7 +36,7 @@ final class Soundscape {
         }
         tied = scene.boathouse.tied
         stage.journey = guide?.progress ?? 0
-        stage.programme = guide.flatMap { $0.isFree ? nil : Score.Programme(piece: $0.music) }
+        stage.programme = guide.flatMap(Score.Programme.init(guide:))
         stage.hush = guide?.isHushed == true ? 1 : 0
         // The boat keeps its speed while the world is held, so its water would go on rushing.
         stage.levels = Levels(
@@ -42,8 +45,33 @@ final class Soundscape {
             voice: tied ? 0 : volumes.voice * hush, wildlife: volumes.wildlife * (0.3 + 0.7 * hush),
             nature: volumes.nature * (0.3 + 0.7 * hush), music: volumes.music, interface: volumes.interface,
             press: volumes.range.press, mono: volumes.mono)
+        stage.headTurn = turn(enabled: volumes.headTracking && !volumes.mono && !muted)
         stage.update(scene, eye: scene.eye, dt: dt)
         scene.camera.beat = stage.score.bar.map { FilmCamera.Beat(bar: $0.length, left: $0.left) }
+    }
+
+    /// Read the latest attitude on the game thread. Reconnect with the new direction as straight ahead.
+    private func turn(enabled: Bool) -> Float {
+        guard enabled else {
+            headphones?.stopDeviceMotionUpdates()
+            headphones = nil
+            centre = nil
+            return 0
+        }
+        if headphones == nil { headphones = CMHeadphoneMotionManager() }
+        guard let headphones, headphones.isDeviceMotionAvailable else {
+            headphones?.stopDeviceMotionUpdates()
+            centre = nil
+            return 0
+        }
+        if !headphones.isDeviceMotionActive {
+            let access = CMHeadphoneMotionManager.authorizationStatus()
+            guard access == .authorized || access == .notDetermined else { return 0 }
+            headphones.startDeviceMotionUpdates()
+        }
+        guard let yaw = headphones.deviceMotion?.attitude.yaw, yaw.isFinite else { return 0 }
+        if centre == nil { centre = yaw }
+        return Float(yaw - (centre ?? yaw))
     }
 
     /// A local calendar day, even after a relaunch or a change in the lake's clock.
@@ -53,5 +81,18 @@ final class Soundscape {
         if let last = defaults.object(forKey: key) as? Date, Calendar.current.isDateInToday(last) { return false }
         defaults.set(Date(), forKey: key)
         return true
+    }
+}
+
+extension Score.Programme {
+    init?(guide: TripGuide) {
+        guard !guide.isFree else { return nil }
+        self.init(piece: guide.isHushed ? nil : guide.music)
+        guard let mark = guide.marks[guide.chapter + 1] else { return }
+        let next = guide.trip.chapters[guide.chapter + 1]
+        guard next.hush || next.music != piece else { return }
+        // A downbeat and two full bars can take fifteen seconds. Start leaving before the lantern.
+        let remaining = mark - guide.along - (next.from ?? next.radius)
+        ending = remaining <= 16 * max(1.8, guide.facts.speed)
     }
 }
