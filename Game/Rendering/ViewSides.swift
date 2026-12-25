@@ -28,6 +28,11 @@ struct ViewSides {
         planes.allSatisfy { dot($0, V4(middle, 1)) > -reach } && opening?.shows(middle, reach: reach) != false
     }
 
+    /// Whether anything between these balls may show. Their radius stands in w.
+    func sees(_ balls: [V4]) -> Bool {
+        planes.allSatisfy { side in balls.contains { dot(side, V4(simd_make_float3($0), 1)) > -$0.w } }
+    }
+
     /// Whether any of an upright box may show.
     func sees(low: V3, high: V3) -> Bool {
         let middle = V4((low + high) * 0.5, 1)
