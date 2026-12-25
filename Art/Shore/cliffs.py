@@ -46,17 +46,22 @@ def fractures(x, y):
 
     def joints(line, seed, width):
         cuts = 3600 + np.cumsum(rng.uniform(width * .48, width * 1.52, 100))
-        line = line + .7 * noise(x, y, 2.7, seed)
+        line = line + 1.1 * noise(x, y, 3.7, seed) + .22 * noise(x, y, .57, seed + 40)
         index = np.searchsorted(cuts, line)
         return index, np.minimum(line - cuts[index - 1], cuts[index] - line)
 
     a, first = joints(x + .32 * y, 50, 4.7)
     b, second = joints(x - .67 * y, 51, 7.9)
-    gap = np.minimum(distance, np.minimum(first, second))
+    # Only some fractures run through to the next bed. The rest die out at a change in hardness.
+    seams = ramp(.13, .01, distance) * ramp(.19, .62, noise(x, y, 2.3, 41))
+    shear = ramp(.15, .01, first) * ramp(.27, .67, noise(x, y, 3.6, 42))
+    split = ramp(.10, .01, second) * ramp(.44, .76, noise(x, y, 3., 43))
     block = rng.uniform(0., 1.2, (80, 100, 100))[bed, a, b]
-    joint = ramp(.16, .015, gap)
+    joint = np.maximum(seams, np.maximum(shear, split))
     step = block * .68 + rng.uniform(0., 1.2, 80)[bed] * .32
-    return step * (1. - joint * .78) - joint * .12, joint
+    # Ease abrupt steps between contiguous blocks before cutting the sharp cracks into them.
+    step = ndimage.gaussian_filter(step, (.76, .84))
+    return step * (1. - joint * .54) - joint * .095, joint
 
 
 def wash(z, joint):
@@ -87,12 +92,13 @@ def wall():
     relief, tone = ledges(x[low], y[low], STEP)
     colour = np.ones_like(z)
     colour[low] = tone
-    projection[low] += relief
+    influence = ramp(12., 8., y[low])
+    projection[low] += (1.38 * relief + (.51 - projection[low]) * .47) * influence + relief * (1. - influence)
     # The deepest water touches the near-vertical survey here. The underside climbs towards the lake.
     apron = ramp(5.7, 3.4, abs(x - 3704. + y * .18))
     lip = 2.25 + .12 * (x - 3704.) + .28 * noise(x, y, 1.5, 84)
     overhang = apron * ramp(lip, lip + .72, y) * ramp(9., 4., y)
-    projection = np.maximum(.02, projection) + overhang * 2.75
+    projection = np.maximum(.02, projection) + overhang * (2.54 + .39 * noise(x, y, 1.9, 91))
     top = np.interp(east, [WEST, 3700., 3719., 3734., EAST], [33., 35., 49., 47., 43.])
     rim = np.minimum.reduce([x - WEST, EAST - x, top - y, y + 2.])
     coverage = ramp(-.3, 1.4, rim) * ramp(.12, .74, steep)
@@ -103,7 +109,7 @@ def wall():
     for radius, strength in ((.18, 1.7), (.6, 1.25), (1.8, .74)):
         around = ndimage.gaussian_filter(front, (radius / .125, radius / STEP))
         open_ *= np.exp(-strength * np.maximum(0., front - around))
-    open_ *= 1. - .65 * joint
+    open_ *= 1. - .53 * joint
     runoff = wash(front, joint)
     fade = ramp(0., .30, z - front + .5 * coverage)
     return x, y, front, back, np.stack([open_, runoff, colour * .5, fade], -1), coverage

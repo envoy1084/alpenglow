@@ -272,7 +272,12 @@ fragment Shaded paintGround(Screen screen [[stage_in]], GroundPlace in, constant
             float3 marks = cliffMarks(in.stray.x);
             float seep = marks.y * smoothstep(.24, .69, ground.relief.z);
             float stain = smoothstep(.52, .74, brokenNoise(world.xy * float2(.92, .15)));
-            ground.color *= mix(1., 2. * marks.z, .71) * mix(1., .38, seep);
+            // The upward ledges keep the bank's moss. The undersides carry pale mineral streaks instead.
+            float shelf = smoothstep(.28, .67, n.y);
+            ground.color =
+                mix(luminance(ground.color) * float3(.99, 1., 1.03), ground.color, .21 + .79 * shelf);
+            ground.color *= mix(1., 2. * marks.z, .84) * mix(1., .32, seep);
+            ground.color *= mix(.68, .94, smoothstep(.18, .63, world.y + grain * .21));
             ground.color *= mix(float3(1.), float3(1.14, .82, .53), stain * seep);
             ground.roughness = mix(ground.roughness, .32, seep);
             s.open *= .09 + .91 * marks.x;
