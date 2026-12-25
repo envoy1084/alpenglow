@@ -13,7 +13,7 @@ from scipy.ndimage import gaussian_filter, map_coordinates
 from scipy.spatial import cKDTree
 from visage import read_faces, read_places
 
-HUMAN = Path(os.environ.get("MAKEHUMAN", "research/scratchpad/human/mh"))
+HUMAN = Path(os.environ.get("MAKEHUMAN", "work/human/mh"))
 SKIN = HUMAN / "b/skins/middleage_caucasian_male/middleage_lightskinned_male_diffuse.png"
 # The same landmarks on both heads: which mark of the visage lies where on MakeHuman's base mesh, in its decimetres.
 LANDMARKS = {

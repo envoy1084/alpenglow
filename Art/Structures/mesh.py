@@ -1,6 +1,6 @@
 """A mesh in game axes (X east, Y up, Z south, metres) that knows its skins, and writes itself as a `.model`.
 
-Beside each vertex it keeps its dressing: tint, occlusion, moss, grime and a random number. See Shaders/Structures.metal.
+Beside each vertex it keeps its dressing: tint, occlusion, moss, grime and a random number. See Shaders/Models/Structures.metal.
 """
 
 import json

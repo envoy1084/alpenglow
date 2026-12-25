@@ -54,7 +54,7 @@ struct StagedEvent: Decodable {
 
     static func load(_ resources: URL) throws -> [StagedEvent] {
         try JSONDecoder().decode(
-            [StagedEvent].self, from: Data(contentsOf: resources.appendingPathComponent("Events.json")))
+            [StagedEvent].self, from: Data(contentsOf: resources.appendingPathComponent("Data/Events.json")))
     }
 }
 

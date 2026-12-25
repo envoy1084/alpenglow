@@ -2,13 +2,13 @@
 
 The golden eagle recording is CC BY. All other recordings are CC0 or public domain. `sources.py` fetches each file. Anything not listed is modelled in `clips.py` or in `Game/Sound`: bubbles, splashes, wind, bells, whistle, knocks, scrape, breath, cloth and the boathouse sounds. The music is original (`pieces.py`, `hours.py`).
 
-Run `research/scratchpad/venv/bin/python Art/Sound/clips.py strokes boathouse` to rebuild the blade and room clips. The departure uses the first two attacks of the existing Discover clip.
+Run `work/venv/bin/python Art/Sound/clips.py strokes boathouse` to rebuild the blade and room clips. The departure uses the first two attacks of the existing Discover clip.
 
 ## Paddle
 
 The 16 blade contacts use the public preview of [Kayaking on the Chattahoochie after dark](https://freesound.org/s/155853/) by britelife, CC0.
 
-Everything after the contact is made with the ElevenLabs sound effects model (v3, 25 December 2026): the pulls, the eddies, the flat slaps, the drops, and the water at the bow. Wind in needles, leaves, breeze, ridge and lapping come from its library. Neither can be fetched by a script. Both lie in `research/scratchpad/sources/elevenlabs`. Rebuild with `clips.py weather paddling`.
+Everything after the contact is made with the ElevenLabs sound effects model (v3, 25 December 2026): the pulls, the eddies, the flat slaps, the drops, and the water at the bow. Wind in needles, leaves, breeze, ridge and lapping come from its library. Neither can be fetched by a script. Both lie in `work/sources/elevenlabs`. Rebuild with `clips.py weather paddling`.
 
 ## Lena
 
@@ -16,7 +16,7 @@ Her voice is made on this Mac with Fish Audio S2 Pro from a recording of the gam
 
 ## The valley
 
-Run `research/scratchpad/venv/bin/python Art/Sound/clips.py valley` to rebuild these clips. The bake cuts, filters and normalizes the original recordings. The game changes speed and level with distance and movement.
+Run `work/venv/bin/python Art/Sound/clips.py valley` to rebuild these clips. The bake cuts, filters and normalizes the original recordings. The game changes speed and level with distance and movement.
 
 The swan uses a wing recording. The pebbles are foley. Rain on plastic and canvas stands in for the deck and cap. The lantern bell is a small bell from the Fribourg funicular. The steamer uses a modelled steam whistle. It is not a recording of the Lötschberg.
 

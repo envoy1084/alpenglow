@@ -48,7 +48,7 @@ final class FreeSpace {
         rockCells = CellIndex(rocks.map { .init(x: $0.position.x, z: $0.position.z, radius: $0.reach) })
     }
 
-    /// Stands every plant up as Shaders/Forest.h does.
+    /// Stands every plant up as Shaders/Forest/Forest.h does.
     private static func trees(_ forest: Forest, _ shapes: [CrownShape]) -> [Tree] {
         var trees: [Tree] = []
         forest.plants.withUnsafeBytes { raw in

@@ -1,7 +1,7 @@
 import EngineCore
 import simd
 
-/// One soft ball of smoke, steam or cloud. Mirrors `Puff` in Shaders/FarShore.metal.
+/// One soft ball of smoke, steam or cloud. Mirrors `Puff` in Shaders/FarShore/FarShore.metal.
 struct Puff {
     /// Middle in metres, radius across.
     var place: V4

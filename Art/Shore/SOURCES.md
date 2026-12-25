@@ -5,7 +5,7 @@ To rebuild just the loose stone, wood and ground with the lake, forest, waterfro
 use the scan library in `KAYAK_ASSETS` and run from the project root.
 
 ```sh
-python=research/scratchpad/venv/bin/python
+python=work/venv/bin/python
 "$python" -I Art/Materials/ground.py
 lockf -k /tmp/alpenglow-blender.lock blender -b --disable-autoexec --python-exit-code 1 \
     --python Art/Shore/extract.py -- Branch Twig Tangle MossBlock MossSlab Root
@@ -31,7 +31,7 @@ limestone flakes. `undercut.py` reads `Forest/Plants.bin` to place roots, twigs 
 32-byte scatter record limits how far this detail shows in metres at High. Zero keeps the usual range for that kind.
 
 Run `make cliffs` after the Falls survey. It caches the three Poly Haven glTF meshes and their 4K diffuse
-maps in `research/scratchpad/cliffs`. The shell at Giessbach replaces the old wall scans in this patch.
+maps in `work/cliffs`. The shell at Giessbach replaces the old wall scans in this patch.
 The bake writes one `Assets/Shore/<Name>.cliff` for each wall and `Assets/Shore/cliff.json`. Keep these files together.
 The first holds a closed grid, material values and tile bounds for four levels. The second holds slices
 of the same grid at hull and paddler height. The cliff uses the bank's existing ground maps.

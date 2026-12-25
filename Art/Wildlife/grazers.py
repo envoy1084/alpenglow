@@ -297,4 +297,4 @@ if __name__ == "__main__":
             animal = Grazer(spec, level)
             picture = atlas.build(name + suffix, animal.mesh, animal.bones(), paint(spec), spec["cells"], 2048 if not level else 512)
             if "--look" in sys.argv:
-                picture.convert("RGB").save(atlas.ROOT / f"research/scratchpad/{name}{suffix}.png")
+                picture.convert("RGB").save(atlas.ROOT / f"work/{name}{suffix}.png")

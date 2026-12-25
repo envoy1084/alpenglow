@@ -8,7 +8,7 @@ from pathlib import Path
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[2]
-CACHE = ROOT / "research/scratchpad/materials"
+CACHE = ROOT / "work/materials"
 # Skin: Poly Haven texture, size to keep.
 SCANS = {
     "Built_Clay": ("roof_09", 2048),

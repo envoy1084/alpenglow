@@ -26,7 +26,7 @@ SIDE = 2048
 TREE = 8  # Numbers kept of each. See `crowns` in Art/Lake/bake.py.
 LEVEL = 564  # Metres above the sea of the lake, which is 0 in the game.
 DRAWN = 2  # Everything is drawn larger and then reduced.
-# The guided day's way, from Game/World/Places.swift, and where a name stands from its place, by kind, with its size.
+# The guided day's way, from Game/World/Shore/Places.swift, and where a name stands from its place, by kind, with its size.
 WAY = [(-690, 318), (-420, 170), (-60, -30), (256, 60), (640, -290), (1240, -700), (1950, -1130), (2330, -1330),
        (3300, -2090)]
 NAMED = {"Village": (420, 330, 62), "Island": (60, -120, 40), "Peak": (0, -60, 44), "Landing stage": (-230, 330, 50)}
@@ -194,7 +194,7 @@ def main():
         for line in ([(k * 1000, -9e3), (k * 1000, 9e3)], [(-9e3, k * 1000), (9e3, k * 1000)]):
             draw.line([sheet.spot(*p) for p in line], fill=(120, 116, 116), width=2)
     pencilled(draw, sheet)
-    for place in json.loads((ROOT / "App/Resources/Places.json").read_text()):
+    for place in json.loads((ROOT / "App/Resources/Data/Places.json").read_text()):
         x, y = sheet.spot(place["x"], place["z"])
         # Schoren is a part of Iseltwald and would run into its name.
         if not (0 < x < image.width and 0 < y < image.height) or place["kind"] == "Shore":

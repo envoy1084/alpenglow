@@ -4,7 +4,7 @@ extension Settings {
         enum Colours: String, Codable, CaseIterable {
             case usual, protan, deutan, tritan, grey
 
-            /// Number of the filter in Shaders/Print.h.
+            /// Number of the filter in Shaders/Picture/Finish.h.
             var filter: Float { Float(Self.allCases.firstIndex(of: self)!) }
         }
 

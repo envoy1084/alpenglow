@@ -2,7 +2,7 @@
 
 swisstopo sorts the points of swissSURFACE3D into ground, plants and buildings. The points of plants alone, as height over
 the ground on half-metre cells, show every hedge as a line and every garden tree as a dome.
-Run Art/Lake/fetch.py first. Writes research/scratchpad/geodata/gardens.json.
+Run Art/Lake/fetch.py first. Writes work/geodata/gardens.json.
 """
 
 import json

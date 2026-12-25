@@ -89,7 +89,7 @@ struct Trip: Decodable {
 
     static func load(_ resources: URL, _ name: String = "Trip") throws -> Trip {
         try JSONDecoder().decode(
-            Trip.self, from: Data(contentsOf: resources.appendingPathComponent("\(name).json")))
+            Trip.self, from: Data(contentsOf: resources.appendingPathComponent("Data/\(name).json")))
     }
 
     /// The same day at another time of year: every chapter keeps its light, so its hour moves with the sun.

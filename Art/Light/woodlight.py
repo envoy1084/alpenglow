@@ -1,7 +1,7 @@
 """How much of the sky and of the lake each place in the woods by the shore sees, by direction.
 
 Rays leave points on a grid over the first metres of land and water and cross the crowns as thin fog. A leaf below a gap and
-one in a thicket then get different light, whatever the hour: Shaders/Woodlight.h multiplies the live sky by this.
+one in a thicket then get different light, whatever the hour: Shaders/Forest/Woodlight.h multiplies the live sky by this.
 
 Reads Assets/Forest/Plants.bin and the baked lake. Writes Assets/Light/Wood.bin in about two minutes.
 """
@@ -38,7 +38,7 @@ RINGS, RISES = 5, 10
 
 
 def names():
-    text = (ROOT / "Game/World/Forest.swift").read_text()
+    text = (ROOT / "Game/World/Shore/Forest.swift").read_text()
     overhangs = [line.split('"')[1::2] for line in text.split("static let overhangs")[1].split("]")[1].splitlines()]
     bank = [name + suffix for suffix in ("", "B", "C", "D") for name in ("BankAlder", "BankBeech", "BankAsh", "BankHazel")]
     walls = [pair[i] for pair in overhangs for i in range(0, len(pair), 2)]

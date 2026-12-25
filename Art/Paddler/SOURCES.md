@@ -12,7 +12,7 @@ eyes, hair, rig, weights and maps.
 
 ## Build
 
-Extract `human_base_meshes_bundle.blend` into `research/scratchpad/paddler` or set `BODY_MESHES` to its path.
+Extract `human_base_meshes_bundle.blend` into `work/paddler` or set `BODY_MESHES` to its path.
 Clone ICT-FaceKit and point `ICT_FACE` at its `FaceXModel`. Put MakeHuman's `base.obj` and its system skins in one folder and
 point `MAKEHUMAN` at it. Run `make paddler` at the repository root before `make people`. The crowd reads the same cockpit rim.
 

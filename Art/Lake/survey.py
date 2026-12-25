@@ -15,7 +15,7 @@ from rasterio.enums import Resampling
 from rasterio.merge import merge
 
 ROOT = Path(__file__).resolve().parents[2]
-CACHE = ROOT / "research/scratchpad/geodata"
+CACHE = ROOT / "work/geodata"
 EAST, NORTH = 2641000.0, 1174100.0
 # Mean summer level of the lake above sea in LN02.
 LEVEL = 563.75

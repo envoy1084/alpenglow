@@ -15,7 +15,7 @@ struct Outfit: Codable, Equatable {
     enum Pattern: String, Codable, CaseIterable {
         case plain, stripe, bow, chevron, ridge, fade
 
-        /// As Shaders/Models.metal counts them.
+        /// As Shaders/Models/Models.metal counts them.
         var number: Int { Self.allCases.firstIndex(of: self) ?? 0 }
 
         var title: String {

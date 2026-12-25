@@ -1,4 +1,4 @@
-"""Write App/Resources/Places.json: real place names around the lake in the game's frame.
+"""Write App/Resources/Data/Places.json: real place names around the lake in the game's frame.
 
 Source: swissNAMES3D by the Federal Office of Topography swisstopo (Open Government Data).
 """
@@ -9,7 +9,7 @@ import urllib.request
 from pathlib import Path
 
 API = "https://api3.geo.admin.ch/rest/services/"
-OUT = Path(__file__).resolve().parents[2] / "App/Resources/Places.json"
+OUT = Path(__file__).resolve().parents[2] / "App/Resources/Data/Places.json"
 EAST, NORTH = 2641000.0, 1174100.0
 BOUNDS = "2628000,1166000,2654000,1186000"
 

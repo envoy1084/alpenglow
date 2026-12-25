@@ -2,7 +2,7 @@ import EngineCore
 import Foundation
 import simd
 
-/// A point of light. Mirrors `Lamp` in Shaders/FarShore.metal.
+/// A point of light. Mirrors `Lamp` in Shaders/FarShore/FarShore.metal.
 struct Lamp {
     var place: V4
     /// Colour times intensity. A negative last value marks one that is given in the world, not above the ground.

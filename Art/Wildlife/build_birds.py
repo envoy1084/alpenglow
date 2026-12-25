@@ -32,7 +32,7 @@ def main(names):
             picture = atlas.build(name + suffix, bird.mesh, bird.bind, paint, spec["cells"],
                                   near if not level else 512, facts, detail=detail)
             if "--look" in sys.argv:
-                picture.convert("RGB").save(atlas.ROOT / f"research/scratchpad/{name}{suffix}.png")
+                picture.convert("RGB").save(atlas.ROOT / f"work/{name}{suffix}.png")
 
 
 if __name__ == "__main__":

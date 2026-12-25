@@ -7,7 +7,7 @@ from pathlib import Path
 
 from PIL import Image
 
-CACHE = Path(__file__).resolve().parents[2] / "research/scratchpad/bark"
+CACHE = Path(__file__).resolve().parents[2] / "work/bark"
 SCANS = ("pine_bark", "bark_brown_02", "knotted_pine_bark", "bark_brown_01", "bark_willow_02",
          "tree_bark_03", "bark_willow", "moss_wood")
 MAPS = {"Diffuse": "diff", "arm": "arm", "nor_gl": "nor_gl", "Displacement": "disp"}

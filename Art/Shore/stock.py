@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "Art/Models"))
 from skins import compress  # noqa: E402
 
-TAKEN = ROOT / "research/scratchpad/shore"
+TAKEN = ROOT / "work/shore"
 OUT = ROOT / "Assets/Shore"
 LIBRARY = Path(os.environ.get("KAYAK_ASSETS", Path.home() / "Projects/kayak-assets"))
 LUMA = np.array([0.2126, 0.7152, 0.0722])

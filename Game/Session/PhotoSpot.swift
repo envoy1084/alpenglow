@@ -15,6 +15,6 @@ struct PhotoSpot: Decodable {
 
     static func load(_ resources: URL) throws -> [PhotoSpot] {
         try JSONDecoder().decode(
-            [PhotoSpot].self, from: Data(contentsOf: resources.appendingPathComponent("Spots.json")))
+            [PhotoSpot].self, from: Data(contentsOf: resources.appendingPathComponent("Data/Spots.json")))
     }
 }

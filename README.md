@@ -15,7 +15,7 @@ make test ONLY="shore"   # one trial; without ONLY, all of them side by side
 make check               # lint, tests and a signed build, before a release
 ```
 
-`make dev` links to `Assets/`, so new assets need no build. `Dev.app/Contents/MacOS/Alpenglow --captures list.txt` loads the game once and draws every picture the list asks for. See `App/Capture.swift`.
+`make dev` links to `Assets/`, so new assets need no build. `Dev.app/Contents/MacOS/Alpenglow --captures list.txt` loads the game once and draws every picture the list asks for. See `App/Capture/Capture.swift`.
 
 `Assets/` is not in the repository. `make assets` rebuilds it from the surveys and the sources named in the Makefile. It needs Blender and ffmpeg on the PATH, Xcode's TextureConverter, several GB of downloads and Python 3.12 with these packages:
 

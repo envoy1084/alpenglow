@@ -6,7 +6,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-BUILD = HERE.parents[1] / "research/scratchpad/boathouse"
+BUILD = HERE.parents[1] / "work/boathouse"
 PH = BUILD / "ph"
 WOOD = ["rough_wood", "fine_grained_wood", "plywood"]
 MODELS = [

@@ -8,7 +8,7 @@ import json
 import urllib.request
 from pathlib import Path
 
-CACHE = Path(__file__).resolve().parents[2] / "research/scratchpad/polyhaven"
+CACHE = Path(__file__).resolve().parents[2] / "work/polyhaven"
 SETS = ["brown_planks_09", "wood_planks_grey", "weathered_brown_planks", "old_planks_02", "rough_wood",
         "rock_wall_08", "concrete_wall_008", "concrete_moss", "rusty_metal_02",
         "rough_linen", "bark_brown_02"]

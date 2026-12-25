@@ -12,7 +12,7 @@ import skeleton as sk
 from scipy.sparse import coo_matrix, diags, vstack
 from skeleton import step
 
-MODEL = Path(os.environ.get("ICT_FACE", "research/scratchpad/human/ict/FaceXModel"))
+MODEL = Path(os.environ.get("ICT_FACE", "work/human/ict/FaceXModel"))
 SEED, STRENGTH = 5, 0.72
 # Ranges in the model, from its README.
 FACE, BACK = (0, 9230), (9230, 14034)

@@ -1,4 +1,4 @@
-"""Pack the bank's CC0 scans, in the order of Matter in Shaders/Ground.h.
+"""Pack the bank's CC0 scans, in the order of Matter in Shaders/Land/Ground.h.
 
 Colour and relief are separate Metal arrays. Each slice in an array must have the same size.
 The last relief slice has no matching colour. It holds fine slopes and cavity for every material.
@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "Art/Models"))
 from skins import compress  # noqa: E402
 
-CACHE = ROOT / "research/scratchpad/shore"
+CACHE = ROOT / "work/shore"
 OUT = ROOT / "Assets/Ground"
 # Scan, share of its own hue, and mean brightness in linear light.
 LAYERS = [("leaves_forest_ground", .42, .045), ("forrest_ground_01", 1., .14),

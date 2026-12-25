@@ -17,7 +17,7 @@ from PIL import Image
 from mesh import unit
 
 ROOT = Path(__file__).resolve().parents[2]
-CACHE = ROOT / "research/scratchpad/geodata/buildings"
+CACHE = ROOT / "work/geodata/buildings"
 STORE = CACHE / "buildings.pickle"
 ORIGIN = np.array([2641000.0, 563.75, 1174100.0])
 SITE = "7.88,46.675,8.035,46.745"

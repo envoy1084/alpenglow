@@ -12,7 +12,7 @@ import urllib.request
 from pathlib import Path
 
 API = "https://data.geo.admin.ch/api/stac/v0.9/collections/"
-CACHE = Path(__file__).resolve().parents[2] / "research/scratchpad/geodata"
+CACHE = Path(__file__).resolve().parents[2] / "work/geodata"
 # West, south, east, north in degrees.
 BASIN = (7.80, 46.60, 8.145, 46.832)
 SHORE = (7.955, 46.703, 8.005, 46.730)

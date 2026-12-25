@@ -269,7 +269,7 @@ def build(name, spec):
         picture = atlas.build(name + suffix, fish.mesh, [("body", -1, [0, 0, 0])], paint_fish(spec), spec["cells"],
                               spec.get("texels", 2048) if not level else 256, fish.facts(), layout=atlas.unwrap if "barbels" in spec else fish.unwrap)
         if "--look" in sys.argv:
-            picture.convert("RGB").save(atlas.ROOT / f"research/scratchpad/{name}{suffix}.png")
+            picture.convert("RGB").save(atlas.ROOT / f"work/{name}{suffix}.png")
 
 
 if __name__ == "__main__":

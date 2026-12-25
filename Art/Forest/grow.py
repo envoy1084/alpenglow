@@ -11,7 +11,7 @@ from foliage import (ALDER, ALDER_BARK, ASH, ASH_BARK, BEECH, BEECH_BARK, FIR, H
                      LIME, MAPLE, MAPLE_BARK, OUT, SPRUCE_BARK, WHITEBEAM, WILLOW, WILLOW_BARK, YEW)
 from spruce import conifer
 
-# In the order of `Forest.kinds` in Game/World/Forest.swift.
+# In the order of `Forest.kinds` in Game/World/Shore/Forest.swift.
 KINDS = {
     "SpruceA": lambda l: conifer(11, l, 31, 0.08, 4.8),
     "SpruceB": lambda l: conifer(12, l, 26, 0.03, 4.6),

@@ -26,7 +26,7 @@ struct LensSettings: Equatable {
     }
 }
 
-/// The film the picture is printed on. Mirrors `Grade` in Shaders/Grade.h.
+/// The film the picture is printed on. Mirrors `Grade` in Shaders/Picture/Grade.h.
 struct Grade: Equatable, BitwiseCopyable {
     /// Stops of light.
     var exposure: Float = 0
@@ -43,7 +43,7 @@ struct Grade: Equatable, BitwiseCopyable {
     var light: Float = 1
 }
 
-/// How the finished picture is fitted to the display and the eyes in front of it. Mirrors `Finish` in Shaders/Finish.h.
+/// How the finished picture is fitted to the display and the eyes in front of it. Mirrors `Finish` in Shaders/Picture/Finish.h.
 struct Finish: Equatable, BitwiseCopyable {
     /// -1 to 1.
     var brightness: Float = 0

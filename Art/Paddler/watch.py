@@ -1,6 +1,6 @@
 """A diver's watch worn over the left cuff, where a glance down from the lake finds it.
 
-`watchHands` in Shaders/Watch.h paints the hands on the dial, so they can follow the clock.
+`watchHands` in Shaders/People/Watch.h paints the hands on the dial, so they can follow the clock.
 """
 
 import numpy as np

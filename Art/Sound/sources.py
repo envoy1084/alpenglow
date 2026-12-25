@@ -1,6 +1,6 @@
 """Recordings and instruments the game's sound is made from, CC0, CC BY or public domain, and how to fetch them.
 
-Python loads them as float arrays at 48 kHz. Needs ffmpeg. Writes nothing outside research/scratchpad/sources.
+Python loads them as float arrays at 48 kHz. Needs ffmpeg. Writes nothing outside work/sources.
 """
 
 import json
@@ -13,7 +13,7 @@ from pathlib import Path
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
-CACHE = ROOT / "research/scratchpad/sources"
+CACHE = ROOT / "work/sources"
 OUT = ROOT / "Assets/Sound"
 RATE = 48000
 AGENT = {"User-Agent": "sound-fetch/1.0"}

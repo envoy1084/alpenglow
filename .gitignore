@@ -1,5 +1,11 @@
+# Built by `make`
+/build/
 /Alpenglow.app
+.build/
+
+# The game's bakes, and the downloads they are made from
 /Assets/
+/work/
+
 __pycache__/
 .DS_Store
-.build/

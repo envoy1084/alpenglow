@@ -30,9 +30,9 @@ import kitchen  # noqa: E402
 
 CELL = 50
 HOME = shapely.box(-1000, 430, -180, 830)
-ROADS = ROOT / "research/scratchpad/geodata/roads.json"
+ROADS = ROOT / "work/geodata/roads.json"
 # The hedges, trees and shrubs that Art/Gardens/lidar.py found.
-GROWN = ROOT / "research/scratchpad/geodata/gardens.json"
+GROWN = ROOT / "work/geodata/gardens.json"
 # Half width and lift of each kind of road in swissTLM3D: 3 m and 4 m roads, lanes, footpaths.
 WIDTHS = {9: 3.0, 10: 2.7, 11: 2.1, 15: 1.1, 16: 0.8}
 ASPHALT, GRAVEL, SLABS = ("Built_Asphalt", (1.0, 1.0, 1.02)), ("Built_Limestone", (0.85, 0.8, 0.7)), ("Built_Limestone", (1.05, 1.03, 0.98))

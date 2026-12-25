@@ -57,7 +57,7 @@ struct World {
     }
 }
 
-/// One part of the credits. See App/Resources/Credits.json.
+/// One part of the credits. See App/Resources/Data/Credits.json.
 struct CreditSection: Decodable, Identifiable {
     let title: String
     let lines: [String]
@@ -65,6 +65,6 @@ struct CreditSection: Decodable, Identifiable {
 
     static func load(_ resources: URL) throws -> [CreditSection] {
         try JSONDecoder().decode(
-            [CreditSection].self, from: Data(contentsOf: resources.appendingPathComponent("Credits.json")))
+            [CreditSection].self, from: Data(contentsOf: resources.appendingPathComponent("Data/Credits.json")))
     }
 }

@@ -11,7 +11,7 @@ from embreex.rtcore_scene import EmbreeScene
 from PIL import Image
 from scipy import ndimage
 
-CACHE = Path(__file__).resolve().parents[2] / "research/scratchpad/cliffs"
+CACHE = Path(__file__).resolve().parents[2] / "work/cliffs"
 
 
 def files(name):

@@ -2,7 +2,7 @@
 
 KAYAK_ASSETS=... blender -b --disable-autoexec --python Art/Shore/extract.py [-- NAME ...]
 
-Writes NAME.npz and its maps to research/scratchpad/shore. Axes there are the game's: X right, Y up, Z back.
+Writes NAME.npz and its maps to work/shore. Axes there are the game's: X right, Y up, Z back.
 """
 
 import json
@@ -17,7 +17,7 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 LIBRARY = Path(os.environ.get("KAYAK_ASSETS", Path.home() / "Projects/kayak-assets"))
-OUT = HERE.parents[1] / "research/scratchpad/shore"
+OUT = HERE.parents[1] / "work/shore"
 AXES = np.array([[1, 0, 0], [0, 0, 1], [0, -1, 0]], np.float32)
 
 

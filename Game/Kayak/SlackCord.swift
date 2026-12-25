@@ -2,7 +2,7 @@ import EngineCore
 import simd
 
 /// The left deck line beside the fore hatch is tied a finger too long. It bows out to the edge and swings as
-/// the boat rolls. `slack` in Shaders/Models.metal bends the line by it.
+/// the boat rolls. `slack` in Shaders/Models/Models.metal bends the line by it.
 struct SlackCord {
     /// Metres it lies out and down at rest. The deck is under it, so it bows aside.
     private static let rest = SIMD2<Float>(0.015, -0.002)

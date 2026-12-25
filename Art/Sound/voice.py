@@ -1,7 +1,7 @@
 """Cut and level Lena's lines, and give each line of the trips the time it takes to say.
 
-Run from the repository root with the folder of the chosen takes: voice.py research/scratchpad/voice/chosen. A take
-carries the name the game looks for (see Game/Sound/LeadVoice.swift). Writes 16 bit mono clips to Assets/Sound/Voice.
+Run from the repository root with the folder of the chosen takes: voice.py work/voice. A take
+carries the name the game looks for (see Game/Sound/Lena/LeadVoice.swift). Writes 16 bit mono clips to Assets/Sound/Voice.
 """
 
 import json
@@ -16,7 +16,7 @@ from clips import band, fade
 from sources import OUT, RATE
 
 rng = np.random.default_rng(1084)
-TRIPS = [Path("App/Resources/Trip.json"), Path("App/Resources/Lesson.json")]
+TRIPS = [Path("App/Resources/Data/Trip.json"), Path("App/Resources/Data/Lesson.json")]
 # Speech stands at this level, whatever the take came with. Quiet words stay a little quieter.
 LEVEL = 0.085
 QUIET = 0.4
