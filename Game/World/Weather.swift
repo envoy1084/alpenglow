@@ -97,7 +97,7 @@ struct Weather: Equatable {
     }
 
     /// 1 once the clouds have joined into one roof.
-    var closed: Float { simd_smoothstep(0.85, 1.15, clouds) }
+    var closed: Float { simd_smoothstep(0.66, 1.15, clouds) }
 
     /// Share of the beam left under a sky that has closed. Gaps in open cloud are drawn one by one as shade.
     var beam: Float { 1 - closed }

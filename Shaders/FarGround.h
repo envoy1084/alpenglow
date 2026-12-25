@@ -3,8 +3,9 @@
 
 // Ground too far for real trees and stones, where the photograph alone would blur.
 
-// `seen` is the photograph, `trees` how much of the ground is under crowns, `footprint` metres in a pixel.
-inline void detailFarGround(thread Surface &s, float3 world, float3 seen, float trees, float range,
+// `seen` is the photograph, `trees` how much of the ground is under crowns and `firs` how
+// many of those have needles, `footprint` metres in a pixel.
+inline void detailFarGround(thread Surface &s, float3 world, float3 seen, float trees, float firs, float range,
                             float footprint, constant Frame &f) {
     float far = smoothstep(1000., 1600., range);
     if (far <= 0. || world.y < .5 || f.air.z > 0.)
@@ -20,7 +21,7 @@ inline void detailFarGround(thread Surface &s, float3 world, float3 seen, float 
     float steep = 1. - n.y;
 
     if (trees > 0.) {
-        Canopy c = canopyAt(world, n, seen, footprint, f);
+        Canopy c = canopyAt(world, n, firs, footprint, f);
         s.normal = normalize(n + c.lean * far * trees);
         s.open *= mix(1., c.open, far * trees);
         s.albedo = mix(s.albedo, c.leaf, far * trees);

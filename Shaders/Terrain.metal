@@ -151,9 +151,10 @@ paintGround(Screen screen [[stage_in]], GroundPlace in, constant Frame &f [[buff
             texture2d<float> woods [[texture(12)]], texture2d<float> widePhoto [[texture(13)]],
             texture2d<float> wideNormals [[texture(14)]], texture2d<float> wideShade [[texture(15)]],
             texture2d<float> older [[texture(16)]], texture2d<float> newer [[texture(17)]],
-            texture2d<float> caustics [[texture(20)]], texture2d<float> nearLight [[texture(21)]],
-            texture2d<float> nearPlace [[texture(22)]], texture2d<ushort> woodTiles [[texture(24)]],
-            texture2d<float> woodFloor [[texture(25)]], texture3d<float> woodSky [[texture(26)]]) {
+            texture2d<float> conifers [[texture(18)]], texture2d<float> caustics [[texture(20)]],
+            texture2d<float> nearLight [[texture(21)]], texture2d<float> nearPlace [[texture(22)]],
+            texture2d<ushort> woodTiles [[texture(24)]], texture2d<float> woodFloor [[texture(25)]],
+            texture3d<float> woodSky [[texture(26)]]) {
     bool cliff = in.stray.x >= cliffTag;
     float3 stray = cliff ? float3(0.) : in.stray.xyz;
     float3 sx = dfdx(stray), sy = dfdy(stray);
@@ -208,12 +209,16 @@ paintGround(Screen screen [[stage_in]], GroundPlace in, constant Frame &f [[buff
         here.x = max(here.x, smoothstep(3., 9., 40. * woods.sample(smooth_, at / farSpan + .5, wide).r) *
                                  (1. - beyond));
     here.x = max(here.x, darkWoods(seen, world.y, broad) * beyond);
+    // Which of them have needles is known from the forest inventory, and beyond it from the height.
+    float firs =
+        bareWall ? 0.
+                 : mix(conifers.sample(smooth_, at / farSpan + .5).r, smoothstep(350., 950., world.y), beyond);
     float3 leaves =
-        mix(float3(.012, .026, .009), float3(.034, .060, .012), smoothstep(.03, .13, luminance(seen)));
-    // The photograph is of summer. What is bright in it is broadleaf wood, and that turns.
+        mix(mix(float3(.024, .048, .010), float3(.044, .070, .013), smoothstep(.03, .13, luminance(seen))),
+            float3(.012, .023, .012), firs);
+    // The photograph is of summer. The broadleaf wood in it turns.
     leaves = mix(leaves, float3(.092, .052, .010),
-                 smoothstep(.3, .9, f.year.x) * smoothstep(.035, .10, luminance(seen)) *
-                     mix(.45, 1., valueNoise(at / 19.)));
+                 smoothstep(.3, .9, f.year.x) * (1. - firs) * mix(.45, 1., valueNoise(at / 19.)));
     // A metre in plan can cover twenty metres of cliff. The canopy map projects the
     // trees above and below across that whole face. Use the slope the camera actually sees.
     // On the fine grid the displaced facets are smaller than the paint. Keep
@@ -364,7 +369,7 @@ paintGround(Screen screen [[stage_in]], GroundPlace in, constant Frame &f [[buff
                        woodsLift(at, max(footprint * 4., 28.), range, woods);
         s.open *= mix(1., clamp(.72 + hollow * .055, .22, 1.), smoothstep(300., 1200., range));
     }
-    detailFarGround(s, world, seen, saturate(here.x), range, footprint, f);
+    detailFarGround(s, world, seen, saturate(here.x), firs, range, footprint, f);
     float2 far = mix(farShadow(world, ridges), farShadow(world, wideShade, mountainSpan), beyond);
     float lit = far.x * nearShadow(offset, mix(broad, wall, upright), screen.clip.xy, f, shadow);
     s.open *= far.y;

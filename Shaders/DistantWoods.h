@@ -44,17 +44,11 @@ inline Canopy crownLayer(float2 at, float3 n, float size, float firs, constant F
     return c;
 }
 
-// Share of conifers: whole stands of them, more with height, and wherever the photograph is darkest.
-inline float firShare(float3 world, float3 seen) {
-    return saturate(.10 + .65 * smoothstep(350., 950., world.y) +
-                    .35 * smoothstep(.055, .025, luminance(seen)) + (brokenNoise(world.xz / 260.) - .47) * 1.7);
-}
-
 // Crowns grow with the size of a pixel, `footprint` metres. From far off, groups of trees show instead of
-// trees.
-inline Canopy canopyAt(float3 world, float3 n, float3 seen, float footprint, constant Frame &f) {
-    float firs = firShare(world, seen), octave = log2(max(1., footprint * 2.6 / crownSize)),
-          whole = floor(octave), size = crownSize * exp2(whole);
+// trees. `firs` is the share of conifers.
+inline Canopy canopyAt(float3 world, float3 n, float firs, float footprint, constant Frame &f) {
+    float octave = log2(max(1., footprint * 2.6 / crownSize)), whole = floor(octave),
+          size = crownSize * exp2(whole);
     Canopy c = crownLayer(world.xz, n, size, firs, f);
     if (octave > 0.) {
         Canopy wider = crownLayer(world.xz + 511., n, size * 2., firs, f);

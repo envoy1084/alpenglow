@@ -12,7 +12,7 @@ struct Distant {
     float2 slide [[flat]];
     float2 tile [[flat]];
     half3 sun;
-    half2 light; // open sky and the gap above the neighbours
+    half3 light; // open sky, the gap above the neighbours, and how much of a wood it is
     uint kind [[flat]];
     float share [[flat]];
 };
@@ -27,7 +27,7 @@ struct DistantPoint {
     float2 slide [[flat]];
     float2 tile [[flat]];
     half3 sun;
-    half2 light; // open sky and the gap above the neighbours
+    half3 light; // open sky, the gap above the neighbours, and how much of a wood it is
     uint kind [[flat]];
     float share [[flat]];
     float above [[clip_distance]][1];
@@ -72,7 +72,10 @@ vertex DistantPoint placeDistant(uint id [[vertex_id]], uint instance [[instance
     Shelter shelter = shelterAt(world, Woodlight{woodTiles, woodFloor, woodSky});
     float shut = shelter.known ? shutBy(shelter, float3(0., 1., 0.))
                                : float(plant.closed) / 255. * saturate(1. - local.y / plant.height);
-    out.light = half2(far.y, 1. - .70 * shut);
+    // The sky lights the top of each crown in a wood. Its foot stands in the dark between its neighbours.
+    float wood = farWood(length(t.offset.xz)),
+          rise = saturate((t.offset.y + local.y - float(plant.place.y) + f.eye.y) / plant.height);
+    out.light = half3(far.y, (1. - .70 * shut) * mix(1., mix(.04, 1.1, rise), wood), wood);
     out.kind = plant.kind;
     out.share = one.share;
     return out;
@@ -94,7 +97,7 @@ fragment Shaded paintDistant(Distant in [[stage_in]], constant Frame &f [[buffer
     float4 c = colors.sample(flat_, uv, in.kind, grad);
     float noise = dither(in.clip.xy, f.jitter.w);
     if (any(abs(at - uv) > inset) || notMine(in.share, noise) ||
-        c.a < .07 + leafNoise(in.clip.xy, f.jitter.w) * .82) {
+        c.a * (1. + .9 * in.light.z) < .07 + leafNoise(in.clip.xy, f.jitter.w) * .82) {
         discard_fragment();
         return {};
     }
@@ -109,6 +112,11 @@ fragment Shaded paintDistant(Distant in [[stage_in]], constant Frame &f [[buffer
     float lit = smoothstep(.10, .62, sunny);
     float thickness = saturate(light.a / c.a);
     float3 albedo = cardAlbedo(c, float3(in.tint.rgb), thickness);
+    // Leaf over leaf takes more of the blue than one leaf does.
+    albedo *= mix(float3(1.),
+                  mix(float3(.78, .71, .53), float3(.80, .78, .69), float(in.tint.w)) *
+                      mix(.3, 1., saturate(thickness * 5.)),
+                  in.light.z);
     float3 toEye = normalize(-in.offset);
     if (thickness > 0. && dot(mean, toEye) < 0.)
         mean = -mean;

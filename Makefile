@@ -148,6 +148,7 @@ bank:
 	$(PYTHON) Art/Forest/scans.py
 	$(PYTHON) Art/Forest/bank.py
 	$(PYTHON) Art/Forest/overhangs.py
+	$(PYTHON) Art/Forest/mixture.py
 
 forest:
 	$(PYTHON) Art/Forest/scans.py

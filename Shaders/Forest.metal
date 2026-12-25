@@ -166,7 +166,8 @@ vertex LeafPoint placeLeaf(uint id [[vertex_id]], uint instance [[instance_id]],
             height -= .17 * smoothstep(11., 18., length(t.offset));
             v.place.y = (soil + height) / t.scale.y;
         } else if (v.tag.w > 0) {
-            // On a steep bank a root goes into the ground on the upper side, and only so far down on the lower one.
+            // On a steep bank a root goes into the ground on the upper side, and only so far down on the lower
+            // one.
             float out = distance(at, p.place.xz);
             soil = clamp(soil, -1.1 * out, .45 * out);
             v.place.y += soil * (float(v.tag.w) / 125.) / t.scale.y;

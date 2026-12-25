@@ -18,7 +18,7 @@ final class TerrainRenderer {
     /// Shade of the mountains (height it reaches, openness) and of the clouds.
     let ridges: MTLTexture
     let mountains: Mountains
-    let photo, cover, fallsCover, woods, colors, reliefs: MTLTexture
+    let photo, cover, fallsCover, woods, conifers, colors, reliefs: MTLTexture
     /// Heights and cover, in the order the shore's shaders take them.
     var land: [MTLTexture] { [basin, shore, falls, cover, fallsCover] }
     private let grid, coarse: TerrainClipmap
@@ -44,6 +44,7 @@ final class TerrainRenderer {
         cover = try textures.load(lake.folder.appendingPathComponent("Cover.png"), color: false)
         fallsCover = try textures.load(lake.folder.appendingPathComponent("FallsCover.png"), color: false)
         woods = try textures.load(lake.folder.appendingPathComponent("Woods.png"), color: false)
+        conifers = try textures.load(assets.appendingPathComponent("Forest/Mixture.png"), color: false)
         mountains = try Mountains(device, folder: assets.appendingPathComponent("Horizon"), queue: queue)
         let ground = assets.appendingPathComponent("Ground")
         colors = try textures.layers(ground.appendingPathComponent("Ground"), color: true, queue: queue)
@@ -108,7 +109,7 @@ final class TerrainRenderer {
         encoder.setFragmentTextures([
             basin, shore, photo, cover, colors, reliefs, sky.sky, sky.air, ridges, shadows.map,
             falls, fallsCover, woods, mountains.photo, mountains.normals, mountains.shade,
-            sky.clouds.older, sky.clouds.newer,
+            sky.clouds.older, sky.clouds.newer, conifers,
         ])
         encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
     }

@@ -1,6 +1,7 @@
 """Download swisstopo open data for the Lake Brienz basin into a git-ignored cache.
 
-Source: Federal Office of Topography swisstopo (Open Government Data).
+Sources: Federal Office of Topography swisstopo and, for `mixture`, Federal Office for the Environment FOEN
+(both Open Government Data).
 """
 
 import concurrent.futures
@@ -24,6 +25,7 @@ SETS = {
     "ground-fine": ("ch.swisstopo.swissalti3d", "_0.5_2056_5728.tif", SHORE),
     "falls-ground": ("ch.swisstopo.swissalti3d", "_0.5_2056_5728.tif", FALLS),
     "falls-surface": ("ch.swisstopo.swisssurface3d-raster", "_0.5_2056_5728.tif", FALLS),
+    "mixture": ("ch.bafu.landesforstinventar-waldmischungsgrad", "_2056.tif", SHORE),
     "bed": ("ch.swisstopo.swissbathy3d", ".esriasciigrid.zip", (7.96, 46.71, 7.97, 46.72)),
 }
 

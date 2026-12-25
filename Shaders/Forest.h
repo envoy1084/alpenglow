@@ -82,6 +82,11 @@ struct Stance {
     float3 in(float3 p) { return float3(c * p.x - s * p.z, p.y, s * p.x + c * p.z); }
 };
 
+// 0 where one looks at trees, 1 where one looks at a wood.
+inline float farWood(float range) {
+    return smoothstep(170., 650., range);
+}
+
 inline Stance stand(Plant p, Kind k, constant Frame &f) {
     Stance t;
     float a = float(p.heading) / 255. * 2. * pi;
@@ -92,6 +97,12 @@ inline Stance stand(Plant p, Kind k, constant Frame &f) {
     float wide = float(p.wide) / 255.;
     t.scale = float2(tall * mix(mix(.80, 1.26, wide), mix(.86, 1.26, wide), k.conifer), tall);
     t.offset = float3(p.place) - f.eye.xyz;
+    // A hillside seen from the lake is a closed roof of round crowns. The trees of the survey leave gaps
+    // between them that show from afar as bare trunks, so there each crown takes the room up to its neighbours.
+    // Its crown reaches deep into that roof while its tip stays where it was measured.
+    float wood = farWood(length(t.offset.xz)), deep = mix(.34, .08, k.conifer) * wood;
+    t.scale *= 1. + float2(mix(.36, .10, k.conifer) * wood, deep);
+    t.offset.y -= deep * p.height;
     // The Earth curves away.
     t.offset.y -= dot(t.offset.xz, t.offset.xz) / 1.272e7;
     return t;
