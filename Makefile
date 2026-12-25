@@ -29,7 +29,9 @@ BAKES := $(shell find Assets -type f ! -name 'Basin.png' ! -name '.DS_Store' 2>/
 # A fast build for daily work: only what changed is compiled, and the assets are linked instead of copied.
 DEV := $(OUT)/Dev.app/Contents
 
-.PHONY: dev app run engine format lint test check clean
+VERSION = $(shell plutil -extract CFBundleShortVersionString raw App/Info.plist)
+
+.PHONY: dev app disk run engine format lint test check clean
 dev: $(DEV)/MacOS/Alpenglow $(OUT)/Alpenglow.metallib $(ICON)
 	@mkdir -p $(DEV)/Resources
 	@cp App/Info.plist $(DEV)/
@@ -93,6 +95,12 @@ $(DEV)/MacOS/Alpenglow: $(APP) $(GAME) $(ENGINE)/libEngine.a | $(OUT)
 
 $(OUT)/Tests: $(TRIED) $(TESTS) $(ENGINE)/libEngine.a | $(OUT)
 	$(call incremental,$(OUT)/trials,$(TRIED) $(TESTS))
+
+# The file people download: a disk with the game and a way to the Applications folder. uv fetches dmgbuild.
+disk: app
+	rm -f $(OUT)/Alpenglow-$(VERSION).dmg
+	uvx dmgbuild@1.6.5 -s App/Disk/layout.py -D app=Alpenglow.app Alpenglow $(OUT)/Alpenglow-$(VERSION).dmg
+	cd $(OUT) && shasum -a 256 Alpenglow-$(VERSION).dmg | tee Alpenglow-$(VERSION).dmg.sha256
 
 run: app
 	open Alpenglow.app

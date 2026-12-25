@@ -35,7 +35,7 @@ The download link will appear here soon.
 
 Apple has not checked the app, so macOS stops it the first time:
 
-1. Unzip it and move Alpenglow to Applications.
+1. Open the disk image and drag Alpenglow to Applications.
 2. Open it. macOS says it cannot check the app. Choose Done.
 3. Open System Settings, then Privacy & Security. Scroll down and choose Open Anyway.
 

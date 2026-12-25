@@ -11,6 +11,7 @@ make test ONLY="shore"   # one trial; without ONLY, all of them side by side
 make lint                # formatting, property lists and types
 make format              # format Swift and Metal
 make check               # lint, tests and a signed build
+make disk                # build/Alpenglow-<version>.dmg, the file people download (needs uv)
 make clean               # remove build/
 ```
 
