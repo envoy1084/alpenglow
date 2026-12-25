@@ -29,9 +29,8 @@ vertex SitterPoint sit(uint id [[vertex_id]], const device TreeVertex *points [[
     out.local = q;
     out.view = float4(v.view) / 255.;
     // Limb by limb variation is painted in, tree by tree variation comes later.
-    out.color = v.tag.y < firstBark
-                    ? mix(float3(.86, .95, 1.10), float3(1.14, 1.05, .90), float(v.tag.w) / 255.)
-                    : barkTint(float(v.tag.z) / 255., k.conifer, v.place.y / k.height);
+    out.color =
+        v.tag.y < firstBark ? sprayTint(v) : barkTint(float(v.tag.z) / 255., k.conifer, v.place.y / k.height);
     return out;
 }
 
@@ -182,7 +181,7 @@ fragment Shaded paintCard(CardIn in [[stage_in]], constant Frame &f [[buffer(0)]
                           texture2d<float> ridges [[texture(3)]], depth2d_array<float> shadow [[texture(4)]],
                           texture2d<float> nearLight [[texture(21)]],
                           texture2d<float> nearPlace [[texture(22)]],
-                          texture2d_array<float> views [[texture(5)]]) {
+                          texture2d_array<float> views [[texture(5)]], texture2d<float> sky [[texture(6)]]) {
     float noise = dither(in.clip.xy, f.jitter.w);
     Plant p = plants[in.plant];
     Kind k = kinds[p.kind];
@@ -203,18 +202,19 @@ fragment Shaded paintCard(CardIn in [[stage_in]], constant Frame &f [[buffer(0)]
     float4 light = views.sample(smooth, a.at, p.kind, gradient2d(a.dx, a.dy));
     float2 slope = (light.xy * 4. - 2.) / a.color.a;
     leaf.leafy = saturate(light.a / a.color.a);
-    leaf.albedo = a.color.rgb / a.color.a * mix(float3(1.), leafTint(p, k, .5), saturate(leaf.leafy * 5.));
+    leaf.albedo = cardAlbedo(a.color, leafTint(p), leaf.leafy);
     leaf.normal = t.out(a.normal);
     leaf.open = saturate(light.b / a.color.a);
     leaf.sunny = saturate(leaf.open + dot(slope, t.in(f.sun.xyz).xz));
     leaf.coherence = a.coherence;
-    leaf.rough = .62;
+    leaf.rough = .5;
+    leaf.needles = k.conifer > 0.;
     float3 q = in.local + in.toEye * a.depth;
     float3 offset = in.offset + t.out((q - in.local) * t.scale.xyx);
     Near nigh = crownLight(in.before, f, nearLight, nearPlace);
     Shaded out;
     out.color = float4(lightFoliage(leaf, shutIn(p, (q.y + cardCentre(k).y) / k.height), p.bank == 2, nigh,
-                                    offset, in.clip.xy, f, sh, air, ridges, shadow, true),
+                                    offset, in.clip.xy, f, sh, air, ridges, shadow, sky, true),
                        1.);
     float4 before = in.before + f.previous * float4(offset - in.offset, 0.);
     out.motion = screenMotion(f.clip * float4(offset, 1.), before, f);

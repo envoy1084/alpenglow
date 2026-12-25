@@ -1,6 +1,11 @@
 #pragma once
 #include "Forest.h"
 
+// The atlas already holds each species' colour. Only the leaf pixels take the tint of this tree.
+inline float3 cardAlbedo(float4 color, float3 tint, float leafy) {
+    return color.rgb / color.a * mix(float3(1.), tint, saturate(leafy * 5.));
+}
+
 // A sloping bank lets a bough or an exposed root descend below the foot of the tree.
 inline float3 cardCentre(Kind k) {
     return float3(0., .5 * (k.height + k.bottom), 0.);

@@ -37,7 +37,9 @@ vertex Spire raiseSpire(uint corner [[vertex_id]], constant Frame &f [[buffer(0)
     float3 right = normalize(float3(-middle.z, 0., middle.x));
     out.offset = middle + right * side * wide + float3(0., v == 2 ? high : -9., 0.);
     out.across = side;
-    out.leaf = spruceGreen * mix(.75, 1.5, fract(spot.w * 7.));
+    float hue = mix(-.08, .08, fract(spot.w * 13.));
+    float3 needles = fract(spot.w * 37.) < .03 ? float3(.050, .025, .010) : spruceGreen * float3(1., 1., 1.3);
+    out.leaf = needles * float3(1. + hue, 1., 1. - hue) * mix(.75, 1.25, fract(spot.w * 7.));
     out.lit = farShadow(float3(at.x, roof, at.y), ridges);
     out.clip = f.clip * float4(out.offset, 1.);
     out.before = f.previous * float4(out.offset, 1.);

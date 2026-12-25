@@ -7,7 +7,7 @@ struct Distant {
     float4 before;
     float3 offset;
     float2 uv;
-    half3 tint [[flat]];
+    half4 tint [[flat]]; // w is 1 on conifers
     half2 turn [[flat]];
     float2 slide [[flat]];
     float2 tile [[flat]];
@@ -22,7 +22,7 @@ struct DistantPoint {
     float4 before;
     float3 offset;
     float2 uv;
-    half3 tint [[flat]];
+    half4 tint [[flat]];
     half2 turn [[flat]];
     float2 slide [[flat]];
     float2 tile [[flat]];
@@ -61,7 +61,7 @@ vertex DistantPoint placeDistant(uint id [[vertex_id]], uint instance [[instance
     out.clip = f.clip * float4(out.offset, 1.);
     out.before = f.previous * float4(out.offset, 1.);
     out.above[0] = f.air.z > 0. ? out.offset.y + f.eye.y + .01 : 1.;
-    out.tint = half3(leafTint(plant, k, .5));
+    out.tint = half4(half3(leafTint(plant)), half(k.conifer));
     out.turn = half2(t.s, t.c);
     float3 world = out.offset + f.eye.xyz;
     float2 far = farShadow(world, ridges);
@@ -99,20 +99,26 @@ fragment Shaded paintDistant(Distant in [[stage_in]], constant Frame &f [[buffer
     float open = saturate(light.b / c.a);
     float2 slope = (light.xy * 4. - 2.) / c.a;
     float2 sun = float2(co * f.sun.x - s * f.sun.z, s * f.sun.x + co * f.sun.z);
-    float lit = smoothstep(.10, .62, open + dot(sun, slope));
+    float sunny = saturate(open + dot(sun, slope));
+    float lit = smoothstep(.10, .62, sunny);
     float thickness = saturate(light.a / c.a);
-    float3 albedo = c.rgb / c.a * mix(float3(1.), float3(in.tint), saturate(thickness * 5.));
+    float3 albedo = cardAlbedo(c, float3(in.tint.rgb), thickness);
+    float3 toEye = normalize(-in.offset);
+    if (thickness > 0. && dot(mean, toEye) < 0.)
+        mean = -mean;
     float m = dot(mean, f.sun.xyz);
     float absolute = sqrt(m * m + .25 * saturate(1. - dot(mean, mean)));
-    float3 through = albedo * thickness * float3(.85, .9, .47);
-    float3 direct = .5 * (absolute + m) * albedo + .225 * (absolute - m) * through;
-    float cover = spraySun(in.offset, mean, f, shadow);
+    float3 through = leafTransmission(albedo, thickness, in.tint.w > 0.);
+    float3 direct = leafSun(albedo, through, m, absolute, dot(-toEye, f.sun.xyz), sunny);
+    float cover = spraySun(in.offset, thickness > 0. && m < 0. ? -mean : mean, f, shadow);
     float3 sky = max(sh[0].rgb * .282095 + sh[1].rgb * .488603 * mean.y, 0.);
+    float3 daylight = f.sunlight.rgb * float3(in.sun);
     float3 result =
-        f.sunlight.rgb * float3(in.sun) *
-        (direct * lit * cover + albedo * float3(.064, .091, .055) * saturate(f.sun.y) * (.05 + .95 * open));
+        daylight * (direct * lit * cover + albedo * crownBounce * saturate(f.sun.y) * (.05 + .95 * open));
     result += sky * (skyGap(open) * float(in.light.x * in.light.y)) *
-              (albedo * 1.15 + through * .7 + .023 * thickness);
+              (albedo * 1.15 + through * .35 + .028 * thickness);
+    if (thickness > 0.)
+        result = limitLeaf(result, daylight, sh);
     Shaded out;
     out.color = float4(throughAir(result / pi, in.offset, air), 1.);
     out.motion = screenMotion(f.clip * float4(in.offset, 1.), in.before, f);

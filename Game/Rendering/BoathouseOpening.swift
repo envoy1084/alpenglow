@@ -22,6 +22,7 @@ struct BoathouseOpening {
     }
 
     func expose(_ frame: inout Frame) {
+        frame.high.w = 1 - shade
         frame.right.w -= shade * (2.75 - 1.8 * simd_smoothstep(0.02, 0.28, frame.day.y))
     }
 

@@ -277,6 +277,7 @@ final class ForestRenderer {
         cover.withUnsafeBytes { encoder.setFragmentBytes($0.baseAddress!, length: $0.count, index: 1) }
         encoder.setRenderPipelineState(mirror ? paintMirror : paint)
         encoder.setFragmentTextures([leaves, reliefs, sky.air, ridges, shadows.map])
+        encoder.setFragmentTexture(sky.sky, index: 6)
         drawMeshes(encoder, finding, levels: (mirror ? 3 : 0)..<Forest.levels)
         if !mirror {
             encoder.setRenderPipelineState(branches)
@@ -316,6 +317,7 @@ final class ForestRenderer {
         encoder.setRenderPipelineState(paintLeaves)
         encoder.setFragmentBuffer(sky.ambient, offset: 0, index: 3)
         encoder.setFragmentTextures([leaves, reliefs, sky.air, ridges, shadows.map])
+        encoder.setFragmentTexture(sky.sky, index: 6)
         encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
     }
 
