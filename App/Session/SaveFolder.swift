@@ -8,6 +8,10 @@ struct SaveFolder {
         SaveFolder(folder: URL.applicationSupportDirectory.appendingPathComponent("Alpenglow", isDirectory: true))
     }
 
+    func holds(_ name: String) -> Bool {
+        FileManager.default.fileExists(atPath: folder.appendingPathComponent(name + ".json").path)
+    }
+
     /// Nil when nothing was saved yet or the file cannot be read any more. The game then starts fresh.
     func read<Value: Decodable>(_ name: String) -> Value? {
         guard let data = try? Data(contentsOf: folder.appendingPathComponent(name + ".json")) else { return nil }

@@ -139,7 +139,9 @@ final class Director {
 
     // MARK: Moving between screens
 
-    func enter(_ world: World) {
+    /// `opening` is how many milliseconds a frame of it takes, if the player has never chosen anything.
+    func enter(_ world: World, opening: Double? = nil) {
+        if let opening { settings.suit(opening, refresh: machine.refresh) }
         self.world = world
         interface.credits = world.credits
         interface.marks = world.places.map { place in
@@ -161,10 +163,7 @@ final class Director {
     func showTitle() {
         guard let scene else { return }
         stopJourney()
-        scene.begin(at: OpeningCamera.start)
-        scene.days.pace = 0
-        scene.weather = OpeningCamera.weather
-        scene.camera.select(.title)
+        OpeningCamera.set(scene)
         stagedStart = nil
         let first = OpeningCamera.place
         chart(SIMD2(first.x, first.z), scene.lake, eye: first.y)

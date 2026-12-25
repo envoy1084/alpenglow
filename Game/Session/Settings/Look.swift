@@ -33,4 +33,27 @@ extension Settings {
             case .ultra: .thirty
             }
     }
+
+    /// Milliseconds a frame takes on one Mac: the opening as `FirstLook` measures it, and each look at the smallest
+    /// share it may draw, where the lake costs most. Another Mac is faster or slower by one factor.
+    private static let known: (opening: Double, looks: [Graphics.Level: Double]) = (
+        24.0, [.medium: 23.8, .high: 29.4, .ultra: 35.7]
+    )
+
+    /// Chooses the richest look that keeps its pace on a Mac that takes `milliseconds` for the opening. One that has
+    /// time left after the richest shows more pictures a second.
+    mutating func suit(_ milliseconds: Double, refresh: Int) {
+        func keeps(_ level: Graphics.Level, _ limit: Display.FrameLimit) -> Bool {
+            guard let cost = Self.known.looks[level] else { return false }
+            return cost * milliseconds / Self.known.opening * Double(limit.rate(on: refresh)) < 1000
+        }
+        choose(.low)
+        for level in [Graphics.Level.medium, .high, .ultra] {
+            var next = self
+            next.choose(level)
+            if keeps(level, next.display.frameLimit) { self = next }
+        }
+        guard look == .ultra else { return }
+        for limit in [Display.FrameLimit.forty, .sixty] where keeps(.ultra, limit) { display.frameLimit = limit }
+    }
 }

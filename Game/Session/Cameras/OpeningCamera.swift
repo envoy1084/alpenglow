@@ -23,6 +23,14 @@ struct OpeningCamera {
         weather.windSpeed = 1.2
         return weather
     }()
+    /// Puts the lake back to how the game opens.
+    static func set(_ scene: Scene) {
+        scene.begin(at: start)
+        scene.days.pace = 0
+        scene.weather = weather
+        scene.camera.select(.title)
+    }
+
     /// The last part turns to where the paddler looks.
     private static let landing: Float = 5
 

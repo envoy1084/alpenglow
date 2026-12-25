@@ -102,6 +102,17 @@ extension Trials {
         let isKept =
             old.graphics.nearLight == .off && old.graphics.shadows == .low && old.display.frameLimit == .sixty
         check("choices from an earlier version stay", isKept ? 1 : 0, 1...1, "")
+
+        // The slowest Macs get the lightest look, and a faster one never less than a slower.
+        let found = stride(from: 90.0, through: 4, by: -2).map { time in
+            var settings = Settings()
+            settings.suit(time, refresh: 120)
+            return Level.allCases.firstIndex(of: settings.look!)! * 100 + settings.display.frameLimit.rate(on: 120)
+        }
+        check("the look of a slow Mac", Float(found.first!), 60...60, "")
+        check("the look of a fast one", Float(found.last!), 360...360, "")
+        let looks = found.map { $0 / 100 }
+        check("faster Macs with a poorer look", Float(zip(looks, looks.dropFirst()).filter(>).count), 0...0, "")
         check("forty on a display of 60", Float(Settings.Display.FrameLimit.forty.rate(on: 60)), 30...30, "")
     }
 
