@@ -159,7 +159,9 @@ struct Site {
     float wood, wet, green, mist;
     float luck, second, size;
     bool lakeside;
-    float edge; // 1 where a bank breaks off just downhill
+    bool tended; // a garden, where nobody lets ferns and brambles grow
+    float mown;  // 1 on a lawn beside a house
+    float edge;  // 1 where a bank breaks off just downhill
 };
 
 struct Choice {
@@ -221,8 +223,11 @@ inline Choice carpet(Site s, bool bank) {
     if (s.wood < .3 && (s.green > .012 || (s.height < 5. && brokenNoise(s.at * .31 + 90.) > .38))) {
         float patch = brokenNoise(s.at * .19 + 60.);
         if (s.second < .10 && patch > .5)
-            return {patch > .62 ? daisies : patch > .55 ? buttercups : bells, .8 + .5 * s.size, .3, 0.};
-        return {meadow, .75 + .6 * s.size, .7, .01};
+            return {patch > .62   ? daisies
+                    : patch > .55 ? buttercups
+                                  : bells,
+                    (.8 + .5 * s.size) * (1. - .55 * s.mown), .3, 0.};
+        return {meadow, (.75 + .6 * s.size) * (1. - .72 * s.mown), .7, .01};
     }
     if (s.wood >= .3 && s.wet < .2 && s.luck < .55)
         return {fallenLeaves, .8 + .5 * s.size, 1., 0.};
@@ -245,6 +250,8 @@ inline Choice undergrowth(Site s, bool bank) {
     if (s.edge > 0. && s.wet < .3 && s.luck < .85)
         return s.second < .72 ? Choice{turf, .75 + .5 * s.size, .25, .03, true}
                               : Choice{rootlets, .7 + .7 * s.size, .4, .05, true};
+    if (s.tended)
+        return nothing;
     if (s.lakeside && s.height < 4. && steep < .52 && s.wood + edge > .6) {
         // Ferns grow together in damp hollows. Leave dry patches open down to the litter.
         float hollow = brokenNoise(s.at * .58 + 34.);
@@ -356,6 +363,11 @@ kernel void growScatter(constant Frame &f [[buffer(0)]], constant Kind *kinds [[
     float3 seen_ = photo.sample(smooth_, s.at / (3. * 8192.) + .5, level(0)).rgb;
     s.mist = misted(s.at, survey, fallsCover);
     s.wood = max(max(here.x, here.z), s.mist);
+    // Art/Gardens/place.py marks the gardens in the alpha of the cover map.
+    float wild =
+        max(abs(s.at.x), abs(s.at.y)) < 2040. ? cover.sample(smooth_, s.at / 4096. + .5, level(0)).a : 1.;
+    s.tended = wild < .97;
+    s.mown = smoothstep(.93, .89, wild);
     s.wet = here.y;
     s.green = seen_.g - max(seen_.r, seen_.b * 1.08);
     float2 a = hash2(key + 71.3), b = hash2(key + 133.7);
@@ -386,6 +398,9 @@ kernel void growScatter(constant Frame &f [[buffer(0)]], constant Kind *kinds [[
             return;
     }
     float reach = min(field.reach, kinds[c.kind].shape.z * reach_);
+    // Cut short, grass is smaller than a pixel much sooner.
+    if (c.kind == meadow)
+        reach *= 1. - .6 * s.mown;
     float grown = smoothstep(reach, reach * .75, range);
     if (grown <= .05)
         return;
