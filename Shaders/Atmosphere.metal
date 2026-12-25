@@ -109,7 +109,7 @@ kernel void bakeSky(constant Frame &f [[buffer(0)]], device const float4 *sh [[b
         // Below the horizon lies the lake: its own colour, and the sky it mirrors between the wooded slopes.
         float3 up = float3(d.x, -d.y, d.z), day = f.sunlight.rgb * saturate(f.sun.y);
         day = day * mix(1., .12, smoothstep(.5, 1.1, f.air.y)) + skylight(float3(0., 1., 0.), sh);
-        float3 lake = float3(.040, .100, .092) / pi * day;
+        float3 lake = float3(.038, .109, .099) / pi * day;
         float share = (.02 + .98 * pow(1. - up.y, 5.)) * smoothstep(.10, .34, up.y);
         if (share > 0.) {
             Scatter high = gather(p, up, sphere(p, up, airTop), 5, f, clear, many, [](float3) { return 1.; });

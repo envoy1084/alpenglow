@@ -6,9 +6,10 @@ constant float swellSpan = 64.;
 constant float2 rippleSpan = float2(13.1, 2.9);
 // What the lake does to light. Glacier flour scatters blue-green and swallows red. The canton's white disc, let
 // down into the lake every month since 1993, goes out of sight at 1 to 3 m in summer and at 6 to 10 m in
-// winter.
+// winter. One colour serves every sky: under cloud the mirrored sky is about half of what one sees from a deck
+// and pales it, in sun far less.
 constant float3 waterLoss = float3(.86, .47, .46);
-constant float3 waterGlow = float3(.026, .075, .071);
+constant float3 waterGlow = float3(.024, .084, .078);
 
 // Wind follows the valley, so streaks on the lake keep its axis while the wind veers.
 inline float2 alongValley(float2 p) {
