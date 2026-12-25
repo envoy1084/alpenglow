@@ -473,8 +473,9 @@ fragment Shaded paintPerson(PersonIn in [[stage_in]], constant Frame &f [[buffer
         c += fuzz * edge * (s.albedo * .6 + .03) *
              (sun * cast * saturate(dot(smoothNormal, l) * .8 + .2) + skylight(smoothNormal, sh) * s.open) * .6;
     }
-    // Both know the deck in view, so the stronger one counts and not their sum.
-    c += s.albedo * max(nigh.bounce, under.glow * open);
+    // Both know the deck in view, so the stronger one counts and not their sum. The fingers and the shaft keep
+    // a part of it from the hand.
+    c += s.albedo * max(nigh.bounce, under.glow * open) * .6;
     c = onSlip(c, s, in.offset, toEye, room);
     Shaded out;
     out.color = float4(throughAir(c, in.offset, air), 1.);

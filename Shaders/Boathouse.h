@@ -39,7 +39,8 @@ inline float3 onSlip(float3 c, Surface s, float3 offset, float3 toEye, constant 
     if (room.settings.z > 110.)
         return c;
     float3 p = roomPoint(offset, room);
-    float edge = max(abs(p.x) - 1.55, abs(p.y + 1.55) - 3.15);
+    // The slip and the planks beside it, up to the doors.
+    float edge = max(abs(p.x) - 3.6, abs(p.y + 3.3) - 4.9);
     if (edge >= .3 || p.z > 2.8)
         return c;
     float3 n = roomDirection(s.normal, room), v = roomDirection(toEye, room);
