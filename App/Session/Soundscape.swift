@@ -6,6 +6,7 @@ import Foundation
 final class Soundscape {
     private let stage: SoundStage
     private var hush: Float = 1
+    private var tied = false
     var volumes = Settings.Volumes()
     /// Rehearsals play to a closed door.
     var muted = false
@@ -25,14 +26,31 @@ final class Soundscape {
     /// `progress` is the share of the tour that is done.
     func update(_ dt: Float, _ scene: Scene, progress: Float) {
         hush += ((scene.frozen ? 0 : 1) - hush) * (1 - exp(-dt * 4))
+        // Leaving for a settings preview also unties the boat, but it never goes through the doors.
+        if tied, !scene.boathouse.tied, scene.camera.view == .seated,
+            abs(Boathouse.local(scene.kayak.position).y) < 2.5
+        {
+            stage.castOff(music: !muted && firstDeparture())
+        }
+        tied = scene.boathouse.tied
         stage.journey = progress
         // The boat keeps its speed while the world is held, so its water would go on rushing.
         stage.levels = Levels(
-            master: muted ? 0 : volumes.master, water: volumes.water * hush, paddle: volumes.paddle * hush,
-            voice: volumes.voice * hush, wildlife: volumes.wildlife * (0.3 + 0.7 * hush),
+            master: muted ? 0 : volumes.master, water: volumes.water * hush,
+            paddle: tied ? 0 : volumes.paddle * hush,
+            voice: tied ? 0 : volumes.voice * hush, wildlife: volumes.wildlife * (0.3 + 0.7 * hush),
             nature: volumes.nature * (0.3 + 0.7 * hush), music: volumes.music, interface: volumes.interface,
             press: volumes.range.press, mono: volumes.mono)
         stage.update(scene, eye: scene.eye, dt: dt)
         scene.camera.beat = stage.score.bar.map { FilmCamera.Beat(bar: $0.length, left: $0.left) }
+    }
+
+    /// A local calendar day, even after a relaunch or a change in the lake's clock.
+    private func firstDeparture() -> Bool {
+        let key = "lastBoathouseDeparture"
+        let defaults = UserDefaults.standard
+        if let last = defaults.object(forKey: key) as? Date, Calendar.current.isDateInToday(last) { return false }
+        defaults.set(Date(), forKey: key)
+        return true
     }
 }

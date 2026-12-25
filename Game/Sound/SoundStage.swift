@@ -4,7 +4,9 @@ import simd
 
 /// The whole sound of the game. Make one, call `start` to hear it, and `update` after every `Scene.update`.
 final class SoundStage {
-    enum Touch: String { case move = "Move", choose = "Choose", back = "Back", discover = "Discover" }
+    enum Touch: String, CaseIterable {
+        case move = "Move", choose = "Choose", back = "Back", discover = "Discover"
+    }
 
     var levels = Levels()
     /// 1 closes a room around the listener wherever they are. Boathouses do it by themselves.
@@ -29,6 +31,7 @@ final class SoundStage {
     private let trains: Trains
     private let steamer: SteamerSound
     private let shelter: Shelter
+    private let room: BoathouseSound
     private var happenings = Happenings()
     private let deep: Int
     private var output: SoundOutput?
@@ -57,6 +60,7 @@ final class SoundStage {
         trains = Trains(board)
         steamer = try SteamerSound(board)
         shelter = try Shelter(assets)
+        room = try BoathouseSound(board)
         deep = board.add(Emitter(.water, near: 10, spread: 0.8, seed: 241))
         score = Score(folder.appendingPathComponent("Score"))
         mixer = Mixer(board.emitters)
@@ -67,15 +71,13 @@ final class SoundStage {
     func pause() { output?.pause() }
     func resume() throws { try output?.resume() }
 
-    func touch(_ touch: Touch) {
-        guard let clip = try? board.library.first(touch.rawValue) else { return }
-        board.play(Shot(clip: clip, group: .interface, gain: touch == .move ? 0.16 : 0.26))
-    }
+    func touch(_ touch: Touch) { room.press(touch) }
+    func castOff(music: Bool) { room.castOff(music: music) }
 
     /// A place found for the first time, by the tour or by distance.
     func discover(_ name: String) {
         guard found.insert(name).inserted else { return }
-        touch(.discover)
+        if score.canAnswer, hush == 0 { touch(.discover) }
     }
 
     /// `waiting` lets an offline render wait for the disk.
@@ -105,12 +107,13 @@ final class SoundStage {
             score.update(mood(scene), waiting: waiting, dt)
         }
 
+        room.update(scene, dt)
         let right = cross(eye.forward, eye.up)
         let hearing = Hearing(
             listener: Listener(
                 place: eye.position, right: length_squared(right) > 1e-6 ? normalize(right) : [1, 0, 0],
                 forward: eye.forward), levels: levels, stems: score.levels, submerged: submerged,
-            enclosed: max(enclosed, shelter.cover(eye.position)), hush: hush)
+            enclosed: max(enclosed, scene.boathouse.tied ? 1 : shelter.cover(eye.position)), hush: hush)
         mixer.post(hearing, board.textures, board.cues, music: score.playing)
         board.clear()
     }

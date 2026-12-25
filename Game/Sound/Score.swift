@@ -27,6 +27,9 @@ final class Score {
     private(set) var levels = SIMD4<Float>.zero
     private let bars: [String: [Float]]
 
+    /// Keep the short discovery call out of the opening silence and the score.
+    var canAnswer: Bool { playing == nil && rest <= 0 }
+
     /// The bar that plays now and how much of it is left, in seconds. Nil in silence.
     var bar: (length: Float, left: Float)? {
         guard let playing, let name, let starts = bars[name],

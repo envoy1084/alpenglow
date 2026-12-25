@@ -9,7 +9,7 @@ import wave
 import numpy as np
 from players import Player, hall, pitch
 from scipy import signal
-from sources import OUT, RATE, recording
+from sources import OUT, RATE, decode, recording
 
 rng = np.random.default_rng(1084)
 
@@ -276,10 +276,78 @@ def interface():
     save("Discover", 1, fade(notes, 0.002, 1.2), 0.5)
 
 
+def boathouse():
+    """Friction and short impacts through wood. The mixer locates them on the moving boat and in the room."""
+    def noise(seconds, low, high):
+        x = band(rng.normal(size=round(seconds * RATE)), low, high)
+        return x / np.abs(x).max()
+
+    def slip(seconds, start, end, modes, irregular):
+        # A loaded joint sticks, then slips a little. Friction excites the same wood at each slip.
+        n = round(seconds * RATE)
+        force = np.zeros(n)
+        i = 0
+        while i < n:
+            u = i / n
+            speed = (start + (end - start) * u) * (1 + 0.24 * np.sin(15 * u))
+            force[i] = rng.uniform(0.25, 1.0)
+            i += round(RATE / speed * rng.uniform(1 - irregular, 1 + irregular))
+        joint = sum(signal.lfilter(*signal.iirpeak(f, q, RATE), force) for f, q in modes)
+        return fade(joint / np.abs(joint).max(), seconds * 0.19, seconds * 0.36)
+
+    def rub(seconds, low, high, rate):
+        # A dry fold has a few hard edges in the softer rustle.
+        x = noise(seconds, low, high)
+        snaps = np.zeros(len(x))
+        points = rng.integers(0, len(x), size=int(seconds * rate))
+        snaps[points] = rng.uniform(0.2, 1, len(points)) ** 2
+        folds = signal.fftconvolve(snaps, np.hanning(960), mode="same")
+        return fade(x * (0.12 + folds), 0.04, seconds * 0.5)
+
+    for number in range(1, 4):
+        wood = [(144, 6), (276, 8), (483, 13), (914, 7)]
+        rope = [(410, 8), (735, 11), (1350, 9)]
+        save("Planks", number, slip(rng.uniform(0.44, 0.83), 74, 18, wood, 0.45))
+        save("Rope", number, slip(rng.uniform(0.26, 0.5), 55, 128, rope, 0.22))
+        door = slip(1.48, 45, 11, wood + [(835, 23)], 0.18)
+        hinge = slip(0.94, 112, 68, [(585, 24), (1170, 31)], 0.08)
+        door[7200:7200 + len(hinge)] += 0.25 * hinge
+        save("Hinge", number, door)
+        paper = rub(0.47, 950, 12500, 90)
+        fold = rub(0.25, 400, 8500, 65)
+        paper[8200:8200 + len(fold)] += 0.7 * fold
+        save("Paper", number, paper)
+        webbing = rub(0.34, 450, 7300, 210)
+        webbing *= 0.68 + 0.32 * np.sin(np.linspace(0, np.pi * 72, len(webbing)) ** 1.15)
+        buckle = ring([(1430, 0.3, 0.034), (3150, 0.2, 0.02)], 0.05)
+        webbing[-3500:-3500 + len(buckle)] += buckle
+        save("Strap", number, webbing)
+        t = np.arange(round(0.4 * RATE)) / RATE
+        lap = noise(0.4, 72, 620) * np.exp(-t * 14)
+        lap += ring([(107, 0.25, 0.23), (243, 0.14, 0.32)], 0.4, 0.008)
+        save("Underfloor", number, fade(lap, 0.01, 0.08))
+    pin = ring([(620, 0.5, 0.033), (1850, 0.28, 0.052), (4670, 0.12, 0.075)], 0.1)
+    save("Pin", 1, pin + fade(noise(0.1, 900, 8500), 0.001, 0.098) * 0.17)
+    t = np.arange(RATE) / RATE
+    switch = noise(1, 760, 6900) * np.exp(-t * 310)
+    switch[800:] += switch[:-800].copy() * 0.63
+    switch += ring([(390, 0.28, 0.08), (1170, 0.13, 0.04)], 1)
+    # Mains hum at twice the line frequency, with a little buzz as the light comes up.
+    hum = np.sin(2 * np.pi * 100 * t) + 0.18 * np.sin(2 * np.pi * 300 * t)
+    switch += 0.038 * fade(hum * np.exp(-t * 4.6), 0.035, 0.4)
+    save("Switch", 1, fade(switch, 0.0004, 0.03))
+    # Take just the first two attacks of the existing discovery clip, before the third at 440 ms.
+    call = decode(OUT / "Clips" / "Discover-1.wav")
+    save("Departure", 1, fade(call[: int(0.435 * RATE)], 0.002, 0.18))
+
+
 if __name__ == "__main__":
     wanted = sys.argv[1:]
-    for make in (recordings, cow_bells, church_bell, steamer, knocks, scrape, body, interface, strokes):
+    for make in (recordings, cow_bells, church_bell, steamer, knocks, scrape, body, interface, strokes, boathouse):
         if wanted and make.__name__ not in wanted:
             continue
+        # The blade and room packs must match whether baked alone or after all the older recordings.
+        if make in (strokes, boathouse):
+            rng = np.random.default_rng(1084)
         make()
         print(make.__name__, flush=True)
