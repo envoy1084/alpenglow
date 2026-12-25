@@ -9,7 +9,8 @@ final class AirSound {
     private var leaves: [Int] = []
     private var needles: [Int] = []
     private var ridges: [Int] = []
-    private let ears, shower, drops: Int
+    private let ears: [Int]
+    private let shower, drops, deck, cap, canopy: Int
     private var sectors = [ForestMap.Sector](repeating: ForestMap.Sector(), count: ForestMap.sectors)
     private var around: [ForestMap.Sector] = []
     private var time: Float = 0
@@ -27,7 +28,14 @@ final class AirSound {
         for i in 0..<UInt32(2) {
             ridges.append(board.add(Emitter(.nature, near: 4000, spread: 0.5, seed: 171 + i)))
         }
-        ears = board.add(Emitter(.place, near: 10, spread: 1, seed: 181))
+        ears = Side.allCases.map { board.add(Emitter(.place, near: 1, ear: $0, seed: 181 + UInt32($0.rawValue))) }
+        deck = board.add(Emitter(.place, near: 1.6, recording: try board.library.first("RainDeck"), seed: 184))
+        cap = board.add(
+            Emitter(.place, near: 0.5, spread: 0.8, recording: try board.library.first("RainCap"), seed: 185))
+        canopy = board.add(
+            Emitter(
+                .place, near: 90, spread: 0.35, recording: try board.library.first("RainLeaves"), grain: 0.8,
+                seed: 186))
         shower = board.add(
             Emitter(
                 .nature, near: 10, spread: 0.9, recording: try board.library.first("Rain"), grain: 0.8, seed: 191))
@@ -42,20 +50,24 @@ final class AirSound {
     }
 
     /// `path` is how far the gusts have drifted.
-    func update(_ weather: Weather, eye: Eye, path: SIMD2<Float>, rain: Float, _ dt: Float) {
+    func update(_ weather: Weather, listener: Listener, kayak: Kayak, path: SIMD2<Float>, _ dt: Float) {
         guard dt > 0 else { return }
+        let eye = listener.place
         time += dt
         next -= dt
         if next <= 0 {
             next = 0.4
             let first = around.isEmpty
             defer { if first { sectors = around } }
-            around = forest.around(eye.position)
+            around = forest.around(eye)
         }
-        // The map has cells of 24 m. Crossing from one to the next must not be heard.
+        // The map has cells of 48 m. Crossing from one to the next must not be heard.
         let share = 1 - exp(-dt / 1.5)
         for i in sectors.indices {
-            sectors[i].place += (around[i].place - sectors[i].place) * share
+            if around[i].place != .zero {
+                if sectors[i].place == .zero { sectors[i].place = around[i].place }
+                sectors[i].place += (around[i].place - sectors[i].place) * share
+            }
             sectors[i].broadleaf += (around[i].broadleaf - sectors[i].broadleaf) * share
             sectors[i].conifer += (around[i].conifer - sectors[i].conifer) * share
         }
@@ -66,8 +78,13 @@ final class AirSound {
         let leafed =
             max(0, min(1, (weather.dayOfYear - 112) / 20)) * max(0, min(1, (312 - weather.dayOfYear) / 25))
         for (i, sector) in sectors.enumerated() {
-            let wind = weather.windSpeed * here([sector.place.x, sector.place.z])
-            let force = pow(wind / 5, 1.8)
+            // Project the upwind edge into the moving field. We hear it a few seconds before the gust reaches us.
+            let at = SIMD2(eye.x, eye.z)
+            let drift = weather.windSpeed * 0.6
+            let distance = dot(SIMD2(sector.place.x, sector.place.z) - at, way)
+            let reach = min(5 * drift, max(-5 * drift, distance))
+            let wind = weather.windSpeed * here(at + way * reach)
+            let force = simd_smoothstep(3, 4, min(weather.windSpeed, wind)) * pow(wind / 5, 1.8)
             var broad = Texture(place: sector.place)
             broad.rush = 0.075 * force * sector.broadleaf * (0.15 + 0.85 * leafed)
             broad.tone = 2300 + 420 * wind
@@ -87,25 +104,40 @@ final class AirSound {
             texture.width = 1.2
             board.textures[emitter] = texture
         }
-        let motion = (eye.position - last) / dt
-        last = eye.position
-        let air = min(
-            16,
-            length(
-                V3(way.x, 0, way.y) * weather.windSpeed * 0.7 * here([eye.position.x, eye.position.z])
-                    - (length(motion) < 20 ? motion : .zero)
-            ))
-        board.textures[ears] = Texture(
-            place: eye.position, rush: 0.03 * pow(max(0, air - 2) / 6, 2), tone: 110 + 18 * air, width: 1.5)
-        pour(rain, eye.position)
+        let motion = (eye - last) / dt
+        last = eye
+        let wind = V3(way.x, 0, way.y) * weather.windSpeed * 0.7 * here([eye.x, eye.z])
+        let relative = wind - (length(motion) < 20 ? motion : .zero)
+        for side in Side.allCases {
+            board.textures[ears[side.rawValue]] = Texture(
+                place: eye, rush: Self.turbulence(relative, right: listener.right, side: side), tone: 220,
+                width: 1.5)
+        }
+        pour(weather.rain, eye, kayak, leafed)
     }
 
-    private func pour(_ rain: Float, _ eye: V3) {
+    /// The downwind ear catches the wake of the head. Doubling air speed quadruples pressure.
+    static func turbulence(_ wind: V3, right: V3, side: Side) -> Float {
+        let speed = length(wind)
+        let across = dot(wind, right) / max(0.01, speed)
+        let pressure = min(16, speed) * min(16, speed)
+        return 0.00029 * pressure * (1 + 0.54 * across * side.sign)
+    }
+
+    private func pour(_ rain: Float, _ eye: V3, _ kayak: Kayak, _ leafed: Float) {
+        let lake = 1 - 0.499 * simd_smoothstep(0.55, 1, rain)
         board.textures[shower] = Texture(
-            place: eye, rush: 0.04 * rain * rain, tone: 2600, width: 2, grain: 0.068 * pow(rain, 0.8),
+            place: eye, rush: 0.04 * rain * rain * lake, tone: 2600, width: 2,
+            grain: 0.068 * pow(rain, 0.8) * lake,
             pace: 1.1 - 0.35 * rain)
-        // Drops on the lake close by ring one by one.
         board.textures[drops] = Texture(
-            place: V3(eye.x, 0, eye.z), bubbles: 240 * rain, radius: 0.8 + 0.5 * rain, ring: 0.02)
+            place: V3(eye.x, 0, eye.z), bubbles: 240 * rain, radius: 0.8 + 0.5 * rain, ring: 0.02 * lake)
+        let exposed = kayak.unmanned || kayak.capsized ? 0 : rain
+        board.textures[deck] = Texture(place: kayak.point([0, 0.22, -0.98]), grain: 0.029 * exposed)
+        board.textures[cap] = Texture(place: kayak.point([0, 0.94, 0]), grain: 0.017 * exposed)
+        func cover(_ sector: ForestMap.Sector) -> Float { sector.broadleaf * leafed + sector.conifer }
+        if let trees = sectors.max(by: { cover($0) < cover($1) }) {
+            board.textures[canopy] = Texture(place: trees.place, grain: 0.036 * rain * min(1, cover(trees)))
+        }
     }
 }

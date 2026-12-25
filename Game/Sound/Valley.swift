@@ -104,21 +104,58 @@ final class Valley {
                 falloff: 0.85, delay: delay), listener: listener, echo: echo)
     }
 
+    /// The first two distinct returns of a close attack. Leave the direct sound exactly on the stroke.
+    func answer(_ listener: V3) {
+        for i in board.cues.indices {
+            guard case .shot(var shot) = board.cues[i], shot.reflect, let p = shot.place,
+                simd_distance_squared(p, listener) < 150 * 150
+            else { continue }
+            look(from: listener)
+            guard let first = walls.first, simd_distance(first, listener) <= 150 else { continue }
+            if shot.gain >= 0.15 {
+                shot.tail = decay(listener)
+                board.cues[i] = .shot(shot)
+            }
+            reflect(shot, listener, echo: 0.7, nearby: true)
+        }
+    }
+
+    private func decay(_ listener: V3) -> Float {
+        guard let first = walls.first else { return 0 }
+        return min(1.8, max(0.25, 2 * simd_distance(first, listener) / Self.soundSpeed))
+    }
+
     /// Plays a loud sound with the time it takes to arrive, then what the walls of the valley send back.
     func call(_ shot: Shot, listener: V3, echo: Float) {
         guard let place = shot.place else { return board.play(shot) }
         var direct = shot
         direct.delay += simd_distance(place, listener) / Self.soundSpeed
-        board.play(direct)
-        guard echo > 0 else { return }
         look(from: listener)
-        for wall in walls {
-            let path = simd_distance(place, wall) + simd_distance(wall, listener)
-            guard path > simd_distance(place, listener) + 70 else { continue }
+        if echo > 0 { direct.tail = decay(listener) }
+        board.play(direct)
+        if echo > 0 { reflect(shot, listener, echo: echo, nearby: false) }
+    }
+
+    private func reflect(_ shot: Shot, _ listener: V3, echo: Float, nearby: Bool) {
+        guard let place = shot.place else { return }
+        let direct = simd_distance(place, listener)
+        func travel(_ wall: V3) -> Float { simd_distance(place, wall) + simd_distance(wall, listener) }
+        let ordered = nearby ? walls.sorted { travel($0) < travel($1) } : walls
+        var count = 0
+        for wall in ordered {
+            if nearby && count == 2 { break }
+            if nearby && simd_distance(wall, listener) > 150 { continue }
+            let path = travel(wall)
+            guard path > direct + (nearby ? 8 : 70) else { continue }
             var back = shot
-            back.group = .nature
+            count += 1
+            back.returning = true
+            back.reflect = false
+            back.tail = 0
+            if !nearby { back.group = .nature }
             back.place = wall
-            back.delay += path / Self.soundSpeed
+            // A nearby shot is already timed to arrive by the direct path.
+            back.delay += (path - (nearby ? direct : 0)) / Self.soundSpeed
             // Level for the whole way, while the direction is that of the wall.
             let travelled = pow(shot.near / max(shot.near, path), shot.falloff)
             back.near = simd_distance(wall, listener)
@@ -131,21 +168,21 @@ final class Valley {
 
     /// Steep ground that faces the listener in eight directions.
     private func look(from place: V3) {
-        if let scanned, simd_distance(scanned, place) < 60 { return }
+        if let scanned, simd_distance(scanned, place) < 12 { return }
         scanned = place
         walls = []
         for ray in 0..<8 {
             let a = (Float(ray) + 0.3) * .pi / 4
             let way = SIMD2(cos(a), sin(a))
-            var reach: Float = 60
+            var reach: Float = 10
             while reach < 4200 {
                 let p = SIMD2(place.x, place.z) + way * reach
                 let height = lake.height(p.x, p.y)
-                if height > 25, lake.normal(p.x, p.y).y < 0.80 {
+                if height > (reach <= 150 ? 5 : 25), lake.normal(p.x, p.y).y < 0.80 {
                     walls.append(V3(p.x, height, p.y))
                     break
                 }
-                reach += 15 + reach * 0.03
+                reach += (reach < 150 ? 4 : 15) + reach * 0.03
             }
         }
         // More than five answers blur into one.

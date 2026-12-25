@@ -49,7 +49,8 @@ final class HullSound {
         board.play(
             Shot(
                 clip: (surface == .wood ? wood : rock).any(&dice), group: .water, place: place,
-                gain: min(1.7, 0.16 + speed * 0.85), pace: dice.between(0.88, 1.12), near: 1.5, falloff: 0.5))
+                gain: min(1.7, 0.16 + speed * 0.85), pace: dice.between(0.88, 1.12), near: 1.5, falloff: 0.5,
+                reflect: true))
         board.noise = dice
     }
 

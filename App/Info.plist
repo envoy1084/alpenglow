@@ -12,6 +12,7 @@
     <key>LSApplicationCategoryType</key><string>public.app-category.games</string>
     <key>LSMinimumSystemVersion</key><string>15.0</string>
     <key>NSHighResolutionCapable</key><true/>
+    <key>NSMotionUsageDescription</key><string>Alpenglow uses headphone motion to keep sounds in place as you turn your head.</string>
     <key>NSPrincipalClass</key><string>NSApplication</string>
 </dict>
 </plist>

@@ -5,7 +5,10 @@ import simd
 /// Chooses when music plays, which piece, and how many of its players join in. Silence is most of it.
 final class Score {
     /// What a guided day wants to hear now.
-    struct Programme: Equatable { var piece: String? }
+    struct Programme: Equatable {
+        var piece: String?
+        var ending = false
+    }
 
     private static let stems = ["keys", "strings", "plucked", "horn"]
     private let folder: URL
@@ -20,9 +23,11 @@ final class Score {
     private var rehearsal = false
     /// Seconds since the guided day asked for the piece that is not playing yet.
     private var called: Float = 0
+    private var requested: String?
     private var arrival: SIMD2<Float>?
     private var hornAt: Float?
     private var leaveAt: Float?
+    private var stopAt: Float?
     private var overboard: Float = 0
     private var rescue: Float = 1
     private var cast = SIMD4<Float>(repeating: 1)
@@ -55,6 +60,8 @@ final class Score {
         stop()
         heard.removeAll()
         moments = MusicMoments()
+        requested = nil
+        called = 0
         rest = 90
         credit = 0
         rescue = 1
@@ -72,10 +79,11 @@ final class Score {
         cast.replace(with: pointwiseMin(cast, SIMD4(repeating: 1.1)), where: needs .> 0.6)
     }
 
-    private func start(_ name: String) throws {
+    private func start(_ name: String, guided: Bool = false) throws {
         let urls = Self.stems.map { folder.appendingPathComponent("\(name)-\($0).m4a") }
         if let playing { retired = playing }
-        playing = try MusicStream(urls)
+        // The files have two seconds of lead-in before the first downbeat.
+        playing = try MusicStream(urls, from: guided ? bars[name]?.first ?? 0 : 0)
         heard.insert(name)
         self.name = name
         needs = Piece.all.first { $0.name == name }?.needs ?? .zero
@@ -83,6 +91,7 @@ final class Score {
         settled = .zero
         levels = .zero
         leaveAt = nil
+        stopAt = nil
         hornAt = nil
         arrival = nil
     }
@@ -99,7 +108,9 @@ final class Score {
     /// A guided day is written like a film. A free one earns its music.
     private func next(_ moment: MusicMoments.Cue?, _ mood: Mood) -> String? {
         if let programme = mood.programme {
-            guard let piece = programme.piece, !heard.contains(piece), called > 6 else { return nil }
+            guard !programme.ending, let piece = programme.piece, !heard.contains(piece), called > 6 else {
+                return nil
+            }
             return piece
         }
         guard let moment, rest <= 0, credit >= 20 else { return nil }
@@ -125,7 +136,11 @@ final class Score {
 
     func update(_ mood: Mood, waiting: Bool, _ dt: Float) {
         let moment = moments.update(mood, dt)
-        called = mood.programme?.piece == nil || mood.programme?.piece == name ? 0 : called + dt
+        if requested != mood.programme?.piece {
+            requested = mood.programme?.piece
+            called = 0
+        }
+        if requested != nil && requested != name { called += dt }
         // Save 32 seconds in every hundred. Reserve the next bar and the whole exit before spending the last.
         credit += dt * (playing == nil ? 0.32 : -0.68)
         rest -= dt
@@ -138,16 +153,27 @@ final class Score {
             let seconds = playing.seconds
             let next = bar?.left ?? 0
             let interrupted = mood.hush > 0 || overboard > 10 || (mood.storm > 0.6 && name != Piece.storm)
-            let isOver = mood.programme.map { $0.piece != name } ?? (!rehearsal && credit <= (8 + next) * 0.68)
-            if leaveAt == nil, interrupted || isOver {
+            if let programme = mood.programme, let name, let starts = bars[name], let last = starts.last {
+                // Leave room for the next downbeat and a whole number of bars of release, even at the file end.
+                if leaveAt == nil {
+                    if interrupted || programme.ending || programme.piece != name {
+                        let first = seconds + next
+                        leaveAt = first
+                        stopAt = starts.first { $0 >= first + 6 } ?? last
+                    } else if seconds >= last - 12 {
+                        leaveAt = starts.last { $0 <= last - 6 } ?? last - 6
+                        stopAt = last
+                    }
+                }
+            } else if leaveAt == nil, interrupted || (!rehearsal && credit <= (8 + next) * 0.68) {
                 leaveAt = seconds + next
             }
-            if let leaveAt, seconds >= leaveAt + 8 { return stop() }
+            if let leaveAt, seconds >= (stopAt ?? leaveAt + 8) { return stop() }
         } else {
             guard !mood.overboard, mood.hush == 0, let name = next(moment, mood) else { return }
             do {
-                try start(name)
-                if moment == .arrival { arrival = mood.goal?.spot }
+                try start(name, guided: mood.programme != nil)
+                if mood.programme == nil, moment == .arrival { arrival = mood.goal?.spot }
             } catch {
                 // A missing recording must not interrupt the trip or send us to disk at every flash.
                 heard.insert(name)
@@ -178,7 +204,8 @@ final class Score {
         levels = settled * rescue
         if let leaveAt {
             // The horn goes first. Keys carry the last two seconds alone.
-            let elapsed = SIMD4<Float>(repeating: seconds - leaveAt)
+            let duration = max(0.01, (stopAt ?? leaveAt + 8) - leaveAt)
+            let elapsed = SIMD4<Float>(repeating: (seconds - leaveAt) * 8 / duration)
             levels *= simd_clamp((SIMD4(8, 6, 5, 3) - elapsed) / 3, .zero, SIMD4(repeating: 1))
         }
     }

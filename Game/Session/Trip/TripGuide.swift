@@ -113,6 +113,8 @@ struct TripGuide {
     var isHushed: Bool { stage != .free && trip.chapters[chapter].hush }
     /// The piece of music that belongs to this part of the way.
     var music: String? { isFree ? nil : trip.chapters[chapter].music }
+    /// Not even music. A hushed chapter with a piece of its own plays it.
+    var isSilent: Bool { isHushed && music == nil }
 
     /// Compass bearing along the way. Nil while the player should look elsewhere, or may.
     var course: Float? {

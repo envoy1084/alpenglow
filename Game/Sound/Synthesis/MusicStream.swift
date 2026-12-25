@@ -18,12 +18,18 @@ final class MusicStream {
     private let buffer: AVAudioPCMBuffer
     private let gains = samples(MusicStream.stems)
 
-    init(_ urls: [URL]) throws {
+    private let origin: Float
+
+    init(_ urls: [URL], from seconds: Float = 0) throws {
+        origin = seconds
         files = try urls.prefix(Self.stems).map { try AVAudioFile(forReading: $0) }
         guard let format = files.first?.processingFormat, format.sampleRate == Double(soundRate),
             files.allSatisfy({ $0.processingFormat == format }), format.channelCount == 2,
             let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(Self.chunk))
         else { throw BuildError.resource("A piece in Assets/Sound/Score is not 48 kHz stereo.") }
+        if seconds > 0 {
+            for file in files { file.framePosition = AVAudioFramePosition(seconds * soundRate) }
+        }
         self.buffer = buffer
         fill()
     }
@@ -34,7 +40,7 @@ final class MusicStream {
     }
 
     var finished: Bool { played.load(ordering: .acquiring) >= end.load(ordering: .acquiring) }
-    var seconds: Float { Float(played.load(ordering: .relaxed)) / soundRate }
+    var seconds: Float { origin + Float(played.load(ordering: .relaxed)) / soundRate }
 
     /// Call often from the game's thread. It returns at once.
     func refill(waiting: Bool) {

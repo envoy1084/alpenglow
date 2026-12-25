@@ -1,4 +1,4 @@
-"""Cut and clean the CC0 recordings and model the bells, horn, knocks and interface sounds.
+"""Cut and clean the field recordings and model the bells, horn, knocks and interface sounds.
 
 Run from the repository root, with the names of the groups to make or none for all. Writes 16 bit mono clips to Assets/Sound/Clips, numbered per sound: Chaffinch-1.wav.
 """
@@ -341,13 +341,47 @@ def boathouse():
     save("Departure", 1, fade(call[: int(0.435 * RATE)], 0.002, 0.18))
 
 
+def valley():
+    # A short attack keeps each call, footfall or knock on the movement that made it.
+    cuts = {
+        "Goosander": (300, 5100, [(22.0, 23.3), (30.1, 32.0)]),
+        "Tufted": (500, 6400, [(1.25, 2.95), (7.55, 8.88)]),
+        "Heron": (270, 4900, [(20.14, 20.93), (21.46, 22.45)]),
+        "Cormorant": (230, 3600, [(15.65, 16.85), (16.9, 18.0)]),
+        "Gull": (450, 7200, [(0.83, 2.08), (3.98, 4.82)]),
+        "Swallow": (1900, 10500, [(4.27, 5.72), (6.32, 7.55)]),
+        "Chough": (950, 7800, [(1.06, 2.4), (9.34, 10.44)]),
+        "GoldenEagle": (800, 7000, [(1.58, 2.61), (2.73, 3.64)]),
+        "CragMartin": (1650, 9000, [(2.08, 2.97), (4.38, 5.57)]),
+        "AlpineSwift": (1800, 9400, [(1.65, 2.72), (3.48, 4.38)]),
+        "Kingfisher": (3500, 9200, [(0.65, 1.03), (2.64, 3.18)]),
+        "Wings": (90, 7200, [(1.42, 1.83), (4.15, 4.54), (4.93, 5.31)]),
+        "Pebbles": (240, 9800, [(0, 0.99)]),
+        "Bark": (110, 6500, [(0, 0.45)]),
+        "RainCap": (180, 9200, [(0.7, 9.7)]),
+        "RainDeck": (135, 6700, [(17, 26)]),
+        "RainLeaves": (790, 12600, [(7, 16)]),
+        "Laugh": (190, 8000, [(0.10, 0.93)]),
+        "Hum": (140, 4300, [(0.03, 0.69)]),
+        "Crowd": (200, 5100, [(0.08, 1.4)]),
+        "Handle": (1100, 10200, [(0.19, 0.42)]),
+        # Bring out the 687 Hz ring under the bright clapper.
+        "Lantern": (320, 980, [(0.21, 3.05)]),
+    }
+    for name, (low, high, parts) in cuts.items():
+        whole = band(recording(name), low, high)
+        for i, (start, end) in enumerate(parts, 1):
+            x = whole[int(start * RATE):int(end * RATE)]
+            save(name, i, fade(x, 0.005, min(0.12, (end - start) / 5)))
+
+
 if __name__ == "__main__":
     wanted = sys.argv[1:]
-    for make in (recordings, cow_bells, church_bell, steamer, knocks, scrape, body, interface, strokes, boathouse):
+    for make in (recordings, cow_bells, church_bell, steamer, knocks, scrape, body, interface, strokes, boathouse, valley):
         if wanted and make.__name__ not in wanted:
             continue
-        # The blade and room packs must match whether baked alone or after all the older recordings.
-        if make in (strokes, boathouse):
+        # The blade, room and valley packs must match whether baked alone or after all the older recordings.
+        if make in (strokes, boathouse, valley):
             rng = np.random.default_rng(1084)
         make()
         print(make.__name__, flush=True)

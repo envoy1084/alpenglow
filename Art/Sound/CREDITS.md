@@ -1,12 +1,43 @@
 # Sound sources
 
-Everything here is CC0 or public domain, so credit is a courtesy. `sources.py` fetches each file. Anything not listed is modelled in `clips.py` or in `Game/Sound`: bubbles, splashes, wind, bells, whistle, knocks, scrape, breath, cloth and the boathouse sounds. The music is original (`pieces.py`, `hours.py`).
+The golden eagle recording is CC BY. All other recordings are CC0 or public domain. `sources.py` fetches each file. Anything not listed is modelled in `clips.py` or in `Game/Sound`: bubbles, splashes, wind, bells, whistle, knocks, scrape, breath, cloth and the boathouse sounds. The music is original (`pieces.py`, `hours.py`).
 
 Run `research/scratchpad/venv/bin/python Art/Sound/clips.py strokes boathouse` to rebuild the blade and room clips. The departure uses the first two attacks of the existing Discover clip.
 
 ## Paddle
 
 The 16 blade contacts use the public preview of [Kayaking on the Chattahoochie after dark](https://freesound.org/s/155853/) by britelife, CC0.
+
+## The valley
+
+Run `research/scratchpad/venv/bin/python Art/Sound/clips.py valley` to rebuild these clips. The bake cuts, filters and normalizes the original recordings. The game changes speed and level with distance and movement.
+
+The swan uses a wing recording. The pebbles are foley. Rain on plastic and canvas stands in for the deck and cap. The lantern bell is a small bell from the Fribourg funicular. The steamer uses a modelled steam whistle. It is not a recording of the Lötschberg.
+
+| Clip | Author | Licence | Source |
+| --- | --- | --- | --- |
+| Cormorant | jeremybarker | CC0 | https://www.inaturalist.org/observations/108097119 |
+| Chough | sastreo | CC0 | https://www.inaturalist.org/observations/122634474 |
+| Gull | icemuon | CC0 | https://www.inaturalist.org/observations/272715678 |
+| Goosander | jeremybarker | CC0 | https://www.inaturalist.org/observations/107690914 |
+| Tufted | crazycootlady | CC0 | https://www.inaturalist.org/observations/272814647 |
+| CragMartin | margherita_bg | CC0 | https://www.inaturalist.org/observations/218612206 |
+| AlpineSwift | margherita_bg | CC0 | https://www.inaturalist.org/observations/290266805 |
+| Swallow | david_hurtado | CC0 | https://www.inaturalist.org/observations/161406508 |
+| GoldenEagle | robin robinson | [CC BY](https://creativecommons.org/licenses/by/4.0/) | https://www.inaturalist.org/observations/269339316 |
+| Heron | ellyne | CC0 | https://www.inaturalist.org/observations/356208685 |
+| Kingfisher | norrland | CC0 | https://www.inaturalist.org/observations/187015100 |
+| Wings | Rickplayer | CC0 | https://freesound.org/s/530479/ |
+| Pebbles | bbrocer | CC0 | https://freesound.org/s/398698/ |
+| Bark | exe2be | CC0 | https://freesound.org/s/535457/ |
+| RainLeaves | Damascus8 | CC0 | https://freesound.org/s/671244/ |
+| RainDeck | TSP-Talk | CC0 | https://freesound.org/s/801338/ |
+| Hum | esperar | CC0 | https://freesound.org/s/170768/ |
+| Handle | j1987 | CC0 | https://freesound.org/s/335748/ |
+| Laugh | amoyssiadis | CC0 | https://freesound.org/s/397673/ |
+| Crowd | mglennsound | CC0 | https://freesound.org/s/678668/ |
+| RainCap | Colonnades | CC0 | https://freesound.org/s/760054/ |
+| Lantern | felix.blume | CC0 | https://freesound.org/s/434152/ |
 
 ## Places, Wikimedia Commons
 

@@ -1,5 +1,6 @@
 import EngineCore
 import Foundation
+import ImageIO
 import simd
 
 /// Which way the woods lie and how thick they are, from the surveyed trees.
@@ -13,8 +14,8 @@ final class ForestMap {
     }
 
     static let sectors = 4
-    private static let spacing: Float = 24
-    private static let size = 128
+    private static let spacing: Float = 48
+    private static let size = 512
     private struct Cell {
         var broadleaf: Float = 0
         var conifer: Float = 0
@@ -25,7 +26,14 @@ final class ForestMap {
     /// Tops of tall trees near the water, where birds sing.
     private(set) var perches: [V3] = []
 
-    init(_ url: URL, lake: LakeSurvey) throws {
+    init(_ lake: LakeSurvey) throws {
+        for file in ["Trees.bin", "Falls.trees"] {
+            try survey(lake.folder.appendingPathComponent(file))
+        }
+        try fill(lake)
+    }
+
+    private func survey(_ url: URL) throws {
         let data = try Data(contentsOf: url)
         let stride = 32
         data.withUnsafeBytes { raw in
@@ -45,6 +53,47 @@ final class ForestMap {
         }
     }
 
+    /// Fill unsurveyed cells with the same canopy heights the distant terrain uses.
+    private func fill(_ lake: LakeSurvey) throws {
+        let file = lake.folder.appendingPathComponent("Woods.png")
+        guard let source = CGImageSourceCreateWithURL(file as CFURL, nil),
+            let image = CGImageSourceCreateImageAtIndex(source, 0, nil), image.bitsPerPixel == 8,
+            let texels = image.dataProvider?.data as Data?
+        else { throw BuildError.resource("Woods.png is missing or not grey. Run make assets.") }
+        let side = image.width / Self.size
+        for index in cells.indices where cells[index].height == 0 {
+            let i = index % Self.size
+            let j = index / Self.size
+            let x = (Float(i - Self.size / 2) + 0.5) * Self.spacing
+            let z = (Float(j - Self.size / 2) + 0.5) * Self.spacing
+            let ground = lake.height(x, z)
+            guard ground > -30, ground < 520 else { continue }
+            var tallest: Float = 0
+            var crown = V3.zero
+            var leaves: Float = 0
+            for y in stride(from: 1, to: side, by: 2) {
+                for u in stride(from: 1, to: side, by: 2) {
+                    let tall = Float(texels[(j * side + y) * image.bytesPerRow + i * side + u]) * (40 / 255)
+                    guard tall > 4 else { continue }
+                    leaves += tall * tall / 900
+                    if tall > tallest {
+                        let step = Self.spacing / Float(side)
+                        let px = x + (Float(u - side / 2) + 0.5) * step
+                        let pz = z + (Float(y - side / 2) + 0.5) * step
+                        let root = lake.height(px, pz)
+                        if root <= 0 { continue }
+                        crown = V3(px, root + tall * 0.85, pz)
+                        tallest = tall
+                    }
+                }
+            }
+            guard tallest > 0 else { continue }
+            let pine = 0.2 + 0.7 * simd_smoothstep(50, 500, ground)
+            cells[index] = Cell(broadleaf: leaves * (1 - pine), conifer: leaves * pine, height: crown.y)
+            if tallest > 9, crown.y < 100 { perches.append(crown) }
+        }
+    }
+
     private static func cell(_ x: Float, _ z: Float) -> Int? {
         let i = Int((x / spacing + Float(size) / 2).rounded(.down))
         let j = Int((z / spacing + Float(size) / 2).rounded(.down))
@@ -55,8 +104,8 @@ final class ForestMap {
     func around(_ eye: V3) -> [Sector] {
         var result = [Sector](repeating: Sector(), count: Self.sectors)
         var weights = [Float](repeating: 0, count: Self.sectors)
-        for dj in -10...10 {
-            for di in -10...10 {
+        for dj in -5...5 {
+            for di in -5...5 {
                 let offset = SIMD2(Float(di), Float(dj)) * Self.spacing
                 guard let index = Self.cell(eye.x + offset.x, eye.z + offset.y) else { continue }
                 let cell = cells[index]
