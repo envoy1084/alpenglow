@@ -14,6 +14,7 @@ from bank_trees import FORMS, tree
 from foliage import RECORD as VERTEX, SNAG, SPRUCE_BARK
 from leaves import bank_blades
 from plant import KIND, OUT, RECORD
+from shelves import WALL, windows
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "Shore"))
 from contacts import vertices  # noqa: E402
@@ -77,6 +78,12 @@ def clear_of_stone(spot, stems, rocks):
     return True
 
 
+def slope(shore, x, z):
+    dx = shore.at(x + 1, z) - shore.at(x - 1, z)
+    dz = shore.at(x, z + 1) - shore.at(x, z - 1)
+    return np.hypot(dx, dz) / 2
+
+
 def fit_to_rocks(near, shore):
     """A dry point on the height survey may still lie inside a boulder added to the bank."""
     rocks = list(ledges(near["place"][:, ::2]))
@@ -85,20 +92,21 @@ def fit_to_rocks(near, shore):
     grid = np.mgrid[-20:21, -20:21].reshape(2, -1).T * .25
     grid = grid[np.linalg.norm(grid, axis=1) <= 5.]
     keep = np.ones(len(near), dtype=bool)
+    steep = slope(shore, *near["place"][:, ::2].T) > WALL
     for index, plant in enumerate(near):
         foot = plant["place"][::2]
         stems = low_stems(plant)
         distance = np.linalg.norm(centres - foot, axis=1) - radii
         reach = np.linalg.norm(stems[:, ::2], axis=1).max()
         local = [rocks[i] for i in np.flatnonzero(distance < reach + 5.1)]
-        if clear_of_stone(plant["place"], stems, local):
+        if not steep[index] and clear_of_stone(plant["place"], stems, local):
             continue
         # Keep to the same shelf where possible. Never crowd a neighbouring tree to save a shrub.
         trial = foot + grid
         height = shore.at(*trial.T) - .09
         rank = np.linalg.norm(grid, axis=1) + 1.2 * abs(height - plant["place"][1])
         other = np.delete(near["place"][:, ::2], index, 0)
-        dry = np.flatnonzero((height > .08) & (height < 2.75))
+        dry = np.flatnonzero((height > .08) & (height < 2.75) & (slope(shore, *trial.T) <= WALL))
         for j in dry[np.argsort(rank[dry])]:
             spot = np.array([trial[j, 0], height[j], trial[j, 1]])
             if np.linalg.norm(other - trial[j], axis=1).min() >= 3. and clear_of_stone(spot, stems, local):
@@ -159,6 +167,7 @@ def place():
     near["wide"] = rng.integers(61, 191, len(near))
     near["spare"][:, 0] = 2
     near = fit_to_rocks(near[near["place"][:, 1] > .04], shore)
+    near = windows(near)
     near = near[np.argsort(near["place"][:, 0])]
     np.concatenate([plants, near]).tofile(OUT / "Plants.bin")
     print("near", len(near), "distant", np.count_nonzero(plants["spare"][:, 0]))

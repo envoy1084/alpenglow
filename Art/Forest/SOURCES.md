@@ -24,3 +24,10 @@ After the lake and buildings are in place, run `Art/Forest/plant.py`, `Art/Fores
 Run `make bank` after `Art/Shore/scatter.py`. It checks low stems against the posed rock and wall meshes and looks for a clear site within five metres. It fills any gaps in the bark cache with `Art/Forest/scans.py`. It reads the half-metre shore and tree surveys. It replaces the previous close records in `Plants.bin` and writes four levels each for BankAlder, BankBeech, BankAsh and BankHazel. Each has four individuals. The unsuffixed one leans over the water. B has shed a low fork, C grows sideways into a gap and D has lost its leader. These original forms reuse the bark and twig maps above.
 
 Byte 22 of each record is zero on shared trees, one on infill seen only at distance and two on close bank trees. The last two groups crossfade at 40 to 60 m. Cameras and wildlife use the close forms. The distant pictures and cover maps still use the original stand.
+
+Planting checks the survey over two metres. On grades steeper than 55°, a tree needs a dry shelf within 1.5 m.
+Above 65° only low yew, spruce and shrubs can move to one. Every shelf has a 1.2 m footprint and a grade below
+35°. Four percent of the tall stand forms groups of snags. The fine Giessbach survey supplies the shrub sites.
+
+The six wall openings in `shelves.py` are off. Add a wall name to `OPEN` when its rock is ready, for example
+`OPEN = ("stream",)`, then repeat the planting and bank bakes. The short understorey and the upper fringe stay.
