@@ -324,7 +324,9 @@ final class Renderer {
                 try command.render(
                     "Mirror", color: mirror, depth: mirrorDepth, secondary: mirrorMotion, notes: mirrorGround
                 ) { encoder in
-                    try solids(encoder, below, objects, mirror: true)
+                    let shown = PaddlerImage.isSeen(
+                        scene.body, boat: craftObjects[0].now, in: ViewSides(below.clip))
+                    try solids(encoder, below, objects, mirror: true, paddler: shown)
                     var upright = frame
                     upright.air.z = 1
                     backdrop(encoder, frame: upright)
@@ -392,7 +394,8 @@ final class Renderer {
     }
 
     private func solids(
-        _ encoder: MTLRenderCommandEncoder, _ frame: Frame, _ objects: [ModelRenderer.Placed], mirror: Bool
+        _ encoder: MTLRenderCommandEncoder, _ frame: Frame, _ objects: [ModelRenderer.Placed], mirror: Bool,
+        paddler: Bool = true
     ) throws {
         encoder.setDepthStencilState(solid)
         encoder.set(frame, at: 0)
@@ -404,7 +407,9 @@ final class Renderer {
         models.draw(
             encoder, objects, sky: sky, shadows: shadows, ridges: terrain.ridges, view: frame.clip,
             far: mirror)
-        person.draw(encoder, sky: sky, shadows: shadows, ridges: terrain.ridges, mirror: mirror)
+        if paddler {
+            person.draw(encoder, sky: sky, shadows: shadows, ridges: terrain.ridges, mirror: mirror)
+        }
         terrain.place(
             encoder, frame, mirror: mirror, pixel: mirror ? frame.up.w / quality.mirrorShare : frame.up.w)
         forest.draw(encoder, frame, sky: sky, shadows: shadows, ridges: terrain.ridges, mirror: mirror)
