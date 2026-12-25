@@ -345,6 +345,8 @@ class Scatter:
         # The survey is cut away under the falls. A wall scan across this cut exposes its open rim.
         walls = np.isin(kind, [self.names.index("FaceA"), self.names.index("FaceB")])
         centres = table["p"][walls, ::2]
+        # Keep the old random draws for the other banks, but leave the new Giessbach wall clear.
+        keep[walls] &= (abs(centres[:, 0] - 3719) > 36) | (abs(centres[:, 1] + 2288) > 22)
         for stream in self.streams:
             course, mouth = outlet(self, stream)
             channel = course[np.linalg.norm(course - course[mouth], axis=1) < 11]

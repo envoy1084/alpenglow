@@ -30,6 +30,12 @@ of existing wood scans change. `Lakeside.bin` marks the basin cells within 37 m 
 limestone flakes. `undercut.py` reads `Forest/Plants.bin` to place roots, twigs and litter. The last float of each
 32-byte scatter record limits how far this detail shows in metres at High. Zero keeps the usual range for that kind.
 
+Run `make cliffs` after the Falls survey. It caches the three Poly Haven glTF meshes and their 4K diffuse
+maps in `research/scratchpad/cliffs`. The shell at Giessbach replaces the old wall scans in this patch.
+The bake writes `Assets/Shore/Giessbach.cliff` and `Assets/Shore/cliff.json`. Keep these files together.
+The first holds a closed grid, material values and tile bounds for four levels. The second holds slices
+of the same grid across the kayak's draught. The cliff uses the bank's existing ground maps.
+
 | Asset | Author | Licence | From |
 | --- | --- | --- | --- |
 | Rock Boulder Cracked | Dario Barresi, Dimitrios Savva | CC0 | https://polyhaven.com/a/rock_boulder_cracked |
@@ -39,6 +45,9 @@ limestone flakes. `undercut.py` reads `Forest/Plants.bin` to place roots, twigs 
 | Namaqualand Boulder 04 | Jenelle van Heerden | CC0 | https://polyhaven.com/a/namaqualand_boulder_04 |
 | Rock Face 01 | Dario Barresi | CC0 | https://polyhaven.com/a/rock_face_01 |
 | Rock Face 02 | Dario Barresi, Rico Cilliers | CC0 | https://polyhaven.com/a/rock_face_02 |
+| Coastal Cliff 02 | Rob Tuytel | CC0 | https://polyhaven.com/a/coastal_cliff_02 |
+| Mountainside | Dario Barresi, Rico Cilliers | CC0 | https://polyhaven.com/a/mountainside |
+| Namaqualand Cliff 02 | Dario Barresi, Rico Cilliers | CC0 | https://polyhaven.com/a/namaqualand_cliff_02 |
 | Coast Land Rocks 04 | Rob Tuytel, Rico Cilliers | CC0 | https://polyhaven.com/a/coast_land_rocks_04 |
 | Rock Moss Set 01 | Kless Gyzen | CC0 | https://polyhaven.com/a/rock_moss_set_01 |
 | Root Cluster 01 | Jenelle van Heerden, Rico Cilliers | CC0 | https://polyhaven.com/a/root_cluster_01 |
