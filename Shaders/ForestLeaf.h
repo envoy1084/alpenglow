@@ -42,7 +42,7 @@ inline float3 giveWay(float3 local, Stance t, Plant p, constant Frame &f, thread
 inline float3 windOnTwig(TreeVertex v, float3 local, Stance t, Plant p, constant Frame &f,
                          thread float3 &past) {
     float3 moved = sway(local, float(v.tag.z) / 255., p, f, past);
-    if (p.spare)
+    if (p.spare && p.bank != 3)
         moved += giveWay(local, t, p, f, past);
     if (v.tag.y == bladeLayer) {
         // The petiole shares the shoot's motion. The free end twists faster in a gust.
@@ -58,7 +58,7 @@ inline float3 windOnTwig(TreeVertex v, float3 local, Stance t, Plant p, constant
 
 inline LeafIn leafVertex(TreeVertex v, Seen one, Plant p, Kind k, constant Frame &f) {
     Stance t = stand(p, k, f);
-    float3 local = float3(v.place) * t.scale.xyx, spot = t.offset + t.out(local);
+    float3 local = float3(v.place) * t.scale.xyx, spot = t.at(local);
     float limb = float(v.tag.z) / 255.;
     LeafIn out;
     float3 past, moved = windOnTwig(v, local, t, p, f, past);
