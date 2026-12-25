@@ -64,7 +64,7 @@ extension SettingRow {
             "Ripples and wake", "How fine small waves, the wake and their light on the bed are.", "Water",
             \.graphics.waterSimulation),
         level("Spray", "The number of drops from blade and bow.", "Water", \.graphics.spray),
-        level("Shadows", "How sharp the edges of the sun's shadows are.", "Light", \.graphics.shadows),
+        level("Shadows", "How sharp the edges of the sun’s shadows are.", "Light", \.graphics.shadows),
         pick(
             "Light between things", "Things close together shade and light each other.", "Light",
             \.graphics.nearLight, ["Off", "On", "Fine"]),

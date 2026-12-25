@@ -41,7 +41,7 @@ extension SettingRow {
             "Height", "Raises the view from behind.", "From outside", \.cameras.height, in: -0.4...2.5, step: 0.1
         ) { String(format: "%+.1f m", $0) },
         percent(
-            "Follows closely", "How tightly the view follows the boat's turns.", "From outside",
+            "Follows closely", "How tightly the view follows the boat’s turns.", "From outside",
             \.cameras.stiffness, in: 0.4...2.5, step: 0.1),
         percent("Bow: width", "", "From outside", \.cameras.bowWidth, in: 0.7...1.4),
         percent("Beside: width", "", "From outside", \.cameras.besideWidth, in: 0.7...1.4),
@@ -51,7 +51,7 @@ extension SettingRow {
         percent("Everything", "All sounds together.", "", \.volumes.master),
         percent("Water", "Waves, the hull and the shore.", "", \.volumes.water),
         percent("Paddle", "Blades, drips and strokes.", "", \.volumes.paddle),
-        percent("Breath", "The paddler's own breathing.", "", \.volumes.voice),
+        percent("Breath", "The paddler’s own breathing.", "", \.volumes.voice),
         percent("Animals", "Birds, fish, cows and their bells.", "", \.volumes.wildlife),
         percent("Valley", "Wind, forest, falls, church bells, trains and thunder.", "", \.volumes.nature),
         percent("Music", "", "", \.volumes.music),
@@ -88,7 +88,7 @@ extension SettingRow {
             "Signs on the water", "What leads you to the next place on the day with Lena.", "Paddling",
             \.ride.signs, ["Lanterns and a calm lane", "Lanterns", "Nothing"]),
         percent(
-            "Help with balance", "How well the paddler's hips keep the boat upright.", "Paddling",
+            "Help with balance", "How well the paddler’s hips keep the boat upright.", "Paddling",
             \.ride.balance),
         flag(
             "Help with strokes", "The paddler braces and leans into turns unasked.", "Paddling",
@@ -171,7 +171,7 @@ extension SettingRow {
             "Time to read", "How long notices and names of places stay.", "", \.reading.patience, in: 0.5...3,
             step: 0.25),
         flag("Subtitles", "What is said stands on the screen.", "", \.reading.subtitles),
-        flag("Sounds in words", "Thunder, a steamer's whistle or a knock on the hull.", "", \.reading.soundWords),
+        flag("Sounds in words", "Thunder, a steamer’s whistle or a knock on the hull.", "", \.reading.soundWords),
         percent("Size of subtitles", "", "", \.reading.subtitleSize, in: 0.8...2, step: 0.1),
         pick("Behind subtitles", "", "", \.reading.subtitleBacking, ["Soft shade", "Dark ground", "Nothing"]),
         pick(
