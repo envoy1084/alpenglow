@@ -39,11 +39,15 @@ final class WaterContact {
         return whole
     }
 
-    func update(_ dt: Float, _ kayak: Kayak, _ swell: Swell, _ body: Body, others: [WakeField.Push]) {
+    func update(
+        _ dt: Float, _ kayak: Kayak, _ swell: Swell, _ body: Body, animals: [WakeField.Push],
+        others: [WakeField.Push]
+    ) {
         pushes = []
         spouts = []
         guard dt > 0 else { return }
-        pushes = others
+        pushes = animals + others
+        for animal in animals { spatter(animal, dt) }
         let shape = kayak.outfit.paddle.blade
         bladeHalf = (shape.span / 2, shape.width / 2)
         for side in Side.allCases { blade(side, dt, kayak) }
@@ -113,6 +117,19 @@ final class WaterContact {
             liftOut(i, middle, tip, across, motion)
         }
         drip(i, tip, middle, across, motion, along, dt)
+    }
+
+    /// A leaping fish and the feet of a duck that takes off throw drops while they break the surface.
+    private func spatter(_ push: WakeField.Push, _ dt: Float) {
+        let strength = -push.force.x / 2
+        guard strength > 0.3 else { return }
+        let place = V3(push.place.x, 0.02, push.place.y)
+        let across = V3(push.place.z, 0, push.place.z * 0.6)
+        spouts.append(
+            .init(
+                .droplet, from: place - across, to: place + across,
+                count: Int((min(1.4, strength) * 2600 * dt).rounded(.up)), speed: V3(0, 0.7 + strength * 1.1, 0),
+                scatter: 0.7, radius: 0.0012...0.0046))
     }
 
     private func splashIn(_ middle: V3, _ tip: V3, _ across: V3, _ motion: V3) {

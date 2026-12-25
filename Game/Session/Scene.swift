@@ -52,6 +52,8 @@ final class Scene {
     var lane: CalmLane?
     /// A fresh wind on its way over the lake. One sees it on the water before one feels it.
     var squall: Squall?
+    /// What happens near the player, and when.
+    var staging = Staging()
     /// Stops the boat and the water while the cameras keep working.
     var frozen = false
     private(set) var start = Start.all[0]
@@ -197,7 +199,9 @@ final class Scene {
             body.update(dt, kayak, weather)
             lead?.update(dt, scene: self)
             crowd.update(dt, scene: self)
+            stageEvents(dt)
         }
+        camera.lure = staging.director.lure
         eye = look(dt)
     }
 }

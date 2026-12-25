@@ -64,6 +64,12 @@ extension Band {
     var swarms: [V4] { [] }
 }
 
+/// Birds that take off when something comes at them.
+protocol Shy: Band {
+    var canFlee: Bool { get }
+    func flee(from danger: SIMD2<Float>)
+}
+
 /// Hands out numbers that keep each animal apart from every other.
 enum Tag {
     private static var last = 0

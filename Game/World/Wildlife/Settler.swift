@@ -39,6 +39,15 @@ struct Settler {
             seed: Seed(value: 5))
     }
 
+    /// One trout just under the surface.
+    func riser(at place: SIMD2<Float>) -> Shoal {
+        Shoal(.trout, count: 1, at: place, bed: lake.height(place.x, place.y), seed: Seed(value: 17))
+    }
+
+    func dragonfly(at place: SIMD2<Float>) -> Band {
+        Flutterers(.dragonfly, models: ["Dragonfly"], count: 1, at: V3(place.x, 0, place.y), seed: Seed(value: 23))
+    }
+
     /// Places to stand in the open for a tall bird: a roomy one close by, then others well apart to fly to.
     private func openBank(around place: SIMD2<Float>) -> [V3] {
         let ways = (0..<360).compactMap { turn -> V3? in

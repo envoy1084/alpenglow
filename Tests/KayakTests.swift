@@ -62,7 +62,7 @@ enum Trials {
             ("cameras", cameras),
             ("kayak", kayak), ("outfit", outfit),
             ("world", world), ("handling", handling), ("capsizes", capsizes), ("shore", shore),
-            ("wildlife", wildlife), ("steering", steering),
+            ("wildlife", wildlife), ("events", events), ("steering", steering),
         ]
         let asked = CommandLine.arguments.dropFirst()
         if let odd = asked.first(where: { name in !trials.contains { $0.name == name } }) {

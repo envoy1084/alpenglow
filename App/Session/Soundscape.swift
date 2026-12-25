@@ -41,7 +41,7 @@ final class Soundscape {
             // Water and birds first. The music comes with the sun.
             stage.programme = Score.Programme(piece: scene.camera.opening.age > 10 ? "Daybreak" : nil)
         }
-        stage.hush = guide?.isSilent == true ? 1 : 0
+        stage.hush = guide?.isSilent == true ? 1 : scene.staging.director.hush
         // The boat keeps its speed while the world is held, so its water would go on rushing.
         stage.levels = Levels(
             master: muted ? 0 : volumes.master, water: volumes.water * hush,

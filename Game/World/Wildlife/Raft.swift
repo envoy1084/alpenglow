@@ -3,7 +3,7 @@ import Foundation
 import simd
 
 /// Birds that swim together: a hen with her ducklings, a pair of grebes, a few coots, two swans.
-final class Raft: Band {
+final class Raft: Shy {
     private enum Act {
         case swim, rest, dabble, preen, sleep, stretch, dive, run, fly, land
     }
@@ -98,6 +98,23 @@ final class Raft: Band {
                 birds[i].place.x, birds[i].place.y, radius: birds[i].member.habit.length * 0.28, strength: 0.4)
         }
         untilDive = nil
+    }
+
+    /// Broods stay on the water, and grebes dive.
+    var canFlee: Bool {
+        birds.allSatisfy {
+            $0.member.habit.length > 0.3 && $0.member.kind != .grebe && $0.flight == nil && $0.act != .dive
+        }
+    }
+
+    func flee(from danger: SIMD2<Float>) {
+        let away = heading(home - danger)
+        for i in birds.indices {
+            // One after the other they run over the water and lift off.
+            (birds[i].act, birds[i].clock) = (.run, 1.9 + Float(i) * 0.35)
+            birds[i].yaw += angleDelta(away + 0.5 - birds[i].yaw) * 0.85
+        }
+        calling = 1
     }
 
     var creatures: [Creature] {

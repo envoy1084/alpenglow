@@ -16,16 +16,27 @@ struct Skyline {
         slopes = (0..<Self.count).map { index in
             let bearing = Float(index) / Float(Self.count) * 2 * .pi
             let way = SIMD2(sin(bearing), -cos(bearing))
-            var highest: Float = 0
-            var reach: Float = 60
-            while reach < 16000 {
-                let spot = centre + way * reach
-                guard max(abs(spot.x), abs(spot.y)) < edge else { break }
-                highest = max(highest, (lake.basin.height(spot.x, spot.y) - eye) / reach)
-                reach += max(14, reach * 0.012)
-            }
-            return highest
+            return Self.slope(lake, from: centre, way, edge, eye)
         }
+    }
+
+    /// The same for one bearing in radians.
+    static func slope(_ lake: LakeSurvey, from place: SIMD2<Float>, bearing: Float, eye: Float) -> Float {
+        slope(lake, from: place, SIMD2(sin(bearing), -cos(bearing)), lake.basin.width * 0.5 - 20, eye)
+    }
+
+    private static func slope(
+        _ lake: LakeSurvey, from place: SIMD2<Float>, _ way: SIMD2<Float>, _ edge: Float, _ eye: Float
+    ) -> Float {
+        var highest: Float = 0
+        var reach: Float = 60
+        while reach < 16000 {
+            let spot = place + way * reach
+            guard max(abs(spot.x), abs(spot.y)) < edge else { break }
+            highest = max(highest, (lake.basin.height(spot.x, spot.y) - eye) / reach)
+            reach += max(14, reach * 0.012)
+        }
+        return highest
     }
 
     /// `bearing` in radians.

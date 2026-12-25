@@ -95,6 +95,8 @@ final class Shoal: Band {
     private var patience: Float = 0
     private var seed: Seed
     private var ripples = Ripples()
+    /// Leaves no doubt about the next leap.
+    private var leapsNext: Bool?
     private(set) var middle: V3
     let range: Float = 42
 
@@ -124,6 +126,14 @@ final class Shoal: Band {
                     phase: self.seed.next() * 6.3, scale: self.seed.between(0.78, 1.12),
                     shade: self.seed.between(0.85, 1.12)))
         }
+    }
+
+    /// The first of them goes up for a fly now.
+    func rise(leaps: Bool) {
+        leapsNext = leaps
+        fish[0].place.y = -0.8
+        fish[0].rise = 5
+        settled = true
     }
 
     var pushes: [WakeField.Push] { ripples.pushes }
@@ -309,15 +319,17 @@ final class Shoal: Band {
             fish[i].rise -= dt
             fish[i].velocity.y = max(fish[i].velocity.y, habit.length * 2.2)
             fish[i].bend = 0.22 * sin(fish[i].rise * 4)
-            guard fish[i].place.y > -0.05 else { continue }
+            // Who leaps gathers speed below.
+            guard fish[i].place.y > (leapsNext == true ? -0.32 : -0.05) else { continue }
             let p = fish[i].place
-            let leaps = habit.length > 0.3 && seed.chance(0.3)
+            let leaps = leapsNext ?? (habit.length > 0.3 && seed.chance(0.3))
+            leapsNext = nil
             ripples.drop(p.x, p.z, radius: 0.05 + habit.length * 0.22, strength: leaps ? 0.5 : 0.22)
             fish[i].rise = 0
             fish[i].airborne = leaps
             let way = ahead(fish[i].yaw)
             fish[i].velocity =
-                leaps ? V3(way.x * 1.3, seed.between(2.2, 3.2), way.y * 1.3) : V3(way.x, -1, way.y) * habit.length
+                leaps ? V3(way.x * 1.3, seed.between(2.8, 3.7), way.y * 1.3) : V3(way.x, -1, way.y) * habit.length
         }
         guard habit.kind != .pike, !habit.onBed, middle.y > -3.2 else { return }
         let evening = 1 + 4 * max(0, 1 - around.sunHeight * 3)

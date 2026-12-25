@@ -15,8 +15,8 @@ final class Fauna {
     private var highlands: [SIMD2<Int32>: [Band]] = [:]
     /// Company at the launch place, whatever the seeds say.
     private let greeters: [Band]
-    /// Who came for one moment of the guided day.
-    private var guests: [Band] = []
+    /// Who came for one moment, and the seconds they stay at least.
+    private var guests: [(band: Band, left: Float)] = []
     private var bladeWasIn = [false, false]
     private(set) var creatures: [Creature] = []
     private(set) var swarms: [V4] = []
@@ -33,8 +33,43 @@ final class Fauna {
     func surface(at place: SIMD2<Float>) {
         let pair = settler.grebes(at: place)
         pair.rise(after: 2.5, dive: 13)
-        guests = [pair]
+        guests.append((pair, 40))
     }
+
+    /// A trout takes a fly here. It leaps, or leaves nothing but a ring.
+    func rise(at place: SIMD2<Float>, leaps: Bool) {
+        let fish = settler.riser(at: place)
+        fish.rise(leaps: leaps)
+        guests.append((fish, 9))
+    }
+
+    func pass(_ birds: Passer) { guests.append((birds, 40)) }
+
+    /// A dragonfly looks at the bow.
+    func hover(at place: SIMD2<Float>) { guests.append((settler.dragonfly(at: place), 14)) }
+
+    /// The nearest of its kind calls now. Where it is, or nil when none is near.
+    func call(_ kind: AnimalKind, within reach: Float, of place: V3) -> V3? {
+        guard let animal = nearest(kind, to: place), distance(animal.position, place) < reach else { return nil }
+        bands.compactMap { $0 as? Skyfarers }.first { $0.creatures.contains { $0.id == animal.id } }?.call()
+        return animal.position
+    }
+
+    /// A heron, or ducks on the water, take off in front of who comes near. Where they were, or nil.
+    func flush(_ heron: Bool, before eye: V3, towards way: V3) -> V3? {
+        let near = bands.compactMap { band -> (band: Shy, gap: Float)? in
+            guard let shy = band as? Shy, shy.canFlee, heron == (band is BankBird) else { return nil }
+            let off = band.middle - eye
+            let gap = length(off)
+            return gap > 14 && gap < 90 && dot(off / gap, way) > 0.64 ? (shy, gap) : nil
+        }
+        guard let nearest = near.min(by: { $0.gap < $1.gap }) else { return nil }
+        let place = nearest.band.middle
+        nearest.band.flee(from: SIMD2(eye.x, eye.z))
+        return place
+    }
+
+    private var bands: [Band] { greeters + guests.map(\.band) + squares.values.joined() }
 
     /// For the sound of the world.
     var animals: [Animal] {
@@ -64,6 +99,8 @@ final class Fauna {
         creatures.removeAll(keepingCapacity: true)
         swarms.removeAll(keepingCapacity: true)
         var near: [(Float, WakeField.Push)] = []
+        for i in guests.indices { guests[i].left -= dt }
+        guests.removeAll { $0.left < 0 && distance($0.band.middle, kayak.position) > ($0.band is Shoal ? 0 : 60) }
         let eye = scene.eye.position
         for band in living(scene.lakeRules.wildlife) {
             // A camera away from the boat wakes what it looks at, too.
@@ -82,13 +119,13 @@ final class Fauna {
 
     /// The bands that are about when only a share of them is. The same ones stay away on every visit.
     private func living(_ share: Float) -> [Band] {
-        guard share < 1 else { return greeters + guests + squares.values.joined() + highlands.values.joined() }
+        guard share < 1 else { return bands + highlands.values.joined() }
         func chosen(_ bands: [Band], _ key: SIMD2<Int32>) -> [Band] {
             var seed = Seed(value: UInt32(bitPattern: key.x &* 19_349_663 ^ key.y &* 83_492_791))
             _ = seed.next()
             return bands.filter { _ in seed.next() < share }
         }
-        return chosen(greeters, .zero) + guests + squares.flatMap { chosen($0.value, $0.key) }
+        return chosen(greeters, .zero) + guests.map(\.band) + squares.flatMap { chosen($0.value, $0.key) }
             + highlands.flatMap { chosen($0.value, $0.key) }
     }
 

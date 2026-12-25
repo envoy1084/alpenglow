@@ -3,7 +3,7 @@ import Foundation
 import simd
 
 /// A bird that stands on the bank or in a tree and flies off when the kayak comes too close.
-final class BankBird: Band {
+final class BankBird: Shy {
     enum Life {
         /// Stands in the shallows, stalks and stabs.
         case stalk
@@ -64,6 +64,10 @@ final class BankBird: Band {
         }
         return [creature]
     }
+
+    var canFlee: Bool { life == .stalk && flight == nil && perches.count > 1 }
+
+    func flee(from danger: SIMD2<Float>) { leave(normalize(SIMD2(place.x, place.z) - danger)) }
 
     func update(_ dt: Float, _ around: Surroundings) {
         let dt = min(dt, 0.05)

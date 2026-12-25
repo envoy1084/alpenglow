@@ -219,6 +219,7 @@ final class Director {
             begun: Journey.Start(
                 hour: scene.weather.hour, heading: atan2(kayak.forward.x, -kayak.forward.z),
                 chapter: guide?.chapter), guide: guide)
+        world.map { scene.forgetEvents($0.events, seed: .random(in: 1...9999)) }
         strokes = StrokeInput()
         board = StrokeBoard()
         keeper = HeadingKeeper()
@@ -299,6 +300,7 @@ final class Director {
         scene?.beacons = []
         scene?.lane = nil
         scene?.squall = nil
+        scene?.staging = Staging()
         untilLookBack = nil
         scene?.frozen = false
         scene?.steamer.castOff()
@@ -378,6 +380,7 @@ final class Director {
                 begun: Journey.Start(
                     hour: scene.weather.hour, heading: scene.start.heading,
                     chapter: again?.chapter), guide: again)
+            scene.forgetEvents(world.events, seed: .random(in: 1...9999))
             readout.speed = 0
             interface.stage = .playing
             showReadouts()
@@ -481,6 +484,7 @@ final class Director {
         if interface.stage == .photo {
             scene.camera.photo.move(carry * dt, scene.subject)
         }
+        openStage(playing, scene)
         scene.update(dt)
         sound?.update(dt, scene, guide: journey?.guide, opening: interface.stage == .opening)
         interface.setEye(

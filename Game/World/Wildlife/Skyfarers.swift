@@ -62,6 +62,8 @@ final class Skyfarers: Band {
         }
     }
 
+    func call() { calling = 1 }
+
     func update(_ dt: Float, _ around: Surroundings) {
         let dt = min(dt, 0.05)
         ripples.update(dt)

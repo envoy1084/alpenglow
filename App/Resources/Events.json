@@ -1,0 +1,17 @@
+[
+  {"id": "ring", "rank": "small", "hours": [4.5, 22], "wind": [0, 4], "depth": [1.2, 400], "rain": [0, 0.3], "gap": 45, "weight": 2},
+  {"id": "leap", "rank": "small", "days": [90, 330], "hours": [16.5, 22], "wind": [0, 4], "depth": [2, 60], "gap": 110},
+  {"id": "swallows", "rank": "small", "days": [112, 258], "hours": [5.5, 21.2], "wind": [0, 6], "rain": [0, 0.4], "gap": 140},
+  {"id": "dragonfly", "rank": "small", "days": [150, 262], "hours": [10, 18.5], "wind": [0, 3.5], "rain": [0, 0.02], "bank": [0, 45], "gap": 170},
+  {"id": "kite", "rank": "small", "days": [40, 330], "hours": [8, 19], "rain": [0, 0.2], "gap": 200},
+  {"id": "grebes", "rank": "middle", "wind": [0, 3.2], "hours": [5, 21.5], "depth": [3, 400], "rests": 4},
+  {"id": "takeOff", "rank": "middle", "hours": [5, 21.5]},
+  {"id": "heron", "rank": "middle", "hours": [4.5, 22], "bank": [0, 70]},
+  {"id": "kingfisher", "rank": "middle", "hours": [5, 20.5], "wind": [0, 5], "bank": [0, 45], "weight": 0.35},
+  {"id": "swans", "rank": "middle", "hours": [6, 21.3], "wind": [0, 6], "depth": [2, 400], "weight": 0.7},
+  {"id": "whistle", "guided": false, "rank": "middle", "days": [93, 340], "hours": [8, 20.5]},
+  {"id": "gust", "guided": false, "rank": "middle", "hours": [11, 19.5], "wind": [0.4, 4.5], "bank": [15, 400], "weight": 0.8},
+  {"id": "firstSun", "guided": false, "rank": "large", "light": "ridge"},
+  {"id": "sunHere", "guided": false, "rank": "large", "light": "boat"},
+  {"id": "alpenglow", "guided": false, "rank": "large", "light": "glow"}
+]

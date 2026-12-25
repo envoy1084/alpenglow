@@ -64,6 +64,12 @@ struct CameraRig {
     var glancing = false
     /// Radians to the right, so that a menu page beside the picture leaves the boat in sight.
     var aside: Float = 0
+    /// Something worth seeing. The view of who rests leans towards it, a little.
+    var lure: V3?
+    private var drawn: Float = 0
+    /// Radians the view leans at most.
+    private static let lean: Float = 0.07
+
     /// The bars of the music, so that the film cuts with them. Nil in silence.
     var beat: FilmCamera.Beat?
 
@@ -133,6 +139,7 @@ struct CameraRig {
             look *= exp(-dt * 0.9 * min(1, abs(subject.kayak.speed)))
         }
         let sway: Float = reduceMotion ? 0 : taste.shake
+        drawn += (pull(subject) - drawn) * (1 - exp(-dt * 0.9))
         var eye: Eye
         switch view {
         case .chase:
@@ -142,7 +149,7 @@ struct CameraRig {
         case .seated:
             eye =
                 seated.update(
-                    dt, subject, look: look, fov: taste.seatAngle, down: glancing, sway: sway)
+                    dt, subject, look: look + [drawn, 0], fov: taste.seatAngle, down: glancing, sway: sway)
         case .bow: eye = bow.update(dt, subject, look: look, sway: sway)
         case .beside:
             eye = beside.update(
@@ -164,6 +171,14 @@ struct CameraRig {
         }
         eye.shot = shot + (view == .title ? opening.cuts : 0)
         return eye
+    }
+
+    /// Any look of the player's own ends it, and so does a stroke.
+    private func pull(_ subject: CameraSubject) -> Float {
+        guard let lure, view == .seated, !reduceMotion, idle > 2, abs(subject.kayak.speed) < 0.6 else { return 0 }
+        let way = lure - subject.kayak.position
+        let off = angleDelta(atan2(way.x, -way.z) - subject.course - look.x)
+        return abs(off) < 1.2 ? min(Self.lean, max(-Self.lean, off * 0.3)) : 0
     }
 
     /// Turns the horizon level as far as the player asks. Past forty degrees the boat is going over, and it shows.

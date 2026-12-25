@@ -18,6 +18,15 @@ extension Director {
         scene.steamer.rest(at: .iseltwald)
     }
 
+    /// Nothing else happens while she speaks, while someone learns, or on the quiet part of the way.
+    func openStage(_ playing: Bool, _ scene: Scene) {
+        let guide = journey?.guide
+        let isBusy =
+            guide.map { !$0.isFree && ($0.isLearning || $0.isHushed || $0.isAway || $0.line != nil) } ?? false
+        scene.staging.isOpen = playing && !isBusy
+        scene.staging.now.isGuided = guide?.isFree == false
+    }
+
     /// Lena waits a little ahead, her bow the way it will go.
     func meetLead(_ guide: TripGuide, _ scene: Scene) {
         guard !guide.isFree else { return scene.part() }

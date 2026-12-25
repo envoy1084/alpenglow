@@ -10,7 +10,7 @@ import simd
 /// [--weather clear|fair|breezy|mist|overcast|rain]
 /// [--rain 0] [--shot crane, with --view 3] [--beside x,y,z --at x,y,z]
 /// [--room main|table|boat|wall|doors|set|seat|bench] [--doors 0..1] [--lamps table=1,boat=0,wall=0,bench=0]
-/// [--passes] [--script "drive=1:6 slide=1:0.8"] [--place x,z,heading] [--watch grebe --from 2,0.5,3]
+/// [--event leap --since 1.5] [--passes] [--script "drive=1:6 slide=1:0.8"] [--place x,z,heading] [--watch grebe --from 2,0.5,3]
 /// [--size 3024x1964] [--frames 60] [--steady] [--times list.txt] [--set graphics.water=low]
 /// `--scale .5` draws at that share of the size. `--scale .33-.5` moves it up and down between the two, a step every ten
 /// frames. `--goal 60` asks for a new frame 60 times a second and, without a scale, leaves the share to the game.
@@ -153,6 +153,14 @@ enum Capture {
         if let reel = value("reel") { scene.camera.play(reel == "ending" ? .ending : .day) }
         // Let the boat find its stroke before the first frame.
         for _ in 0..<Int((value("after").flatMap(Float.init) ?? 0) * 60) { scene.update(1.0 / 60) }
+        if let event = value("event").flatMap(StagedEvent.Kind.init) {
+            if let place = scene.stage(event) {
+                scene.camera.lure = place
+            } else {
+                print("no place for \(event)", terminator: " ")
+            }
+            for _ in 0..<Int((value("since").flatMap(Float.init) ?? 1.5) * 60) { scene.update(1.0 / 60) }
+        }
         if scene.camera.view == .title { scene.grade.light = scene.camera.opening.light }
         if let script = value("script") { try ControlScript(script).play(scene) }
         return scene
