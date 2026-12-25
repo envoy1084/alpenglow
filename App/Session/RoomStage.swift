@@ -8,6 +8,9 @@ struct RoomStage {
     /// The hour and sky outside the doors. They come from the last trip, or from the day being planned.
     var weather: Weather
     private var lamps = V4.zero
+    /// Who has come home draws the doors half shut behind the boat.
+    var isHome = false
+    private static let halfShut: Float = 0.42
     /// Seconds since the page of a trip was opened, so that the light changes when nobody looks at the doors.
     private var planning: Float = 0
 
@@ -33,10 +36,14 @@ struct RoomStage {
         if planning > MenuCamera.glide * 0.8 { weather = day }
     }
 
-    mutating func light(_ dt: Float, _ house: Boathouse, _ wanted: V4, atOnce: Bool) {
+    mutating func light(
+        _ dt: Float, _ house: Boathouse, _ wanted: V4, atOnce: Bool, isLeaving: Bool = false
+    ) {
+        let shut = isHome && !isLeaving
         lamps += (wanted - lamps) * (atOnce ? 1 : 1 - exp(-dt * 5))
         house.lamps = lamps
-        house.doors += (1 - house.doors) * (atOnce ? 1 : 1 - exp(-dt * 1.5))
+        house.doors +=
+            ((shut ? Self.halfShut : 1) - house.doors) * (atOnce ? 1 : 1 - exp(-dt * (shut ? 0.6 : 1.5)))
     }
 }
 
@@ -185,7 +192,7 @@ extension Director {
     func leaveRoom(_ dt: Float, _ scene: Scene) -> Controls {
         guard departure != nil else { return Controls() }
         departure!.time += dt
-        room.light(dt, scene.boathouse, .zero, atOnce: false)
+        room.light(dt, scene.boathouse, .zero, atOnce: false, isLeaving: true)
         scene.boathouse.sunLamp = nil
         guard departure!.isAboard else {
             // The hands come to the paddle behind a blink.

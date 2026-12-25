@@ -90,7 +90,7 @@ enum ScreenCapture {
                 try takeMoment(director, output)
             }
             director.wish.drive = 0
-            director.leave()
+            director.leave(home: true)
             settle(director, seconds: 4)
             RunLoop.main.run(until: Date().addingTimeInterval(1))
         }

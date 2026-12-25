@@ -16,6 +16,7 @@ extension Director {
         scene.lens.focus = max(PhotoCamera.nearest, simd_dot(paddler, scene.eye.forward))
         interface.stage = .photo
         interface.panelShown = true
+        interface.prints = []
         interface.hints = []
         interface.show(.photo)
     }

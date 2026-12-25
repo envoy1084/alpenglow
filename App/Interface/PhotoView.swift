@@ -11,6 +11,10 @@ struct PhotoView: View {
         let _ = interface.panelVersion
         ZStack(alignment: .bottomTrailing) {
             PageView(director: director, page: .photo)
+            PrintPile(prints: interface.prints, isCalm: interface.settings.reading.reduceMotion)
+                .padding(.leading, interface.layout.margin + 330 * scale)
+                .padding(.bottom, (PageLayout.foot + 26) * interface.layout.fit)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
             HStack(spacing: 24 * scale) {
                 ForEach(help) { hint in
                     HStack(spacing: 6 * scale) {

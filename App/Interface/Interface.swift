@@ -187,6 +187,8 @@ final class Interface {
     var panelVersion = 0
     /// Rises with every picture taken, for the shutter blink.
     var pictures = 0
+    /// The pictures taken since the photo camera was opened.
+    var prints: [PrintPile.Print] = []
 
     var page: Page? { pages.last }
     var row: Int { focus.last ?? 0 }

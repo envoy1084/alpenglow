@@ -59,7 +59,7 @@ struct MenuBook {
             rows.append(.act("Continue", Self.told(rest), verb: "Go on") { director.goOn(rest) })
         }
         rows += [
-            open("Choose a trip", .trip(.guided), "A day along the wild shore, or anywhere you like"),
+            open("Choose a trip", .trip(.guided), "With Lena, or wherever you like"),
             open("Your boat", .boat, "Everything on deck, and what stays ashore"),
             open("Journal", .journal, "Where you have been on the lake"),
             open("Settings", .settings(.picture), "Picture, sound, controls"),
@@ -193,14 +193,22 @@ struct MenuBook {
             .act("Paddle there again", "The same hour and the same sky", verb: "Go out") {
                 director.repeatDay(day)
             },
-            .act("Throw away", apart: true, verb: "Throw away") {
-                director.ask(
-                    Interface.Question(
-                        title: "Throw this day away?", note: "Its pictures go with it.", no: "Keep it",
-                        yes: "Throw away"
-                    ) { director.throwAway(day) })
-            },
         ]
+            + (day.pictures.isEmpty
+                ? []
+                : [
+                    .act("Keep the pictures", "In your Pictures folder", verb: "Keep") {
+                        director.keepPictures(day)
+                    }
+                ]) + [
+                .act("Throw away", apart: true, verb: "Throw away") {
+                    director.ask(
+                        Interface.Question(
+                            title: "Throw this day away?", note: "Its pictures go with it.", no: "Keep it",
+                            yes: "Throw away"
+                        ) { director.throwAway(day) })
+                }
+            ]
     }
 
     // MARK: Words

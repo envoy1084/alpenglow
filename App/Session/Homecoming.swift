@@ -57,7 +57,7 @@ extension Director {
             !kayak.capsized,
             kayak.crew == .aboard, !fade.busy
         else { return }
-        leave()
+        leave(home: true)
     }
 
     // MARK: Pictures
@@ -108,6 +108,19 @@ extension Director {
         begin(
             at: Start(name: day.from, note: "", place: day.track[0], heading: day.heading), chapter: day.chapter,
             weather: weather)
+    }
+
+    /// Copies the pictures of a day to where the photo camera saves its own.
+    func keepPictures(_ day: Day) {
+        do {
+            for name in day.pictures {
+                let copy = try PictureFile.next().deletingPathExtension().appendingPathExtension("jpg")
+                try FileManager.default.copyItem(at: album.url(name), to: copy)
+            }
+            say("Saved in Pictures, Alpenglow")
+        } catch {
+            say("The pictures were not saved. \(error.localizedDescription)")
+        }
     }
 
     func throwAway(_ day: Day) {

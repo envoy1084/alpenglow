@@ -51,6 +51,7 @@ extension Director {
         for (index, spot) in world.spots.enumerated()
         where !ride.seen.contains(index) && spot.isRight(at: here, scene.weather) {
             ride.seen.insert(index)
+            if let time = journey?.time { journey?.keepsakes.note(time) }
             ride.cue = 5 * settings.reading.patience
             sound?.touch(.discover)
         }

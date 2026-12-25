@@ -351,11 +351,13 @@ final class Director {
         showReadouts()
     }
 
-    func leave() {
+    /// `home` is for who paddled in through the doors.
+    func leave(home: Bool = false) {
         interface.show(nil)
         fade.through { [self] in
             let day = stopJourney()
             room = RoomStage(progress.rest)
+            room.isHome = home
             if let scene { enterRoom(scene) }
             showMenu()
             if let day { interface.open(.day(day.id)) }
@@ -492,7 +494,10 @@ final class Director {
         }
         openStage(playing, scene)
         scene.update(dt)
-        sound?.update(dt, scene, guide: journey?.guide, opening: interface.stage == .opening)
+        sound?.update(
+            dt, scene, guide: journey?.guide, opening: interface.stage == .opening,
+            indoors: journey == nil && [.title, .menu].contains(interface.stage)
+                ? room.isHome ? "Afterglow" : Piece.theme : nil)
         interface.setEye(
             interface.stage == .title || interface.stage == .menu || interface.stage == .paused
                 ? EyeFrame(scene.eye, aspect: interface.aspect) : nil)

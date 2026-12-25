@@ -19,6 +19,7 @@ extension Director {
             let image = try PictureFile.image(texture)
             let url = try PictureFile.next()
             interface.pictures += 1
+            interface.prints.append(PrintPile.Print(interface.pictures, of: image))
             DispatchQueue.global(qos: .userInitiated).async { [weak self] in
                 let result = Result { try PictureFile.write(image, to: url) }
                 DispatchQueue.main.async {
