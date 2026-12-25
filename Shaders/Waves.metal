@@ -23,10 +23,12 @@ inline float rippleEnergy(float2 k, float2 wind, float speed) {
     // crossed ripples keep the lake from falling into even rows.
     float fan = smoothstep(mix(1.2, 3., smoothstep(2., 5., speed)), 5.5, log(m)), ahead = saturate(c * .5 + .5);
     float spread = mix(pow(ahead, 7.) / 1.32, (.25 + ahead * ahead) / 3.93, fan);
-    // Most of the slope a light air raises sits in wavelets a hand long. A breeze makes them as long as an arm.
+    // A breeze stretches wavelets a hand long to the length of an arm. On calm mornings photos show soft
+    // undulations of 30 to 90 cm instead and next to no short ripples between the cat's paws.
     // Capillary waves die out below a few millimetres.
-    float peak = mix(62., 24., smoothstep(2., 8., speed));
-    float share = (.22 + 1.7 * exp(-pow(log(m / peak) / .72, 2.) * .5)) * smoothstep(peak * .12, peak * .5, m);
+    float light = smoothstep(2.6, 1.4, speed), peak = mix(mix(62., 24., smoothstep(2., 8., speed)), 16., light);
+    float share = (mix(.22, .05, light) + 1.7 * exp(-pow(log(m / peak) / .72, 2.) * .5)) *
+                  smoothstep(peak * .12, peak * .5, m);
     return level_ * share * spread / (m * m * m * m) * exp(-pow(m / 420., 2.));
 }
 
