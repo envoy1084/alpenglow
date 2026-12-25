@@ -41,7 +41,7 @@ extension Settings {
         /// Read when the game starts.
         var textures = Level.ultra
 
-        var motionBlur: Float = 1
+        var motionBlur: Float = 0.5
         var depthOfField = true
         var glare: Float = 1
         var vignette: Float = 1

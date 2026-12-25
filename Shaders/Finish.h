@@ -5,6 +5,7 @@
 struct Finish {
     float brightness, contrast, saturation, sharpening, glare, vignette, grain, blur, drops, filter, strength,
         peak, warmth;
+    int blurSamples;
 };
 
 inline float3 toLinear(float3 c) {

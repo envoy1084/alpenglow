@@ -3,6 +3,7 @@
 #include "Grade.h"
 #include "LensDrops.h"
 #include "Light.h"
+#include "Shutter.h"
 
 // What a camera's white balance does to each colour. Under cloud and in haze the light by day is blue, and a
 // camera takes out most of that, or skin looks ill. The gold of evening and the blue after sunset stay.
@@ -167,12 +168,11 @@ fragment float4 develop(Negative in [[stage_in]], constant Frame &f [[buffer(0)]
                         constant Grade &grade [[buffer(2)]], constant Finish &finish [[buffer(3)]],
                         texture2d<float> scene [[texture(0)]], texture2d<float> motion [[texture(1)]],
                         texture2d<float> glow [[texture(2)]], depth2d<float> depth [[texture(3)]],
-                        texture2d<float> restless [[texture(4)]]) {
+                        texture2d<float> restless [[texture(4)]],
+                        texture2d<half, access::read> nearby [[texture(5)]]) {
     float wet = f.sun.w * finish.drops;
     if (wet > .01)
         in.uv += lensDrops(in.uv, f.size.x / f.size.y, f.eye.w, wet);
-    float2 move = motion.sample(smooth_, in.uv, level(0)).xy * f.jitter.z * finish.blur;
-    move *= min(1., .03 / max(1e-6, length(move)));
     float3 c = bicubic(scene, in.uv);
     // A newly exposed edge has no history on the far side. Give it coverage across one rebuilt pixel.
     float2 drawn = in.uv + f.jitter.xy * float2(.5, -.5);
@@ -191,13 +191,8 @@ fragment float4 develop(Negative in [[stage_in]], constant Frame &f [[buffer(0)]
     // Keep highlights in the water from drawing a dark line round the blade.
     c += clamp((c - mean) * strength, -.3 * c, .45 * c);
     c = mix(c, mean, .8 * edge * smoothstep(.003, .012, front));
-    if (length(move * f.size.xy) > 1.) {
-        float start = dither(in.clip.xy, f.jitter.w) - .5;
-        float3 sum = 0.;
-        for (int i = 0; i < 7; ++i)
-            sum += scene.sample(smooth_, in.uv + move * ((float(i) + start - 3.) / 7.), level(0)).rgb;
-        c = sum / 7.;
-    }
+    if (f.jitter.z > 0.)
+        c = streak(c, in.uv, in.clip.xy, f, finish.blurSamples, scene, motion, depth, nearby);
     c *= in.gain;
     float4 around = glow.sample(smooth_, in.uv, level(0));
     c = mix(c, around.rgb, .045 * finish.glare) + sunVeil(in.uv, in.gain, in.sun, f) * finish.glare;

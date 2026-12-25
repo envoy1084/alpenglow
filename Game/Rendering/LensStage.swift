@@ -7,12 +7,15 @@ final class LensStage {
     private let meter, spread, gather: MTLComputePipelineState
     private let library: MTLLibrary
     private var films: [MTLPixelFormat: MTLRenderPipelineState]
+    private let shutter: Shutter
+    private var nearby: MTLTexture?
     private let reading: MTLBuffer
     private var glow: [MTLTexture] = []
     /// All of the glow in one, and how bright it is around each place.
     private var gathered: MTLTexture?
 
     init(_ device: MTLDevice, _ library: MTLLibrary, output: MTLPixelFormat) throws {
+        shutter = try Shutter(library)
         meter = try library.kernel("meterLight")
         spread = try library.kernel("spreadGlow")
         gather = try library.kernel("gatherGlow")
@@ -25,8 +28,10 @@ final class LensStage {
     }
 
     func measure(
-        _ command: MTLCommandBuffer, _ frame: Frame, scene: MTLTexture, skylight: MTLBuffer, ridges: MTLTexture
+        _ command: MTLCommandBuffer, _ frame: Frame, scene: MTLTexture, motion: MTLTexture, skylight: MTLBuffer,
+        ridges: MTLTexture
     ) throws {
+        nearby = frame.jitter.z > 0 ? try shutter.travel(command, frame, motion: motion) : nil
         if glow.first?.width != scene.width / 2 {
             glow = try (1...5).map {
                 try scene.device.computeTarget(
@@ -74,7 +79,9 @@ final class LensStage {
             encoder.setVertexTexture(scene, index: 0)
             encoder.set(grade, at: 2)
             encoder.set(finish, at: 3)
-            encoder.setFragmentTextures([scene, target.motion, gathered, target.depth, restless])
+            encoder.setFragmentTextures([
+                scene, target.motion, gathered, target.depth, restless, nearby ?? target.motion,
+            ])
             encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
         }
     }

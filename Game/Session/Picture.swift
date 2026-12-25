@@ -54,7 +54,7 @@ struct Finish: Equatable, BitwiseCopyable {
     var glare: Float = 1
     var vignette: Float = 1
     var grain: Float = 0
-    var blur: Float = 1
+    var blur: Float = 0.5
     var drops: Float = 1
     /// 0 is none, 1 to 3 help weak red, green and blue sight, 4 is grey.
     var filter: Float = 0
@@ -63,6 +63,7 @@ struct Finish: Equatable, BitwiseCopyable {
     var peak: Float = 1
     /// -1 is cool, 1 is warm.
     var warmth: Float = 0
+    var blurSamples: Int32 = 8
 }
 
 enum FilmLook: Int, CaseIterable {
