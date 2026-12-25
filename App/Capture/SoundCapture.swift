@@ -5,11 +5,11 @@ import Foundation
 /// Alpenglow --sound out.wav [--after 30] [--seconds 60] [--solo water|nature|music|interface] [--piece Afterglow]
 /// [--turn-of-piece 3] [--without music] [--day 130] [--inside 1] [--boat x,z,heading]
 /// [--act "drive=1:6 rudder=1,turn=1:3"]
-/// and every scene argument of --capture. `--act` plays while it records, `--script` before.
+/// and every scene argument of --capture, and what moves a film there. `--act` plays while it records, `--script` before.
 enum SoundCapture {
     private static func number(_ name: String) -> Float? { Capture.value(name).flatMap(Float.init) }
 
-    static func runIfAsked(resources: URL) throws -> Bool {
+    @MainActor static func runIfAsked(resources: URL) throws -> Bool {
         guard let path = Capture.value("sound") else { return false }
         let assets = resources.appendingPathComponent("Assets")
         let lake = try LakeSurvey(assets: assets)
@@ -36,9 +36,12 @@ enum SoundCapture {
         let file = try SoundFile(URL(fileURLWithPath: path))
         let frames = Int((number("seconds") ?? 60) * 60)
         var piece: String?
+        var course = try FilmCourse(scene, frames: frames + FilmCourse.settling)
         for frame in 0..<frames {
             if let act { scene.controls = act.controls(at: Float(frame) / 60) }
+            course.lead(scene, frame + FilmCourse.settling)
             scene.update(1.0 / 60)
+            course.follow(scene, frame + FilmCourse.settling)
             stage.update(scene, eye: scene.eye, dt: 1.0 / 60, waiting: true)
             if stage.score.name != piece {
                 piece = stage.score.name

@@ -1,7 +1,7 @@
 import AVFoundation
 import Metal
 
-/// Writes rendered frames to an H.264 movie, one at a time, as fast as they come.
+/// Writes rendered frames to an H.264 movie, one at a time, as fast as they come. `bits` are bits a second for each pixel.
 final class MovieFile {
     private let writer: AVAssetWriter
     private let input: AVAssetWriterInput
@@ -9,7 +9,7 @@ final class MovieFile {
     private let rate: Int32
     private var count: Int64 = 0
 
-    init(_ url: URL, width: Int, height: Int, rate: Int32) throws {
+    init(_ url: URL, width: Int, height: Int, rate: Int32, bits: Int) throws {
         try? FileManager.default.removeItem(at: url)
         self.rate = rate
         writer = try AVAssetWriter(outputURL: url, fileType: .mp4)
@@ -17,7 +17,7 @@ final class MovieFile {
             mediaType: .video,
             outputSettings: [
                 AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: width, AVVideoHeightKey: height,
-                AVVideoCompressionPropertiesKey: [AVVideoAverageBitRateKey: width * height * 12],
+                AVVideoCompressionPropertiesKey: [AVVideoAverageBitRateKey: width * height * bits],
             ])
         input.expectsMediaDataInRealTime = false
         adaptor = AVAssetWriterInputPixelBufferAdaptor(

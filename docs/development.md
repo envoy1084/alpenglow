@@ -30,6 +30,8 @@ $Alpenglow --sound clip.wav --seconds 20
 
 `--captures` loads the game once and draws every picture the list asks for. [Capture.swift](../App/Capture/Capture.swift) describes the options. Each picture also prints its GPU time.
 
+- `--keys` moves the camera of a film along a path, and `--land` ends it in the seat. See [CameraTravel.swift](../App/Capture/CameraTravel.swift).
+- `--until 23.5` lets the hours pass to that one while a film records.
 - `--eye x,y,z --look x,y,z --fov degrees` puts the camera anywhere.
 - `--weather` is `clear`, `fair`, `breezy`, `mist`, `overcast` or `rain`.
 - `--room main`, `table`, `boat`, `wall`, `doors`, `set`, `seat` or `bench` draws the boathouse. `--doors 0.5` opens the doors half way. `--lamps table=1,boat=0.3` sets the lamps. Lamps that are not listed stay off.

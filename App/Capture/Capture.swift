@@ -16,6 +16,8 @@ import simd
 /// frames. `--goal 60` asks for a new frame 60 times a second and, without a scale, leaves the share to the game.
 /// `--smooth` draws 30 frames a second and also writes the frame before, `out.before.png`, and the generated picture
 /// between the two, `out.middle.png`. A film gets all of them.
+/// A film can move its camera, see CameraTravel. `--play "drive=1:6"` steers while it records, `--until 21.5` lets the
+/// hours pass to that one, `--opens 1-5` opens the boathouse doors between two seconds. `--bits 12` sets its bit rate.
 /// `--captures list.txt` loads the game once and draws every line of the list: "out.png --view 0 --after 4".
 /// `--screens list.txt` does the same with screens: "out.png --screen main --row 2".
 enum Capture {
@@ -264,7 +266,9 @@ enum Capture {
         // A name ending in .mp4 records every frame after the picture has settled.
         let movie =
             path.hasSuffix(".mp4")
-            ? try MovieFile(URL(fileURLWithPath: path), width: size[0], height: size[1], rate: 60) : nil
+            ? try MovieFile(
+                URL(fileURLWithPath: path), width: size[0], height: size[1], rate: 60,
+                bits: value("bits").flatMap(Int.init) ?? 12) : nil
         var times: [Double] = []
         var ends: [MTLCommandBuffer] = []
         let list = FrameTimes(value("times"))
@@ -272,6 +276,7 @@ enum Capture {
         let count = value("frames").flatMap(Int.init) ?? 48
         var watched: Int?
         let steps = Capture.isSmooth ? 2 : 1
+        var course = try FilmCourse(scene, frames: count)
         func output(_ index: Int) -> MTLTexture { pictures[Capture.isSmooth ? index % 2 : 0] }
         // When the display would ask for the next frame.
         var due = 0.0
@@ -282,7 +287,9 @@ enum Capture {
             if let pace { due = max(due + pace, began) }
             if shares.count == 2 { renderer.governor.fixed = Capture.moved(index / 10, shares) }
             Capture.ride(scene)
+            course.lead(scene, index)
             for _ in 0..<steps { scene.update(step) }
+            course.follow(scene, index)
             // Follow the nearest animal of a kind from a fixed offset.
             if let kind = value("watch").flatMap(AnimalKind.init), let from = Capture.vector("from") {
                 watched = watched ?? scene.wildlife.nearest(kind, to: scene.kayak.position)?.id
@@ -304,7 +311,7 @@ enum Capture {
             // The light meter settles at once.
             let command = try renderer.draw(
                 scene, dt: Float(steps) * step, elapsed: index == 0 ? 60 : nil, output: output(index),
-                whole: index == 0, middle: middle)
+                whole: index == 0 || course.isHurrying, middle: middle)
             list?.add(
                 index, command, began: began, stepped: stepped, drawn: CACurrentMediaTime(),
                 share: renderer.governor.fraction, relief: renderer.governor.relief)
@@ -341,6 +348,7 @@ enum Capture {
         }
         if let movie {
             try movie.finish()
+            try course.write()
         } else {
             let file = URL(fileURLWithPath: path)
             try PictureFile.write(PictureFile.image(output(count - 1)), to: file)

@@ -63,7 +63,7 @@ final class Scene {
     private(set) var runoff: Float = 0
     /// Set to hold the view still for a capture.
     var fixedEye: Eye?
-    private(set) var eye = Eye(position: [0, 1, 0], forward: [0, 0, -1])
+    var eye = Eye(position: [0, 1, 0], forward: [0, 0, -1])
     private var clock = FixedStep(hertz: 240)
     private var ticks = 0
 
