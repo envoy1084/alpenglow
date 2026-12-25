@@ -98,6 +98,8 @@ final class PersonRenderer {
         [(name: String, level: Int, look: Look, weave: MTLTexture, color: MTLTexture?, triangles: Range<Int>)]
     private let paint, paintHair, cast: MTLRenderPipelineState
     private let pores, diffusion: MTLTexture
+    /// Stands in for the skin of the hands.
+    private let glove: (look: Look, weave: MTLTexture)
     private var level = 0
     private var now: [Joint] = []
     private var before: [Joint] = []
@@ -203,6 +205,10 @@ final class PersonRenderer {
                 (part.start / 3)..<((part.start + part.count) / 3)
             )
         }
+        var (gloveLook, gloveMap) = Self.look("Glove")
+        gloveLook.trim.w = 1.1
+        gloveLook.finish.z = 0.18
+        glove = try (gloveLook, maps[gloveMap] ?? map(gloveMap, color: false))
         paint = try library.painted("placePerson", "paintPerson", cuts: false)
         paintHair = try library.painted("placePerson", "paintPerson", cuts: true)
         cast = try library.pipeline("castPerson", nil)
@@ -248,6 +254,7 @@ final class PersonRenderer {
         case "Vest": return cloth(0x253F51, 0x1C3044, "Cordura", repeats: 16, roughness: 0.78)
         case "VestSide": return cloth(0x15232B, 0x15232B, "Cordura", repeats: 16, roughness: 0.8)
         case "Piping", "Webbing", "Zip": return cloth(0x1F2124, 0x1F2124, "Webbing", repeats: 40, roughness: 0.66)
+        case "Glove": return plain(.hard, 0x1E2124, 0.8, "Jersey")
         case "Trousers": return cloth(0x273338, 0x141B22, "Ripstop", repeats: 12)
         case "Shoe": return cloth(0x24282A, 0x141718, "Jersey", repeats: 22)
         case "Reflector": return cloth(0xC9CEC3, 0x858E94, "Webbing", repeats: 32, roughness: 0.38)
@@ -364,13 +371,14 @@ final class PersonRenderer {
         for part in parts where part.level == detail && isShown(part.name) {
             guard headless ? !Self.head.contains(part.name) : !Self.floors.contains(part.name) else { continue }
             encoder.setRenderPipelineState(part.look.color.w == Kind.hair.rawValue ? paintHair : paint)
-            encoder.set(dressed(part.look, as: part.name), at: 2)
+            let gloved = part.name == "Hands" && clothes.gloves
+            encoder.set(gloved ? glove.look : dressed(part.look, as: part.name), at: 2)
             encoder.set(
                 Cloth(
                     sway: (sway[0], sway[1], sway[2], sway[3]),
                     kind: part.name == "Shirt" ? 1 : ["Jacket", "Cuff"].contains(part.name) ? 2 : 0), at: 15)
             encoder.setFragmentTexture(part.color, index: 0)
-            encoder.setFragmentTexture(part.weave, index: 1)
+            encoder.setFragmentTexture(gloved ? glove.weave : part.weave, index: 1)
             mesh.draw(encoder, triangles: part.triangles)
         }
     }

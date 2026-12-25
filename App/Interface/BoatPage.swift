@@ -121,6 +121,10 @@ extension MenuBook {
                 isChanged: !worn.sunglasses, reset: { $0.sunglasses = true }
             ) { $0.sunglasses.toggle() },
             thing(
+                "Gloves", "Thin neoprene for cold mornings.", worn.gloves, key: "gloves", isChanged: worn.gloves,
+                reset: { $0.gloves = false }
+            ) { $0.gloves.toggle() },
+            thing(
                 "Spray deck", "Keeps waves out of the cockpit. Without it every wave over the rim comes in.",
                 worn.sprayDeck, key: "deck", isChanged: !worn.sprayDeck, reset: { $0.sprayDeck = true }
             ) { $0.sprayDeck.toggle() },

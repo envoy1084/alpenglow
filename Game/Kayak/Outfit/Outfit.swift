@@ -58,6 +58,7 @@ struct Outfit: Codable, Equatable {
     var vest = Paint.asMade
     var cap = Paint.asMade
     var sunglasses = true
+    var gloves = false
     var sprayDeck = true
     /// Kilograms packed into the front hatch, the day hatch behind the seat and the rear hatch.
     var front: Float = 0
@@ -185,6 +186,7 @@ extension Outfit {
         read(.vest, &vest)
         read(.cap, &cap)
         read(.sunglasses, &sunglasses)
+        read(.gloves, &gloves)
         read(.sprayDeck, &sprayDeck)
         read(.front, &front)
         read(.day, &day)

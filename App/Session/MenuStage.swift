@@ -209,7 +209,10 @@ extension Director {
         case .clothes:
             return row == "Cap" || row == "Sunglasses"
                 ? boat(26, 5, 0.95, [0, 0.79, 0], 34)
-                : row == "Spray deck" ? boat(30, 34, 2.0, [0, 0.3, 0], 34) : boat(26, 8, 1.75, [0, 0.55, 0], 34)
+                : row == "Gloves"
+                    ? boat(30, 30, 1.3, [0, 0.35, -0.1], 34)
+                    : row == "Spray deck"
+                        ? boat(30, 34, 2.0, [0, 0.3, 0], 34) : boat(26, 8, 1.75, [0, 0.55, 0], 34)
         case .colours:
             switch row {
             case "Hull": return boat(66, 5, 7.0, [0, 0.12, 0], 34)
