@@ -96,6 +96,10 @@ def decode(path, channels=1):
 
 
 def recording(name):
+    if name == "kayak":
+        # britelife, CC0. The public preview includes the first 30 seconds we need.
+        url = "https://cdn.freesound.org/previews/155/155853_1431067-hq.mp3"
+        return decode(_fetch(url, CACHE / "freesound" / "kayak.mp3"))
     if name in PLACES:
         path = PLACES[name][0]
         return decode(_fetch(COMMONS + path, CACHE / "commons" / f"{name}{Path(path).suffix}"))

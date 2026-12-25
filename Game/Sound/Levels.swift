@@ -15,11 +15,11 @@ struct Levels: Equatable {
 
     subscript(group: SoundGroup) -> Float {
         switch group {
-        case .water: water
+        case .water, .bank: water
         case .paddle: paddle
         case .voice: voice
-        case .wildlife: wildlife
-        case .nature: nature
+        case .wildlife, .farLife: wildlife
+        case .nature, .place, .event: nature
         case .music: music
         case .interface: interface
         }
@@ -38,8 +38,32 @@ enum SoundGroup: Int, CaseIterable {
     case music
     case interface
 
+    // Different parts of a volume row can have different priorities.
+    case bank, farLife, place, event
+
+    var rank: MixWindow.Rank {
+        switch self {
+        case .water, .paddle, .voice, .interface, .music: .body
+        case .event: .event
+        case .wildlife: .life
+        case .place, .bank: .place
+        case .nature, .farLife: .bed
+        }
+    }
+
+    var trim: Float {
+        switch self {
+        case .water, .bank, .voice: 0.54
+        case .paddle: 1.52
+        case .wildlife, .farLife: 1.61
+        case .nature, .place, .event: 3.6
+        case .music: 0.6
+        case .interface: 1
+        }
+    }
+
     /// Comes from around the boat, so it echoes in a boathouse.
     var isNear: Bool { self == .water || self == .paddle || self == .voice }
     /// Comes from outside, so walls and water shut it out.
-    var isOutdoors: Bool { self == .wildlife || self == .nature }
+    var isOutdoors: Bool { !isNear && self != .music && self != .interface }
 }

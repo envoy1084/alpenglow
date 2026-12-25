@@ -20,9 +20,13 @@ final class PaddleSound {
 
     private let board: SoundBoard
     private var blades: [Wetted]
+    private let contacts: [[Clip]]
+    private var previous: Clip?
+    private var pick = Noise(347)
 
     init(_ board: SoundBoard) throws {
         self.board = board
+        contacts = try (0...3).map { try board.library.all("Blade\($0)") }
         let trickle = try board.library.first("Trickle")
         blades = [UInt32(11), 23].map {
             Wetted(
@@ -54,7 +58,7 @@ final class PaddleSound {
             blade.wet = true
             blade.since = 0
             let slip = speed > length(blade.slip) ? water.slip : blade.slip
-            enter(blade.emitter, slip: slip, face: face, delay: crossing)
+            enter(blade.emitter, at: place, slip: slip, face: face, delay: crossing)
         } else if blade.wet, depth < 0, blade.since > 0.09 {
             blade.wet = false
             blade.since = 0
@@ -62,6 +66,10 @@ final class PaddleSound {
             blade.cling = 1
             blade.pour = min(1, speed / 2.2)
             leave(blade.emitter, speed: speed, delay: crossing)
+            // A distinct last drop from the raised blade on this side.
+            board.drip(
+                blade.emitter, radius: pick.between(0.65, 1.1), level: 0.13,
+                delay: crossing + pick.between(0.28, 0.46))
         }
         blade.depth = depth
         blade.slip = water.slip
@@ -76,17 +84,27 @@ final class PaddleSound {
         blades[side.rawValue] = blade
     }
 
-    private func enter(_ emitter: Int, slip: V3, face: V3, delay: Float) {
+    private func enter(_ emitter: Int, at place: V3, slip: V3, face: V3, delay: Float) {
         var dice = board.noise
         let force = min(1.3, pow(length(slip) / 3.9, 1.4) * dice.between(0.85, 1.15))
         // Water struck flat cannot get out of the way: that is the slap of a brace. A steep blade slides in with a plip.
         let slap = min(1.4, pow(face.y, 4) * abs(slip.y) / 0.8)
+        let bank = contacts[min(3, Int(force * 4))]
+        var contact = bank.any(&pick)
+        if contact.data == previous?.data, bank.count > 1 {
+            contact = bank.first { $0.data != contact.data } ?? contact
+        }
+        previous = contact
+        board.play(
+            Shot(
+                clip: contact, group: .paddle, place: place, gain: 0.07 + 0.20 * force,
+                pace: pick.between(0.93, 1.08), near: 1.3, falloff: 0.5, delay: delay))
         board.splash(
             emitter,
             Splash(
                 strength: 0.09 + force * 0.24 + slap * 0.75, length: 0.03 + 0.05 * force + 0.07 * slap,
-                tone: 1100 + 950 * force + 700 * slap, cavity: slap > 0.35 ? 17 : 0,
-                spray: 3 + Int(force * 9 + slap * 26)), delay: delay)
+                tone: 1800 + 2200 * force, cavity: slap > 0.35 ? 17 : 0,
+                spray: 3 + Int(force * 9 + slap * 26), mist: 0.02 + 0.04 * min(1, force)), delay: delay)
         // The pocket of air behind the blade closes a few hundredths later.
         for pocket in 0..<(force > 0.5 ? 2 : 1) {
             board.drip(

@@ -11,6 +11,8 @@ final class SoundStage {
     var enclosed: Float = 0
     /// Share of the guided tour that is done.
     var journey: Float = 0
+    /// A staged quiet moment. At 1 the far bed falls by 12 dB in six seconds.
+    var hush: Float = 0
 
     let score: Score
     let mixer: Mixer
@@ -102,7 +104,7 @@ final class SoundStage {
             listener: Listener(
                 place: eye.position, right: length_squared(right) > 1e-6 ? normalize(right) : [1, 0, 0],
                 forward: eye.forward), levels: levels, stems: score.levels, submerged: submerged,
-            enclosed: max(enclosed, shelter.cover(eye.position)))
+            enclosed: max(enclosed, shelter.cover(eye.position)), hush: hush)
         mixer.post(hearing, board.textures, board.cues, music: score.playing)
         board.clear()
     }

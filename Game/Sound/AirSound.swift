@@ -21,17 +21,17 @@ final class AirSound {
         self.forest = forest
         for i in 0..<UInt32(ForestMap.sectors) {
             // The level already holds the distance, so these emitters only add direction and the dullness of air.
-            leaves.append(board.add(Emitter(.nature, near: 400, spread: 0.35, seed: 131 + i)))
-            needles.append(board.add(Emitter(.nature, near: 400, spread: 0.35, seed: 151 + i)))
+            leaves.append(board.add(Emitter(.place, near: 400, spread: 0.35, seed: 131 + i)))
+            needles.append(board.add(Emitter(.place, near: 400, spread: 0.35, seed: 151 + i)))
         }
         for i in 0..<UInt32(2) {
             ridges.append(board.add(Emitter(.nature, near: 4000, spread: 0.5, seed: 171 + i)))
         }
-        ears = board.add(Emitter(.nature, near: 10, spread: 1, seed: 181))
+        ears = board.add(Emitter(.place, near: 10, spread: 1, seed: 181))
         shower = board.add(
             Emitter(
                 .nature, near: 10, spread: 0.9, recording: try board.library.first("Rain"), grain: 0.8, seed: 191))
-        drops = board.add(Emitter(.nature, near: 3, falloff: 0.5, spread: 0.6, seed: 193))
+        drops = board.add(Emitter(.place, near: 3, falloff: 0.5, spread: 0.6, seed: 193))
     }
 
     /// Wind on the ridges, where no gust can be seen.

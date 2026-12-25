@@ -26,7 +26,7 @@ final class ShoreSound {
             Bank(
                 emitter: board.add(
                     Emitter(
-                        .water, near: 5, falloff: 1.05, spread: 0.25, recording: wash, grain: 1.7,
+                        .bank, near: 5, falloff: 1.05, spread: 0.25, recording: wash, grain: 1.7,
                         seed: 61 + UInt32($0))))
         }
     }

@@ -30,12 +30,12 @@ final class Falls {
 
     init(_ board: SoundBoard, _ lake: LakeSurvey, assets: URL) throws {
         self.board = board
-        rumble = board.add(Emitter(.nature, near: 16, falloff: 1.7, spread: 0.7, seed: 127))
+        rumble = board.add(Emitter(.place, near: 16, falloff: 1.7, spread: 0.7, seed: 127))
         let stream = try board.library.first("Stream")
         func add(_ place: V3, _ weight: Float) {
             let emitter = board.add(
                 Emitter(
-                    .nature, near: 3 + 25 * weight, falloff: 0.62, spread: 0.15, recording: stream, grain: 0.9,
+                    .place, near: 4 + 33 * weight, spread: 0.15, recording: stream, grain: 0.9,
                     seed: 101 + UInt32(steps.count)))
             steps.append(Step(emitter: emitter, place: place, weight: weight))
         }

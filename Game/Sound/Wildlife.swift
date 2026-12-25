@@ -103,7 +103,7 @@ final class Wildlife {
             }
             let total = choices.reduce(0, +) * (1 - 0.8 * min(1, rain))
             // A busy dawn brings a new voice every few seconds. A hot afternoon leaves half a minute empty.
-            nextSinger = board.noise.between(9, 26) / max(0.4, total * (1 + 0.4 * max(0, total - 1.5)))
+            nextSinger = board.noise.between(12, 32) / max(0.4, total * (1 + 0.4 * max(0, total - 1.5)))
             if singers.count < (total > 2 ? min(16, Int(total * 2.6)) : 4), total > 0.1 {
                 var pick = board.noise.unit() * choices.reduce(0, +)
                 for (species, weight) in zip(Species.all, choices) {

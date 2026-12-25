@@ -42,10 +42,10 @@ final class Valley {
 
     func sail(from place: V3, listener: V3) {
         let long = whistle[0]
-        call(Shot(clip: long, group: .nature, place: place, gain: 0.9, near: 45), listener: listener, echo: 0.55)
+        call(Shot(clip: long, group: .event, place: place, gain: 0.9, near: 45), listener: listener, echo: 0.55)
         call(
             Shot(
-                clip: whistle.count > 1 ? whistle[1] : long, group: .nature, place: place, gain: 0.8, near: 45,
+                clip: whistle.count > 1 ? whistle[1] : long, group: .event, place: place, gain: 0.8, near: 45,
                 delay: long.seconds + 0.4), listener: listener, echo: 0.55)
     }
 
@@ -54,7 +54,7 @@ final class Valley {
         let distance = simd_distance(place, listener)
         call(
             Shot(
-                clip: thunder.any(&board.noise), group: .nature, place: place, gain: 0.32 + 0.28 * power,
+                clip: thunder.any(&board.noise), group: .event, place: place, gain: 0.32 + 0.28 * power,
                 pace: board.noise.between(0.86, 1.08), near: 1600, falloff: 0.9, spread: min(0.7, 900 / distance)),
             listener: listener, echo: 0.4)
     }
@@ -99,7 +99,7 @@ final class Valley {
     private func toll(_ church: Church, _ listener: V3, pace: Float, gain: Float, delay: Float, echo: Float) {
         call(
             Shot(
-                clip: bell.any(&board.noise), group: .nature, place: church.belfry,
+                clip: bell.any(&board.noise), group: .event, place: church.belfry,
                 gain: gain * board.noise.between(0.85, 1), pace: pace * church.pitch, near: church.near,
                 falloff: 0.85, delay: delay), listener: listener, echo: echo)
     }
@@ -116,6 +116,7 @@ final class Valley {
             let path = simd_distance(place, wall) + simd_distance(wall, listener)
             guard path > simd_distance(place, listener) + 70 else { continue }
             var back = shot
+            back.group = .nature
             back.place = wall
             back.delay += path / Self.soundSpeed
             // Level for the whole way, while the direction is that of the wall.

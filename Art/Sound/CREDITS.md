@@ -2,6 +2,10 @@
 
 Everything here is CC0 or public domain, so credit is a courtesy. `sources.py` fetches each file. Anything not listed is modelled in `clips.py` or in `Game/Sound`: bubbles, splashes, wind, bells, whistle, knocks, scrape, breath, cloth and interface sounds. The music is original (`pieces.py`, `hours.py`).
 
+## Paddle
+
+The 16 blade contacts use the public preview of [Kayaking on the Chattahoochie after dark](https://freesound.org/s/155853/) by britelife, CC0.
+
 ## Places, Wikimedia Commons
 
 | Use | Recording | Author | Licence | URL |

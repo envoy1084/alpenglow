@@ -118,6 +118,23 @@ def recordings():
         save("Thunder", number, fade(band(cut, 22), 0.02, 3.0), 0.9)
 
 
+def strokes():
+    """Four contacts per force, ordered by the energy in the spray. Leave the pull to the blade model."""
+    kayak = recording("kayak")
+    for force, peaks in enumerate((
+        (2.90, 4.38, 8.30, 10.92),
+        (0.60, 2.14, 5.18, 24.36),
+        (7.32, 13.18, 20.58, 24.98),
+        (9.66, 11.64, 15.86, 27.22),
+    )):
+        for index, peak in enumerate(peaks, 1):
+            start = round((peak - 0.035) * RATE)
+            water = kayak[start : start + round(0.24 * RATE)]
+            if len(water) < round(0.24 * RATE):
+                raise ValueError("The kayak recording is incomplete.")
+            save(f"Blade{force}", index, fade(band(water, 280, 15000), 0.015, 0.14))
+
+
 def ring(partials, seconds, strike=0.0008):
     """Sum of decaying modes: (Hz, level, seconds to fall 60 dB)."""
     t = np.arange(int(seconds * RATE)) / RATE
@@ -261,7 +278,7 @@ def interface():
 
 if __name__ == "__main__":
     wanted = sys.argv[1:]
-    for make in (recordings, cow_bells, church_bell, steamer, knocks, scrape, body, interface):
+    for make in (recordings, cow_bells, church_bell, steamer, knocks, scrape, body, interface, strokes):
         if wanted and make.__name__ not in wanted:
             continue
         make()

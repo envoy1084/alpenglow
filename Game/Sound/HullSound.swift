@@ -106,19 +106,21 @@ final class HullSound {
         bowDepth = depth
         let v = abs(kayak.speed)
         var texture = Texture(place: place)
-        texture.rush = 0.014 * pow(v / 1.6, 2.3)
+        let lift = 1 + 0.26 * min(1, v / 1.6)
+        texture.rush = lift * 0.014 * pow(v / 1.6, 2.3)
         texture.tone = 700 + 480 * v
         texture.width = 1.7
-        texture.grain = 0.030 * pow(v / 1.6, 1.7) * (1 + 0.5 * min(1, max(-0.8, rise * 2.5)))
+        texture.grain = lift * 0.030 * pow(v / 1.6, 1.7) * (1 + 0.5 * min(1, max(-0.8, rise * 2.5)))
         texture.pace = 0.8 + 0.16 * v
         texture.bubbles = 20 * v * v
         texture.radius = 2.4
-        texture.ring = 0.04
+        texture.ring = lift * 0.04
         board.textures[bow] = texture
     }
 
     private func sides(_ kayak: Kayak, _ swell: Swell, _ dt: Float) {
         let v = abs(kayak.speed)
+        let lift = 1 + 0.26 * min(1, v / 1.6)
         for (i, emitter) in [left, right].enumerated() {
             slap(i + 1, emitter, kayak, swell, dt)
             let place = kayak.point([i == 0 ? -0.31 : 0.31, 0, 0.35])
@@ -130,10 +132,10 @@ final class HullSound {
             // Water folding under the chine at rest, a steady run along the skin under way.
             texture.bubbles = 9 * lap[i] + 12 * v * v
             texture.radius = 6.5 - min(3.6, v * 2)
-            texture.ring = 0.03 + 0.05 * lap[i]
-            texture.grain = 0.024 * pow(v / 1.5, 1.5) + 0.02 * lap[i] * lap[i]
+            texture.ring = lift * (0.03 + 0.05 * lap[i])
+            texture.grain = lift * 0.024 * pow(v / 1.5, 1.5) + 0.02 * lap[i] * lap[i]
             texture.pace = 0.72 + 0.2 * v
-            texture.rush = 0.010 * pow(v / 1.5, 2)
+            texture.rush = lift * 0.010 * pow(v / 1.5, 2)
             texture.tone = 460 + 260 * v
             board.textures[emitter] = texture
         }
