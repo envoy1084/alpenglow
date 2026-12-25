@@ -8,10 +8,20 @@ extension Trials {
         let resources = URL(fileURLWithPath: "App/Resources")
         let trip = try Trip.load(resources)
         let lesson = try Trip.load(resources, "Lesson")
-        let lines = [trip, lesson].flatMap {
+        let written = [trip, lesson].flatMap {
             $0.chapters.flatMap(\.lines).map(\.text) + $0.barks.values.joined().map(\.text)
         }
-        .map {
+        let silent = written.flatMap { line in
+            [("left", "right"), ("right", "left")].map { side, far in
+                line.replacingOccurrences(of: "{far}", with: far)
+                    .replacingOccurrences(of: "\\{(side|turn)\\}", with: side, options: .regularExpression)
+            }
+        }
+        .filter {
+            !FileManager.default.fileExists(atPath: "Assets/Sound/Voice/\(LeadVoice.name($0)).wav")
+        }
+        check("lines nobody has spoken \(silent.first ?? "")", Float(silent.count), 0...0, "")
+        let lines = written.map {
             $0.replacingOccurrences(of: "\\{(far|side|turn)\\}", with: "right", options: .regularExpression).split(
                 separator: "\n")
         }

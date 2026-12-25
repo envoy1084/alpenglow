@@ -19,6 +19,8 @@ final class SoundBoard {
     }
 
     func play(_ shot: Shot) { cues.append(.shot(shot)) }
+    /// Fades out what still sounds in a group.
+    func silence(_ group: SoundGroup) { cues.append(.silence(group)) }
     func splash(_ emitter: Int, _ splash: Splash, delay: Float) {
         cues.append(.splash(emitter: emitter, splash, delay: delay))
     }

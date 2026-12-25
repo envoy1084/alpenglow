@@ -37,6 +37,7 @@ final class Soundscape {
             stage.castOff(music: !muted && firstDeparture())
         }
         tied = scene.boathouse.tied
+        stage.line = guide?.line
         stage.journey = guide?.progress ?? 0
         stage.programme = guide.flatMap(Score.Programme.init(guide:))
         if opening {
@@ -50,11 +51,13 @@ final class Soundscape {
         stage.levels = Levels(
             master: muted ? 0 : volumes.master, water: volumes.water * hush,
             paddle: tied ? 0 : volumes.paddle * hush,
-            voice: tied ? 0 : volumes.voice * hush, wildlife: volumes.wildlife * (0.3 + 0.7 * hush),
+            voice: tied ? 0 : volumes.voice * hush, speech: tied ? 0 : volumes.speech * hush,
+            wildlife: volumes.wildlife * (0.3 + 0.7 * hush),
             nature: volumes.nature * (0.3 + 0.7 * hush), music: volumes.music, interface: volumes.interface,
             press: volumes.range.press, mono: volumes.mono)
         stage.headTurn = turn(enabled: volumes.headTracking && !volumes.mono && !muted)
         stage.update(scene, eye: scene.eye, dt: dt, waiting: waitsForDisk)
+        scene.lead?.speaking = stage.openness
         scene.camera.beat = stage.score.bar.map { FilmCamera.Beat(bar: $0.length, left: $0.left) }
     }
 

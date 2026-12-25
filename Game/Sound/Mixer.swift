@@ -5,6 +5,7 @@ import simd
 /// Things the game asks to happen, timed from the moment the audio thread picks them up.
 enum Cue {
     case shot(Shot)
+    case silence(SoundGroup)
     case splash(emitter: Int, Splash, delay: Float)
     case drip(emitter: Int, radius: Float, level: Float, delay: Float)
 }
@@ -103,6 +104,7 @@ final class Mixer {
             let delay: Float
             switch cue {
             case .shot(let shot): delay = shot.delay
+            case .silence: delay = 0
             case .splash(_, _, let time), .drip(_, _, _, let time): delay = time
             }
             pending.append(Pending(cue: cue, wait: Int(max(0, delay) * soundRate)))
@@ -120,6 +122,7 @@ final class Mixer {
             }
             switch pending[i].cue {
             case .shot(let shot): voices.first { $0.free }?.start(shot)
+            case .silence(let group): voices.forEach { $0.fade(group) }
             case .splash(let emitter, let splash, _): emitters[emitter].burst(splash)
             case .drip(let emitter, let radius, let level, _):
                 emitters[emitter].drip(radius, level, pending[i].wait)

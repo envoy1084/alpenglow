@@ -20,7 +20,8 @@ enum SoundCapture {
         if let solo = Capture.value("solo") {
             func only(_ group: String) -> Float { solo == group ? 1 : 0 }
             stage.levels = Levels(
-                water: only("water"), paddle: only("paddle"), voice: only("voice"), wildlife: only("wildlife"),
+                water: only("water"), paddle: only("paddle"), voice: only("voice"), speech: only("speech"),
+                wildlife: only("wildlife"),
                 nature: only("nature"), music: only("music"), interface: only("interface"))
         }
         if Capture.value("without") == "music" { stage.levels.music = 0 }

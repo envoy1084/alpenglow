@@ -49,6 +49,7 @@ extension SettingRow {
 
     static let sound: [SettingRow] = [
         percent("Everything", "All sounds together.", "", \.volumes.master),
+        percent("Lena", "What she says. Her words stay on the screen without it.", "", \.volumes.speech),
         percent("Water", "Waves, the hull and the shore.", "", \.volumes.water),
         percent("Paddle", "Blades, drips and strokes.", "", \.volumes.paddle),
         percent("Breath", "The paddler’s own breathing.", "", \.volumes.voice),

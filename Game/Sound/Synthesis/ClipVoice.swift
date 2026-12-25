@@ -31,6 +31,9 @@ struct Shot {
 final class ClipVoice {
     private var shot: Shot?
     private var place: Double = 0
+    /// Samples until a voice that was told to stop is silent.
+    private var fading: Int?
+    private static let fade = Int(soundRate * 0.09)
     private var tone = Smooth()
     private var shadow = SoundShadow()
     private var ears = Ears()
@@ -49,9 +52,14 @@ final class ClipVoice {
     func start(_ shot: Shot) {
         self.shot = shot
         place = 0
+        fading = nil
         tone = Smooth()
         shadow = SoundShadow()
         ears.reset()
+    }
+
+    func fade(_ group: SoundGroup) {
+        if shot?.group == group, fading == nil { fading = Self.fade }
     }
 
     func render(
@@ -64,13 +72,17 @@ final class ClipVoice {
         let share = Smooth.share(shot.cutoff)
         for n in 0..<count {
             let i = Int(place)
-            guard i < last else {
+            guard i < last, fading != 0 else {
                 for rest in n..<count { scratch[rest] = 0 }
                 self.shot = nil
                 break
             }
             let part = Float(place - Double(i))
             scratch[n] = tone.pass((data[i] + (data[i + 1] - data[i]) * part) * shot.gain, share)
+            if let left = fading {
+                scratch[n] *= Float(left) / Float(Self.fade)
+                fading = left - 1
+            }
             place += Double(shot.pace)
         }
         shadow.apply(scratch, shot.shade, count)

@@ -18,6 +18,7 @@ extension Settings {
         var water: Float = 0.8
         var paddle: Float = 0.8
         var voice: Float = 0.8
+        var speech: Float = 0.9
         var wildlife: Float = 0.8
         var nature: Float = 0.8
         var music: Float = 0.6

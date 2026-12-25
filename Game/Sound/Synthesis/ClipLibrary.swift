@@ -11,7 +11,8 @@ struct Clip {
 final class ClipLibrary {
     private let clips: [String: [Clip]]
 
-    init(_ folder: URL) throws {
+    /// Files that are not numbered go by their whole name.
+    init(_ folder: URL, isNumbered: Bool = true) throws {
         let files = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
             .filter { $0.pathExtension == "wav" }.sorted { $0.path < $1.path }
         var found: [String: [Clip]] = [:]
@@ -28,7 +29,8 @@ final class ClipLibrary {
             }
             let data = samples(count)
             data.update(from: source, count: count)
-            let name = String(url.deletingPathExtension().lastPathComponent.split(separator: "-")[0])
+            let stem = url.deletingPathExtension().lastPathComponent
+            let name = isNumbered ? String(stem.split(separator: "-")[0]) : stem
             found[name, default: []].append(Clip(data: data, count: count))
         }
         clips = found
@@ -42,6 +44,8 @@ final class ClipLibrary {
         }
         return list
     }
+
+    subscript(name: String) -> Clip? { clips[name]?.first }
 
     func first(_ name: String) throws -> Clip { try all(name)[0] }
 }

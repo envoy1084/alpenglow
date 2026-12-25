@@ -19,6 +19,10 @@ final class SoundStage {
     var programme: Score.Programme?
     /// A staged quiet moment. At 1 the far bed falls by 12 dB in six seconds.
     var hush: Float = 0
+    /// What Lena says at this moment.
+    var line: String?
+    /// How far Lena's mouth stands open while she says it.
+    var openness: Float { speech.openness }
 
     let score: Score
     let mixer: Mixer
@@ -35,6 +39,7 @@ final class SoundStage {
     private let animals: AnimalVoices
     private let evening: Evening
     private let companion: LeadSound
+    private let speech: LeadVoice
     private let lanterns: LanternSound
     private let valley: Valley
     private let trains: Trains
@@ -68,6 +73,7 @@ final class SoundStage {
         animals = try AnimalVoices(board)
         evening = try Evening(board)
         companion = try LeadSound(board)
+        speech = try LeadVoice(board, folder.appendingPathComponent("Voice"))
         lanterns = try LanternSound(board)
         valley = try Valley(board, lake)
         trains = Trains(board)
@@ -129,11 +135,20 @@ final class SoundStage {
         }
 
         let aboard = !menu && !scene.frozen
-        companion.update(aboard ? scene.lead : nil, listener: eye.position, quiet: hush > 0, dt)
+        companion.update(aboard ? scene.lead : nil, listener: eye.position, dt)
+        speech.update(aboard ? line : nil, scene.lead, listener: eye.position, dt)
         if aboard {
             lanterns.update(scene.beacons, scene.swell, listener: eye.position, piece: score.name, dt)
         }
         room.update(scene, dt)
+        var levels = levels
+        // The ear turns to a voice. Without this the water beside the seat covers somebody fifteen metres off.
+        let heed = speech.presence * min(1, levels.speech * 4)
+        levels.music *= 1 - 0.45 * heed
+        levels.water *= 1 - 0.35 * heed
+        levels.paddle *= 1 - 0.35 * heed
+        levels.nature *= 1 - 0.3 * heed
+        levels.wildlife *= 1 - 0.3 * heed
         let hearing = Hearing(
             listener: listener, levels: levels, stems: score.levels, submerged: submerged,
             enclosed: max(enclosed, scene.boathouse.tied ? 1 : shelter.cover(eye.position)), hush: max(hush, night)

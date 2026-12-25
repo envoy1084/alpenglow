@@ -14,6 +14,8 @@ final class Lead {
     private(set) var body: Body
     /// Where she should be. Without one she stays where she is.
     var post: SIMD2<Float>?
+    /// How far her voice opens her mouth now, 0 to 1.
+    var speaking: Float = 0
     /// She says something to the player, and looks round for it.
     var isTalking = false {
         didSet { if isTalking, !oldValue { (isGlancing, untilGlance) = (true, 1.8) } }
@@ -104,6 +106,7 @@ final class Lead {
             if isTurning { controls.turn = off > 0 ? 0.7 : -0.7 }
         }
         body.habits.attention = attention(dt, scene, player)
+        body.speaking = speaking
         body.update(dt, kayak, scene.weather)
     }
 

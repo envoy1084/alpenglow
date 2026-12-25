@@ -13,6 +13,8 @@ struct Body {
     private(set) var turns = [simd_quatf](repeating: .still, count: Skeleton.count)
     private(set) var places: [V3]
     private(set) var face = Face()
+    /// How far the voice opens the mouth, 0 to 1.
+    var speaking: Float = 0
     /// 0 dry, 1 just out of the lake.
     private(set) var soaked: Float = 0
     /// The paddle as the hands really hold it. The stroke's own is what the water feels.
@@ -96,7 +98,7 @@ struct Body {
         soaked = max(soaked * exp(-dt / 80), min(1, shell), min(0.7, soaked + weather.rain * dt * 0.05))
         face.update(
             dt, lead: gaze.lead, effort: min(1, paddler.effort), breath: sin(breath),
-            splashed: kayak.under > 0.3)
+            splashed: kayak.under > 0.3, speech: speaking)
         sleeves.update(
             dt, kayak,
             middles: Side.allCases.map {

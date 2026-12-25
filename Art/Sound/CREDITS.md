@@ -10,6 +10,10 @@ The 16 blade contacts use the public preview of [Kayaking on the Chattahoochie a
 
 Everything after the contact is made with the ElevenLabs sound effects model (v3, 25 December 2026): the pulls, the eddies, the flat slaps, the drops, and the water at the bow. Wind in needles, leaves, breeze, ridge and lapping come from its library. Neither can be fetched by a script. Both lie in `research/scratchpad/sources/elevenlabs`. Rebuild with `clips.py weather paddling`.
 
+## Lena
+
+Her voice is made on this Mac with Fish Audio S2 Pro from a recording of the game's maker, who gave it for this use. The recording and the raw takes stay out of the repository. `voice.py <folder of takes>` cuts and levels them into `Assets/Sound/Voice` and sets how long each line stands in `Trip.json` and `Lesson.json`. The model's licence allows personal and research use; selling the game needs a licence from Fish Audio.
+
 ## The valley
 
 Run `research/scratchpad/venv/bin/python Art/Sound/clips.py valley` to rebuild these clips. The bake cuts, filters and normalizes the original recordings. The game changes speed and level with distance and movement.
@@ -34,9 +38,7 @@ The swan uses a wing recording. The pebbles are foley. Rain on plastic and canva
 | Bark | exe2be | CC0 | https://freesound.org/s/535457/ |
 | RainLeaves | Damascus8 | CC0 | https://freesound.org/s/671244/ |
 | RainDeck | TSP-Talk | CC0 | https://freesound.org/s/801338/ |
-| Hum | esperar | CC0 | https://freesound.org/s/170768/ |
 | Handle | j1987 | CC0 | https://freesound.org/s/335748/ |
-| Laugh | amoyssiadis | CC0 | https://freesound.org/s/397673/ |
 | Crowd | mglennsound | CC0 | https://freesound.org/s/678668/ |
 | RainCap | Colonnades | CC0 | https://freesound.org/s/760054/ |
 | Lantern | felix.blume | CC0 | https://freesound.org/s/434152/ |
