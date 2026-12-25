@@ -1,48 +1,55 @@
-# Alpenglow
+<p align="center"><img src="docs/images/icon.png" width="128" alt=""></p>
+<h1 align="center">Alpenglow</h1>
+<p align="center">A quiet kayaking game for the Mac, on a real Swiss lake.</p>
 
-A kayaking game for the Mac, set on the south shore of Lake Brienz between Bönigen, Iseltwald and the Giessbach falls. It runs on its own engine, written in Swift and Metal.
+![Following Lena along the shore of Lake Brienz just after sunrise](docs/images/sunrise.jpg)
 
-The mountains, the lake bed, the woods and the houses stand where swisstopo's surveys put them. One unit is one metre.
+You sit in a sea kayak on Lake Brienz, between Bönigen, Iseltwald and the Giessbach falls. Paddle a whole day with Lena, who knows the lake and its stories. Or pick a place, an hour and the weather, and go alone.
 
-## Build and run
+The mountains, the lake bed, the woods and the houses stand where the Swiss survey measured them. The game runs on its own engine, written in Swift and Metal for this lake.
 
-You need macOS 15 or later on Apple silicon, and Xcode with the Metal toolchain.
+| | |
+| --- | --- |
+| ![Mist on the lake at first light](docs/images/mist.jpg) | ![Lena in her yellow kayak](docs/images/paddler.jpg) |
+| ![The shore of Iseltwald from the boat](docs/images/iseltwald.jpg) | ![Clear water over the stones of a wooded bank](docs/images/shore.jpg) |
+| ![The boathouse, where the game begins](docs/images/boathouse.jpg) | ![A carved relief of the lake, to choose where to start](docs/images/chart.jpg) |
+| ![Packing the deck of the kayak](docs/images/boat.jpg) | ![Pictures from past trips on the boathouse wall](docs/images/journal.jpg) |
 
-```sh
-make run                 # build and open the game
-make dev                 # rebuild only what changed, in seconds, into research/scratchpad/build/Dev.app
-make test ONLY="shore"   # one trial; without ONLY, all of them side by side
-make check               # lint, tests and a signed build, before a release
-```
+## What is in it
 
-`make dev` links to `Assets/`, so new assets need no build. `Dev.app/Contents/MacOS/Alpenglow --captures list.txt` loads the game once and draws every picture the list asks for. See `App/Capture/Capture.swift`.
+- **A real place.** Terrain, lake bed, trees and buildings come from swisstopo's open survey data. One unit is one metre.
+- **A boat that behaves like one.** The hull floats, heels, drifts in the wind and turns on its edge. Every stroke pushes real water. You can capsize, roll up, or swim and climb back in.
+- **A paddler who moves like one.** The strokes follow how people paddle: the turn of the trunk, the catch, the exit, the hands.
+- **A guided day and a short lesson.** Lena speaks, waits for you, and points out what swims and flies by.
+- **Weather, seasons and hours.** From mist at dawn to rain in October, with the sun where it stands on that day.
+- **Your boat, your way.** What you pack changes its weight and how it takes the wind.
+- **Made to suit you.** Every key can change. There are subtitles, sounds in words, one-handed layouts, stronger contrast, colour filters and less movement.
 
-`Assets/` is not in the repository. `make assets` rebuilds it from the surveys and the sources named in the Makefile. It needs Blender and ffmpeg on the PATH, Xcode's TextureConverter, several GB of downloads and Python 3.12 with these packages:
+It has no ads, accounts, purchases or tracking. It never connects to the internet. See [privacy](docs/privacy.md).
 
-```sh
-python3.12 -m venv research/scratchpad/venv
-research/scratchpad/venv/bin/pip install numpy scipy pillow rasterio shapely matplotlib scikit-image xatlas fast-simplification embreex
-```
+## Download
 
-The Makefile also reads three folders and a Blender file. Use `make waterfront`, `make paddler`, `make people` or `make wildlife` to rebuild one part.
+You need a Mac with Apple silicon, macOS 15 or later, 16 GB of memory and 5 GB of free disk space.
 
-Run `make boathouse` to rebuild the room with Blender 5.3 and Cycles on Metal. It downloads the Poly Haven sources listed in the credits. The contour grid in `Art/Boathouse/Contour.png` records the swisstopo survey at 10 m intervals. The wall prints in `Journal.jpg` come from the game. The room shares the boat's gear textures from `make waterfront`.
+The download link will appear here soon.
 
-Use `--room main`, `table`, `boat`, `wall`, `doors`, `set`, `seat` or `bench` in a capture. Add `--doors 0.5` for half-open doors or `--lamps table=1,boat=0.3` to set the lamps. Unlisted lamps stay off. The table view follows the sun at the chosen hour.
+Apple has not checked the app, so macOS stops it the first time:
 
-Wildlife models come from `Art/Wildlife/`. The renderer loads the close meshes as the camera approaches. Birds also have a rigged silhouette beyond 60 m. Use `--watch goosander --from -2,0.45,-0.6` in a capture to follow a family near the launch in early summer.
+1. Unzip it and move Alpenglow to Applications.
+2. Open it. macOS says it cannot check the app. Choose Done.
+3. Open System Settings, then Privacy & Security. Scroll down and choose Open Anyway.
 
-## Play
+## Controls
 
 | Keys | Action |
 | --- | --- |
 | W, S | Paddle forward, paddle back |
 | A, D | Turn |
+| Shift | Paddle hard |
 | Q, E | Lean |
 | Z, C | Draw the boat sideways |
 | F, G | Stern rudder, bow rudder |
 | Space, 1, 3 | Brace, brace left, brace right |
-| Shift | Paddle hard |
 | T | Hold to roll up after a capsize |
 | B | Leave the boat |
 | X | Skeg |
@@ -51,35 +58,34 @@ Wildlife models come from `Art/Wildlife/`. The renderer loads the close meshes a
 | V, P, H | Camera, photo mode, readouts |
 | R | Hold to start again |
 
-The boat is yours to dress: under Your boat, gear comes off and goes on, with its weight and its wind. Hull, deck and clothes take new colours, and there are three kinds of paddle.
+A controller works too: the right trigger paddles, the left trigger backs up and the left stick steers. The game lists the rest under Controls.
 
-The bow stays where you point it. Steering help in the settings goes from Off, a bare kayak in the wind, to Firm.
+## Build it yourself
 
-Every key can be changed in the settings. With a controller, the right trigger paddles, the left trigger backs up and the left stick steers. The page Controls in the game lists the rest, and the paddler shows every stroke there.
-
-## Pictures and films without a window
+You need Xcode with the Metal toolchain. The models, textures and sounds are 4.5 GB, so they are not in this repository. Take them from the downloaded game:
 
 ```sh
-Alpenglow.app/Contents/MacOS/Alpenglow --capture shot.png --view 0 --drive 1 --after 6 --hour 17 --weather fair
-Alpenglow.app/Contents/MacOS/Alpenglow --capture film.mp4 --view 0 --drive 1 --hour 6
-Alpenglow.app/Contents/MacOS/Alpenglow --sound clip.wav --seconds 20
+git clone <this repository> && cd alpenglow
+cp -cR /Applications/Alpenglow.app/Contents/Resources/Assets .
+make run
 ```
 
-`--playthrough beginner`, `expert` or `pad` plays the whole guided day from the menu to the boathouse without a window, through the real keys or buttons, and prints how it went. `--pictures folder` keeps a picture of every minute.
+`make dev` builds only what changed, in seconds. [Development](docs/development.md) covers the tests, pictures without a window, and how the assets are made.
 
-`--eye x,y,z --look x,y,z --fov degrees` puts the camera anywhere. The weather is `clear`, `fair`, `breezy`, `mist`, `overcast` or `rain`. Each picture also prints its GPU time.
-
-## Layout
+## Where things are
 
 | Folder | Holds |
 | --- | --- |
-| `Engine/` | Window, keys, GPU passes, rigid bodies and maths |
-| `Game/` | Kayak physics, paddler, people, world, renderer and sound |
-| `App/` | The app: screens, settings, input and capture |
-| `Shaders/` | Metal shaders |
-| `Art/` | Scripts that build everything in `Assets/` |
-| `Tests/` | Physics and world tests |
+| [`App/`](App) | The app: menus, settings, input, trips, saves and capture |
+| [`Game/`](Game) | The kayak, the paddler, people, the world, rendering and sound |
+| [`Engine/`](Engine) | The window, keys, GPU passes, rigid bodies and maths, as a Swift package |
+| [`Shaders/`](Shaders) | Metal shaders, in the same folders as `Game/Rendering/` |
+| [`Art/`](Art) | The Python and Blender scripts that make the assets |
+| [`Tests/`](Tests) | Trials of the physics, the world and the menus |
+| [`docs/`](docs) | Development, privacy and the store texts |
 
-## Sources
+## Credits
 
-The folders in `Art/` name their sources and licences in `SOURCES.md`, `CREDITS.md` or the header of the script that fetches them. The game shows them under Credits. Survey data © swisstopo.
+Survey data © swisstopo. Many rocks, barks and materials are CC0 scans from [Poly Haven](https://polyhaven.com). Bird calls come from iNaturalist and Freesound. The full list is in the game under Credits and in [`Credits.json`](App/Resources/Data/Credits.json).
+
+Alpenglow is a personal project and is not for sale. Lena and the paddler are invented people.
