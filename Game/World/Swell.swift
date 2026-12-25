@@ -63,6 +63,14 @@ struct Swell {
         follow(wind: wind, direction: direction, fetch: fetch, atOnce: true)
     }
 
+    /// Share of its JONSWAP height a wave of this pulse reaches. That law was measured in stronger winds. No wave
+    /// outruns the wind that feeds it, and below some 2 m/s water damps most of what the wind gives. What
+    /// is left of older waves rocks on.
+    private static func grown(_ pulse: Float, wind: Float) -> Float {
+        let fed = 1 - simd_smoothstep(1, 1.3, gravity / pulse / wind)
+        return 0.2 + 0.8 * fed * simd_smoothstep(1.2, 2.6, wind)
+    }
+
     /// Head for the JONSWAP sea of this wind and the open water upwind (Hasselmann 1973).
     mutating func follow(wind: Float, direction: SIMD2<Float>, fetch: Float = 5200, atOnce: Bool = false) {
         let g = Self.gravity
@@ -79,7 +87,7 @@ struct Swell {
             let ahead = max(0, 0.5 + 0.5 * dot(waves[i].way, direction))
             // Share of the energy for each radian, as cos(half the angle) to the power 2s.
             let fan = pow(ahead, s) * sqrt((s + 0.25) / .pi) / 2
-            waves[i].goal = share * sqrt(2 * energy * fan * waves[i].share)
+            waves[i].goal = share * Self.grown(w, wind: u) * sqrt(2 * energy * fan * waves[i].share)
             if atOnce { waves[i].amplitude = waves[i].goal }
         }
         gather()

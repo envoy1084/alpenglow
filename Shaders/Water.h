@@ -177,7 +177,8 @@ inline float swashSize(float beat) {
 }
 
 inline float waveHeight(constant Frame &f) {
-    return .037 * f.wind.z + .012; // fetch law for 5 km of open water
+    // Fetch law for 5 km of open water. A light air raises little of it, as in `Swell.grown`.
+    return (.037 * f.wind.z + .012) * mix(.2, 1., smoothstep(1.2, 2.6, f.wind.z));
 }
 
 // Water the last few waves left on a stone at height `line`. It drains and dries.
