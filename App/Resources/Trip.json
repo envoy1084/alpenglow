@@ -1,7 +1,6 @@
 {
   "name": "A day on the lake",
   "lead": {"name": "Lena"},
-  "cut": {"card": "That evening", "seconds": 4},
   "chapters": [
     {
       "id": "settle",

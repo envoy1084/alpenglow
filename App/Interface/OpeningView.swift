@@ -13,7 +13,6 @@ struct OpeningView: View {
     }
 
     let interface: Interface
-    @Environment(\.textScale) private var scale
 
     var body: some View {
         let (words, fit) = (interface.openingWords, interface.layout.fit)
@@ -23,12 +22,8 @@ struct OpeningView: View {
                 .padding(.leading, interface.layout.margin)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
                 .animation(.easeInOut(duration: 1.2), value: words.isNamed)
-            LegendButton(glyphs: interface.pad == nil ? [.key("Esc")] : interface.symbols(.east), label: "Skip")
-                .legible().opacity(words.canSkip ? 0.7 : 0)
-                .padding(.trailing, interface.layout.margin).padding(.bottom, 40 * scale)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+            SkipHint(interface: interface).opacity(words.canSkip ? 0.7 : 0)
                 .animation(.easeOut(duration: 0.8), value: words.canSkip)
-                .allowsHitTesting(false)
         }
     }
 }

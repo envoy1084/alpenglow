@@ -8,12 +8,6 @@ struct Trip: Decodable {
         let name: String
     }
 
-    /// The jump from the morning to the evening.
-    struct Cut: Decodable {
-        let card: String
-        let seconds: Float
-    }
-
     struct Line: Decodable {
         /// What brings it: start, done, known, facing, strokes:1, near:90 or wake:40.
         let on: Cue
@@ -69,6 +63,9 @@ struct Trip: Decodable {
         /// What comes after it: the cut to the evening, or the lake without a guide.
         var then: Ending?
 
+        /// The Lötschberg passes in it, and does so on time.
+        var meetsSteamer: Bool { id == "steamer" }
+
         var start: Start { Start(name: title, note: "", place: at, heading: heading * .pi / 180) }
     }
 
@@ -77,7 +74,6 @@ struct Trip: Decodable {
 
     let name: String
     let lead: Lead
-    let cut: Cut
     let chapters: [Chapter]
     let barks: [String: [Bark]]
 

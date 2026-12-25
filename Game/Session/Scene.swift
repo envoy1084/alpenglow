@@ -122,6 +122,29 @@ final class Scene {
 
     func part() { lead = nil }
 
+    /// Puts boats, light and weather where the next shot of a reel wants them.
+    private func stageReel(_ dt: Float) {
+        let begins = camera.advanceReel(dt)
+        guard let reel = camera.reel else { return }
+        let shot = reel.shot
+        if begins {
+            if let boat = shot.boat {
+                let speed: Float = shot.isPaddling ? 1.3 : 0
+                kayak.reset(at: boat.place, heading: boat.heading, current: swell.current, speed: speed)
+                let there = kayak.point([shot.lead.y, 0, -shot.lead.x])
+                lead?.move(to: [there.x, there.z], heading: boat.heading + 0.05, speed: speed)
+                let far = kayak.point([shot.lead.y, 0, -400])
+                lead?.post = [far.x, far.z]
+            }
+            if let sky = shot.sky {
+                weather = Weather(sky, hour: weather.hour)
+                weather.windSpeed = shot.wind
+            }
+        }
+        if let hour = reel.hour { weather.hour = hour }
+        controls = Controls(drive: shot.isPaddling ? 0.7 : 0, skeg: 1)
+    }
+
     /// Hulls that sail on their own.
     private var hulls: [Obstacle] {
         let first = moorings.bodies.count
@@ -148,6 +171,7 @@ final class Scene {
                 controls = camera.opening.helm(kayak)
                 (weather.hour, weather.mist) = (camera.opening.hour, camera.opening.mist)
             }
+            if camera.view == .reel { stageReel(dt) }
             for _ in 0..<clock.advance(dt) {
                 swell.advance(clock.seconds)
                 ticks += 1

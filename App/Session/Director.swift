@@ -24,6 +24,9 @@ final class Director {
     /// What the instruments say now. The interface only gets it while someone can see it.
     var readout = Interface.Readout()
     var readoutsLeft: Float = 0
+    /// Seconds in which the day may still look back at itself, and seconds without a stroke. See `lookBack`.
+    var untilLookBack: Float?
+    var stillness: Float = 0
     var compassLeft: Float = 0
     var shownHeading: Float = 0
     var messageLeft: Float = 0
@@ -296,6 +299,7 @@ final class Director {
         scene?.beacons = []
         scene?.lane = nil
         scene?.squall = nil
+        untilLookBack = nil
         scene?.frozen = false
         scene?.steamer.castOff()
         scene?.boathouse.tied = false
@@ -464,6 +468,7 @@ final class Director {
             case .menu: scene.controls = demonstrate(dt, scene)
             case .leaving: scene.controls = leaveRoom(dt, scene)
             case .opening: stageOpening(scene)
+            case .reel: stageReel(scene)
             default: scene.controls = Controls()
             }
         }
@@ -484,9 +489,9 @@ final class Director {
         count(dt)
         focusLens(dt, scene)
         lookWait -= dt
-        if !fade.isHeld, interface.card != nil { interface.card = nil }
-        if playing, !fade.isHeld {
+        if playing {
             travel(dt, scene, world)
+            lookBack(dt, scene)
             rumble.update(dt, scene.kayak)
         }
         expireMessages(dt)

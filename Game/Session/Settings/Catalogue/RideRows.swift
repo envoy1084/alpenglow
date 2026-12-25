@@ -223,6 +223,7 @@ extension CameraRig.View {
         case .photo: "Photo"
         case .title: "Title"
         case .menu: "Menu"
+        case .reel: "Reel"
         }
     }
 }

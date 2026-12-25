@@ -19,6 +19,7 @@ extension Trials {
             check("chapters it began", Float(willing.began.count), 12...12, "")
             check("Lena came no nearer than", willing.nearest, 5...40, "m")
             check("and was never farther than", willing.farthest, 20...60, "m")
+            check("the steamer came by as near as", willing.steamer, 60...160, "m")
             check("the least depth under it", willing.shallowest, 1.5...300, "m")
         }
 
@@ -53,6 +54,8 @@ struct Walker {
     var shallowest: Float = 300
     var nearest: Float = 100
     var farthest: Float = 0
+    /// How near the steamer came in her chapter.
+    var steamer: Float = 9999
     private var watcher = TripWatcher()
     private var strokes = StrokeInput()
     private var keeper = HeadingKeeper()
@@ -72,6 +75,7 @@ struct Walker {
         scene.begin(at: chapter.start)
         scene.days.pace = 0
         scene.steamer.rest(at: .iseltwald)
+        if let date = guide.steamer { scene.steamer.comeBy(date.place, in: date.seconds) }
         let way = guide.post - guide.way.point(0)
         scene.meet(at: guide.post, heading: atan2(way.x, -way.y) + 0.9)
     }
@@ -104,6 +108,10 @@ struct Walker {
                 }
             }
             scene.weather = guide.sky.weather
+            scene.steamer.keep(guide.steamer)
+            if !guide.isFree, guide.trip.chapters[guide.chapter].meetsSteamer {
+                steamer = min(steamer, simd_distance(scene.steamer.place, facts.place))
+            }
             guard let lead = scene.lead, !guide.isAway else { continue }
             lead.post = guide.post
             let away = simd_distance(lead.spot, SIMD2(scene.kayak.position.x, scene.kayak.position.z))

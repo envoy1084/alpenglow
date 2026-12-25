@@ -77,7 +77,15 @@ struct TripGuide {
             points.append(spot)
         }
         way = TripWay(points)
-        post = way.point(Self.ahead)
+        post = berth(0)
+    }
+
+    /// Where the guide's boat belongs when the player is so far along. Past the last chapter it lies beyond, and not
+    /// where the player comes to rest.
+    private func berth(_ along: Float) -> SIMD2<Float> {
+        let beyond = max(0, along + Self.ahead - way.total)
+        let course = trip.chapters[trip.end(of: chapter)].start.heading
+        return way.point(along + Self.ahead) + SIMD2(sin(course), -cos(course)) * beyond
     }
 
     private static func isAhead(_ spot: SIMD2<Float>, of place: SIMD2<Float>, next: SIMD2<Float>) -> Bool {
@@ -110,6 +118,17 @@ struct TripGuide {
     var course: Float? {
         guard !isFree, !isAway, stage != .running || !watch.turnsAway, along < way.total - 15 else { return nil }
         return facts.bearing(to: way.point(along + 40))
+    }
+
+    /// The steamer comes by a little beyond her chapter, some seconds after it has begun. Nil when she has no part.
+    var steamer: (place: SIMD2<Float>, seconds: Float)? {
+        guard !isFree, let index = trip.chapters.firstIndex(where: \.meetsSteamer), let mark = marks[index],
+            chapter == index || chapter == index - 1
+        else { return nil }
+        let wait: Float = 20
+        let seconds =
+            chapter == index ? wait - time : max(0, mark - along - trip.chapters[index].radius) / 1.35 + wait
+        return seconds > 0 ? (way.point(mark + 12), seconds) : nil
     }
 
     /// The help with the course. Who steers without any keeps it that way.
@@ -292,6 +311,6 @@ struct TripGuide {
             if gap < 18, gap > 0.1 { post = facts.place + away / gap * 18 }
             return
         }
-        post += (way.point(along + Self.ahead) - post) * (1 - exp(-dt / 2))
+        post += (berth(along) - post) * (1 - exp(-dt / 2))
     }
 }

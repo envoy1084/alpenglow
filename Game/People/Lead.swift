@@ -40,10 +40,10 @@ final class Lead {
     private var heading: Float { atan2(kayak.forward.x, -kayak.forward.z) }
     var isResting: Bool { !isUnderWay }
 
-    func move(to place: SIMD2<Float>, heading: Float) {
-        kayak.reset(at: place, heading: heading)
+    func move(to place: SIMD2<Float>, heading: Float, speed: Float = 0) {
+        kayak.reset(at: place, heading: heading, speed: speed)
         post = place
-        (isUnderWay, since) = (false, 0)
+        (isUnderWay, since) = (speed > 0, 0)
     }
 
     /// Something said with the paddle, towards a place where that matters.
@@ -88,9 +88,10 @@ final class Lead {
             // Whoever comes too close is given way to, wherever she wanted to be.
             let away = spot + normalize(spot - player + SIMD2(0, 1e-3)) * 20
             steer(to: course(to: isClose ? mix(away, post, t: 0.3) : post, scene, player))
-            // Hurries when she fell behind, and strolls the last metres.
-            controls.drive = isClose ? 1 : min(1, max(0.35, gap / 14))
-            controls.sprint = gap > 30
+            // Keeps the player's pace, hurries when she fell behind, and strolls the last metres.
+            let pace = max(0, scene.kayak.speed) / 1.7
+            controls.drive = isClose ? 1 : min(1, max(0.35, 0.7 * pace + gap / 14))
+            controls.sprint = gap > (pace > 0.7 ? 7 : 30)
         } else if since > 1.5, !body.habits.isSaying, distance(player, spot) < 60 {
             // Lies across, so that both can see each other without a stiff neck.
             let across = bearing(to: player) + (angleDelta(bearing(to: player) - heading) > 0 ? -1 : 1) * 1.25

@@ -38,13 +38,14 @@ struct Steamer {
         [-949.2, 558.5], [-939, 541.3], [-932.3, 515.8], [-885, 440], [-760, 310], [-560, 110], [-250, -170],
         [200, -420],
         [900, -900],
-        [2000, -1500], [3000, -1960], [3240, -1960], [3347.8, -2017.6], [3379.6, -2041.9], [3411.8, -2066.2],
+        [2000, -1500], [2960, -2005], [3110, -2062], [3245, -2034], [3347.8, -2017.6], [3379.6, -2041.9],
+        [3411.8, -2066.2],
         [3560, -2190], [3820, -2480],
         [3900, -2800], [3650, -3010], [3100, -2900], [1500, -2000], [0, -950], [-900, -150], [-1430, 420],
         [-1520, 680],
         [-1390, 800], [-1180, 740], [-1020, 640], [-971, 591.7],
     ]
-    private static let landings = [0, 13]
+    private static let landings = [0, 14]
     enum Landing: Int { case iseltwald, giessbach }
 
     /// Seconds her timetable is ahead of the game's clock. She has just cast off from Iseltwald when it begins.
@@ -52,6 +53,42 @@ struct Steamer {
     /// Where she lies for as long as nobody calls her.
     private var berth: Landing?
     private var time: Float = 0
+    /// How fast her clock runs, so that she can keep an appointment.
+    private(set) var haste: Float = 1
+    private var whistleUntil: Float = -1
+
+    /// She sounds her whistle now.
+    mutating func whistle() { whistleUntil = time + 2.6 }
+
+    /// Puts her on her way to Giessbach, so far off that she comes by this place in so many seconds.
+    mutating func comeBy(_ place: SIMD2<Float>, in seconds: Float) {
+        (berth, haste) = (nil, 1)
+        lead = clock(at: place) - seconds - time
+        advance(to: time)
+    }
+
+    /// Hurries or dawdles a little to come by a place in so many seconds. Called in every frame. Without a date she
+    /// keeps her timetable.
+    mutating func keep(_ date: (place: SIMD2<Float>, seconds: Float)?) {
+        haste = 1
+        guard let date else { return }
+        let left = clock(at: date.place) - (time + lead).truncatingRemainder(dividingBy: round)
+        if left > 0 { haste = min(1.3, max(0.5, left / max(1, date.seconds))) }
+    }
+
+    /// Her clock when she is nearest to a place between Iseltwald and Giessbach.
+    private func clock(at place: SIMD2<Float>) -> Float {
+        let (from, to) = (stops[0], stops[1])
+        let leg = track.indices.filter { (from.distance...to.distance).contains(distances[$0]) }
+        let nearest = leg.min { distance(track[$0], place) < distance(track[$1], place) } ?? 0
+        let length = to.distance - from.distance, done = distances[nearest] - from.distance
+        let slowing = Self.cruise * Self.cruise / Self.pull / 2
+        let whole = Self.passage(length)
+        let t =
+            length - done < slowing
+            ? whole - sqrt(2 * (length - done) / Self.pull) : done / Self.cruise + Self.cruise / Self.pull / 2
+        return from.leaves + max(0, t)
+    }
 
     /// Lies at a landing until she is sent off.
     mutating func rest(at landing: Landing) {
@@ -111,6 +148,7 @@ struct Steamer {
 
     /// Seconds since the game began.
     mutating func advance(to time: Float) {
+        lead += (haste - 1) * max(0, time - self.time)
         self.time = time
         var clock = (time + lead).truncatingRemainder(dividingBy: round)
         if clock < 0 { clock += round }
@@ -135,7 +173,8 @@ struct Steamer {
             done = length - speed * rest / 2
         }
         let left = whole - t
-        whistling = clock > stop.leaves - 3 && t < 1 || left < 70 && left > 67
+        speed *= haste
+        whistling = clock > stop.leaves - 3 && t < 1 || left < 70 && left > 67 || time < whistleUntil
         let travelled = stop.distance + done
         let here = spot(travelled)
         let bow = spot(travelled + 14)

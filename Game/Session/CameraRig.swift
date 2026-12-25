@@ -30,6 +30,7 @@ struct CameraRig {
         case title
         case beside
         case menu
+        case reel
 
         /// The ones the player steps through on the water.
         static let riding: [View] = [.seated, .chase, .bow, .beside, .film]
@@ -46,6 +47,7 @@ struct CameraRig {
     private var beside = BesideCamera()
     var film = FilmCamera()
     private(set) var opening = OpeningCamera()
+    private(set) var reel: ReelCamera?
     var photo = PhotoCamera()
     var menu = MenuCamera()
 
@@ -92,6 +94,19 @@ struct CameraRig {
     /// Somebody takes the paddle before the opening is over. False while it is too early for that.
     mutating func hurryDown() -> Bool { opening.land() }
 
+    /// Plays some shots in a row. The view stays on the last one.
+    mutating func play(_ reel: Reel) {
+        self.reel = ReelCamera(reduceMotion ? reel.still : reel)
+        select(.reel)
+    }
+
+    /// Goes on with the reel. True when another shot begins.
+    mutating func advanceReel(_ dt: Float) -> Bool {
+        guard view == .reel, reel?.advance(dt) == true else { return false }
+        shot += 1
+        return true
+    }
+
     mutating func next() {
         let index = View.riding.firstIndex(of: view) ?? -1
         select(View.riding[(index + 1) % View.riding.count])
@@ -135,6 +150,7 @@ struct CameraRig {
         case .film: eye = film.update(dt, subject, beat: beat, sway: sway, cut: &shot)
         case .photo: eye = photo.eye(subject)
         case .menu: eye = menu.update(dt, subject, still: reduceMotion)
+        case .reel: eye = reel?.update(subject) ?? Eye(position: subject.eyes, forward: subject.kayak.forward)
         case .title:
             let seat = seated.update(
                 dt, subject, look: .zero, fov: taste.seatAngle, down: false, sway: sway)
@@ -142,7 +158,7 @@ struct CameraRig {
             eye = opening.update(dt, subject, seat: widened(levelled(seat, subject), .seated))
         }
         if view == .seated || view == .bow { eye = levelled(eye, subject) }
-        if ![.photo, .title, .film, .menu].contains(view) { eye = widened(eye, view) }
+        if ![.photo, .title, .film, .menu, .reel].contains(view) { eye = widened(eye, view) }
         if aside != 0, view != .menu {
             eye.forward = simd_quatf(angle: -aside, axis: eye.up).act(eye.forward)
         }

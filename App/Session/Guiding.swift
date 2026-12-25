@@ -1,8 +1,12 @@
 import EngineCore
 import Foundation
+import simd
 
 /// What the guided day changes in the game: the light, the keys that show, the evening and the end.
 extension Director {
+    /// Off the shore beyond the falls.
+    private static let leadsHome = SIMD2<Float>(3640, -2330)
+
     /// Whether the player does anything at all right now.
     var isActive: Bool {
         !(settings.controlMode == .advanced ? direct.actions : wish.actions).isEmpty || lookWait > 0
@@ -38,6 +42,7 @@ extension Director {
         case .began(let chapter):
             progress.chapter = max(chapter, progress.chapter ?? 0)
             trip.keepsakes.note(trip.time)
+            if trip.guide?.trip.chapters[chapter].meetsSteamer == true { scene.steamer.whistle() }
             if trip.guide?.isHushed == true {
                 // Company for those who stop: two grebes come up to the left of the bow.
                 let there = scene.kayak.point([-9, 0, -21])
@@ -49,6 +54,7 @@ extension Director {
         case .finished:
             scene.steamer.castOff()
             settings.outing.apply(to: &scene.days)
+            (untilLookBack, stillness) = (Self.offer, 0)
         }
     }
 
@@ -59,9 +65,13 @@ extension Director {
         scene.beacons = signs == .none ? [] : guide.beacons
         scene.lane = signs == .all ? guide.lane : nil
         scene.lead?.post = guide.post
-        guard !guide.isFree else { return }
+        guard !guide.isFree else {
+            if let lead = scene.lead, !lead.body.habits.isSaying { sendHome(lead, scene) }
+            return
+        }
         if guide.isHushed { (readoutsLeft, compassLeft) = (0, 0) }
         scene.squall = guide.sky.squall
+        scene.steamer.keep(guide.steamer)
         let season = scene.weather.dayOfYear
         scene.weather = guide.sky.weather
         scene.weather.dayOfYear = season
@@ -78,23 +88,11 @@ extension Director {
         return guide.prompt.map { [$0.keys(settings.controlMode)] } ?? []
     }
 
-    /// From the morning into the evening, over a few words on black.
-    private func goToEvening() {
-        guard let world, let guide = journey?.guide else { return }
-        let chapter = guide.chapter + 1
-        fade.through(hold: world.trip.cut.seconds) { [self] in
-            interface.card = world.trip.cut.card
-            interface.caption = nil
-            guard interface.stage == .playing, var trip = journey, trip.guide != nil else { return }
-            let now = world.trip.chapters[chapter]
-            world.scene.weather = now.sky.weather
-            world.scene.begin(at: now.start)
-            world.scene.steamer.castOff()
-            trip.guide = TripGuide(world.trip, from: chapter)
-            trip.leap(to: now.at)
-            trip.guide.map { meetLead($0, world.scene) }
-            journey = trip
-        }
+    /// She lives at Giessbach. Once the day is over she paddles off round the corner.
+    private func sendHome(_ lead: Lead, _ scene: Scene) {
+        lead.post = Self.leadsHome
+        let away = simd_distance(lead.spot, SIMD2(scene.kayak.position.x, scene.kayak.position.z))
+        if away > 260 || simd_distance(lead.spot, Self.leadsHome) < 12 { scene.part() }
     }
 }
 

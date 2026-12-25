@@ -8,7 +8,7 @@ import simd
 @MainActor @Observable
 final class Interface {
     /// `leaving` is the way from the boathouse to the water.
-    enum Stage { case loading, title, menu, leaving, opening, playing, paused, photo }
+    enum Stage { case loading, title, menu, leaving, opening, reel, playing, paused, photo }
 
     enum Page: Hashable {
         case main, trip(Trip), map, boat, journal, day(Date), credits, pause, photo, find, question
@@ -114,6 +114,9 @@ final class Interface {
     var loaded: Double = 0
     /// What stands over the opening now.
     var openingWords = OpeningView.Words()
+    var reelWords = ReelView.Words()
+    /// The pictures of the day that a look back shows.
+    var memories: [CGImage] = []
     /// White over the picture, as when one comes out of a dark house.
     var glare: Double = 0
     /// The open page is the last one. Going back closes it.
@@ -132,8 +135,6 @@ final class Interface {
     /// Where a trip from the menu starts, and the stop of the guided one.
     var start = Start.all[1]
     var chapter = 0
-    /// A few words on black between two parts of a day.
-    var card: String?
     /// Side that the stroke school shows.
     var side = Side.right
     /// One of the places for keys that an action has.

@@ -78,10 +78,11 @@ final class Kayak {
     func pointVelocity(_ local: V3) -> V3 { attitude.act(motion.velocity(at: local)) }
 
     /// `current` is what the whole lake does. A boat at rest goes along with it.
-    func reset(at place: SIMD2<Float>, heading: Float, current: SIMD2<Float> = .zero) {
+    /// `speed` is what the boat already makes ahead, for a picture that begins under way.
+    func reset(at place: SIMD2<Float>, heading: Float, current: SIMD2<Float> = .zero, speed: Float = 0) {
         position = V3(place.x, 0, place.y)
         attitude = simd_quatf(angle: -heading, axis: [0, 1, 0])
-        motion.settle(at: attitude.inverse.act([current.x, 0, current.y]))
+        motion.settle(at: attitude.inverse.act([current.x, 0, current.y]) - [0, 0, speed])
         body = CrewBody()
         wearOutfit()
         paddler = Paddler()

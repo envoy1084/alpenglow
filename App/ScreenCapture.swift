@@ -5,7 +5,7 @@ import SwiftUI
 
 /// Photographs a screen of the game without a window:
 /// Alpenglow --capture out.png --screen title|main|leaving|opening|trip|boat|picture|strokes|...|pause|hud|tour|photo|loading
-/// [--size 3024x1964] [--row 2] [--drive 1] [--after 8] [--view 0] [--set reading.text=1.5] [--stop 2]
+/// [--size 3024x1964] [--row 2] [--drive 1] [--follow 600, seconds that the guided day is paddled first] [--after 8] [--view 0] [--set reading.text=1.5] [--stop 2]
 @MainActor
 enum ScreenCapture {
     static func run(_ screen: String, to url: URL, resources: URL) throws {
@@ -51,6 +51,7 @@ enum ScreenCapture {
             try live(screen, director, output)
             open(screen, director)
             director.wish.drive = Capture.value("drive").flatMap(Float.init) ?? 0
+            try follow(director, seconds: Capture.value("follow").flatMap(Float.init) ?? 0, output)
             settle(director, seconds: Capture.value("after").flatMap(Float.init) ?? 3)
             if let row = Capture.value("row").flatMap(Int.init) {
                 director.focus(on: row)
@@ -80,18 +81,37 @@ enum ScreenCapture {
             director.wish.drive = 1
             for _ in 0..<Int((Capture.value("paddle").flatMap(Float.init) ?? 100) * 60) {
                 director.tick(1.0 / 60)
-                guard director.momentWanted else { continue }
-                // The light meter needs a while.
-                for _ in 0..<40 { try director.draw(1.0 / 60, to: output)?.waitUntilCompleted() }
-                director.momentWanted = true
-                try director.draw(1.0 / 60, to: output)?.waitUntilCompleted()
-                RunLoop.main.run(until: Date().addingTimeInterval(0.4))
+                try takeMoment(director, output)
             }
             director.wish.drive = 0
             director.leave()
             settle(director, seconds: 4)
             RunLoop.main.run(until: Date().addingTimeInterval(1))
         }
+    }
+
+    private static func takeMoment(_ director: Director, _ output: MTLTexture) throws {
+        guard director.momentWanted else { return }
+        // The light meter needs a while.
+        for _ in 0..<40 { try director.draw(1.0 / 60, to: output)?.waitUntilCompleted() }
+        director.momentWanted = true
+        try director.draw(1.0 / 60, to: output)?.waitUntilCompleted()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.4))
+    }
+
+    /// Does what the guide asks, up to so many seconds or until the day is over. Then the hands rest.
+    private static func follow(_ director: Director, seconds: Float, _ output: MTLTexture) throws {
+        for _ in 0..<Int(seconds * 60) {
+            guard let guide = director.journey?.guide, !guide.isFree else { break }
+            let isLast = guide.chapter == guide.trip.chapters.count - 1
+            let course = isLast ? 1.5 * .pi : guide.course ?? guide.next.map { guide.facts.bearing(to: $0.at) }
+            let off = course.map { angleDelta($0 - guide.facts.heading) } ?? 0
+            director.wish.turn = abs(off) > 0.2 ? (off > 0 ? 1 : -1) : 0
+            director.wish.drive = isLast || course == nil ? 0 : 1
+            director.tick(1.0 / 60)
+            try takeMoment(director, output)
+        }
+        director.wish = Wish()
     }
 
     private static func open(_ screen: String, _ director: Director) {
