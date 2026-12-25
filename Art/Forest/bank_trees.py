@@ -161,6 +161,8 @@ def tree(name, level, variant):
             r[:3] *= [.6, 1.29, 1.08]
         else:
             r[:2] *= [1.66, 1.15]
+            # The shore can drop a whole ring depth on the lake side. Bury the cut below it.
+            spots[0] -= UP * .43
         mesh.tube(spots, r, [16, 11, 9, 6][level], bark, .38)
         spin = rng.uniform(0, np.pi * 2)
         for j in range(4 if index == 0 else 3, len(spots), 2 if layer in (ASH, HAZEL) else 1):

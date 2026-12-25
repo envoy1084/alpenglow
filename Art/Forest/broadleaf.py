@@ -4,7 +4,7 @@ import numpy as np
 
 from scipy.spatial import cKDTree
 
-from foliage import ASH, BEECH, MAPLE, TWIG, UP, WILLOW, YEW, Mesh, unit
+from foliage import ALDER, ASH, BEECH, MAPLE, TWIG, UP, WILLOW, YEW, Mesh, unit
 
 # Number of side shoots kept. Leave the longest shoot on each fork at every level.
 DETAIL = [(0.54, 1.12), (0.54, 1.12), (0.64, 1.22), (0.34, 1.58)]
@@ -41,7 +41,7 @@ def clumps(rng, low, height, spread, size, lean, skirt):
             yield point, r, way, hue
 
 
-def gaps(tufts, lean, low, height):
+def gaps(tufts, lean, low, height, layer):
     """Thin neighbours together in the inner two thirds. Keep the outer fringe."""
     centres = np.array([spot for spot, *_ in tufts])
     y = (centres[:, 1] - low) / (height - low)
@@ -51,7 +51,9 @@ def gaps(tufts, lean, low, height):
     inner = distance < np.quantile(distance, .67)
     angle = np.arctan2(z, x)
     opening = np.sin(2 * angle + 9 * y) + .6 * np.cos(3 * angle - 14 * y)
-    return inner & (opening > np.quantile(opening[inner], .64))
+    # The beech and alder fans already have daylight between the outer forks.
+    kept = .72 if layer in (BEECH, ALDER) else .64
+    return inner & (opening > np.quantile(opening[inner], kept))
 
 
 def limbs(rng, points, low, height, stems, step, lean):
@@ -178,7 +180,7 @@ def broadleaf(seed, level, height, layer, bark, bole, spread, stems=1, spray=0.5
     nodes, parent = limbs(shape, points, low, height, stems, step, lean)
     anchors = wood(mesh, nodes, parent, level, height, stems, bark)
     tree = cKDTree(anchors)
-    bare = gaps(tufts, lean, low, height)
+    bare = gaps(tufts, lean, low, height, layer)
     for group, (spot, r, out, hue) in enumerate(tufts, 1):
         if bare[group - 1]:
             continue

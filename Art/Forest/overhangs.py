@@ -40,6 +40,10 @@ def needles(mesh, rng, spot, way, side, level):
         size = rng.uniform(.68, 1.05)
         if level < 3:
             mesh.twig(stem[i], aim, face, size, SPRUCE, .15, .34, .45, 1 + i % 2)
+            if i < 6:
+                # Hang a second comb under the long, light-facing shoots.
+                down = unit(way * .37 - (-1)**i * .63 * side - UP * (.6 + .15 * i))
+                mesh.twig(stem[i], down, face + side, size * 1.17, SPRUCE, .25, .48, .36, 2 - i % 2)
         elif i % 2:
             mesh.spray(stem[i], aim, face, .52 * size, .31 * size, SPRUCE, .19, .45)
 
