@@ -5,6 +5,7 @@
 #include "Models.h"
 #include "OwnLens.h"
 #include "Waterline.h"
+#include "Wear.h"
 #include "Woodlight.h"
 
 vertex ModelPoint placeModel(uint id [[vertex_id]], constant Frame &f [[buffer(0)]],
@@ -167,6 +168,8 @@ fragment Shaded paintModel(
     float dry = held ? -item.finish.y - abs(dot(in.offset - item.now[3].xyz, normalize(item.now[0].xyz)))
                      : world.y - item.finish.y;
     bool shell = item.paint.w > 0.;
+    if (shell && length_squared(in.offset) < 100.)
+        season(aboard, n, length(in.offset) * f.up.w, f, s);
     dry -= ((shell ? brokenNoise(float2(aboard.z * 7., aboard.y * 3. + f.eye.w * .35))
                    : brokenNoise(in.uv * 37.)) -
             .5) *
