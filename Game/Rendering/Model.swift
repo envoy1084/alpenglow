@@ -26,6 +26,8 @@ struct Model {
         let tint: V3
         let origin: V3
         let triangles: Range<Int>
+        /// The same in pieces along the part. Empty for models that are seen whole.
+        let slices: [ModelSlice]
 
         /// `gear` names what is on board. Nil shows every part.
         func isShown(_ gear: Set<String>?) -> Bool {
@@ -124,7 +126,9 @@ struct Model {
         }
     }
 
-    init(_ device: MTLDevice, _ url: URL, skin: ((String) throws -> ModelSkin)? = nil) throws {
+    /// `sliced` cuts the parts, for a model that reaches past the edges of the picture.
+    init(_ device: MTLDevice, _ url: URL, sliced: Bool = false, skin: ((String) throws -> ModelSkin)? = nil) throws
+    {
         guard let file = try? Data(contentsOf: url, options: .alwaysMapped), file.count >= 8,
             file.prefix(4) == Data("AMDL".utf8)
         else {
@@ -138,13 +142,28 @@ struct Model {
             try head.deflated == true ? head.unpack(file, start: 8 + length, name: url.lastPathComponent) : file
         let start = head.deflated == true ? 0 : 8 + length
         let middle = start + head.vertices * 24
+        var slices = [[ModelSlice]](repeating: [], count: head.parts.count)
         mesh = try data.withUnsafeBytes { raw in
-            try IndexedMesh(
-                device: device, name: url.lastPathComponent,
-                vertices: UnsafeRawBufferPointer(rebasing: raw[start..<middle]),
-                stride: 24,
-                triangles: UnsafeRawBufferPointer(rebasing: raw[middle..<(middle + head.indices * 4)]).bindMemory(
-                    to: UInt32.self))
+            var triangles = UnsafeRawBufferPointer(rebasing: raw[middle..<(middle + head.indices * 4)]).bindMemory(
+                to: UInt32.self)
+            var sorted: [UInt32] = []
+            if sliced {
+                sorted = Array(triangles)
+                sorted.withUnsafeMutableBufferPointer { indices in
+                    slices = head.parts.map { part in
+                        ModelSlice.cut(indices, (part.start / 3)..<((part.start + part.count) / 3)) {
+                            raw.loadUnaligned(fromByteOffset: start + Int($0) * 24, as: SIMD3<Float>.self)
+                        }
+                    }
+                }
+            }
+            return try sorted.withUnsafeBufferPointer { sorted in
+                if sliced { triangles = sorted }
+                return try IndexedMesh(
+                    device: device, name: url.lastPathComponent,
+                    vertices: UnsafeRawBufferPointer(rebasing: raw[start..<middle]), stride: 24,
+                    triangles: triangles)
+            }
         }
         dressing =
             head.dressed == true
@@ -168,14 +187,14 @@ struct Model {
         self.middle = (low + high) / 2
         bounds = Bounds(low: low, high: high)
         reach = simd_length((high - low) / 2)
-        parts = try head.parts.map {
-            let terms = Model.terms($0.name)
+        parts = try zip(head.parts, slices).map { part, slices in
+            let terms = Model.terms(part.name)
             return Part(
-                name: terms.name, with: terms.with, without: terms.without, skin: $0.skin,
-                maps: try skin?($0.skin),
-                tint: V3($0.tint[0], $0.tint[1], $0.tint[2]),
-                origin: V3($0.origin[0], $0.origin[1], $0.origin[2]),
-                triangles: ($0.start / 3)..<(($0.start + $0.count) / 3))
+                name: terms.name, with: terms.with, without: terms.without, skin: part.skin,
+                maps: try skin?(part.skin),
+                tint: V3(part.tint[0], part.tint[1], part.tint[2]),
+                origin: V3(part.origin[0], part.origin[1], part.origin[2]),
+                triangles: (part.start / 3)..<((part.start + part.count) / 3), slices: slices)
         }
     }
 }

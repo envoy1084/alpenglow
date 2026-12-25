@@ -220,7 +220,7 @@ final class ForestRenderer {
                 size: blank.length)
         }
         blit.endEncoding()
-        try command.compute("Find plants") { encoder in
+        try command.compute("Find plants", concurrently: true) { encoder in
             encoder.setComputePipelineState(search)
             encoder.setTexture(depths.map, index: 0)
             encoder.setTexture(ridges, index: 1)

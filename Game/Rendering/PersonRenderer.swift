@@ -42,6 +42,8 @@ final class PersonRenderer {
         /// Vertices that have shapes, and the farthest that a shape reaches in metres.
         var vertices: UInt32
         var reach: Float
+        /// The shader's struct ends on a whole float4.
+        private let rest = SIMD2<Float>.zero
 
         mutating func set(_ values: [Float]) {
             withUnsafeMutableBytes(of: &shapes) { slot in values.withUnsafeBytes { slot.copyMemory(from: $0) } }
@@ -57,6 +59,7 @@ final class PersonRenderer {
         /// Vertices that have folds, and the farthest that one moves in metres.
         var start, count: UInt32
         var reach: Float
+        private let rest: Float = 0
 
         mutating func set(_ values: [Float]) {
             withUnsafeMutableBytes(of: &near) { slot in values.withUnsafeBytes { slot.copyMemory(from: $0) } }
@@ -100,6 +103,8 @@ final class PersonRenderer {
     private var before: [Joint] = []
     /// Whether the picture is seen through the paddler's own eyes.
     private(set) var inside = false
+    /// The legs are in the boat, where a closed spray deck hides them.
+    private var isSeated = true
     /// Colours of shirt, vest and cap, and whether the sunglasses and the spray deck are on.
     var clothes = Outfit()
     /// How wet all of them is, the clock that moves the water, and how far up the sleeves are wet.
@@ -280,7 +285,7 @@ final class PersonRenderer {
     }
 
     /// `bones` are in kayak axes and `boat` takes those to metres from the eye.
-    func pose(_ body: Body, boat: ModelRenderer.Placed, time: Float, fov: Float, moved: Bool) {
+    func pose(_ body: Body, boat: ModelRenderer.Placed, time: Float, fov: Float, seated: Bool, moved: Bool) {
         let old = moved ? last ?? body.bones : body.bones
         now = body.bones.map { Joint(boat.now * $0) }
         before = old.map { Joint(boat.before * $0) }
@@ -293,6 +298,7 @@ final class PersonRenderer {
         water = V4(body.soaked, time, body.sleeves.soaked, 0)
         sway = body.sleeves.sway + (moved && last != nil ? Array(sway.prefix(2)) : body.sleeves.sway)
         last = body.bones
+        isSeated = seated
         let distance = length(simd_make_float3(boat.now * V4(body.eyes, 1)))
         inside = distance < Self.headRoom
         // Choose by projected size so a long lens can still see the eyes. Leave a band at each
@@ -319,10 +325,11 @@ final class PersonRenderer {
         return look
     }
 
-    private func isWorn(_ name: String) -> Bool {
+    private func isShown(_ name: String) -> Bool {
         switch name {
         case "Neoprene": clothes.sprayDeck
         case "Lens", "Frame": clothes.sunglasses
+        case "Trousers", "Shoe": !(isSeated && clothes.sprayDeck)
         default: !(clothes.top == .jacket ? Self.onlyShirt : Self.onlyJacket).contains(name)
         }
     }
@@ -354,7 +361,7 @@ final class PersonRenderer {
         encoder.setFragmentTexture(diffusion, index: 7)
         let detail = mirror ? max(1, level) : level
         let headless = inside && !mirror
-        for part in parts where part.level == detail && isWorn(part.name) {
+        for part in parts where part.level == detail && isShown(part.name) {
             guard headless ? !Self.head.contains(part.name) : !Self.floors.contains(part.name) else { continue }
             encoder.setRenderPipelineState(part.look.color.w == Kind.hair.rawValue ? paintHair : paint)
             encoder.set(dressed(part.look, as: part.name), at: 2)
@@ -374,7 +381,7 @@ final class PersonRenderer {
         bind(encoder, now, at: 5)
         encoder.set(folds, at: 8)
         encoder.setVertexBuffer(shapes, offset: creases, index: 13)
-        for part in parts where part.level == max(1, level) && isWorn(part.name) {
+        for part in parts where part.level == max(1, level) && isShown(part.name) {
             mesh.draw(encoder, triangles: part.triangles)
         }
     }

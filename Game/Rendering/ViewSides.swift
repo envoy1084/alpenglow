@@ -13,6 +13,14 @@ struct ViewSides {
         ].map { $0 / length(simd_make_float3($0)) }
     }
 
+    /// The same sides in the axes of what `place` puts into the world, for boxes there. They lose their length.
+    func inside(_ place: Matrix) -> ViewSides { ViewSides(planes: planes.map { $0 * place }) }
+
+    private init(planes: [V4]) { self.planes = planes }
+
+    /// For a shader.
+    var each: (V4, V4, V4, V4) { (planes[0], planes[1], planes[2], planes[3]) }
+
     func sees(_ middle: V3, reach: Float) -> Bool {
         planes.allSatisfy { dot($0, V4(middle, 1)) > -reach }
     }

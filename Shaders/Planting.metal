@@ -20,6 +20,14 @@ struct Field {
 
 constant int levels = 3;
 
+// What the views besides the eye's reach. Mirrors `Others` in ScatterRenderer.swift.
+struct Others {
+    float4 mirror[4]; // the sides of the mirror's view, facing in
+    float4 right, up; // across the sun's rays
+    float4 square[3]; // the middle of each square of shadow from the eye, and half its width
+    int4 drawn;       // whether each square and then the mirror is drawn this frame
+};
+
 struct Stage {
     constant Frame *f;
     constant Kind *kinds;
@@ -28,6 +36,7 @@ struct Stage {
     constant Bucket *buckets;
     device Planted *seen;
     float reach; // how far things lie, against the usual
+    constant Others *others;
 };
 
 inline void put(Planted p, int view, int level_, Stage s) {
@@ -37,7 +46,22 @@ inline void put(Planted p, int view, int level_, Stage s) {
         s.seen[s.buckets[index].start + slot] = p;
 }
 
-// View 0 is what the eye sees. View 1 is everything close by, one level coarser, for the mirror and the shade.
+// Whether a thing can be in the mirror, or in the column of light that falls on a square of shadow.
+inline bool mirrored(float3 o, float radius, constant Others &others) {
+    bool in = others.drawn.w != 0;
+    for (int i = 0; i < 4; ++i)
+        in &= dot(others.mirror[i], float4(o, 1.)) > -radius;
+    return in;
+}
+
+inline bool shades(float3 o, float radius, int square, constant Others &others) {
+    float3 aside = o - others.square[square].xyz;
+    float room = others.square[square].w + radius;
+    return others.drawn[square] != 0 && abs(dot(aside, others.right.xyz)) < room &&
+           abs(dot(aside, others.up.xyz)) < room;
+}
+
+// View 0 is what the eye sees. The mirror and the squares of shadow take what is close by, one level coarser.
 inline void offer(Planted p, Stage s) {
     constant Frame &f = *s.f;
     constant Kind &k = s.kinds[p.kind];
@@ -60,16 +84,25 @@ inline void offer(Planted p, Stage s) {
         p.brushed = float(length((f.boat * float4(o, 1.)).xyz) < 2.5 + radius);
     if (shown)
         put(p, 0, level_, s);
-    if (k.use.y != 0 && o.y + f.eye.y + radius > -.08 && range < (k.use.x == stone ? 260. : 90.))
-        put(p, 1, min(level_ + 1, 2), s);
+    if (k.use.y == 0 || o.y + f.eye.y + radius <= -.08 || range >= (k.use.x == stone ? 260. : 90.))
+        return;
+    level_ = min(level_ + 1, 2);
+    // Wind bends it, and its middle may lie beside its root.
+    radius = radius * 1.3 + (k.use.x > wood ? .5 : 0.);
+    if (mirrored(o, radius, *s.others))
+        put(p, 1, level_, s);
+    // Leaves only matter in the sharpest square.
+    for (int square = 0; square < (k.use.x > wood ? 1 : 3); ++square)
+        if (shades(o, radius, square, *s.others))
+            put(p, 2 + square, level_, s);
 }
 
 kernel void siftScatter(constant Frame &f [[buffer(0)]], constant Kind *kinds [[buffer(1)]],
                         constant int &count [[buffer(2)]], device Drawing *drawings [[buffer(3)]],
                         constant Bucket *buckets [[buffer(4)]], device Planted *seen [[buffer(5)]],
                         const device Planted *all [[buffer(6)]], constant float &reach_ [[buffer(9)]],
-                        uint id [[thread_position_in_grid]]) {
-    offer(all[id], Stage{&f, kinds, count, drawings, buckets, seen, reach_});
+                        constant Others &others [[buffer(10)]], uint id [[thread_position_in_grid]]) {
+    offer(all[id], Stage{&f, kinds, count, drawings, buckets, seen, reach_, &others});
 }
 
 // The order of Art/Shore/kinds.json.
@@ -284,10 +317,11 @@ kernel void growScatter(constant Frame &f [[buffer(0)]], constant Kind *kinds [[
                         constant Bucket *buckets [[buffer(4)]], device Planted *seen [[buffer(5)]],
                         constant Survey &survey [[buffer(6)]], constant Field &field [[buffer(7)]],
                         const device uchar *lakeside [[buffer(8)]], constant float &reach_ [[buffer(9)]],
-                        texture2d<float> basin [[texture(0)]], texture2d<float> shore [[texture(1)]],
-                        texture2d<float> falls [[texture(2)]], texture2d<float> cover [[texture(3)]],
-                        texture2d<float> fallsCover [[texture(4)]], texture2d<float> photo [[texture(5)]],
-                        texture2d_array<float> reliefs [[texture(6)]], uint2 id [[thread_position_in_grid]]) {
+                        constant Others &others [[buffer(10)]], texture2d<float> basin [[texture(0)]],
+                        texture2d<float> shore [[texture(1)]], texture2d<float> falls [[texture(2)]],
+                        texture2d<float> cover [[texture(3)]], texture2d<float> fallsCover [[texture(4)]],
+                        texture2d<float> photo [[texture(5)]], texture2d_array<float> reliefs [[texture(6)]],
+                        uint2 id [[thread_position_in_grid]]) {
     float2 cell = floor(f.eye.xz / field.spacing) - float(field.cells / 2) + float2(id);
     float2 key = cell + float(field.group) * 17.;
     Site s;
@@ -358,7 +392,7 @@ kernel void growScatter(constant Frame &f [[buffer(0)]], constant Kind *kinds [[
     p.kind = ushort(c.kind);
     p.seed = ushort(a.x * 65535.);
     p.brushed = 0.;
-    offer(p, Stage{&f, kinds, count, drawings, buckets, seen, reach_});
+    offer(p, Stage{&f, kinds, count, drawings, buckets, seen, reach_, &others});
 }
 
 // Never draw more than were stored.

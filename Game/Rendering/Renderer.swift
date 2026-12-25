@@ -297,7 +297,9 @@ final class Renderer {
             scene.lantern, swell: scene.swell, eye: scene.eye.position, time: scene.time,
             weather: scene.weather, moved: frame.forward.w > 0)
         person.pose(
-            scene.body, boat: craftObjects[0], time: scene.time, fov: scene.eye.fov, moved: frame.forward.w > 0)
+            scene.body, boat: craftObjects[0], time: scene.time, fov: scene.eye.fov,
+            seated: scene.kayak.crew == .aboard, moved: frame.forward.w > 0)
+        let manned = !scene.kayak.unmanned
         frame.lens.x = person.inside ? 0.4 : 0
         try farShore.prepare(scene.farShore, scene.weather, eye: scene.eye.position)
         let command = try frames.submit(presenting: drawable, noSoonerThan: framePause) { command, slot in
@@ -311,7 +313,9 @@ final class Renderer {
             // What the vertices need comes first, so the GPU can raise them while it works on sky and water.
             try terrain.update(command, frame, &schedule)
             try sky.clouds.shade(command, frame, over: terrain.ridgeShade, schedule)
-            try scatter.update(command, frame, terrain: terrain, craft: craftObjects, reach: quality.groundReach)
+            try scatter.update(
+                command, frame, terrain: terrain, craft: craftObjects, reach: quality.groundReach,
+                mirror: mirrors ? below.clip : nil, shadows: views, redrawn: shadows.redraws)
             try forest.find(
                 command, frame, mirror: mirrors ? below : nil, shadows: views, redrawn: shadows.redraws,
                 ridges: terrain.ridges, quality: quality)
@@ -327,7 +331,7 @@ final class Renderer {
                 models.castShadows(encoder, objects, view: views[index])
                 if index < 2 {
                     wildlife.castShadows(encoder)
-                    if !boathouse.tied { person.castShadows(encoder) }
+                    if manned { person.castShadows(encoder) }
                 }
                 crowd.castShadows(encoder)
                 forest.castShadows(encoder, index)
@@ -336,7 +340,7 @@ final class Renderer {
 
             try command.render("Scene", color: color, depth: depth, secondary: motion, notes: sceneGround) {
                 encoder in
-                try solids(encoder, frame, objects, mirror: false)
+                try solids(encoder, frame, objects, mirror: false, paddler: manned)
                 backdrop(encoder, frame: frame)
                 farShore.drawAir(encoder, frame, sky: sky, terrain: terrain, shadows: shadows, mirror: false)
             }
@@ -347,7 +351,11 @@ final class Renderer {
                 try command.render(
                     "Mirror", color: mirror, depth: mirrorDepth, secondary: mirrorMotion, notes: mirrorGround
                 ) { encoder in
-                    try solids(encoder, below, objects, mirror: true)
+                    let shown =
+                        manned
+                        && PaddlerImage.isSeen(
+                            scene.body, boat: craftObjects[0].now, in: ViewSides(below.clip))
+                    try solids(encoder, below, objects, mirror: true, paddler: shown)
                     var upright = frame
                     upright.air.z = 1
                     backdrop(encoder, frame: upright)
@@ -382,7 +390,7 @@ final class Renderer {
                 command, color: color, depth: depth, motion: motion, restless: water.restless,
                 fresh: frame.forward.w == 0)
             guard let resolved = temporal.resolved else { throw MetalFailure.encoding("temporal upscaler") }
-            if !boathouse.tied {
+            if manned {
                 try water.spray.draw(
                     command, frame, over: resolved, depth: depth, sky: sky, shadows: shadows,
                     ridges: terrain.ridges)
@@ -420,7 +428,8 @@ final class Renderer {
     }
 
     private func solids(
-        _ encoder: MTLRenderCommandEncoder, _ frame: Frame, _ objects: [ModelRenderer.Placed], mirror: Bool
+        _ encoder: MTLRenderCommandEncoder, _ frame: Frame, _ objects: [ModelRenderer.Placed], mirror: Bool,
+        paddler: Bool
     ) throws {
         encoder.setDepthStencilState(solid)
         encoder.set(frame, at: 0)
@@ -433,13 +442,13 @@ final class Renderer {
         models.draw(
             encoder, objects, sky: sky, shadows: shadows, ridges: terrain.ridges, view: frame.clip,
             far: mirror)
-        if !boathouse.tied {
+        if paddler {
             person.draw(encoder, sky: sky, shadows: shadows, ridges: terrain.ridges, mirror: mirror)
         }
         terrain.place(
             encoder, frame, mirror: mirror, pixel: mirror ? frame.up.w / quality.mirrorShare : frame.up.w)
         forest.draw(encoder, frame, sky: sky, shadows: shadows, ridges: terrain.ridges, mirror: mirror)
-        scatter.draw(encoder, mirror ? .near : .seen, terrain: terrain, sky: sky, shadows: shadows)
+        scatter.draw(encoder, mirror ? .mirror : .seen, terrain: terrain, sky: sky, shadows: shadows)
         wildlife.draw(encoder, sky: sky, shadows: shadows, ridges: terrain.ridges, mirror: mirror)
         lantern.draw(encoder, sky: sky, shadows: shadows, ridges: terrain.ridges)
         farShore.drawSolids(encoder, frame, sky: sky, terrain: terrain, shadows: shadows)

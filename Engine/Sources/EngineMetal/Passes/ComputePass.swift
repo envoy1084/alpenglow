@@ -28,8 +28,13 @@ extension MTLLibrary {
 }
 
 extension MTLCommandBuffer {
-    public func compute(_ label: String, _ encode: (MTLComputeCommandEncoder) throws -> Void) throws {
+    /// `concurrently` lets dispatches run side by side. The caller sets a barrier before one that needs what an earlier
+    /// one wrote.
+    public func compute(
+        _ label: String, concurrently: Bool = false, _ encode: (MTLComputeCommandEncoder) throws -> Void
+    ) throws {
         let pass = MTLComputePassDescriptor()
+        pass.dispatchType = concurrently ? .concurrent : .serial
         PassTimer.current?.watch(pass, label)
         guard let encoder = makeComputeCommandEncoder(descriptor: pass) else { throw MetalFailure.encoding(label) }
         encoder.label = label

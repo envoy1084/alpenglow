@@ -44,11 +44,41 @@ final class ScatterRenderer {
         let color, surface: MTLTexture
     }
 
-    enum View: Int {
+    enum View {
         /// What the eye sees.
         case seen
-        /// All that is near, coarser: for the mirror and the sun's shadow maps.
-        case near
+        /// What is near, one level coarser: in the mirror, and over a square of sun shadow, counted from the nearest.
+        case mirror
+        case shade(Int)
+
+        static let all: [View] = [.seen, .mirror] + (0..<squares).map { .shade($0) }
+        /// The widest square holds only trees.
+        static let squares = 3
+
+        var index: Int {
+            switch self {
+            case .seen: 0
+            case .mirror: 1
+            case .shade(let square): 2 + square
+            }
+        }
+
+        /// Whether it ever shows a kind. Leaves matter only in the sharpest shadow.
+        func holds(shadow: Bool, solid: Bool) -> Bool {
+            switch self {
+            case .seen: true
+            case .mirror: shadow
+            case .shade(let square): shadow && (solid || square == 0)
+            }
+        }
+    }
+
+    /// Mirrors `Others` in Shaders/Planting.metal: what the views besides the eye's reach.
+    private struct Others {
+        var mirror: (V4, V4, V4, V4)
+        var right, up: V4
+        var squares: (V4, V4, V4)
+        var drawn: SIMD4<Int32>
     }
 
     private static let levels = 3
@@ -103,11 +133,12 @@ final class ScatterRenderer {
         var rooms: [SIMD2<UInt32>] = []
         var draws: [MTLDrawIndexedPrimitivesIndirectArguments] = []
         var start: UInt32 = 0
-        for view in [View.seen, .near] {
-            for (entry, model) in zip(entries, models) {
+        for view in View.all {
+            for ((entry, model), kind) in zip(zip(entries, models), kinds) {
+                let isHeld = view.holds(shadow: entry.shadow ?? true, solid: kind.use.x < 2)
                 for level in 0..<Self.levels {
                     let full = entry.grown ?? 1600
-                    let room = UInt32(view == .near && entry.shadow == false ? 1 : level == 2 ? full : full / 2)
+                    let room = UInt32(!isHeld ? 1 : level == 2 ? full : full / 2)
                     let part = model.parts[level]
                     rooms.append(SIMD2(start, room))
                     draws.append(
@@ -155,11 +186,16 @@ final class ScatterRenderer {
         }
     }
 
-    /// Choose what to draw. Runs before the shadow maps. `reach` is how far things lie, against the usual.
+    /// Choose what to draw. Runs before the shadow maps. `reach` is how far things lie, against the usual. Lists for
+    /// a missing `mirror` and for squares that are not `redrawn` stay empty.
     func update(
         _ command: MTLCommandBuffer, _ frame: Frame, terrain: TerrainRenderer, craft: [ModelRenderer.Placed],
-        reach: Float
+        reach: Float, mirror: Matrix?, shadows: [ShadowMaps.View], redrawn: (Int) -> Bool
     ) throws {
+        let others = Others(
+            mirror: ViewSides(mirror ?? frame.clip).each, right: shadows[0].right, up: shadows[0].up,
+            squares: (shadows[0].centre, shadows[1].centre, shadows[2].centre),
+            drawn: SIMD4(redrawn(0) ? 1 : 0, redrawn(1) ? 1 : 0, redrawn(2) ? 1 : 0, mirror == nil ? 0 : 1))
         brush = Brush(lastHull: craft[0].before.inverse)
         if craft.count > 1 {
             brush.paddle = craft[1].now.inverse
@@ -168,7 +204,7 @@ final class ScatterRenderer {
         guard let blit = command.makeBlitCommandEncoder() else { throw MetalFailure.encoding("shore") }
         blit.copy(from: blank, sourceOffset: 0, to: drawings, destinationOffset: 0, size: blank.length)
         blit.endEncoding()
-        try command.compute("Shore") { encoder in
+        try command.compute("Shore", concurrently: true) { encoder in
             encoder.set(frame, at: 0)
             encoder.setBuffer(table, offset: 0, index: 1)
             encoder.set(Int32(kinds.count), at: 2)
@@ -177,6 +213,7 @@ final class ScatterRenderer {
             encoder.setBuffer(seen, offset: 0, index: 5)
             encoder.setBuffer(planted, offset: 0, index: 6)
             encoder.set(reach, at: 9)
+            encoder.set(others, at: 10)
             encoder.setComputePipelineState(sift)
             let group = MTLSize(width: 64, height: 1, depth: 1)
             encoder.dispatchThreads(MTLSize(width: count, height: 1, depth: 1), threadsPerThreadgroup: group)
@@ -216,24 +253,24 @@ final class ScatterRenderer {
         each(encoder, view, solid: stone, cut: leaf, kindSlot: 4)
     }
 
-    /// `square` counts the shadow maps from the nearest. Leaves matter only in that one, and nothing here is as large as
-    /// a tree, which is all the widest holds.
+    /// `square` counts the shadow maps from the nearest.
     func castShadows(_ encoder: MTLRenderCommandEncoder, _ square: Int) {
-        guard square < 3 else { return }
+        guard square < View.squares else { return }
         encoder.setCullMode(.none)
         encoder.setVertexBuffer(seen, offset: 0, index: 2)
-        each(encoder, .near, solid: castStone, cut: castLeaf, kindSlot: 5) { square == 0 || $0.use.x < 2 }
+        each(encoder, .shade(square), solid: castStone, cut: castLeaf, kindSlot: 5)
     }
 
     private func each(
         _ encoder: MTLRenderCommandEncoder, _ view: View, solid: MTLRenderPipelineState,
-        cut: MTLRenderPipelineState, kindSlot: Int, where wanted: (Kind) -> Bool = { _ in true }
+        cut: MTLRenderPipelineState, kindSlot: Int
     ) {
         withUnsafeBytes(of: brush) {
             encoder.setVertexBytes($0.baseAddress!, length: $0.count, index: 6)
         }
         let stride = MemoryLayout<MTLDrawIndexedPrimitivesIndirectArguments>.stride
-        for (index, model) in models.enumerated() where (view == .seen || casts[index]) && wanted(kinds[index]) {
+        for (index, model) in models.enumerated()
+        where view.holds(shadow: casts[index], solid: kinds[index].use.x < 2) {
             guard let skin = skins[model.parts[0].skin] else { continue }
             encoder.setRenderPipelineState(kinds[index].use.x < 2 ? solid : cut)
             encoder.set(kinds[index], at: kindSlot)
@@ -241,7 +278,7 @@ final class ScatterRenderer {
             encoder.setFragmentTexture(skin.surface, index: 12)
             encoder.setVertexBuffer(model.mesh.vertices, offset: 0, index: 1)
             for level in 0..<Self.levels {
-                let slot = (view.rawValue * models.count + index) * Self.levels + level
+                let slot = (view.index * models.count + index) * Self.levels + level
                 encoder.drawIndexedPrimitives(
                     type: .triangle, indexType: .uint32, indexBuffer: model.mesh.indices, indexBufferOffset: 0,
                     indirectBuffer: drawings, indirectBufferOffset: slot * stride)
