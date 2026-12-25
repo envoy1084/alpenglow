@@ -53,6 +53,7 @@ final class CraftView {
         }
         var hull = onBoat(self.kayak)
         hull.moves["SM_Kayak_Skeg"] = rotation(-kayak.skeg * 1.0 + 1.0, [1, 0, 0])
+        hull.moves["SM_Kayak_CompassCard"] = Matrix(kayak.card.turn(on: kayak.attitude))
         hull.wetLine = 0.05 + 0.03 * min(2, abs(kayak.speed))
         hull.deck = deck
         hull.coats["Kayak_Shell.1001"] = ModelRenderer.Coat(

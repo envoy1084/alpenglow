@@ -212,6 +212,7 @@ waterfront:
 	$(PYTHON) Art/Models/skins.py $(KAYAK_SOURCES)/assets/boats/textures T_Boats_ 2048
 	$(PYTHON) Art/Models/skins.py $(KAYAK_SOURCES)/assets/gear/textures T_Gear_
 	$(BLENDER) $(KAYAK_SOURCES)/assets/boats/blender/RowingBoats.blend --python Art/Waterfront/export_craft.py
+	$(PYTHON) Art/Gear/chart.py
 	$(BLENDER) $(KAYAK_SOURCES)/assets/gear/blender/DeckStates.blend --python Art/Gear/export.py
 	$(PYTHON) Art/Gear/build.py
 	$(PYTHON) Art/Waterfront/build.py

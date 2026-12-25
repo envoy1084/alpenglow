@@ -9,10 +9,11 @@ import struct
 from pathlib import Path
 
 import numpy as np
+from numpy.lib.stride_tricks import sliding_window_view
 from mathutils.bvhtree import BVHTree
 
 from mesh import octahedral
-from tautness import height
+from tautness import HIGH, height
 
 KAYAK = Path(__file__).resolve().parents[2] / "Assets/Models/Kayak.model"
 
@@ -39,14 +40,14 @@ def sheet(place, high):
     return lambda x, z: terms(x, z) @ fit
 
 
-def bare_kayak():
-    """The kayak without what the player can take off."""
+def bare_kayak(only=""):
+    """The kayak without what the player can take off, or only its parts with one skin."""
     data = KAYAK.read_bytes()
     size = struct.unpack("<I", data[4:8])[0]
     head = json.loads(data[8 : 8 + size])
     table = np.frombuffer(data, [("p", "<f4", 3), ("n", "<i2", 2), ("t", "<f4", 2)], head["vertices"], 8 + size)
     index = np.frombuffer(data, "<u4", head["indices"], 8 + size + 24 * head["vertices"])
-    fixed = [index[p["start"] : p["start"] + p["count"]] for p in head["parts"] if not p["name"]]
+    fixed = [index[p["start"] : p["start"] + p["count"]] for p in head["parts"] if not p["name"] and p["skin"].startswith(only)]
     return solid([(table, np.concatenate(fixed).reshape(-1, 3))])
 
 
@@ -60,6 +61,42 @@ def moved(table, mount):
     bend = np.stack([(mount(p + e) - mount(p - e)) / (2 * step) for e in np.eye(3) * step], 2)
     table["p"] = mount(p)
     table["n"] = octahedral(np.linalg.solve(bend.transpose(0, 2, 1), normal[:, :, None])[:, :, 0])
+
+
+def highest(field, reach):
+    """The highest value within a few cells of each."""
+    tall = np.pad(field, reach, mode="edge")
+    return sliding_window_view(tall, (2 * reach + 1,) * 2).max((2, 3))
+
+
+def gaussian(field, sigma):
+    reach = int(3 * sigma) + 1
+    bell = np.exp(-0.5 * (np.arange(-reach, reach + 1) / sigma) ** 2)
+    bell /= bell.sum()
+    for axis in (0, 1):
+        wide = np.pad(field, [(reach, reach) if a == axis else (0, 0) for a in (0, 1)], mode="edge")
+        field = np.apply_along_axis(np.convolve, axis, wide, bell, "valid")
+    return field
+
+
+def finer(table, faces, slot, longest):
+    """Halves edges until none is longer, so that flat pieces can be bent."""
+    while True:
+        corner = table["p"][faces]
+        length = np.linalg.norm(corner - np.roll(corner, -1, 1), axis=2)
+        edge = length.argmax(1)
+        long = np.nonzero(length.max(1) > longest)[0]
+        if not len(long):
+            return table, faces, slot
+        a, b, c = (faces[long, (edge[long] + k) % 3] for k in range(3))
+        middle = table[a].copy()
+        for name in ("p", "t"):
+            middle[name] = (table[name][a] + table[name][b]) / 2
+        new = len(table) + np.arange(len(long))
+        table = np.concatenate([table, middle])
+        faces = np.concatenate([faces, np.stack([new, b, c], 1)]).astype(faces.dtype)
+        faces[long] = np.stack([a, new, c], 1)
+        slot = np.concatenate([slot, slot[long]])
 
 
 class Mounts(dict):
@@ -76,13 +113,39 @@ class Mounts(dict):
         place = np.array([(x * half, z) for z in np.linspace(front, back, 40) for x in np.linspace(-1, 1, 33)])
         return sheet(place, np.array([height(self.deck, x, z) for x, z in place]))
 
+    def cover(self, front, back, half):
+        """The same sheet, lifted softly where the shell stands higher, so that nothing comes through a thin cover."""
+        smooth, step, margin = self.surface(front, back, half), 0.005, 0.06
+        x, z = np.arange(-half, half + step, step), np.arange(front - margin, back + margin, step)
+        shell = bare_kayak("Kayak_Shell")
+        over = np.array([[height(shell, a, b) - smooth(np.array(a), np.array(b)) for a in x] for b in z])
+        over = np.nan_to_num(over, nan=-HIGH, posinf=-HIGH, neginf=-HIGH)
+        # Whatever covers a hump reaches past its foot before it comes down again.
+        lift = gaussian(highest(np.maximum(over, 0), 5), 1.5)
+        print("COVER lifted by up to", lift.max().round(4), "m")
+
+        def between(field, a, b):
+            i = np.clip((b - front + margin) / step, 0, len(z) - 1.001)
+            j = np.clip((a + half) / step, 0, len(x) - 1.001)
+            m, n = i.astype(int), j.astype(int)
+            u, v = i - m, j - n
+            low = field[m, n] * (1 - v) + field[m, n + 1] * v
+            return low * (1 - u) + (field[m + 1, n] * (1 - v) + field[m + 1, n + 1] * v) * u
+
+        def laid(a, b, thick, flat=False):
+            """Height of a point that lay `thick` above the sheet in the source. A flat one may not sink in."""
+            on = smooth(a, b)
+            free = on + between(lift, a, b) + thick
+            return np.maximum(free, on + between(over, a, b) + 0.003 + 0.15 * thick) if flat else free
+        return laid
+
     def map_case(self, points):
         """Between compass and front hatch, clipped to the four map clips, under the crossed cords."""
         body = points[np.abs(points[:, 0]) < 0.14]
         cells = np.round(body[:, [0, 2]] / 0.012).astype(int)
         order = np.lexsort((body[:, 1], cells[:, 1], cells[:, 0]))
         lowest = order[np.unique(cells[order], axis=0, return_index=True)[1]]
-        old, new = sheet(body[lowest][:, [0, 2]], body[lowest][:, 1]), self.surface(-1.07, -0.67, 0.20)
+        old, new = sheet(body[lowest][:, [0, 2]], body[lowest][:, 1]), self.cover(-1.07, -0.67, 0.20)
 
         def mount(p):
             x, y, z = p.T
@@ -91,7 +154,9 @@ class Mounts(dict):
             back = z + 0.40 + 1.3 * beyond * np.clip((z + 1.25) / 0.13, -1, 1)
             # The straps leave the edge of the case and run straight down to the clips.
             edge = np.clip(x, -0.14, 0.14)
-            return np.stack([across, new(edge, back) + y - old(edge, z) + 0.006 - 0.5 * beyond, back], 1)
+            thick = y - old(edge, z) + 0.006
+            return np.stack([across, np.where(beyond > 0, new(edge, back, thick), new(edge, back, thick, True))
+                             - 0.5 * beyond, back], 1)
         return mount
 
     def deck_bag(self, _):

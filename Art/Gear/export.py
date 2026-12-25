@@ -20,7 +20,7 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent / "Waterfront"), str(HERE.parent / "Models")]
 from export_model import SWATCH, linear, read  # noqa: E402
 from mesh import Mesh, write_model  # noqa: E402
-from mounts import MOUNTS, lanyard, moved, solid  # noqa: E402
+from mounts import MOUNTS, finer, lanyard, moved, solid  # noqa: E402
 from tautness import taut  # noqa: E402
 
 MODELS = HERE.parents[1] / "Assets/Models"
@@ -78,6 +78,15 @@ def thinned(item, share):
     return result
 
 
+def lay_chart(item, table, faces, slot):
+    """The whole of Art/Gear/chart.py lies flat under the window, its top towards the bow."""
+    paper = [k for k, m in enumerate(item.data.materials) if skin(m)[0] == "Gear_Survey"]
+    corners = np.unique(faces[np.isin(slot, paper)])
+    if len(corners):
+        place = table["p"][corners][:, [0, 2]]
+        table["t"][corners] = (place - place.min(0)) / (place.max(0) - place.min(0))
+
+
 def pieces(share):
     """Every piece at its place on the deck, and the triangles of each for the cords to lie on."""
     shapes = {}
@@ -86,13 +95,17 @@ def pieces(share):
             continue
         piece = re.search(PIECES, item.name)[0]
         table, faces, slot = thinned(item, share * (0.35 if "Carabiner" in item.name else 1))
+        if piece == "MapCase":
+            table, faces, slot = finer(table, faces, slot, 0.015 if share > 0.1 else 0.05)
         shapes.setdefault(piece, []).append((item, table, faces, slot))
     parts = {}
     for piece, items in shapes.items():
         if piece in MOUNTS:
             mount = MOUNTS[piece](np.concatenate([table["p"] for _, table, _, _ in items]))
-            for _, table, _, _ in items:
+            for item, table, faces, slot in items:
                 moved(table, mount)
+                if piece == "MapCase":
+                    lay_chart(item, table, faces, slot)
         for shape in items:
             gather(parts, f"+{piece}", *shape)
     line = Mesh()

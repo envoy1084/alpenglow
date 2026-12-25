@@ -10,9 +10,13 @@ import json
 import re
 import struct
 import sys
+from pathlib import Path
 
 import bpy
 import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from kayak_repairs import REPAIRS  # noqa: E402
 
 SEEN_FAR = 0.07
 RECIPES = {
@@ -21,7 +25,8 @@ RECIPES = {
         "axes": [[0, -1, 0], [0, 0, 1], [-1, 0, 0]],
         # The bungees lie differently over every load: Art/Gear/export.py.
         "keep": lambda o: o.name.startswith("SM_Kayak") and not o.hide_render and "Dome" not in o.name,
-        "moving": ["SM_Kayak_Skeg", "SM_Kayak_SkegSlider"],
+        "moving": ["SM_Kayak_Skeg", "SM_Kayak_SkegSlider", "SM_Kayak_CompassCard"],
+        "repairs": REPAIRS,
         # What the player can take off, by the name that Art/Gear/export.py explains.
         "loose": {"SM_Kayak_Compass": "+Compass", "SM_Kayak_CompassCard": "+Compass", "SM_Kayak_DeckLines": "+DeckLines"},
         # Lets it down on its base, clear of the shaft that passes over it.
@@ -141,13 +146,20 @@ def main():
             size = limit or sum(len(p.vertices) - 2 for p in item.evaluated_get(
                 bpy.context.evaluated_depsgraph_get()).data.polygons)
             limit = max(60, int(size * SEEN_FAR))
+        if item.name in recipe.get("repairs", {}):
+            recipe["repairs"][item.name](item)
         moving = item.name in recipe["moving"] or "moving" in item
         origin = axes @ np.array(item.matrix_world.translation) if moving else np.zeros(3)
         table, faces, slot = read(item, limit, axes, origin, recipe.get("crisp", False))
-        table["p"][:, 1] -= recipe.get("lower", {}).get(item.name, 0)
+        lower = recipe.get("lower", {}).get(item.name, 0)
+        if moving:
+            origin[1] -= lower
+        else:
+            table["p"][:, 1] -= lower
         for index in np.unique(slot):
             set_, tint = skin(item.data.materials[min(index, len(item.data.materials) - 1)])
-            part = item.name if moving else recipe.get("loose", {}).get(item.name, recipe.get("rest", ""))
+            part = recipe.get("loose", {}).get(item.name, recipe.get("rest", ""))
+            part = item.name + (part if part.startswith("+") else "") if moving else part
             key = (part, set_, tuple(round(t, 4) for t in tint), tuple(np.round(origin, 5).tolist()))
             corner = faces[slot == index].reshape(-1)
             chunk = table[corner]
