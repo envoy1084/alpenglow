@@ -8,6 +8,7 @@ import simd
 /// Alpenglow --capture out.png [--eye x,y,z --look x,y,z --fov 48 | --view 0] [--drive 1] [--after 4] [--hour 17.4] [--day 196]
 /// [--weather clear|fair|breezy|mist|overcast|rain]
 /// [--rain 0] [--shot crane, with --view 3] [--beside x,y,z --at x,y,z]
+/// [--room main|table|boat|wall|doors|set|seat|bench] [--doors 0..1] [--lamps table=1,boat=0,wall=0,bench=0]
 /// [--passes] [--script "drive=1:6 slide=1:0.8"] [--place x,z,heading] [--watch grebe --from 2,0.5,3]
 /// [--size 3024x1964] [--frames 60] [--steady] [--set graphics.water=low]
 /// `--smooth` draws 30 frames a second and also writes the frame before, `out.before.png`, and the generated picture
@@ -92,6 +93,39 @@ enum Capture {
         if let veil = value("veil").flatMap(Float.init) { scene.lens.veil = veil }
         if let spot = vector("lantern") { scene.lantern = SIMD2(spot.x, spot.z) }
         scene.adopt(settings)
+        if let name = value("room") {
+            guard let view = Boathouse.View(rawValue: name) else {
+                throw BuildError.resource("Unknown room view " + name)
+            }
+            let p = Boathouse.berth
+            scene.kayak.reset(at: [p.x, p.z], heading: Boathouse.bearing)
+            scene.kayak.unmanned = true
+            if vector("eye") == nil { scene.fixedEye = view.camera.eye }
+            switch view {
+            case .main: scene.boathouse.lamps.x = 1
+            case .boat: scene.boathouse.lamps.y = 1
+            case .wall: scene.boathouse.lamps.z = 1
+            case .bench: scene.boathouse.lamps.w = 1
+            case .table:
+                let sun = scene.weather.sun
+                scene.boathouse.sunLamp = (
+                    atan2(dot(sun, Boathouse.forward), dot(sun, Boathouse.right)), max(0.36, sun.y * 1.6)
+                )
+            default: break
+            }
+        }
+        if let opening = value("doors").flatMap(Float.init) { scene.boathouse.doors = opening }
+        if let lamps = value("lamps") {
+            scene.boathouse.lamps = .zero
+            for setting in lamps.split(separator: ",") {
+                let pair = setting.split(separator: "=")
+                guard pair.count == 2,
+                    let light = Boathouse.Lamp.allCases.first(where: { String(describing: $0) == pair[0] }),
+                    let strength = Float(pair[1]), strength.isFinite, strength >= 0
+                else { throw BuildError.resource("Invalid lamp setting " + setting) }
+                scene.boathouse.lamps[light.rawValue] = strength
+            }
+        }
         // Let the boat find its stroke before the first frame.
         for _ in 0..<Int((value("after").flatMap(Float.init) ?? 0) * 60) { scene.update(1.0 / 60) }
         if let script = value("script") { try ControlScript(script).play(scene) }

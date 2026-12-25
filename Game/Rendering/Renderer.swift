@@ -162,7 +162,8 @@ final class Renderer {
         let aspect = Float(width) / Float(height)
         let jitter = temporal.jitter(width: width, height: height)
         let turned = view(.zero, eye.forward, eye.up)
-        let matrix = Lens.projection(fov: eye.fov, aspect: aspect) * turned
+        let offset = translation([-2 * eye.shift.x / aspect, -2 * eye.shift.y, 0])
+        let matrix = offset * Lens.projection(fov: eye.fov, aspect: aspect) * turned
         let half = tan(eye.fov * .pi / 360)
         let axes = turned.transpose
         count += 1
@@ -179,6 +180,7 @@ final class Renderer {
         frame.right = V4(simd_make_float3(axes.columns.0) * half * aspect, scene.weather.exposure)
         frame.up = V4(simd_make_float3(axes.columns.1) * half, 2 * half / Float(height))
         frame.forward = V4(-simd_make_float3(axes.columns.2), frame.forward.w)
+        frame.forward += (frame.right * (2 * eye.shift.x / aspect) + frame.up * (2 * eye.shift.y)) * V4(1, 1, 1, 0)
         frame.size = V4(Float(width), Float(height), 1 / Float(width), 1 / Float(height))
         frame.jitter = V4(jitter.x, jitter.y, frame.jitter.z, count)
         let weather = scene.weather

@@ -140,7 +140,30 @@ enum Trials {
         try stability(boat.shape)
     }
 
+    static func slip() throws {
+        let scene = try calm()
+        scene.controls.drive = 1
+        func paddle(_ x: Float, _ y: Float, _ turn: Float, _ seconds: Float) -> V3 {
+            let p = Boathouse.world([x, y, 0])
+            scene.kayak.reset(at: [p.x, p.z], heading: Boathouse.heading + turn)
+            run(scene, seconds)
+            return Boathouse.local(scene.kayak.position)
+        }
+        check("paddles out through the open doors", paddle(0, -1, 0, 7).y, 4.2...10, "m")
+        check("enters and stops at the end of the slip", paddle(0, 5, .pi, 8).y, -2.85 ... -2.1, "m")
+        check("stops against a pile", paddle(8, -3.2, -.pi / 2, 5).x, 5.6...6.3, "m")
+        check("stops at the outer wall", paddle(8, -2, -.pi / 2, 5).x, 5.6...6.3, "m")
+        scene.boathouse.doors = 0
+        check("stops outside the shut doors", paddle(0, 6, .pi, 5).y, 3.5...4.2, "m")
+        scene.boathouse.doors = 0.5
+        let bow = Boathouse.world([-0.64, 4.61, 0])
+        scene.kayak.reset(at: [bow.x, bow.z], heading: Boathouse.heading + .pi)
+        let touches = Contact.touches(scene.kayak, scene.boathouse.leaves)
+        check("the bow meets a swinging leaf", Float(touches.count), 1...3, "contacts")
+    }
+
     static func world() throws {
+        try slip()
         var swell = Swell(wind: 3, direction: [0.85, -0.53])
         let still = (0..<200).map { swell.surface(Float($0) * 3.7, 0).height }
         swell.follow(wind: 9, direction: [0.2, -0.98])

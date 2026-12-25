@@ -9,6 +9,8 @@ struct Eye {
     var up: V3 = [0, 1, 0]
     /// Vertical angle of view in degrees.
     var fov: Float = 48
+    /// Lens shift in sensor heights.
+    var shift = SIMD2<Float>.zero
     /// How a film camera's lens is set. Nil leaves it to the player.
     var lens: LensSettings?
     /// Changes when the view cuts, so nothing blends across the cut.
