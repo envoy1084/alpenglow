@@ -30,6 +30,8 @@ final class SoundStage {
     private let falls: Falls
     private let air: AirSound
     private let wildlife: Wildlife
+    private let animals: AnimalVoices
+    private let evening: Evening
     private let valley: Valley
     private let trains: Trains
     private let steamer: SteamerSound
@@ -59,6 +61,8 @@ final class SoundStage {
         falls = try Falls(board, lake, assets: assets)
         air = try AirSound(board, forest)
         wildlife = try Wildlife(board, lake, forest)
+        animals = try AnimalVoices(board)
+        evening = try Evening(board)
         valley = try Valley(board, lake)
         trains = Trains(board)
         steamer = try SteamerSound(board)
@@ -100,6 +104,10 @@ final class SoundStage {
         air.update(scene.weather, listener: listener, kayak: kayak, path: scene.airPath, dt)
         wildlife.update(
             scene.weather, eye: eye.position, rain: scene.weather.rain, animals: scene.wildlife.animals, dt)
+        if !scene.frozen && !scene.boathouse.tied {
+            animals.update(scene.wildlife.creatures, scene.wildlife.pushes, listener: eye.position, dt)
+            if hush == 0 { evening.update(scene, listener: eye.position, dt) }
+        }
         valley.update(scene.weather, listener: eye.position, dt)
         trains.update(scene.farShore.traffic, listener: eye.position, dt)
         steamer.update(scene.steamer)
