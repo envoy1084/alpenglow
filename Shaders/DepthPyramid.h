@@ -1,8 +1,12 @@
 #pragma once
 #include "Frame.h"
 
+// Nothing nearer than this hides anything from the next frame: paddle, hands and boat move with the eye, and
+// past the edge of so close a thing even a small step of the eye uncovers a wide strip.
+constant float nearestCover = 12.;
+
 // Project an enclosing sphere onto the previous frame. A positive test requires a nearer surface in every
-// pixel under it. Include one pixel of jitter and a margin for motion. Depth is reversed, with sky at zero.
+// pixel under it. Depth is reversed, with sky at zero.
 inline bool hidden(float3 centre, float radius, constant Frame &f, texture2d<float> pyramid) {
     if (f.forward.w == 0. || pyramid.get_width() <= 1)
         return false;
@@ -14,7 +18,10 @@ inline bool hidden(float3 centre, float radius, constant Frame &f, texture2d<flo
                           length(float3(f.previous[0].y, f.previous[1].y, f.previous[2].y)));
     float2 span = radius * (scale + abs(ndc)) / (q.w - radius);
     float2 mid = (.5 + float2(.5, -.5) * ndc) * f.size.xy;
-    float2 extent = .5 * span * f.size.xy + 2.;
+    // What hid it then may have moved aside since: by the step of the eye, and by 5 cm of its own. The nearest
+    // cover shifts the farthest across the picture. One more pixel is for the jitter.
+    float step = length(float3(f.previous[3].xy / scale, f.previous[3].w)) + .05;
+    float2 extent = .5 * (span + scale * step / nearestCover) * f.size.xy + 1.;
     float2 low = mid - extent, high = mid + extent;
     if (any(low < 0.) || any(high >= f.size.xy))
         return false;
