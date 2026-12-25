@@ -85,6 +85,7 @@ class Fall:
     """A two-centimetre height field of material already at rest. Gravity acts along world Y."""
 
     def __init__(self, bank, centre, rng):
+        self.bank = bank
         self.rng = rng
         self.centre = centre
         x, z = centre
@@ -109,7 +110,7 @@ class Fall:
         sink = min(.17, .19 * np.ptp(shape[:, 1]))
         give = min(.045, sink)
         for step in travel:
-            offsets = DIRECTIONS * step if step else DIRECTIONS[:1]
+            offsets = DIRECTIONS * step
             u, v = (cell + footprint + offsets[:, None]).transpose(2, 0, 1)
             floor = self.ground[u, v]
             on = self.bed[u, v]
@@ -125,8 +126,11 @@ class Fall:
                 return False
         elif above.max() < -.95 or above.min() > 1.4 or np.min(above - self.ground[u, v]) > .09:
             return False
-        # A piece leaning against an earlier fall still needs a foot in the fine gravel.
-        settle = max(0., np.min(above - self.ground[u, v]) + min(sink, .035))
+        # Snapping a foot to a two-centimetre cell can move it across a steep lip.
+        # Keep contact with the gravel at the actual vertices as well as on the grid.
+        x, z = self.centre + (cell - 300) * STEP
+        soil = self.bank.at(x + shape[:, 0], z + shape[:, 2])
+        settle = max(0., np.min(above - self.ground[u, v]) + min(sink, .035), np.min(above - soil) + .002)
         y -= settle
         above -= settle
         # Fill the gaps between samples of a large top face for the next, smaller stone.
@@ -137,7 +141,6 @@ class Fall:
         np.maximum.at(top, (u - low[0], v - low[1]), above)
         area = self.bed[low[0]:high[0], low[1]:high[1]]
         np.maximum(area, ndimage.maximum_filter(top, 2 * radius + 1), out=area)
-        x, z = self.centre + (cell - 300) * STEP
         self.resting.append((name, [x, y, z], scale, pose.as_quat(), reach))
         return True
 
