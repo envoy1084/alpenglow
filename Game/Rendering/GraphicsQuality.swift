@@ -55,6 +55,7 @@ struct GraphicsQuality: Codable, Equatable {
         calm.bankShadowInterval = max(8, bankShadowInterval)
         calm.nearLight = nearLight.map { NearRays(slices: min(2, $0.slices), steps: min(5, $0.steps)) }
         calm.groundReach = min(0.6, groundReach)
+        calm.treeReach = min(1, treeReach)
         return calm
     }
 }
