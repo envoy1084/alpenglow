@@ -27,13 +27,16 @@ struct Settler {
                 [Raft.Member(kind: .mallard, model: "MallardHen", habit: .mother)]
                     + Array(repeating: Raft.Member(kind: .duckling, model: "Duckling", habit: .duckling), count: 7),
                 at: spot(19, 6), seed: Seed(value: 11)),
-            Raft(
-                Array(repeating: Raft.Member(kind: .grebe, model: "Grebe", habit: .grebe), count: 2),
-                at: spot(17, -8),
-                seed: Seed(value: 5)),
+            grebes(at: spot(17, -8)),
             Shoal(.whitefish, count: 34, at: shoal, bed: lake.height(shoal.x, shoal.y), seed: Seed(value: 3)),
             Shoal(.pike, count: 1, at: reeds, bed: lake.height(reeds.x, reeds.y), seed: Seed(value: 247)),
         ]
+    }
+
+    func grebes(at place: SIMD2<Float>) -> Raft {
+        Raft(
+            Array(repeating: Raft.Member(kind: .grebe, model: "Grebe", habit: .grebe), count: 2), at: place,
+            seed: Seed(value: 5))
     }
 
     /// Places to stand in the open for a tall bird: a roomy one close by, then others well apart to fly to.

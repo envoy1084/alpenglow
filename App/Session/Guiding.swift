@@ -38,6 +38,11 @@ extension Director {
         case .began(let chapter):
             progress.chapter = max(chapter, progress.chapter ?? 0)
             trip.keepsakes.note(trip.time)
+            if trip.guide?.isHushed == true {
+                // Company for those who stop: two grebes come up to the left of the bow.
+                let there = scene.kayak.point([-9, 0, -21])
+                scene.wildlife.surface(at: [there.x, there.z])
+            }
         case .reached: trip.keepsakes.note(trip.time)
         case .met, .strayed: break
         case .cut: goToEvening()
@@ -56,6 +61,7 @@ extension Director {
         scene.lead?.post = guide.post
         guard !guide.isFree else { return }
         if guide.isHushed { (readoutsLeft, compassLeft) = (0, 0) }
+        scene.squall = guide.sky.squall
         let season = scene.weather.dayOfYear
         scene.weather = guide.sky.weather
         scene.weather.dayOfYear = season

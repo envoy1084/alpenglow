@@ -57,6 +57,17 @@ inline float3 gustiness(float2 p, constant Frame &f) {
     return mix(mix(float3(.25, .12, .16), float3(.75), smoothstep(1.5, 9., speed)), 1.3, g);
 }
 
+// How far a fresh wind that crosses the lake has reached here. It darkens the water before the boat feels it,
+// with a torn edge.
+inline float squallOver(float2 p, constant Frame &f) {
+    if (f.squall.y <= 0.)
+        return 0.;
+    float2 along = float2(dot(p, f.wind.xy), dot(p, float2(-f.wind.y, f.wind.x)));
+    float edge = f.squall.x + (brokenNoise(along * float2(.03, .07)) - .5) * 26. +
+                 (brokenNoise(along * float2(.35, .6)) - .5) * 5.;
+    return f.squall.y * smoothstep(0., 9., edge - along.x);
+}
+
 inline float insideWake(float2 p, constant Frame &f) {
     float2 rim = abs(p - f.wake.xy) / (f.wake.z * .5);
     return 1. - smoothstep(.86, .97, max(rim.x, rim.y));
@@ -117,8 +128,8 @@ inline Facets waterFacets(float2 at, float2 dx, float2 dy, float range, float ca
     s.spread =
         max(0., near.zw - near.xy * near.xy) * (1. - far) + max(0., other.zw - other.xy * other.xy) * far;
     // A light air raises few of the short ripples. What is left bends the mirror into long joined pieces.
-    float brisk = smoothstep(2.5, 5., f.wind.z);
-    float3 gust = gustiness(at, f) * (1. - .4 * saturate(calm)) * (1. - quiet) *
+    float squall = squallOver(at, f), brisk = max(squall, smoothstep(2.5, 5., f.wind.z));
+    float3 gust = max(gustiness(at, f), 1.15 * squall) * (1. - .4 * saturate(calm)) * (1. - quiet) *
                   mix(float3(1., .62, .6), float3(1.), brisk);
     // Two copies of each tile, traded by noise, never line up twice.
     float pick = smoothstep(.40, .54, brokenNoise(at * .11 + 31.));

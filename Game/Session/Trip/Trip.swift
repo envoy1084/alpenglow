@@ -34,6 +34,8 @@ struct Trip: Decodable {
         let kind: Weather.Kind
         let wind: Float
         var mist: Float?
+        /// Compass degrees. In the morning the wind blows down the valley, and up it later in the day.
+        var windFrom: Float?
         /// The clock runs to this hour while the chapter lasts, over so many seconds.
         var runTo: Float?
         var over: Float?
@@ -42,6 +44,7 @@ struct Trip: Decodable {
             var weather = Weather(kind, hour: hour)
             weather.windSpeed = wind
             if let mist { weather.mist = mist }
+            if let windFrom { weather.windFrom = windFrom }
             return weather
         }
     }

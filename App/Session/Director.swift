@@ -205,7 +205,12 @@ final class Director {
     /// Hands over the paddle.
     func start(_ scene: Scene, guide: TripGuide? = nil) {
         let kayak = scene.kayak
-        if let guide { meetLead(guide, scene) } else { scene.part() }
+        if let guide {
+            // Who is on her way already goes on.
+            if scene.lead.map({ simd_distance($0.spot, guide.post) < 45 }) != true { meetLead(guide, scene) }
+        } else {
+            scene.part()
+        }
         journey = Journey(
             from: SIMD2(kayak.position.x, kayak.position.z),
             begun: Journey.Start(
@@ -232,6 +237,7 @@ final class Director {
 
     /// `weather` is nil for the day the player picked. A chapter of the guided day brings its own.
     func begin(at start: Start, chapter: Int? = nil, weather: Weather? = nil) {
+        if opens(chapter, weather) { return showOpening() }
         // For a start close by, the water outside is the place itself, and nothing has to be put anywhere.
         let isHere =
             simd_distance(start.place, Boathouse.start.place) < 250 && settings.cameras.view == .seated
@@ -283,12 +289,13 @@ final class Director {
             weather: weather)
     }
 
-    @discardableResult private func stopJourney() -> Day? {
+    @discardableResult func stopJourney() -> Day? {
         let day = bankJourney()
         waitingView = nil
         scene?.camera.aside = 0
         scene?.beacons = []
         scene?.lane = nil
+        scene?.squall = nil
         scene?.frozen = false
         scene?.steamer.castOff()
         scene?.boathouse.tied = false
@@ -456,6 +463,7 @@ final class Director {
             switch interface.stage {
             case .menu: scene.controls = demonstrate(dt, scene)
             case .leaving: scene.controls = leaveRoom(dt, scene)
+            case .opening: stageOpening(scene)
             default: scene.controls = Controls()
             }
         }
@@ -469,7 +477,7 @@ final class Director {
             scene.camera.photo.move(carry * dt, scene.subject)
         }
         scene.update(dt)
-        sound?.update(dt, scene, guide: journey?.guide)
+        sound?.update(dt, scene, guide: journey?.guide, opening: interface.stage == .opening)
         interface.setEye(
             interface.stage == .title || interface.stage == .menu || interface.stage == .paused
                 ? EyeFrame(scene.eye, aspect: interface.aspect) : nil)
@@ -486,7 +494,8 @@ final class Director {
 
     private func focusLens(_ dt: Float, _ scene: Scene) {
         // Long lists of words read better over a soft picture.
-        scene.grade.light = fade.isBright ? 1 : fade.light
+        scene.grade.light =
+            (fade.isBright ? 1 : fade.light) * (interface.stage == .opening ? scene.camera.opening.light : 1)
         let glare = Double(fade.glare)
         if interface.glare != glare { interface.glare = glare }
     }

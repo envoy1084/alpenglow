@@ -200,6 +200,10 @@ final class Renderer {
         frame.veil = V4(weather.valleyHaze, weather.secondGlow, weather.closed, weather.cloudBase)
         let wind = weather.windDirection
         frame.wind = V4(wind.x, wind.y, weather.windSpeed, 4000 + scene.time * 3)
+        if let squall = scene.squall {
+            let boat = SIMD2(scene.kayak.position.x, scene.kayak.position.z)
+            frame.squall = V4(dot(boat, wind) - squall.away, squall.strength, 0, 0)
+        }
         frame.air = V4(weather.dust, weather.clouds, 0, weather.rain)
         frame.wake = V4(scene.kayak.position.x, scene.kayak.position.z, WakeField.width, dt)
         let wash = scene.steamer.wash

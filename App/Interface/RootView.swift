@@ -15,6 +15,7 @@ struct RootView: View {
                 case .menu, .paused:
                     if let page = interface.page { PageView(director: director, page: page).transition(.opacity) }
                 case .leaving: Color.clear
+                case .opening: OpeningView(interface: interface).transition(.opacity)
                 case .playing: WaterView(interface: interface).transition(.opacity)
                 case .photo: PhotoView(director: director).transition(.opacity)
                 }

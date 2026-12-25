@@ -8,7 +8,7 @@ import simd
 @MainActor @Observable
 final class Interface {
     /// `leaving` is the way from the boathouse to the water.
-    enum Stage { case loading, title, menu, leaving, playing, paused, photo }
+    enum Stage { case loading, title, menu, leaving, opening, playing, paused, photo }
 
     enum Page: Hashable {
         case main, trip(Trip), map, boat, journal, day(Date), credits, pause, photo, find, question
@@ -112,6 +112,8 @@ final class Interface {
     var stage = Stage.loading
     /// Share of the game that is loaded. The doors of the boathouse stand open as far.
     var loaded: Double = 0
+    /// What stands over the opening now.
+    var openingWords = OpeningView.Words()
     /// White over the picture, as when one comes out of a dark house.
     var glare: Double = 0
     /// The open page is the last one. Going back closes it.

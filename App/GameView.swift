@@ -200,6 +200,7 @@ final class GameView: GameSurface {
         case .loading: break
         case .title: director.showMenu()
         case .leaving: director.hurry()
+        case .opening: director.openingKey(skips: [.escape, .space, .enter].contains(key))
         case .menu, .paused: _ = director.menuKey(key)
         case .photo: if !photograph(.key(key)) { _ = director.menuKey(key) }
         case .playing: if key == .escape { director.pause() } else { director.act(.key(key)) }
@@ -225,6 +226,7 @@ final class GameView: GameSurface {
         case .loading: break
         case .title: director.showMenu()
         case .leaving: director.hurry()
+        case .opening: director.openingKey(skips: [.south, .east].contains(part))
         case .playing: director.act(.pad(part))
         case .photo where photograph(.pad(part)): break
         // The sticks move the camera there.
@@ -239,6 +241,7 @@ final class GameView: GameSurface {
         case .loading: break
         case .title: director.showMenu()
         case .leaving: director.hurry()
+        case .opening: director.openingKey(skips: true)
         case .playing: director.pause()
         case .paused: director.resume()
         case .photo: director.closePhoto()
@@ -274,6 +277,7 @@ final class GameView: GameSurface {
         switch director.interface.stage {
         case .title: director.showMenu()
         case .leaving: director.hurry()
+        case .opening: director.openingKey(skips: button == .left)
         case .playing:
             hands.press(button)
             director.act(.mouse(button))

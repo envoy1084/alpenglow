@@ -152,6 +152,7 @@ enum Capture {
         }
         // Let the boat find its stroke before the first frame.
         for _ in 0..<Int((value("after").flatMap(Float.init) ?? 0) * 60) { scene.update(1.0 / 60) }
+        if scene.camera.view == .title { scene.grade.light = scene.camera.opening.light }
         if let script = value("script") { try ControlScript(script).play(scene) }
         return scene
     }

@@ -107,6 +107,8 @@ extension Director {
     }
 
     private func announce(_ title: String, _ note: String) {
+        // The first words of a guided day are Lena's.
+        if let journey, journey.guide != nil, journey.time < 25 { return }
         showCompass()
         guard settings.ride.names, !interface.isQuiet else { return }
         interface.name = Interface.Name(title: title, note: note)

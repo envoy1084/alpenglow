@@ -84,7 +84,13 @@ struct CameraRig {
     }
 
     /// Leaves the opening for the seat it ended in. Nothing on screen changes.
-    mutating func sitDown() { view = .seated }
+    mutating func sitDown() {
+        shot += opening.cuts
+        view = .seated
+    }
+
+    /// Somebody takes the paddle before the opening is over. False while it is too early for that.
+    mutating func hurryDown() -> Bool { opening.land() }
 
     mutating func next() {
         let index = View.riding.firstIndex(of: view) ?? -1
@@ -132,14 +138,15 @@ struct CameraRig {
         case .title:
             let seat = seated.update(
                 dt, subject, look: .zero, fov: taste.seatAngle, down: false, sway: sway)
-            eye = opening.update(dt, subject, seat: widened(levelled(seat, subject), .seated), still: reduceMotion)
+            opening.isStill = reduceMotion
+            eye = opening.update(dt, subject, seat: widened(levelled(seat, subject), .seated))
         }
         if view == .seated || view == .bow { eye = levelled(eye, subject) }
         if ![.photo, .title, .film, .menu].contains(view) { eye = widened(eye, view) }
         if aside != 0, view != .menu {
             eye.forward = simd_quatf(angle: -aside, axis: eye.up).act(eye.forward)
         }
-        eye.shot = shot
+        eye.shot = shot + (view == .title ? opening.cuts : 0)
         return eye
     }
 

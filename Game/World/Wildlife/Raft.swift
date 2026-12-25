@@ -41,6 +41,8 @@ final class Raft: Band {
     private var ripples = Ripples()
     private var calling = 0
     private var dayOfYear: Float = 0
+    /// Seconds until all of them dive.
+    private var untilDive: Float?
 
     private var active: ArraySlice<Bird> {
         switch birds.last?.member.kind {
@@ -79,6 +81,23 @@ final class Raft: Band {
                     clock: self.seed.between(1, 8), step: self.seed.next() * 6,
                     scale: self.seed.between(0.94, 1.05), phase: self.seed.next() * 60))
         }
+    }
+
+    /// All of them are under water now, come up after some seconds and go down together after some more.
+    func rise(after seconds: Float, dive: Float) {
+        for i in birds.indices {
+            (birds[i].act, birds[i].clock, birds[i].depth) = (.dive, seconds + Float(i) * 1.1, 1.2)
+        }
+        untilDive = dive
+    }
+
+    private func dive() {
+        for i in birds.indices where birds[i].flight == nil {
+            (birds[i].act, birds[i].clock) = (.dive, 10 + Float(i) * 2)
+            ripples.drop(
+                birds[i].place.x, birds[i].place.y, radius: birds[i].member.habit.length * 0.28, strength: 0.4)
+        }
+        untilDive = nil
     }
 
     var creatures: [Creature] {
@@ -120,6 +139,8 @@ final class Raft: Band {
         let dt = min(dt, 0.05)
         ripples.update(dt)
         dayOfYear = around.dayOfYear
+        untilDive = untilDive.map { $0 - dt }
+        if let untilDive, untilDive < 0 { dive() }
         patience -= dt
         if patience < 0 {
             patience = seed.between(9, 26)

@@ -4,7 +4,7 @@ import Metal
 import SwiftUI
 
 /// Photographs a screen of the game without a window:
-/// Alpenglow --capture out.png --screen title|main|leaving|trip|boat|picture|strokes|...|pause|hud|tour|photo|loading
+/// Alpenglow --capture out.png --screen title|main|leaving|opening|trip|boat|picture|strokes|...|pause|hud|tour|photo|loading
 /// [--size 3024x1964] [--row 2] [--drive 1] [--after 8] [--view 0] [--set reading.text=1.5] [--stop 2]
 @MainActor
 enum ScreenCapture {
@@ -120,6 +120,11 @@ enum ScreenCapture {
             }
             director.interface.query = Capture.value("query") ?? ""
             return director.interface.open(page)
+        }
+        if screen == "opening" {
+            // `--after` picks the second.
+            director.interface.isStill = false
+            return director.beginTrip(from: 0)
         }
         guard ["hud", "tour", "pause", "question", "photo", "map"].contains(screen) else { return }
         if screen == "tour" {

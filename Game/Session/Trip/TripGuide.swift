@@ -184,7 +184,7 @@ struct TripGuide {
         let (index, share) = chapter == last ? (last, 0) : leg
         sky.update(
             dt, from: trip.chapters[index].sky, to: index < last ? trip.chapters[index + 1].sky : nil,
-            share: share,
+            share: share, left: marks[index + 1].map { $0 - along } ?? 0,
             time: time, calm: care.calm)
     }
 

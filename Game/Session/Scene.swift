@@ -50,6 +50,8 @@ final class Scene {
     /// The lanterns afloat, and the lane that leads to the next of them.
     var beacons: [Beacon] = []
     var lane: CalmLane?
+    /// A fresh wind on its way over the lake. One sees it on the water before one feels it.
+    var squall: Squall?
     /// Stops the boat and the water while the cameras keep working.
     var frozen = false
     private(set) var start = Start.all[0]
@@ -142,7 +144,10 @@ final class Scene {
 
     func update(_ dt: Float) {
         if !frozen {
-            if camera.view == .title { controls = camera.opening.helm(kayak, still: camera.reduceMotion) }
+            if camera.view == .title {
+                controls = camera.opening.helm(kayak)
+                (weather.hour, weather.mist) = (camera.opening.hour, camera.opening.mist)
+            }
             for _ in 0..<clock.advance(dt) {
                 swell.advance(clock.seconds)
                 ticks += 1
