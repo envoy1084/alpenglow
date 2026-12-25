@@ -89,6 +89,9 @@ inline float3 carving(float3 p, float3 v, float3 n, float2 uv, float3 wood, cons
     float3 pigment = mix(oak, resin, lake);
     float power = room.sun.w > 0. ? 1. : room.lamps.x;
     float3 light = outside * .003;
+    // The boat lamp catches the near slopes even when the light above the table is off.
+    float3 across = pendants[1] - p;
+    light += amber * room.lamps.y * spotAt(across) * .09 * saturate(dot(n, normalize(across)));
     if (power > 0.) {
         constexpr sampler compare(filter::linear, compare_func::greater_equal, address::clamp_to_edge);
         float3 q = onCarving(p, room).xyz;
@@ -252,7 +255,7 @@ fragment Shaded paintBoathouse(RoomIn in [[stage_in]], constant Frame &f [[buffe
                 float glass = (.014 + .074 * pow(saturate(-n.z), 2.)) * (.74 + .74 * facing);
                 c += amber * item.surface.y * (kind == 10 ? 1.2 : glass);
             }
-            if (timber && p.z > .9) {
+            if (timber && p.z > .65) {
                 float2 lake = room.axes[3].xz + f.eye.xz + room.axes[0].xz * (p.x * .4 + .15 * p.z) +
                               room.axes[1].xz * (p.y * .31 + .24 * p.z - 3.1);
                 float pattern = gathered(lake, 1.2, range, f, caustics);
@@ -265,6 +268,8 @@ fragment Shaded paintBoathouse(RoomIn in [[stage_in]], constant Frame &f [[buffe
                     web = .25 + 2. * max(0., ripple * ripple - .8);
                     bounce += .16 * (1. - room.settings.x) * smoothstep(1.1, -.7, p.x);
                 }
+                // Rough water in rain scatters the reflected skylight across a wider area.
+                web = mix(web, .35, smoothstep(0., .9, f.air.w));
                 c += base * facing * smoothstep(.65, 1.75, p.z) * web * bounce *
                      (skyTint + f.sunlight.rgb * .015);
             }
