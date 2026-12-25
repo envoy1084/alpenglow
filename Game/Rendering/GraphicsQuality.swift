@@ -24,6 +24,7 @@ struct GraphicsQuality: Codable, Equatable {
     var waterCells = 128
     /// Points along each side of the grids that move the lake around the boat.
     struct WaterGrids: Codable, Equatable {
+        /// At most 1024: two columns of it fill the memory of a threadgroup.
         var wake = 1024
         var ripples = 512
         var caustics = 768
