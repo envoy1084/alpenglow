@@ -76,16 +76,24 @@ kernel void spreadGlow(texture2d<float> from [[texture(0)]], texture2d<float, ac
 // How bright it is around a point. What is several stops brighter lies past an edge and does not count, or
 // trees beside a glittering lake would sink into a black halo.
 inline float surroundings(float2 uv, float aspect, texture2d<float> close, texture2d<float> wide) {
-    float own = log2(max(luminance(close.sample(smooth_, uv, level(0)).rgb), 1e-4)), sum = own * .1, total = .1;
-    for (int i = 0; i < 12; ++i) {
-        float2 o = float2(cos(float(i) * 2.4), sin(float(i) * 2.4)) * sqrt((float(i) + .5) / 12.) * .085;
+    float own = log2(max(luminance(close.sample(smooth_, uv, level(0)).rgb), 1e-4));
+    float2 total = float2(.001, 0.), sum = own * total;
+    // Both averages use one spiral. More turns near the centre keep the edge-aware part local.
+    for (int i = 0; i < 16; ++i) {
+        float t = (float(i) + .5) / 16., radius = .40 * t * t;
+        float2 o = float2(cos(float(i) * 2.4), sin(float(i) * 2.4)) * radius;
         float there =
             log2(max(luminance(wide.sample(smooth_, uv + o * float2(1. / aspect, 1.), level(0)).rgb), 1e-4));
-        float over = max(there - own - 1.2, 0.), w = exp(-over * over * .7);
-        sum += there * w;
+        // A ring covers area proportional to radius times its width, here t cubed.
+        float over = max(there - own - 1.2, 0.);
+        float2 w = t * t * t * exp(-radius * radius * float2(220., 24.));
+        w.x *= exp(-over * over * .7);
+        // Even at this scale the open doorway should not set the exposure of the whole room.
+        sum += float2(there, clamp(there, own - 3., own + 3.)) * w;
         total += w;
     }
-    return exp2(sum / total);
+    float2 stops = sum / total;
+    return exp2(mix(stops.x, stops.y, .60));
 }
 
 // The glow over each place, and how bright it is around it. Both change slowly over the picture, so they are
@@ -117,9 +125,12 @@ inline float3 bicubic(texture2d<float> t, float2 uv) {
 
 // An eye opens in a wide shade and closes a little in a wide glare. Stops of light to add, from the
 // surroundings.
-inline float localStops(float around, float own) {
+inline float localStops(float around, float own, float daylight) {
     float stops = log2(max(mix(around, own, .06), 1e-4) / .18);
-    return .56 * clamp(-stops - 1.3, 0., 4.) - .33 * clamp(stops - 1.2, 0., 4.);
+    // Lamp and moonlight still need the wider adjustment to show the dark wood.
+    float dim = .56 * clamp(-stops - 1.3, 0., 4.) - .33 * clamp(stops - 1.2, 0., 4.);
+    float day = .22 * clamp(-stops - 1.6, 0., 3.) - .25 * clamp(stops - 1.2, 0., 4.);
+    return mix(dim, day, daylight);
 }
 
 // How much of the open sun the picture shows, 0 to 1.
@@ -195,7 +206,7 @@ fragment float4 develop(Negative in [[stage_in]], constant Frame &f [[buffer(0)]
     float4 around = glow.sample(smooth_, in.uv, level(0));
     c = mix(c, around.rgb, .045 * finish.glare) + sunVeil(in.uv, in.gain, in.sun, f) * finish.glare;
     c *= in.white;
-    c *= exp2(localStops(around.a, luminance(c)) * (1. - .7 * f.night.x));
+    c *= exp2(localStops(around.a, luminance(c), f.high.w * (1. - f.night.x)) * (1. - .7 * f.night.x));
     float2 q = (in.uv - .5) * float2(f.size.x / f.size.y, 1.);
     c *= max(0., 1. - .16 * finish.vignette * dot(q, q));
     // Eyes lose colour by moonlight and lean towards blue. A lamp is bright enough to keep its own.
