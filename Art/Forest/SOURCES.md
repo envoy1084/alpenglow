@@ -43,3 +43,4 @@ sets the height of this patch and the 25 cm band of earth on the bark.
 `make bank` finishes with eight overhanging forks. Each has four levels, a fixed foot and a low lateral
 measured along its centre line. The last byte of its plant is one. The twelve tips per tree in `Drips.bin`
 are float4 records in tree coordinates, with the plant index in w. Copy the meshes, tips and planting together.
+The lower fork rises as the hull nears. Rain leaves the twigs wet for up to 20 seconds.

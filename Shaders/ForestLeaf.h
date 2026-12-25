@@ -26,8 +26,24 @@ struct LeafIn {
     uint plant [[flat]];
 };
 
-inline float3 windOnTwig(TreeVertex v, float3 local, Plant p, constant Frame &f, thread float3 &past) {
+// The lower fork bends from its socket. Its wood, twigs, loose drops and shadow move together.
+inline float3 giveWay(float3 local, Stance t, Plant p, constant Frame &f, thread float3 &past) {
+    float3 aboard = (f.boat * float4(t.offset + t.out(local), 1.)).xyz;
+    float reach = length(float2(aboard.x, max(0., abs(aboard.z) - .55) * .62));
+    float push = 1. - smoothstep(.58, 1.94, reach);
+    float free = smoothstep(.34, 2.4, local.x) * (1. - smoothstep(1.18, 3.9, local.y));
+    float slope, wave = sincos(f.eye.w * 1.63 + float(p.hue) + .21 * local.x, slope);
+    float3 bow = float3(.12 * t.c, 1.18, -.12 * t.s) * (free * push);
+    float3 swing = float3(f.wind.x, .65, f.wind.y) * (free * .012 * min(10., f.wind.z));
+    past += bow + swing * (wave - 1.63 * f.wake.w * slope);
+    return bow + swing * wave;
+}
+
+inline float3 windOnTwig(TreeVertex v, float3 local, Stance t, Plant p, constant Frame &f,
+                         thread float3 &past) {
     float3 moved = sway(local, float(v.tag.z) / 255., p, f, past);
+    if (p.spare)
+        moved += giveWay(local, t, p, f, past);
     if (v.tag.y == bladeLayer) {
         // The petiole shares the shoot's motion. The free end twists faster in a gust.
         float2 cell = fract(float2(v.uv) * 4.);
@@ -45,7 +61,7 @@ inline LeafIn leafVertex(TreeVertex v, Seen one, Plant p, Kind k, constant Frame
     float3 local = float3(v.place) * t.scale.xyx, spot = t.offset + t.out(local);
     float limb = float(v.tag.z) / 255.;
     LeafIn out;
-    float3 past, moved = windOnTwig(v, local, p, f, past);
+    float3 past, moved = windOnTwig(v, local, t, p, f, past);
     out.offset = spot + moved;
     out.clip = f.clip * float4(out.offset, 1.);
     out.before = (f.previous * float4(spot + past, 1.)).xyw;

@@ -38,6 +38,8 @@ void chooseBoughs(object_data Boughs &out [[payload]], mesh_grid_properties grid
     Branch b = branches[k.start + min(i, k.count - 1)];
     float3 centre = t.offset + t.out(b.bounds.xyz * t.scale.xyx);
     float radius = b.bounds.w * max(t.scale.x, t.scale.y) + .12 + p.height * .016;
+    if (p.spare)
+        radius += 1.32;
     bool show = i < k.count;
     for (int j = 0; j < 4; ++j)
         show &= dot(sight.planes[j], float4(centre, 1.)) >= -radius;

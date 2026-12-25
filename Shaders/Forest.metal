@@ -358,7 +358,7 @@ vertex CastPoint castLeaf(uint id [[vertex_id]], uint instance [[instance_id]], 
     Plant p = plants[seen[instance].plant];
     Stance t = stand(p, kinds[p.kind], f);
     float3 local = float3(v.place) * t.scale.xyx;
-    float3 past, moved = windOnTwig(v, local, p, f, past);
+    float3 past, moved = windOnTwig(v, local, t, p, f, past);
     float3 q = t.offset + t.out(local) + moved - view.centre.xyz;
     CastPoint out;
     out.clip = onShadow(q, view);
