@@ -204,7 +204,7 @@ final class ScatterRenderer {
         guard let blit = command.makeBlitCommandEncoder() else { throw MetalFailure.encoding("shore") }
         blit.copy(from: blank, sourceOffset: 0, to: drawings, destinationOffset: 0, size: blank.length)
         blit.endEncoding()
-        try command.compute("Shore") { encoder in
+        try command.compute("Shore", concurrently: true) { encoder in
             encoder.set(frame, at: 0)
             encoder.setBuffer(table, offset: 0, index: 1)
             encoder.set(Int32(kinds.count), at: 2)
