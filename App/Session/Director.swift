@@ -1,5 +1,5 @@
+import AppKit
 import EngineCore
-import Foundation
 import Metal
 import QuartzCore
 import simd
@@ -25,7 +25,10 @@ final class Director {
     var shownHeading: Float = 0
     var messageLeft: Float = 0
     var nameLeft: Float = 0
-    var ridingView = CameraRig.View.chase
+    var ridingView = CameraRig.View.seated
+    /// Where photo mode was opened from, and the hour it goes back to.
+    var cameFromPause = false
+    var hourBefore: Float = 12
     /// The view of the trip that waits, while a menu page shows something else.
     var waitingView: CameraRig.View?
     var charted: SIMD2<Float>?
@@ -34,8 +37,10 @@ final class Director {
     var stagedPage: Interface.Page?
     var stageWait: Float = 0
     var show = StrokeShow()
-    var chipClock: Float = 0
-    var chipAge: Float = 0
+    /// Frames and seconds since they were last counted.
+    var counted: (frames: Int, time: Float, longest: Float) = (0, 0, 0)
+    /// Where the pointer lay when a key moved the focus. Until it moves, the keys lead.
+    var restingPointer: NSPoint?
     private var lastWeather: Weather?
     private var restartHeld: Float = 0
     /// Keys, sticks and buttons of the moment, set by the window before each tick.
@@ -191,19 +196,21 @@ final class Director {
     func showMenu() {
         stagedStart = nil
         interface.stage = .menu
+        interface.stop = max(0, min(progress.tourStop ?? 0, (world?.tour.stops.count ?? 2) - 2))
         interface.show(.main)
     }
 
-    func begin(at start: Start, tourStop: Int? = nil) {
+    /// `weather` is nil for the day the player picked.
+    func begin(at start: Start, tourStop: Int? = nil, weather: Weather? = nil) {
         interface.show(nil)
         fade.through { [self] in
             guard let world else { return }
             let scene = world.scene
             stopJourney()
-            scene.weather = settings.outing.opening
+            scene.weather = weather ?? settings.outing.opening
             settings.outing.apply(to: &scene.days)
             let guide = tourStop.map { TourGuide(world.tour, from: $0) }
-            scene.begin(at: tourStop.map { world.tour.stops[$0].start } ?? start)
+            scene.begin(at: start)
             scene.camera.select(settings.cameras.view)
             scene.lantern = guide?.next?.spot
             self.start(scene, guide: guide)
@@ -211,14 +218,50 @@ final class Director {
     }
 
     func beginTour(from stop: Int) {
+        guard let stops = world?.tour.stops, stops.indices.contains(stop) else { return }
         progress.tourStop = max(stop, progress.tourStop ?? 0)
-        begin(at: Start.all[0], tourStop: stop)
+        begin(at: stops[stop].start, tourStop: stop)
+    }
+
+    /// What the page of a trip is for.
+    func goOut(_ kind: Interface.Trip) {
+        switch kind {
+        case .guided: beginTour(from: interface.stop)
+        case .free: begin(at: interface.start)
+        }
+    }
+
+    /// From where the last trip ended, in the light it ended in.
+    func goOn(_ rest: Progress.Rest) {
+        var weather = Weather(rest.weather, hour: rest.hour)
+        weather.dayOfYear = rest.season.dayOfYear
+        begin(
+            at: Start(name: rest.near, note: "", place: rest.place, heading: rest.heading), tourStop: rest.stop,
+            weather: weather)
     }
 
     /// Writes the trip into the journal, also when the game ends in the middle of it.
     func bankJourney() {
-        if let journey { progress.add(journey) }
-        journey = nil
+        guard let journey else { return }
+        if journey.distance > Progress.shortest, let scene, !scene.kayak.capsized, scene.kayak.crew == .aboard {
+            progress.rest = resting(journey, scene)
+        }
+        progress.add(journey)
+        self.journey = nil
+    }
+
+    private func resting(_ journey: Journey, _ scene: Scene) -> Progress.Rest {
+        let kayak = scene.kayak
+        let spot = SIMD2(kayak.position.x, kayak.position.z)
+        let near = world?.places.filter { !$0.isPeak }.min {
+            simd_distance($0.spot, spot) < simd_distance($1.spot, spot)
+        }
+        let isClose = near.map { simd_distance($0.spot, spot) < 1200 } ?? false
+        let day = settings.outing
+        return Progress.Rest(
+            place: spot, heading: atan2(kayak.forward.x, -kayak.forward.z),
+            near: isClose ? "off \(near!.name)" : "far out on the lake", hour: scene.weather.hour,
+            weather: day.weather, season: day.season, stop: journey.guide.map { $0.reached - 1 }, when: Date())
     }
 
     private func stopJourney() {
@@ -280,6 +323,16 @@ final class Director {
             interface.stage = .playing
             showReadouts()
         }
+    }
+
+    private func askToRestart() {
+        pause()
+        guard interface.stage == .paused else { return }
+        ask(
+            Interface.Question(
+                title: "Start again?", note: "You go back to where this trip began, or to the last lantern.",
+                no: "Paddle on", yes: "Start again", cancel: { [self] in resume() }
+            ) { [self] in restart() })
     }
 
     func nextCamera() {
@@ -346,7 +399,7 @@ final class Director {
             restartHeld = restartHeldDown ? restartHeld + dt : 0
             if restartHeld > 0.7 {
                 restartHeld = -100
-                restart()
+                askToRestart()
             }
         } else {
             scene.controls = interface.stage == .menu ? demonstrate(dt, scene) : Controls()
@@ -361,7 +414,7 @@ final class Director {
         interface.setEye(
             interface.stage == .title || interface.stage == .menu || interface.stage == .paused
                 ? EyeFrame(scene.eye, aspect: interface.aspect) : nil)
-        timeChip(dt, world)
+        count(dt)
         focusLens(dt, scene)
         if playing {
             travel(dt, scene, world)
@@ -372,7 +425,7 @@ final class Director {
 
     private func focusLens(_ dt: Float, _ scene: Scene) {
         // Long lists of words read better over a soft picture.
-        let isSoft = interface.page == .credits || interface.page == .journal
+        let isSoft = interface.page == .journal
         veil += ((isSoft ? 0.009 : 0) - veil) * (1 - exp(-dt * (settings.reading.reduceMotion ? 30 : 5)))
         scene.lens.veil = veil
         scene.grade.light = fade.light

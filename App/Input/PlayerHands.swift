@@ -51,7 +51,8 @@ final class PlayerHands {
         actions.read(
             { trigger in
                 switch trigger {
-                case .key(let key): keyboard.down(key)
+                // In photo mode the arrows walk through the list.
+                case .key(let key): keyboard.down(key) && (stage == .playing || !key.isArrow)
                 // In photo mode the mouse drags the picture and presses rows.
                 case .mouse(let button): stage == .playing && buttons.contains(button)
                 case .pad: false
@@ -110,6 +111,7 @@ final class PlayerHands {
         case .south: .choose
         case .east: .back
         case .north: .usual
+        case .west: .other
         case .leftShoulder: .before
         case .rightShoulder: .after
         default: nil
@@ -127,4 +129,8 @@ final class PlayerHands {
         let pace: Float = time < 1.6 ? 0.11 : 0.045
         if time > 0.42, Int(time / pace) > Int(before.time / pace) { director.step(step) }
     }
+}
+
+extension Key {
+    fileprivate var isArrow: Bool { [.up, .down, .left, .right].contains(self) }
 }

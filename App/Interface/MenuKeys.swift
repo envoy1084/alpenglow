@@ -1,10 +1,20 @@
+import AppKit
 import EngineMac
 
 /// Moves through menus with keys or a controller.
 extension Director {
-    enum Step { case up, down, left, right, choose, back, before, after, usual }
+    enum Step {
+        case up, down, left, right, choose, back, before, after, usual, peek, find, surprise
+        /// The button of a controller for whatever else the page can do.
+        case other
+    }
 
     var rows: [MenuRow] { interface.page.map { MenuBook(director: self).rows($0) } ?? [] }
+
+    private var row: MenuRow? {
+        let rows = rows
+        return rows.indices.contains(interface.row) ? rows[interface.row] : nil
+    }
 
     func step(_ step: Step) {
         guard interface.binding == nil else {
@@ -16,12 +26,17 @@ extension Director {
             if step == .choose { keepTrial() } else if step == .back { undoTrial() }
             return
         }
-        if interface.page == .main, let row = acrossTheSky(step) { return focus(on: row) }
-        let rows = rows
+        if interface.isPeeking {
+            interface.isPeeking = false
+            if step == .peek || step == .back { return }
+        }
+        // Rows that move under a mouse at rest have not been pointed at.
+        restingPointer = NSEvent.mouseLocation
+        let count = rows.count
         if interface.page == .credits, step == .up || step == .down { return scroll(step == .up ? -1 : 1) }
         switch step {
-        case .up where !rows.isEmpty: focus(on: (interface.row + rows.count - 1) % rows.count)
-        case .down where !rows.isEmpty: focus(on: (interface.row + 1) % rows.count)
+        case .up where count > 0: focus(on: (interface.row + count - 1) % count)
+        case .down where count > 0: focus(on: (interface.row + 1) % count)
         case .left: change(-1)
         case .right: change(1)
         case .choose: choose()
@@ -29,28 +44,66 @@ extension Director {
         case .before: turnPage(-1)
         case .after: turnPage(1)
         case .usual: clearRow()
+        case .peek: interface.isPeeking = interface.page?.canPeek == true
+        case .find: find()
+        case .other: self.step(interface.page?.canPeek == true ? .peek : .surprise)
+        case .surprise: surprise()
         default: break
         }
     }
+
+    // MARK: The mouse
+
+    func hover(_ row: Int) {
+        guard restingPointer != NSEvent.mouseLocation, trial == nil, interface.binding == nil else { return }
+        focus(on: row)
+    }
+
+    /// A press on a row, or on one of the things it can be.
+    func press(_ index: Int, choice: Int? = nil) {
+        guard interface.binding == nil else { return interface.binding = nil }
+        let rows = rows
+        guard rows.indices.contains(index), trial == nil || index == interface.row else { return }
+        focus(on: index)
+        switch rows[index].kind {
+        case .choice(_, let now, let set):
+            guard let choice, choice != now, !rows[index].isIdle else { return }
+            sound?.touch(.move)
+            set(choice)
+        case .swatches(_, let now, let set):
+            guard let choice, choice != now else { return }
+            sound?.touch(.move)
+            set(choice)
+        // Their own drag sets them.
+        case .amount, .hour: break
+        case .key(let action, let device):
+            guard let choice, !rows[index].isIdle else { return }
+            interface.place = choice
+            interface.binding = Interface.Slot(action: action, device: device, place: choice)
+        default: choose()
+        }
+    }
+
+    // MARK: Moving about
 
     /// The row in focus, scrolled into view.
     func focus(on row: Int) {
         guard !interface.focus.isEmpty else { return }
         if row != interface.row { sound?.touch(.move) }
         interface.point(at: row)
+        guard interface.page?.isList == true else { return }
         let top = interface.tops.count - 1
         interface.tops[top] = interface.layout.first(rows, now: interface.tops[top], focus: row)
     }
 
     /// Moves the page under the mouse without moving the focus out of it.
     func scroll(_ by: Int) {
-        guard let now = interface.tops.last, interface.page?.isPanel == true else {
-            return step(by > 0 ? .down : .up)
-        }
+        guard let now = interface.tops.last else { return }
         if interface.page == .credits {
-            interface.tops[interface.tops.count - 1] = max(0, min(interface.credits.count - 2, now + by))
+            interface.tops[interface.tops.count - 1] = max(0, now + by)
             return
         }
+        guard interface.page?.isList == true else { return step(by > 0 ? .down : .up) }
         let rows = rows
         let layout = interface.layout
         let next = min(layout.last(rows), max(0, now + by))
@@ -58,18 +111,6 @@ extension Director {
         let shown = layout.shown(rows, from: next)
         guard !shown.isEmpty else { return }
         interface.point(at: min(shown.upperBound - 1, max(shown.lowerBound, interface.row)))
-    }
-
-    /// The main menu lies across the sky, with two words at its foot.
-    private func acrossTheSky(_ step: Step) -> Int? {
-        let (row, sky, all) = (interface.row, MainMenuView.inSky, rows.count)
-        switch step {
-        case .left: return (row + all - 1) % all
-        case .right: return (row + 1) % all
-        case .down: return row < sky ? sky : min(all - 1, row + 1)
-        case .up: return row < sky ? row : 0
-        default: return nil
-        }
     }
 
     /// Opens a tab of the page, by its place beside the one that is open or by name.
@@ -85,102 +126,110 @@ extension Director {
     }
 
     func back() {
-        sound?.touch(.back)
         switch interface.stage {
         case .photo: closePhoto()
         case .paused where interface.pages.count == 1: resume()
-        case .menu where interface.pages.count == 1: showTitle()
+        // There is nothing behind the first page but the way out.
+        case .menu where interface.pages.count == 1:
+            guard interface.row != rows.count - 1 else { return }
+            return focus(on: rows.count - 1)
         default: if interface.pages.count > 1 { interface.close() }
         }
+        sound?.touch(.back)
     }
 
+    /// Opens a group of the boat's things and closes the one before.
+    func pull(_ drawer: Drawer) {
+        interface.drawer = interface.drawer == drawer ? nil : drawer
+        let now = rows.firstIndex { $0.title == drawer.rawValue && $0.key == "drawer" } ?? 0
+        focus(on: interface.drawer == nil ? now : now + 1)
+    }
+
+    func ask(_ question: Interface.Question) {
+        interface.question = question
+        interface.open(.question)
+    }
+
+    private func find() {
+        guard case .settings = interface.page, interface.page?.tabs.isEmpty == false else { return }
+        interface.query = ""
+        interface.open(.find)
+    }
+
+    /// Any place, hour and sky, but one worth going out for.
+    private func surprise() {
+        guard case .trip(let kind) = interface.page else { return }
+        sound?.touch(.choose)
+        if kind == .free { interface.start = Start.all.filter { $0 != interface.start }.randomElement()! }
+        settings.outing.hour = (Float.random(in: 5.5...21.5) * 4).rounded() / 4
+        settings.outing.weather = Weather.Kind.allCases.randomElement()!
+        settings.outing.season = Outing.Season.allCases.randomElement()!
+    }
+
+    // MARK: Changing things
+
     private func change(_ by: Int) {
-        let rows = rows
-        guard rows.indices.contains(interface.row) else { return }
-        sound?.touch(.move)
-        switch rows[interface.row].kind {
-        case .choice(_, _, _, let step): step(by)
-        case .flag(_, let turn): turn()
-        case .amount(let value, _, let step, _, let set): set(value + Float(by) * step)
+        guard let row, !row.isIdle else { return }
+        switch row.kind {
+        case .choice(let all, let index, let set):
+            guard !all.isEmpty else { return }
+            let next = index.map { ($0 + by + all.count) % all.count } ?? 0
+            guard next != index else { return }
+            set(next)
+        case .amount(let value, _, let step, _, let set):
+            let next = min(1, max(0, value + Float(by) * step))
+            guard next != value else { return }
+            set(next)
         case .swatches(let all, let index, let set): set((index + by + all.count) % all.count)
-        case .icons(let all, let index, let set): set((index + by + all.count) % all.count)
         case .hour(let hour, _, let set):
             let next = ((hour * 4).rounded() + Float(by)) / 4
             set(next < 0 ? next + 24 : next >= 24 ? next - 24 : next)
-        case .key: interface.place = min(Bindings.places - 1, max(0, interface.place + by))
-        case .action, .go, .place: break
+        case .key:
+            let next = min(Bindings.places - 1, max(0, interface.place + by))
+            guard next != interface.place else { return }
+            interface.place = next
+        case .drawer(let isOpen, let run):
+            guard isOpen == (by < 0) else { return }
+            run()
+        case .action, .go, .piece: return
         }
+        sound?.touch(.move)
     }
 
     private func choose() {
         let rows = rows
-        guard rows.indices.contains(interface.row) else { return }
-        sound?.touch(.choose)
-        switch rows[interface.row].kind {
-        case .action(let run), .go(let run), .place(let run), .flag(_, let run): run()
-        case .choice(_, _, _, let step): step(1)
+        guard let row else { return }
+        // On the page of a trip everything is in view, and Return means the one thing the page is for.
+        if case .trip = interface.page, let last = rows.last, case .go(let run) = last.kind, row.verb != "Open" {
+            sound?.touch(.choose)
+            return run()
+        }
+        guard !row.isIdle else { return }
+        switch row.kind {
+        case .action(let run), .go(let run), .drawer(_, let run), .piece(_, let run): run()
+        case .choice: return change(1)
         case .key(let action, let device):
             interface.binding = Interface.Slot(action: action, device: device, place: interface.place)
-        case .amount, .swatches, .icons, .hour: break
+        case .amount, .swatches, .hour: return
         }
+        sound?.touch(.choose)
         // The list may have become shorter or longer.
         if interface.row >= self.rows.count, !self.rows.isEmpty { focus(on: self.rows.count - 1) }
-    }
-
-    /// Gives the waiting place the key, button or part of the controller that was pressed. True when one waited.
-    func catchTrigger(_ trigger: Trigger) -> Bool {
-        guard let slot = interface.binding else { return false }
-        if trigger == .key(.escape) {
-            interface.binding = nil
-            return true
-        }
-        if trigger == .key(.delete) {
-            empty(slot)
-            interface.binding = nil
-            return true
-        }
-        guard trigger.isPad == (slot.device == .pad) else { return true }
-        let label = trigger.label
-        switch bindings.bind(slot.action, place: slot.place, to: trigger) {
-        case .bound: break
-        case .swapped(let other): say("\(label) did “\(other.title.lowercased())”. The two have traded places.")
-        case .needed(let other): say("\(label) is the only key for “\(other.title.lowercased())”.")
-        case .reserved: say("\(label) always opens the menu.")
-        }
-        interface.binding = nil
-        return true
-    }
-
-    private func empty(_ slot: Interface.Slot) {
-        if !bindings.clear(slot.action, slot.device, place: slot.place), slot.device == .hands,
-            bindings[slot.action, slot.device][slot.place] != nil
-        {
-            say("“\(slot.action.title)” needs at least one key.")
-        }
-    }
-
-    /// The row in focus goes back to its usual value, or loses its key.
-    private func clearRow() {
-        let rows = rows
-        guard trial == nil, rows.indices.contains(interface.row) else { return }
-        if case .key(let action, let device) = rows[interface.row].kind {
-            empty(Interface.Slot(action: action, device: device, place: interface.place))
-        } else {
-            rows[interface.row].reset?()
-            if interface.row >= self.rows.count, !self.rows.isEmpty { focus(on: self.rows.count - 1) }
-        }
     }
 
     /// A key while a menu is open. True when it was used.
     func menuKey(_ key: Key) -> Bool {
         if interface.page == .find, type(key) { return true }
-        if key == .slash, case .settings? = interface.page, interface.page?.tabs.isEmpty == false {
-            interface.query = ""
-            interface.open(.find)
-            return true
-        }
+        let own: Step? =
+            switch key {
+            case .slash: .find
+            // Held it shows the picture until it is let go.
+            case .h: .peek
+            case .s: .surprise
+            default: nil
+            }
         guard
-            let step = PlayerHands.step(key)
+            let step = own ?? PlayerHands.step(key)
                 ?? (key == .space && interface.stage != .photo ? .choose : nil)
         else { return false }
         self.step(step)
@@ -200,26 +249,5 @@ extension Director {
         }
         focus(on: 0)
         return true
-    }
-
-    /// What a key, a button or the wheel does on the water with one press.
-    func act(_ trigger: Trigger) {
-        let actions = bindings.actions(trigger)
-        for action in actions {
-            switch action {
-            case .camera: nextCamera()
-            // On its way out of the boat the same button means that.
-            case .photo where !(actions.contains(.exit) && (scene?.kayak.needsExit ?? false)): openPhoto()
-            case .ahead: scene?.camera.recentre()
-            case .readouts: showReadouts()
-            case .skeg: toggleSkeg()
-            // With one button for both, the last step leads back to the first.
-            case .harder:
-                changeEffort(1, around: trigger.isPad && bindings.triggers(.easier, .pad).isEmpty)
-            case .easier: changeEffort(-1)
-            case .shaft: changeShaft()
-            default: break
-            }
-        }
     }
 }

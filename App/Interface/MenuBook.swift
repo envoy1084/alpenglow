@@ -1,150 +1,178 @@
 import EngineCore
 import Foundation
 
-/// The words and choices of every menu page.
+/// The words and controls of every page.
 @MainActor
 struct MenuBook {
     let director: Director
     var interface: Interface { director.interface }
 
-    /// The heading over the page. Its tabs share it.
+    /// The heading of a page, or its name among its tabs.
     func title(_ page: Interface.Page) -> String {
         switch page {
-        case .main: ""
-        case .places: "Paddle"
-        case .tour: "Guided tour"
+        case .main, .credits: ""
+        case .trip(.guided): "A day on the lake"
+        case .trip(.free): "Paddle freely"
         case .journal: "Journal"
-        case .settings(.world): "Day and weather"
-        case .settings: "Settings"
+        case .settings(let page): page.title
         case .boat: "Your boat"
-        case .controls: "Controls"
+        case .keys(.strokes): "Strokes"
+        case .keys(.hands): "Keys and mouse"
+        case .keys(.pad): "Controller"
         case .find: "Find a setting"
-        case .credits: "Credits"
         case .pause: "Paused"
         case .photo: "Photo"
-        }
-    }
-
-    func tab(_ page: Interface.Page) -> String {
-        switch page {
-        case .settings(let page): page.title
-        case .boat(let page): page.title
-        case .controls(let page): page.title
-        default: title(page)
+        case .question: interface.question?.title ?? ""
         }
     }
 
     func rows(_ page: Interface.Page) -> [MenuRow] {
         switch page {
         case .main: main
-        case .places: places
-        case .tour: tour
-        case .settings(.world): world
+        case .trip(let kind): trip(kind)
         case .settings(let page): settings(page)
-        case .boat(let page): outfit(page)
-        case .controls(let page): controls(page)
+        case .boat: boat
+        case .keys(let page): keys(page)
         case .find: found
         case .journal, .credits: []
         case .pause: pause
         case .photo: PhotoBook(director: director).rows
+        case .question: answers
         }
     }
 
-    func open(_ title: String, _ page: Interface.Page, _ note: String = "", apart: Bool = false) -> MenuRow {
-        .act(title, note, apart: apart) { interface.open(page) }
+    func open(
+        _ title: String, _ page: Interface.Page, _ note: String = "", heading: String = "", apart: Bool = false
+    )
+        -> MenuRow
+    {
+        .act(title, note, heading: heading, apart: apart, verb: "Open") { interface.open(page) }
     }
 
+    /// The rows from the first one that stands apart lie small at the foot of the picture.
     private var main: [MenuRow] {
-        [
-            open("Paddle", .places, "Choose a place, an hour and the weather"),
-            open("Guided tour", .tour, "Five kilometres along the wild south shore, from Iseltwald to Giessbach"),
-            open("Your boat", .boat(.gear), "Gear, colours, paddle, clothes and load"),
+        var rows: [MenuRow] = []
+        if let rest = director.progress.rest {
+            rows.append(.act("Continue", Self.told(rest), verb: "Go on") { director.goOn(rest) })
+        }
+        rows += [
+            open("Choose a trip", .trip(.guided), "A day along the wild shore, or anywhere you like"),
+            open("Your boat", .boat, "Everything on deck, and what stays ashore"),
             open("Journal", .journal, "Where you have been on the lake"),
-            open("Controls", .controls(.strokes), "All strokes, shown by the paddler, and every key"),
-            open("Settings", .settings(.display), "Picture, sound, cameras, help and reading"),
-            open("Credits", .credits),
-            .act("Quit") { director.quit() },
+            open("Settings", .settings(.picture), "Picture, sound, controls"),
+            open("Credits", .credits, apart: true),
+            .act("Quit", apart: true, verb: "Quit") {
+                director.ask(
+                    Interface.Question(title: "Leave the lake?", no: "Stay", yes: "Quit") { director.quit() })
+            },
+        ]
+        return rows
+    }
+
+    private var pause: [MenuRow] {
+        let isGuided = director.journey?.guide != nil
+        return [
+            .act("Back to the water", verb: "Go on") { director.resume() },
+            .act("Photo", "Stop the moment and walk round it", verb: "Open") { director.openPhoto() },
+            open("Weather and hour", .settings(.world), "\(Self.clock(hour)), \(sky.lowercased())"),
+            open("Your boat", .boat, "Everything on deck, and what stays ashore"),
+            open("Journal", .journal, "Where you have been on the lake"),
+            open("Settings", .settings(.picture), "Picture, sound, controls"),
+            .act("Start again", apart: true, verb: "Start again") {
+                director.ask(
+                    Interface.Question(
+                        title: "Start again?",
+                        note: isGuided
+                            ? "You go back to the last lantern." : "You go back to where this trip began.",
+                        no: "Paddle on", yes: "Start again"
+                    ) { director.restart() })
+            },
+            .act("End the trip", apart: true, verb: "End") {
+                director.ask(
+                    Interface.Question(
+                        title: "End the trip?",
+                        note: "It goes into the journal, and you can continue from here another time.",
+                        no: "Paddle on", yes: "End the trip"
+                    ) { director.leave() })
+            },
+        ]
+    }
+
+    private var hour: Float { director.scene?.weather.hour ?? 12 }
+    private var sky: String { director.settings.outing.weather.name }
+
+    private var answers: [MenuRow] {
+        guard let question = interface.question else { return [] }
+        return [
+            .act(question.no, verb: "Choose") {
+                interface.close()
+                question.cancel?()
+            },
+            .act(question.yes, verb: "Choose") {
+                interface.close()
+                question.run()
+            },
         ]
     }
 
     // MARK: Going out
 
-    private var places: [MenuRow] {
-        Start.all.map { start in
-            MenuRow(
-                title: start.name, note: start.note, kind: .place { director.begin(at: start) },
-                isChosen: interface.start == start)
-        } + day + [
-            MenuRow(
-                title: "Go out on the water",
-                note:
-                    "\(interface.start.name), \(Self.clock(director.settings.outing.hour)), \(Self.named(director.settings.outing.weather).lowercased())",
-                kind: .go { director.begin(at: interface.start) }, apart: true)
-        ]
-    }
-
-    /// The day of a trip. What can be drawn is drawn, the rest are the rows of the settings.
-    private var day: [MenuRow] {
-        SettingRow.world.compactMap { row in
-            var line = menuRow(row)
-            let outing = director.settings.outing
-            switch row.title {
-            case "Hour":
-                line = MenuRow(
-                    title: Self.clock(outing.hour), note: row.note,
-                    kind: .hour(outing.hour, dayOfYear: outing.season.dayOfYear) {
-                        director.settings.outing.hour = $0
-                    }, heading: "Day", reset: line.reset)
-            case "Weather":
-                let all = Weather.Kind.allCases
-                line = MenuRow(
-                    title: "Weather", note: "Wind, waves, cloud and light all follow from it",
-                    kind: .icons(
-                        all.map { MenuRow.Icon(symbol: $0.symbol, title: Self.named($0)) },
-                        index: all.firstIndex(of: outing.weather) ?? 0
-                    ) { director.settings.outing.weather = all[$0] }, heading: "Weather", reset: line.reset)
-            default: break
-            }
-            return line
-        }
-    }
-
-    private var world: [MenuRow] { day + [usual(.world)] }
-
-    private var tour: [MenuRow] {
-        guard let stops = director.world?.tour.stops else { return [] }
-        let reached = min(director.progress.tourStop ?? 0, stops.count - 1)
-        return stops.indices.dropLast().map { index in
-            let isOpen = index <= reached
-            return MenuRow(
-                title: stops[index].name,
-                note: index == 0
-                    ? "Follow the lanterns along the south shore. Take all the time you want"
-                    : isOpen ? "You have been here. Start from this lantern" : "Not reached yet",
-                kind: .place { if isOpen { director.beginTour(from: index) } },
-                isChosen: index == reached && index > 0, isIdle: !isOpen)
-        } + [open("Day and weather", .settings(.world), outing, apart: true)]
-    }
-
-    private var outing: String {
+    /// Where, when, in what weather, and off.
+    private func trip(_ kind: Interface.Trip) -> [MenuRow] {
         let outing = director.settings.outing
-        return "\(Self.clock(outing.hour)), \(Self.named(outing.weather).lowercased())"
+        let place: MenuRow
+        switch kind {
+        case .free:
+            place = MenuRow(
+                title: "Where", note: interface.start.note,
+                kind: .choice(Start.all.map(\.name), index: Start.all.firstIndex(of: interface.start)) {
+                    interface.start = Start.all[$0]
+                })
+        case .guided:
+            let stops = director.world?.tour.stops ?? []
+            let reached = min(director.progress.tourStop ?? 0, max(0, stops.count - 2))
+            place = MenuRow(
+                title: "From",
+                note: interface.stop == 0
+                    ? "Five kilometres along the wild south shore. Follow the lanterns, and take all the time you want."
+                    : "Go on from the lantern you reached.",
+                kind: .choice(stops.prefix(reached + 1).map(\.name), index: min(interface.stop, reached)) {
+                    interface.stop = $0
+                })
+        }
+        let weathers = Weather.Kind.allCases
+        return [
+            place,
+            MenuRow(
+                title: "Hour",
+                kind: .hour(outing.hour, dayOfYear: outing.season.dayOfYear) {
+                    director.settings.outing.hour = $0
+                }),
+            MenuRow(
+                title: "Weather",
+                kind: .choice(Weather.Kind.names, index: weathers.firstIndex(of: outing.weather)) {
+                    director.settings.outing.weather = weathers[$0]
+                }),
+            .pick("Time of year", "", outing.season, from: Outing.Season.allCases, name: Self.named) {
+                director.settings.outing.season = $0
+            },
+            open("More about the day", .settings(.world)),
+            MenuRow(title: "Go out", kind: .go { director.goOut(kind) }, verb: "Go out"),
+        ]
     }
 
-    private var pause: [MenuRow] {
-        [
-            .act("Back to the water") { director.resume() },
-            .act("Photo mode", "Stop the moment and walk around it") { director.openPhoto() },
-            open("Day and weather", .settings(.world), outing, apart: true),
-            open("Your boat", .boat(.gear), "Gear, colours, paddle, clothes and load"),
-            open("Journal", .journal, "Where you have been on the lake"),
-            open("Controls", .controls(.strokes), "All strokes and every key"),
-            open("Settings", .settings(.display), "Picture, sound, cameras, help and reading"),
-            .act("Start again", "From where this trip began, or the last lantern", apart: true) {
-                director.restart()
-            },
-            .act("Leave the water", "Back to the main menu. The tour keeps its place") { director.leave() },
-        ]
+    // MARK: Words
+
+    /// "Evening off Iseltwald, two hours ago"
+    static func told(_ rest: Progress.Rest, now: Date = Date()) -> String {
+        let words = RelativeDateTimeFormatter()
+        words.unitsStyle = .full
+        words.dateTimeStyle = .named
+        words.locale = Locale(identifier: "en_GB")
+        let ago =
+            now.timeIntervalSince(rest.when) < 90
+            ? "just now" : words.localizedString(for: rest.when, relativeTo: now)
+        return "\(Outing.part(rest.hour)) \(rest.near), \(ago)"
     }
 
     static func clock(_ hour: Float) -> String {
@@ -154,18 +182,5 @@ struct MenuBook {
 
     static func named<Value: RawRepresentable>(_ value: Value) -> String where Value.RawValue == String {
         value.rawValue.prefix(1).uppercased() + value.rawValue.dropFirst()
-    }
-}
-
-extension Weather.Kind {
-    var symbol: String {
-        switch self {
-        case .clear: "sun.max"
-        case .fair: "cloud.sun"
-        case .breezy: "wind"
-        case .mist: "cloud.fog"
-        case .overcast: "cloud"
-        case .rain: "cloud.rain"
-        }
     }
 }

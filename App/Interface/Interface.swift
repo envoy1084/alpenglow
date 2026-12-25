@@ -10,50 +10,50 @@ final class Interface {
     enum Stage { case loading, title, menu, playing, paused, photo }
 
     enum Page: Hashable {
-        case main, places, tour, journal, credits, pause, photo, find
-        case settings(SettingPage), boat(OutfitPage), controls(ControlPage)
+        case main, trip(Trip), boat, journal, credits, pause, photo, find, question
+        case settings(SettingPage), keys(KeyPage)
 
         /// The pages that share one heading, in the order of their tabs. Empty for a page on its own.
         var tabs: [Page] {
             switch self {
-            case .settings(.world): []
-            case .settings, .find: SettingPage.tabs.map(Page.settings)
-            case .boat: OutfitPage.allCases.map(Page.boat)
-            case .controls: ControlPage.allCases.map(Page.controls)
+            case .trip: Trip.allCases.map(Page.trip)
+            case .settings(let page) where SettingPage.tabs.contains(page): SettingPage.tabs.map(Page.settings)
+            case .keys: KeyPage.allCases.map(Page.keys)
             default: []
             }
         }
 
-        /// Stands on the right, beside a live picture.
-        var isPanel: Bool { self != .main && self != .pause }
-        /// The boat fills the picture beside the page, and the player can walk round it.
-        var turnsBoat: Bool {
-            if case .boat = self { return true }
-            return self == .controls(.strokes)
-        }
-
-        /// The rows of the others say everything themselves.
-        var hasNote: Bool { ![.places, .tour, .journal, .credits].contains(self) }
-        var isWide: Bool {
+        /// Rows on the left, beside a live picture.
+        var isList: Bool {
             switch self {
-            case .settings(.world): false
-            case .settings, .controls, .find, .credits, .journal: true
+            case .settings, .keys, .boat, .find, .photo: true
             default: false
             }
         }
+
+        /// The boat fills the picture beside the page, and the player can walk round it.
+        var turnsBoat: Bool { self == .boat || self == .keys(.strokes) }
+        /// The picture beside it answers to what is chosen, so the list can step aside.
+        var canPeek: Bool {
+            if case .settings = self { return true }
+            return self == .boat
+        }
     }
 
-    enum ControlPage: String, CaseIterable {
-        case strokes, keys, buttons, feel
+    /// Two ways to spend a day.
+    enum Trip: CaseIterable { case guided, free }
 
-        var title: String {
-            switch self {
-            case .strokes: "Strokes"
-            case .keys: "Keys and mouse"
-            case .buttons: "Controller"
-            case .feel: "Feel"
-            }
-        }
+    enum KeyPage: CaseIterable { case strokes, hands, pad }
+
+    /// Asked before something is lost. The safe answer comes first.
+    struct Question {
+        let title: String
+        var note = ""
+        let no: String
+        let yes: String
+        /// Runs after the safe answer, when it means more than going back.
+        var cancel: (() -> Void)?
+        let run: () -> Void
     }
 
     /// A place or a peak that the picture can point at.
@@ -115,10 +115,16 @@ final class Interface {
     var focus: [Int] = []
     /// First row that shows, for each open page.
     var tops: [Int] = []
+    var question: Question?
+    /// The group of the boat's things that is open.
+    var drawer: Drawer? = .deck
+    /// The page steps aside to show the picture.
+    var isPeeking = false
     /// What the player types on the page that finds settings.
     var query = ""
-    /// Where a trip from the menu starts.
-    var start = Start.all[0]
+    /// Where a trip from the menu starts, and the stop of the guided one.
+    var start = Start.all[1]
+    var stop = 0
     /// Side that the stroke school shows.
     var side = Side.right
     /// One of the places for keys that an action has.
@@ -151,8 +157,8 @@ final class Interface {
     var eye: EyeFrame?
     var skyline: Skyline?
     var marks: [Mark] = []
-    /// Milliseconds the graphics chip takes for a frame, and what it took when the page was opened.
-    var chip: (now: Double, before: Double)?
+    /// Frames a second, for those who want to see them.
+    var frames: String?
     var progress = Progress()
     var lakeShape: LakeShape?
     var failure: String?
@@ -206,11 +212,10 @@ final class Interface {
     func setCaption(_ next: String?) { if caption != next { caption = next } }
     func setHints(_ next: [Hint]) { if hints != next { hints = next } }
 
-    var layout: PanelLayout {
-        PanelLayout(
-            size: size, fit: RootView.fit(size), textSize: Double(settings.reading.text),
-            isWide: page?.isWide ?? false,
-            hasNote: page?.hasNote ?? true)
+    var layout: PageLayout {
+        PageLayout(
+            size: size, textSize: Double(settings.reading.text), hasNote: page != .photo,
+            extra: page == .boat ? 84 : 0)
     }
 
     func open(_ page: Page, at row: Int = 0) {
@@ -226,6 +231,7 @@ final class Interface {
         focus[focus.count - 1] = 0
         tops[tops.count - 1] = 0
         binding = nil
+        isPeeking = false
     }
 
     func show(_ page: Page?) {
@@ -233,6 +239,7 @@ final class Interface {
         focus = page == nil ? [] : [0]
         tops = focus
         binding = nil
+        isPeeking = false
     }
 
     func close() {
@@ -240,6 +247,7 @@ final class Interface {
         _ = focus.popLast()
         _ = tops.popLast()
         binding = nil
+        isPeeking = false
     }
 
     func point(at row: Int) {

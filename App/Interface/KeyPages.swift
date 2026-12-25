@@ -2,34 +2,24 @@
 extension MenuBook {
     private var mode: Settings.ControlMode { director.settings.controlMode }
 
-    func controls(_ page: Interface.ControlPage) -> [MenuRow] {
+    func keys(_ page: Interface.KeyPage) -> [MenuRow] {
         switch page {
         case .strokes: strokes
-        case .keys: keys(.hands)
-        case .buttons: keys(.pad)
-        case .feel: settings(.controls)
+        case .hands: triggers(.hands)
+        case .pad: triggers(.pad)
         }
     }
 
     // MARK: Strokes
 
     private var strokes: [MenuRow] {
-        let all = Settings.ControlMode.allCases
-        let modes = MenuRow.pick(
-            "Who calls the strokes",
-            mode == .simple
-                ? "You say where to go, and the paddler picks the stroke"
-                : "You call every stroke: which side, what it does and where the blade goes",
-            mode, from: all, heading: "Strokes", name: { $0 == .simple ? "The paddler" : "You" }
-        ) { director.settings.controlMode = $0 }
-        return [modes]
-            + StrokeLesson.all(in: mode).map { lesson in
-                MenuRow(
-                    title: lesson.title, note: lesson.note,
-                    kind: .choice(
-                        value: interface.side == .left ? "Left" : "Right", index: interface.side.rawValue, count: 2
-                    ) { _ in interface.side = interface.side.other }, heading: heading(lesson))
-            }
+        StrokeLesson.all(in: mode).map { lesson in
+            MenuRow(
+                title: lesson.title, note: lesson.note,
+                kind: .choice(["Left", "Right"], index: interface.side.rawValue) {
+                    interface.side = Side(rawValue: $0) ?? .right
+                }, heading: heading(lesson))
+        }
     }
 
     private func heading(_ lesson: StrokeLesson) -> String {
@@ -42,41 +32,55 @@ extension MenuBook {
 
     /// The stroke in focus on the page of strokes.
     var lesson: StrokeLesson? {
-        guard interface.page == .controls(.strokes) else { return nil }
+        guard interface.page == .keys(.strokes) else { return nil }
         let all = StrokeLesson.all(in: mode)
-        let index = interface.row - 1
-        return all.indices.contains(index) ? all[index] : nil
+        return all.indices.contains(interface.row) ? all[interface.row] : nil
     }
 
     // MARK: Keys
 
-    private func keys(_ device: Bindings.Device) -> [MenuRow] {
+    private func triggers(_ device: Bindings.Device) -> [MenuRow] {
         let now = director.bindings
         let usual = Bindings(mode, now.layout ?? .both)
+        let isIdle = device == .pad && interface.pad == nil
         var rows: [MenuRow] = []
         if device == .hands {
             let all = Layout.allCases
-            let index = now.layout.flatMap(all.firstIndex(of:))
             rows.append(
                 MenuRow(
-                    title: "Ready made", note: "Sets every key for two hands or for one",
-                    kind: .choice(value: now.layout?.title ?? "Your own", index: index, count: all.count) { by in
-                        let next = index.map { ($0 + by + all.count) % all.count } ?? 0
-                        director.bindings.reset(.hands, to: all[next])
+                    title: "Ready made", note: "Sets every key at once, for two hands or for one.",
+                    kind: .choice(all.map(\.title), index: now.layout.flatMap(all.firstIndex(of:))) { index in
+                        guard all[index] != now.layout else { return }
+                        // Keys the player set by hand are gone afterwards.
+                        guard now.layout == nil else { return director.bindings.reset(.hands, to: all[index]) }
+                        director.ask(
+                            Interface.Question(
+                                title: "Replace your own keys?",
+                                note: "All of them go back to the ready made ones.",
+                                no: "Keep mine", yes: "Replace"
+                            ) { director.bindings.reset(.hands, to: all[index]) })
                     }))
         }
         for group in Action.Group.allCases {
             rows += now.actions.filter { $0.group == group }.map { action in
                 MenuRow(
-                    title: action.title, note: "Return waits for a new key. Delete empties the place",
+                    title: action.title,
+                    note: isIdle ? "Connect a controller to change its buttons." : "",
                     kind: .key(action, device), heading: group.rawValue,
-                    isChanged: now[action, device] != usual[action, device])
+                    isChanged: now[action, device] != usual[action, device], isIdle: isIdle,
+                    verb: isIdle ? "" : "New key")
             }
         }
         rows.append(
             .act(
-                "Usual keys", "All keys and buttons here as they were when the game was new", heading: "This page"
-            ) { director.bindings.reset(device) })
+                "As they were at first", "All keys on this page go back.", heading: "This page", verb: "Put back"
+            ) {
+                director.ask(
+                    Interface.Question(
+                        title: "Put all keys back?", note: "Your own ones are gone then.", no: "Keep mine",
+                        yes: "Put back"
+                    ) { director.bindings.reset(device) })
+            })
         return rows
     }
 }

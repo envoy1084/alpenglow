@@ -13,6 +13,7 @@ import simd
 /// `--smooth` draws 30 frames a second and also writes the frame before, `out.before.png`, and the generated picture
 /// between the two, `out.middle.png`. A film gets all of them.
 /// `--captures list.txt` loads the game once and draws every line of the list: "out.png --view 0 --after 4".
+/// `--screens list.txt` does the same with screens: "out.png --screen main --row 2".
 enum Capture {
     /// What the picture at hand was asked for with.
     private static var arguments = CommandLine.arguments
@@ -81,11 +82,11 @@ enum Capture {
         if let drive = value("drive").flatMap(Float.init) { scene.controls.drive = drive }
         if let turn = value("turn").flatMap(Float.init) { scene.controls.turn = turn }
         if let edge = value("edge").flatMap(Float.init) { scene.controls.edge = edge }
-        if let turn = vector("orbit") { scene.camera.turn(SIMD2(turn.x, turn.y)) }
         if let name = value("start") { scene.begin(at: Start.all.first { $0.name == name } ?? Start.all[0]) }
         if let place = vector("place") {
             scene.begin(at: Start(name: "", note: "", place: [place.x, place.y], heading: place.z))
         }
+        if let turn = vector("orbit") { scene.camera.turn(SIMD2(turn.x, turn.y)) }
         if let look = value("film").flatMap(Int.init).flatMap(FilmLook.init) { scene.grade = look.grade }
         if let aperture = value("aperture").flatMap(Float.init) { scene.lens.aperture = aperture }
         if let focus = value("focus").flatMap(Float.init) { scene.lens.focus = focus }
@@ -103,6 +104,14 @@ enum Capture {
             try draw(String(contentsOfFile: list, encoding: .utf8), resources: resources)
             return true
         }
+        if let list = value("screens") {
+            let world = try ScreenCapture.load(resources)
+            try each(String(contentsOfFile: list, encoding: .utf8)) { path in
+                try ScreenCapture.shoot(value("screen") ?? "main", to: URL(fileURLWithPath: path), world)
+                print("")
+            }
+            return true
+        }
         guard let path = value("capture") else { return false }
         if let screen = value("screen") {
             try ScreenCapture.run(screen, to: URL(fileURLWithPath: path), resources: resources)
@@ -116,13 +125,17 @@ enum Capture {
     /// Words apart by spaces, except between quotes.
     @MainActor private static func draw(_ list: String, resources: URL) throws {
         var studio = try Studio(resources)
+        try each(list) { try studio.shoot($0) }
+    }
+
+    private static func each(_ list: String, _ draw: (String) throws -> Void) rethrows {
         for line in list.split(separator: "\n") {
             arguments = line.split(separator: "\"", omittingEmptySubsequences: false).enumerated().flatMap {
                 $0.offset % 2 == 1 ? [String($0.element)] : $0.element.split(separator: " ").map(String.init)
             }
             guard let path = arguments.first else { continue }
             print(URL(fileURLWithPath: path).lastPathComponent, terminator: ": ")
-            try studio.shoot(path)
+            try draw(path)
         }
     }
 }

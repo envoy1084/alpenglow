@@ -7,21 +7,21 @@ struct PhotoView: View {
     private var interface: Interface { director.interface }
 
     var body: some View {
-        HStack(alignment: .bottom, spacing: 0) {
-            HStack(spacing: 22 * scale) {
+        // Values live in the scene. The version tells this view that one changed.
+        let _ = interface.panelVersion
+        ZStack(alignment: .bottomTrailing) {
+            PageView(director: director, page: .photo)
+            HStack(spacing: 24 * scale) {
                 ForEach(help) { hint in
                     HStack(spacing: 6 * scale) {
-                        ForEach(hint.glyphs, id: \.self) { GlyphView(glyph: $0, size: 12.5 * scale) }
-                        Text(hint.label).font(Typeface.plain(17 * scale)).fixedSize()
+                        ForEach(hint.glyphs, id: \.self) { GlyphView(glyph: $0, size: 15 * scale) }
+                        Text(hint.label).font(Typeface.words(17.5 * scale, 540)).fixedSize()
                     }
                 }
             }
-            .legible()
-            .padding(.leading, 64 * scale).padding(.bottom, 34 * scale)
-            Spacer(minLength: 0)
-            // Values live in the scene. The version tells this view that one changed.
-            let _ = interface.panelVersion
-            PanelView(director: director, page: .photo)
+            .legible().allowsHitTesting(false)
+            .padding(.trailing, 60 * interface.layout.fit)
+            .padding(.bottom, (PageLayout.foot + 6) * interface.layout.fit)
         }
         .opacity(interface.panelShown ? 1 : 0)
         .animation(.easeOut(duration: 0.2), value: interface.panelShown)

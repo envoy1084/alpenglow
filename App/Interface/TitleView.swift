@@ -13,12 +13,12 @@ struct LoadingView: View {
             Palette.ink
             if let skyline = interface.skyline {
                 let ridge = OpeningCamera.frame(aspect: interface.aspect).ridge(skyline)
-                RidgeLine(points: ridge).stroke(Palette.shade.opacity(0.4), lineWidth: 1.2 * scale)
+                RidgeLine(points: ridge).stroke(Palette.quiet.opacity(0.4), lineWidth: 1.2 * scale)
                 RidgeLine(points: ridge, to: lit)
                     .stroke(
-                        Palette.glow, style: StrokeStyle(lineWidth: 2.6 * scale, lineCap: .round, lineJoin: .round)
+                        Palette.warm, style: StrokeStyle(lineWidth: 2.6 * scale, lineCap: .round, lineJoin: .round)
                     )
-                    .shadow(color: Palette.glow.opacity(0.7), radius: 9)
+                    .shadow(color: Palette.warm.opacity(0.7), radius: 9)
             }
             NameBlock(fit: interface.layout.fit) {
                 Text(interface.failure ?? "Carrying the boat to the water")
@@ -45,13 +45,13 @@ struct TitleView: View {
                     if outline > 0 {
                         RidgeLine(points: eye.ridge(skyline))
                             .stroke(
-                                Palette.glow,
+                                Palette.warm,
                                 style: StrokeStyle(lineWidth: 2.6 * scale, lineCap: .round, lineJoin: .round)
                             )
-                            .shadow(color: Palette.glow.opacity(0.7), radius: 9).opacity(outline)
+                            .shadow(color: Palette.warm.opacity(0.7), radius: 9).opacity(outline)
                     }
                     ForEach(names(eye, skyline, space.size), id: \.name) { one in
-                        Callout(name: one.name, spot: one.spot, rise: one.rise)
+                        LakeName(name: one.name, spot: one.spot, rise: one.rise)
                             .opacity(one.strength).transition(.opacity)
                     }
                 }
@@ -113,10 +113,35 @@ private struct NameBlock<Line: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10 * scale) {
             Wordmark(size: 132 * fit)
-            line.font(Typeface.plain(20 * scale)).padding(.leading, 7 * scale)
+            line.font(Typeface.words(20 * scale)).padding(.leading, 7 * scale)
         }
         .frame(maxWidth: 900 * scale, maxHeight: .infinity, alignment: .bottomLeading)
         .padding(.leading, 84 * scale).padding(.bottom, 78 * scale)
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// A line that ends on a place or a peak and carries its name, as on the boards at a mountain lookout.
+private struct LakeName: View {
+    let name: String
+    /// Points of the window.
+    let spot: CGPoint
+    /// Length of the line above it.
+    let rise: Double
+    @Environment(\.textScale) private var scale
+
+    var body: some View {
+        let top = CGPoint(x: spot.x, y: spot.y - rise)
+        ZStack(alignment: .topLeading) {
+            Path { path in
+                path.move(to: top)
+                path.addLine(to: spot)
+            }
+            .stroke(Palette.words.opacity(0.8), lineWidth: 1.2 * scale)
+            Circle().fill(Palette.words).frame(width: 5 * scale, height: 5 * scale).position(spot)
+            Text(name).font(Typeface.words(21 * scale, 540)).fixedSize().foregroundStyle(Palette.words)
+                .position(x: top.x, y: top.y - 14 * scale)
+        }
+        .legible().accessibilityElement(children: .ignore).accessibilityLabel(name)
     }
 }

@@ -30,6 +30,18 @@ struct Outfit: Codable, Equatable {
         }
     }
 
+    /// What the paddler wears under the vest.
+    enum Top: String, Codable, CaseIterable {
+        case jacket, shirt
+
+        var title: String {
+            switch self {
+            case .jacket: "Touring jacket"
+            case .shirt: "Short sleeves"
+            }
+        }
+    }
+
     var gear = Outfit.dayGear
     var hull = Paint.shell
     var deck = Paint.orange
@@ -40,6 +52,8 @@ struct Outfit: Codable, Equatable {
     var paddleLength: Float = PaddleKind.usualLength
     var blades = Paint.asMade
     var bags = Paint.asMade
+    var top = Top.jacket
+    /// Of the jacket or the shirt.
     var shirt = Paint.asMade
     var vest = Paint.asMade
     var cap = Paint.asMade
@@ -87,7 +101,7 @@ struct Outfit: Codable, Equatable {
             "Fast and light",
             Outfit(
                 gear: [.compass, .deckLines], hull: .white, deck: .graphite, accent: .red, pattern: .chevron,
-                paddle: .wing, paddleLength: 2.1, shirt: .graphite, vest: .red, cap: .white)
+                paddle: .wing, paddleLength: 2.1, top: .shirt, shirt: .graphite, vest: .red, cap: .white)
         ),
         (
             "Greenland",
@@ -166,6 +180,7 @@ extension Outfit {
         read(.paddleLength, &paddleLength)
         read(.blades, &blades)
         read(.bags, &bags)
+        read(.top, &top)
         read(.shirt, &shirt)
         read(.vest, &vest)
         read(.cap, &cap)

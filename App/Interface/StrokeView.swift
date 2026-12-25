@@ -22,7 +22,7 @@ struct StrokeView: View {
                         HStack(spacing: 8 * scale) {
                             let keys = interface.hint(lesson.keys(interface.side, mode), "").glyphs
                             ForEach(keys.indices, id: \.self) { index in
-                                if index > 0 { Text("and").font(Typeface.plain((isNarrow ? 14 : 18) * scale)) }
+                                if index > 0 { Text("and").font(Typeface.words((isNarrow ? 14 : 18) * scale)) }
                                 GlyphView(glyph: keys[index], size: (isNarrow ? 13 : 20) * scale)
                             }
                             if !isNarrow { name(lesson).padding(.leading, 8 * scale) }
@@ -39,13 +39,13 @@ struct StrokeView: View {
                     if mode == .advanced, !isNarrow {
                         StrokeTable(lesson: book.lesson, side: interface.side) { lesson in
                             if let index = StrokeLesson.all.firstIndex(of: lesson) {
-                                director.focus(on: index + 1)
+                                director.focus(on: index)
                             }
                         }
-                        .frame(width: min(660 * scale, room + 60 * interface.layout.fit - 64 * scale))
+                        .frame(width: min(660 * scale, room - 100 * scale))
                     }
                 }
-                .padding(.leading, 64 * scale).padding(.bottom, 92 * scale)
+                .padding(.leading, interface.layout.width + 50 * scale).padding(.bottom, 64 * scale)
             }
         }
     }
@@ -53,7 +53,7 @@ struct StrokeView: View {
 
 extension StrokeView {
     private func name(_ lesson: StrokeLesson) -> some View {
-        Text("\(lesson.title), \(interface.side == .left ? "left" : "right")").font(Typeface.plain(25 * scale))
+        Text("\(lesson.title), \(interface.side == .left ? "left" : "right")").font(Typeface.words(25 * scale))
             .legible()
     }
 }
@@ -70,19 +70,19 @@ struct StrokeTable: View {
             GridRow {
                 Text("").frame(width: 78 * scale)
                 ForEach(StrokeLesson.Place.allCases, id: \.self) { place in
-                    Text(place.title).font(Typeface.plain(14.5 * scale)).lineLimit(2).multilineTextAlignment(
+                    Text(place.title).font(Typeface.words(14.5 * scale)).lineLimit(2).multilineTextAlignment(
                         .center
                     )
                     .lineSpacing(-3 * scale).fixedSize(horizontal: false, vertical: true)
-                    .foregroundStyle(place == lesson?.place ? Palette.glow : Palette.snow)
+                    .foregroundStyle(place == lesson?.place ? Palette.warm : Palette.words)
                     .frame(maxWidth: .infinity)
                 }
             }
             ForEach(DirectWish.Row.allCases, id: \.self) { row in
                 GridRow {
                     Text(row == .pull ? "Pull" : row == .push ? "Push" : "Sideways")
-                        .font(Typeface.plain(17 * scale))
-                        .foregroundStyle(row == lesson?.row ? Palette.glow : Palette.snow)
+                        .font(Typeface.words(17 * scale))
+                        .foregroundStyle(row == lesson?.row ? Palette.warm : Palette.words)
                         .frame(width: 78 * scale, alignment: .leading)
                     ForEach(StrokeLesson.Place.allCases, id: \.self) { place in cell(row, place) }
                 }
@@ -95,14 +95,14 @@ struct StrokeTable: View {
         let here = StrokeLesson.all.first { $0.row == row && $0.place == place }
         let lit = here != nil && here == lesson
         RoundedRectangle(cornerRadius: 6 * scale)
-            .fill(lit ? Palette.glow.opacity(0.24) : Palette.ink.opacity(here == nil ? 0.15 : 0.45))
+            .fill(lit ? Palette.warm.opacity(0.24) : Palette.ink.opacity(here == nil ? 0.15 : 0.45))
             .overlay {
                 if let here { StrokeFigure(lesson: here, side: side, lit: lit).padding(5 * scale) }
             }
             .overlay {
                 RoundedRectangle(cornerRadius: 6 * scale)
                     .strokeBorder(
-                        lit ? Palette.glow : Palette.snow.opacity(here == nil ? 0.12 : 0.3), lineWidth: 1)
+                        lit ? Palette.warm : Palette.words.opacity(here == nil ? 0.12 : 0.3), lineWidth: 1)
             }
             .frame(height: 62 * scale)
             .contentShape(Rectangle())
@@ -130,10 +130,10 @@ struct StrokeFigure: View {
             hull.move(to: spot(0, 1.7))
             hull.addQuadCurve(to: spot(0, -1.7), control: spot(0.62, 0))
             hull.addQuadCurve(to: spot(0, 1.7), control: spot(-0.62, 0))
-            context.stroke(hull, with: .color(Palette.snow.opacity(0.85)), lineWidth: 1.2 * scale)
+            context.stroke(hull, with: .color(Palette.words.opacity(0.85)), lineWidth: 1.2 * scale)
             let way = Self.way(lesson.stroke).map { spot(Double($0.x * side.sign), Double($0.y)) }
             guard let last = way.last else { return }
-            let colour = lit ? Palette.glow : Palette.snow
+            let colour = lit ? Palette.warm : Palette.words
             if way.count > 1 {
                 var path = Path()
                 path.addLines(way)

@@ -1,3 +1,4 @@
+import Foundation
 import simd
 
 /// What the player has done so far.
@@ -19,7 +20,24 @@ struct Progress: Codable, Equatable {
     /// Ways over the lake, the newest last.
     var tracks: [[SIMD2<Float>]] = []
 
-    private static let shortest: Float = 60
+    /// Where the last trip ended, so that the next can go on from there.
+    var rest: Rest?
+
+    struct Rest: Codable, Equatable {
+        let place: SIMD2<Float>
+        /// Compass heading in radians.
+        let heading: Float
+        /// "off Iseltwald"
+        let near: String
+        let hour: Float
+        let weather: Weather.Kind
+        let season: Outing.Season
+        /// The lantern last reached, on a guided day.
+        let stop: Int?
+        let when: Date
+    }
+
+    static let shortest: Float = 60
     private static let kept = 40
 
     mutating func add(_ trip: Journey) {

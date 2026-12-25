@@ -12,11 +12,11 @@ struct BladeView: View {
         HStack(alignment: .bottom, spacing: 14 * scale) {
             Canvas { draw(&$0, $1) }.frame(width: 128 * scale, height: 128 * scale)
             VStack(alignment: .leading, spacing: 2 * scale) {
-                Text(stroke ?? "").font(Typeface.plain(18 * scale, .medium))
+                Text(stroke ?? "").font(Typeface.words(18 * scale, 650))
                 Text(blade.steepness > 0.5 ? "High shaft" : "Low shaft")
                 Text(facing)
             }
-            .font(Typeface.plain(14 * scale)).foregroundStyle(Palette.snow.opacity(0.9))
+            .font(Typeface.words(14 * scale)).foregroundStyle(Palette.words.opacity(0.9))
         }
         .legible()
         .accessibilityElement(children: .ignore)
@@ -38,22 +38,22 @@ struct BladeView: View {
         var full = Path()
         full.addArc(
             center: middle, radius: ring, startAngle: .degrees(-90), endAngle: .degrees(270), clockwise: false)
-        context.stroke(full, with: .color(Palette.snow.opacity(0.28)), lineWidth: 1.5 * scale)
+        context.stroke(full, with: .color(Palette.words.opacity(0.28)), lineWidth: 1.5 * scale)
         var effort = Path()
         effort.addArc(
             center: middle, radius: ring, startAngle: .degrees(-90),
             endAngle: .degrees(-90 + 360 * Double(max(0.001, blade.effort))), clockwise: false)
         context.stroke(
-            effort, with: .color(Palette.glow), style: StrokeStyle(lineWidth: 3 * scale, lineCap: .round))
+            effort, with: .color(Palette.warm), style: StrokeStyle(lineWidth: 3 * scale, lineCap: .round))
         var hull = Path()
         hull.move(to: spot([0, 1.55]))
         hull.addQuadCurve(to: spot([0, -1.55]), control: spot([0.5, 0]))
         hull.addQuadCurve(to: spot([0, 1.55]), control: spot([-0.5, 0]))
-        context.stroke(hull, with: .color(Palette.snow.opacity(0.7)), lineWidth: 1.2 * scale)
+        context.stroke(hull, with: .color(Palette.words.opacity(0.7)), lineWidth: 1.2 * scale)
         var shaft = Path()
         shaft.move(to: spot(blade.left))
         shaft.addLine(to: spot(blade.right))
-        context.stroke(shaft, with: .color(Palette.snow), lineWidth: 1.6 * scale)
+        context.stroke(shaft, with: .color(Palette.words), lineWidth: 1.6 * scale)
         for (end, isWet) in [(blade.left, blade.isLeftWet), (blade.right, blade.isRightWet)] {
             let place = spot(end)
             let radius = (isWet ? 5.5 : 3.5) * scale
@@ -61,7 +61,7 @@ struct BladeView: View {
                 Path(
                     ellipseIn: CGRect(
                         x: place.x - radius, y: place.y - radius, width: 2 * radius, height: 2 * radius)),
-                with: .color(isWet ? Palette.glow : Palette.snow))
+                with: .color(isWet ? Palette.warm : Palette.words))
         }
     }
 }

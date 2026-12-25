@@ -64,6 +64,22 @@ struct Outing: Codable, Equatable {
         set { clock = newValue == moment.hour ? nil : newValue }
     }
 
+    /// What people call this part of the day.
+    static func part(_ hour: Float) -> String {
+        switch hour {
+        case ..<4.5: "Night"
+        case ..<6: "First light"
+        case ..<8.5: "Early morning"
+        case ..<11.5: "Morning"
+        case ..<14: "Noon"
+        case ..<17: "Afternoon"
+        case ..<19.3: "Late afternoon"
+        case ..<20.6: "Evening"
+        case ..<22: "Last light"
+        default: "Night"
+        }
+    }
+
     var opening: Weather {
         var day = Weather(weather, hour: hour)
         day.dayOfYear = season.dayOfYear

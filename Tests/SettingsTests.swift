@@ -30,7 +30,7 @@ extension Trials {
         check("and leaves out the rest", read.display.frameLimit == .sixty ? 1 : 0, 1...1, "")
 
         var idle: [String] = []
-        for row in SettingRow.graphics where !row.needsRestart && row.title != "Depth of field" {
+        for row in SettingRow.graphics where !row.needsRestart && row.title != "Soft background" {
             var up = Settings()
             var down = Settings()
             row.step(&up, 1)

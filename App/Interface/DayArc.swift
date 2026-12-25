@@ -4,18 +4,12 @@ import SwiftUI
 struct DayArc: View {
     let hour: Float
     let dayOfYear: Float
-    let lit: Bool
+    var isLit = false
     let set: (Float) -> Void
     @Environment(\.textScale) private var scale
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4 * scale) {
-            HStack(alignment: .firstTextBaseline, spacing: 12 * scale) {
-                Text(MenuBook.clock(hour)).font(Typeface.plain(25 * scale, lit ? .medium : .regular))
-                    .monospacedDigit()
-                    .foregroundStyle(lit ? Palette.glow : Palette.snow)
-                Text(light).font(Typeface.plain(17.5 * scale)).opacity(0.88)
-            }
             GeometryReader { space in
                 let size = space.size
                 ZStack(alignment: .topLeading) {
@@ -23,16 +17,16 @@ struct DayArc: View {
                         path.move(to: CGPoint(x: 0, y: line(size)))
                         path.addLine(to: CGPoint(x: size.width, y: line(size)))
                     }
-                    .stroke(Palette.snow.opacity(0.4), lineWidth: 1)
-                    way(size).stroke(Palette.snow.opacity(0.35), style: StrokeStyle(lineWidth: 1.4, dash: [2, 5]))
-                    way(size).stroke(Palette.snow, lineWidth: 1.8 * scale)
+                    .stroke(Palette.words.opacity(0.4), lineWidth: 1)
+                    way(size).stroke(
+                        Palette.words.opacity(0.35), style: StrokeStyle(lineWidth: 1.4, dash: [2, 5]))
+                    way(size).stroke(Palette.words, lineWidth: 1.8 * scale)
                         .mask(alignment: .top) { Rectangle().frame(height: line(size)) }
                     if let rise = crossing(from: 0, to: 12) { tick(rise, size) }
                     if let down = crossing(from: 12, to: 24) { tick(down, size) }
-                    Circle().fill(height(hour) > 0 ? Palette.glow : Palette.shade)
-                        .frame(width: 17 * scale, height: 17 * scale)
-                        .shadow(color: Palette.glow.opacity(height(hour) > 0 ? 0.9 : 0), radius: 9 * scale)
-                        .offset(x: x(hour, size) - 8.5 * scale, y: y(hour, size) - 8.5 * scale)
+                    LampDot(size: 18 * scale).saturation(height(hour) > 0 ? 1 : 0)
+                        .opacity(height(hour) > 0 ? 1 : 0.7)
+                        .offset(x: x(hour, size) - 9 * scale, y: y(hour, size) - 9 * scale)
                 }
                 .contentShape(Rectangle())
                 .gesture(
@@ -40,6 +34,11 @@ struct DayArc: View {
                         let share = Float($0.location.x / max(1, size.width))
                         set(min(23.75, max(0, (share * 24 * 4).rounded() / 4)))
                     })
+            }
+            HStack(alignment: .firstTextBaseline, spacing: 12 * scale) {
+                Text(MenuBook.clock(hour)).font(Typeface.words(23 * scale, 640))
+                    .foregroundStyle(isLit ? Palette.warm : Palette.chosen)
+                Text(Outing.part(hour)).font(Typeface.words(21 * scale)).foregroundStyle(Palette.quiet)
             }
         }
         .padding(.vertical, 6 * scale)
@@ -82,20 +81,8 @@ struct DayArc: View {
     }
 
     private func tick(_ hour: Float, _ size: CGSize) -> some View {
-        Text(MenuBook.clock(hour)).font(Typeface.plain(15 * scale)).monospacedDigit().opacity(0.88).fixedSize()
+        Text(MenuBook.clock(hour)).font(Typeface.words(15 * scale)).opacity(0.88).fixedSize()
             .frame(width: 60 * scale)
             .offset(x: x(hour, size) - 30 * scale, y: line(size) + 7 * scale)
-    }
-
-    private var light: String {
-        let sun = height(hour)
-        let isMorning = hour < 12
-        return sun < -0.15
-            ? "Night, by the moon"
-            : sun < 0
-                ? (isMorning ? "First light" : "Dusk")
-                : sun < 0.16
-                    ? (isMorning ? "Sunrise light" : "Sunset light")
-                    : sun < 0.5 ? (isMorning ? "Morning" : "Low sun") : "High sun"
     }
 }

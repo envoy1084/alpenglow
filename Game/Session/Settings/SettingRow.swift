@@ -13,6 +13,8 @@ struct SettingRow {
     /// Rows of one heading follow each other.
     let heading: String
     let kind: Kind
+    /// What each choice means, where one note cannot say it.
+    var notes: [String] = []
     /// A wrong choice could leave the player without a picture, so it goes back unless they keep it.
     var risky = false
     /// Read when the game starts.
@@ -36,6 +38,14 @@ struct SettingRow {
         case .choice(let names, let get, _):
             names.indices.contains(get(settings)) ? names[get(settings)] : "Custom"
         }
+    }
+
+    /// What to say about the row as it stands.
+    func words(_ settings: Settings) -> String {
+        if case .choice(_, let get, _) = kind, notes.indices.contains(get(settings)) {
+            return notes[get(settings)]
+        }
+        return note
     }
 
     /// One step up or down. Choices go round, amounts stop at their ends.
@@ -86,7 +96,7 @@ struct SettingRow {
         _ title: String, _ note: String, _ heading: String,
         _ path: WritableKeyPath<Settings, Settings.Graphics.Level>, needsRestart: Bool = false
     ) -> SettingRow {
-        pick(title, note, heading, path, ["Low", "Medium", "High", "Ultra"], needsRestart: needsRestart)
+        pick(title, note, heading, path, ["Low", "Medium", "High", "Highest"], needsRestart: needsRestart)
     }
 
     static func percent(

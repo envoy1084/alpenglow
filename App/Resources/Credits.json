@@ -1,5 +1,5 @@
 [
-  { "title": "Alpenglow", "lines": ["A kayak on Lake Brienz", "Made with its own engine in Swift and Metal"] },
+  { "title": "The game", "lines": ["A kayak on Lake Brienz", "Made with its own engine in Swift and Metal"] },
   { "title": "The lake and the mountains", "lines": [
     "© swisstopo",
     "swissALTI3D, swissBATHY3D, swissSURFACE3D, swissBUILDINGS3D, swissTLM3D, SWISSIMAGE and swissNAMES3D",
@@ -45,8 +45,7 @@
     "Recordings by florianreichelt, FractalStudios, jackthemurray, thoschi, kvgarlic and stephan, Wikimedia Commons",
     "Birds, crickets and owl by andrawaag, botaflo, chimpers, copperysprite, crazycootlady, crispinholloway, damiano_oldoni, jeremybarker, marinolinic, mirela88, paul_luap, pieterhuy, plucian, reosarevok, sabear, valentinkempf and vewra, iNaturalist" ] },
   { "title": "Type", "lines": [
-    "Jost, The Jost Project Authors, SIL Open Font License 1.1",
-    "Newsreader, The Newsreader Project Authors, SIL Open Font License 1.1" ] },
+    "Ysabeau, The Ysabeau Project Authors, SIL Open Font License 1.1" ] },
   { "title": "Ideas this engine learned from", "lines": [
     "Clouds: the Nubis talks by Andrew Schneider, Guerrilla",
     "Near light: Lumen by Epic Games, and visibility bitmasks by Olivier Therrien, Yannick Levesque and Guillaume Gilet",

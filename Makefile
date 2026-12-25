@@ -14,6 +14,8 @@ SHADERS := $(wildcard Shaders/*.metal)
 HEADERS := $(wildcard Shaders/*.h)
 AIR := $(patsubst Shaders/%.metal,$(OUT)/%.air,$(SHADERS))
 TESTS := $(wildcard Tests/*.swift)
+# The menus are tried without a window. Startup.swift has the program's own way in.
+TRIED := $(GAME) $(filter-out App/Startup.swift,$(APP))
 SWIFT_DIRS := App Game Tests Engine/Sources Engine/Package.swift
 # Fonts, place names, the tour and the credits.
 RESOURCES := $(shell find App/Resources -type f ! -name '.DS_Store')
@@ -79,8 +81,8 @@ endef
 $(DEV)/MacOS/Alpenglow: $(APP) $(GAME) $(ENGINE)/libEngine.a | $(OUT)
 	$(call incremental,$(OUT)/objects,$(APP) $(GAME))
 
-$(OUT)/Tests: $(GAME) $(TESTS) $(ENGINE)/libEngine.a | $(OUT)
-	$(call incremental,$(OUT)/trials,$(GAME) $(TESTS))
+$(OUT)/Tests: $(TRIED) $(TESTS) $(ENGINE)/libEngine.a | $(OUT)
+	$(call incremental,$(OUT)/trials,$(TRIED) $(TESTS))
 
 run: app
 	open Alpenglow.app
@@ -96,7 +98,7 @@ lint: $(ENGINE)/libEngine.a
 	$(SWIFT) -typecheck $(MODULES) $(GAME) $(APP)
 
 # All trials side by side, or a few: make test ONLY="kayak shore"
-TRIALS := settings input strokes keys tour cameras kayak outfit world handling capsizes shore wildlife steering
+TRIALS := menu settings input strokes keys tour cameras kayak outfit world handling capsizes shore wildlife steering
 test: $(addprefix trial-,$(or $(ONLY),$(TRIALS)))
 trial-%: $(OUT)/Tests
 	@$(OUT)/Tests $*
@@ -211,8 +213,8 @@ paddler:
 	$(BLENDER) $(KAYAK_SOURCES)/assets/kayak/blender/Kayak.blend --python Art/Paddler/extract.py -- kayak $(PADDLER)
 	$(PYTHON) Art/Models/hull_field.py $(PADDLER)/kayak.npz Assets/Models/Kayak.field
 	$(PYTHON) Art/Paddler/body.py $(PADDLER)
-	$(PYTHON) Art/Paddler/shirt.py $(PADDLER)
-	for run in 0 1 2; do $(BLENDER) --python Art/Paddler/drape.py -- $(PADDLER) $$run || exit 1; done
+	for top in shirt jacket; do $(PYTHON) Art/Paddler/tailor.py $(PADDLER) $$top || exit 1; \
+	  for run in 0 1 2; do $(BLENDER) --python Art/Paddler/drape.py -- $(PADDLER) $$top $$run || exit 1; done; done
 	$(PYTHON) Art/Paddler/assemble.py $(PADDLER)
 	$(PYTHON) Art/Paddler/cloth_maps.py
 	$(PYTHON) Art/Paddler/hand_maps.py $(PADDLER)

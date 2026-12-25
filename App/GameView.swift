@@ -12,6 +12,7 @@ final class GameView: GameSurface {
     private var lastWheel: TimeInterval = 0
     private var wheeled: Float = 0
     private var paced: Float?
+    private var peeked = false
 
     init(frame: NSRect, gpu: MTLDevice, resources: URL) {
         director = Director(saves: Rehearsal.saves ?? .standard)
@@ -146,8 +147,10 @@ final class GameView: GameSurface {
         let stage = interface.stage
         usesRelativeMouse = stage == .playing
         overlay.passes = passing(stage)
-        // The new key may be a mouse button.
-        if interface.binding != nil { overlay.passes = .everything }
+        // The key that shows the picture shows it for as long as it is down.
+        let peeks = keyboard.down(.h)
+        if peeked, !peeks { interface.isPeeking = false }
+        peeked = peeks
         hands.gather(dt, keyboard)
         director.headroom = Float(window?.screen?.maximumExtendedDynamicRangeColorComponentValue ?? 1)
         director.tick(dt)
@@ -210,9 +213,11 @@ final class GameView: GameSurface {
         if director.catchTrigger(.pad(part)) { return }
         switch director.interface.stage {
         case .loading: break
-        case .title: if part == .south || part == .options { director.showMenu() }
+        case .title: director.showMenu()
         case .playing: director.act(.pad(part))
         case .photo where photograph(.pad(part)): break
+        // The sticks move the camera there.
+        case .photo where part.isStick: break
         case .menu, .paused, .photo: if let step = PlayerHands.step(part) { director.step(step) }
         }
     }
@@ -237,11 +242,12 @@ final class GameView: GameSurface {
     override func otherMouseDragged(with event: NSEvent) { drag(event) }
 
     private func isBesidePage(_ event: NSEvent) -> Bool {
-        convert(event.locationInWindow, from: nil).x < bounds.width - director.interface.layout.width
+        convert(event.locationInWindow, from: nil).x > director.interface.layout.width
     }
 
     private func drag(_ event: NSEvent) { hands.move(SIMD2(Float(event.deltaX), -Float(event.deltaY))) }
 
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     override func mouseDown(with event: NSEvent) { mouse(.left) }
     override func mouseUp(with event: NSEvent) { hands.lift(.left) }
     override func rightMouseDown(with event: NSEvent) { mouse(.right) }
@@ -250,6 +256,8 @@ final class GameView: GameSurface {
     override func otherMouseUp(with event: NSEvent) { hands.lift(.middle) }
 
     private func mouse(_ button: Trigger.Mouse) {
+        // A click beside the place that waits for a key means something else.
+        if button == .left, director.interface.binding != nil { return director.interface.binding = nil }
         if director.catchTrigger(.mouse(button)) { return }
         switch director.interface.stage {
         case .title: director.showMenu()
@@ -303,13 +311,15 @@ final class OverlayView: NSHostingView<RootView> {
     var passes = Passing.nothing
 
     override var acceptsFirstResponder: Bool { false }
+    /// The click that brings the window back counts as one.
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
     override func hitTest(_ point: NSPoint) -> NSView? {
         switch passes {
         case .everything: return nil
         case .picture:
             let page = rootView.director.interface.layout.width
-            return point.x < bounds.width - page ? nil : super.hitTest(point)
+            return point.x > page ? nil : super.hitTest(point)
         case .nothing: return super.hitTest(point)
         }
     }

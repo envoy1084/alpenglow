@@ -4,6 +4,8 @@ import simd
 extension Director {
     func openPhoto() {
         guard let scene, interface.stage == .playing || interface.stage == .paused, !fade.busy else { return }
+        cameFromPause = interface.stage == .paused
+        hourBefore = scene.weather.hour
         leaveMenu(scene)
         ridingView = scene.camera.view
         scene.frozen = true
@@ -24,6 +26,13 @@ extension Director {
         scene.lens = LensSettings()
         scene.grade = Grade()
         scene.kayak.unmanned = false
+        // The sun of a picture is not the sun of the trip.
+        scene.weather.hour = hourBefore
+        if cameFromPause {
+            interface.stage = .paused
+            interface.show(.pause)
+            return
+        }
         scene.frozen = false
         interface.stage = .playing
         interface.show(nil)

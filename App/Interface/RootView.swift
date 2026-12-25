@@ -5,14 +5,9 @@ struct RootView: View {
     let director: Director
     private var interface: Interface { director.interface }
 
-    /// Size of text and spacing for a window. Laid out for 1386 by 900 points.
-    static func fit(_ window: CGSize) -> Double {
-        min(1.5, max(0.6, min(window.height / 900, window.width / 1386)))
-    }
-
     var body: some View {
         GeometryReader { space in
-            let fit = Self.fit(space.size)
+            let fit = PageLayout.fit(space.size)
             ZStack {
                 switch interface.stage {
                 case .loading: LoadingView(interface: interface).transition(.opacity)
@@ -23,6 +18,7 @@ struct RootView: View {
                 case .photo: PhotoView(director: director).transition(.opacity)
                 }
                 NoticeView(notice: interface.notice)
+                if let frames = interface.frames { FramesView(words: frames) }
                 ShutterBlink(pictures: interface.pictures)
             }
             .frame(width: space.size.width, height: space.size.height)
@@ -33,49 +29,14 @@ struct RootView: View {
             .animation(
                 .easeInOut(duration: interface.settings.reading.reduceMotion ? 0.2 : 0.6), value: interface.stage)
         }
-        .foregroundStyle(Palette.snow)
+        .foregroundStyle(Palette.words)
         .ignoresSafeArea()
         .environment(\.colorScheme, .dark)
     }
 }
 
-/// The open page and what stands beside it.
-struct PageView: View {
-    let director: Director
-    let page: Interface.Page
-    @Environment(\.textScale) private var scale
-
-    var body: some View {
-        ZStack(alignment: .topTrailing) {
-            switch page {
-            case .main: MainMenuView(director: director).transition(.opacity)
-            case .pause: PauseView(director: director).transition(.opacity)
-            default:
-                if page.turnsBoat { TurningView(director: director) }
-                LinearGradient(colors: [.clear, Palette.ink.opacity(0.6)], startPoint: .top, endPoint: .bottom)
-                    .frame(height: 130 * scale).frame(maxHeight: .infinity, alignment: .bottom)
-                    .allowsHitTesting(false)
-                beside.frame(maxWidth: .infinity, maxHeight: .infinity)
-                PanelView(director: director, page: page).transition(.opacity)
-                FootView(director: director, page: page)
-                    .padding(.leading, 64 * scale).padding(.bottom, 34 * scale)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
-            }
-        }
-        .animation(.easeOut(duration: 0.24), value: page)
-    }
-
-    @ViewBuilder private var beside: some View {
-        switch page {
-        case .boat(let part): BoatView(director: director, page: part).allowsHitTesting(false)
-        case .controls(.strokes): StrokeView(director: director)
-        default: Color.clear
-        }
-    }
-}
-
 /// Takes the drag that walks round the boat.
-private struct TurningView: View {
+struct TurningView: View {
     let director: Director
     @State private var before = CGSize.zero
 
@@ -94,6 +55,17 @@ private struct TurningView: View {
     }
 }
 
+/// For those who count.
+private struct FramesView: View {
+    let words: String
+    @Environment(\.textScale) private var scale
+
+    var body: some View {
+        Text(words).font(Typeface.words(17 * scale, 600)).legible().padding(22 * scale)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing).allowsHitTesting(false)
+    }
+}
+
 struct NoticeView: View {
     let notice: String?
     @Environment(\.textScale) private var scale
@@ -101,7 +73,7 @@ struct NoticeView: View {
     var body: some View {
         VStack {
             if let notice {
-                Text(notice).font(Typeface.plain(17 * scale)).legible().padding(.top, 116 * scale)
+                Text(notice).font(Typeface.words(21 * scale, 540)).legible().padding(.top, 116 * scale)
                     .transition(.opacity)
             }
             Spacer()

@@ -88,7 +88,7 @@ struct CompassView: View {
         ZStack(alignment: .top) {
             if let skyline = interface.skyline {
                 Ridge(skyline: skyline, centre: readout.heading, span: Self.span, rise: 0.75)
-                    .stroke(Palette.snow.opacity(1), style: StrokeStyle(lineWidth: 1.8 * scale, lineJoin: .round))
+                    .stroke(Palette.words.opacity(1), style: StrokeStyle(lineWidth: 1.8 * scale, lineJoin: .round))
                     .frame(width: width, height: 34 * scale)
             }
             ForEach(Self.points.indices, id: \.self) { index in
@@ -96,7 +96,7 @@ struct CompassView: View {
                 if let x = offset(bearing, readout.heading, width) {
                     Text(Self.points[index])
                         .font(
-                            Typeface.plain((index % 2 == 0 ? 15 : 12) * scale, index % 2 == 0 ? .medium : .regular)
+                            Typeface.words((index % 2 == 0 ? 15 : 12) * scale, index % 2 == 0 ? 650 : 470)
                         )
                         .offset(x: x, y: 40 * scale)
                 }
@@ -104,8 +104,8 @@ struct CompassView: View {
             if let next = readout.next {
                 let x = offset(next.x, readout.heading, width, held: true) ?? 0
                 let slope = interface.skyline?.slope(next.x) ?? 0
-                Circle().fill(Palette.glow).frame(width: 7 * scale, height: 7 * scale)
-                    .shadow(color: Palette.glow, radius: 6)
+                Circle().fill(Palette.warm).frame(width: 7 * scale, height: 7 * scale)
+                    .shadow(color: Palette.warm, radius: 6)
                     .offset(x: x, y: (34 - 34 * Double(min(1, slope / 0.75)) - 3.5) * scale)
             }
         }
@@ -138,15 +138,15 @@ struct ReadoutView: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline, spacing: 7 * scale) {
                 Text(String(format: "%.1f", readout.speed * units.speed.scale))
-                    .font(Typeface.plain(46 * scale, .light)).monospacedDigit()
-                Text(units.speed.name).font(Typeface.plain(17 * scale))
+                    .font(Typeface.words(46 * scale, 430)).monospacedDigit()
+                Text(units.speed.name).font(Typeface.words(17 * scale))
             }
             HStack(spacing: 16 * scale) {
                 Text(units.distance(readout.distance))
                 Text(String(format: "%d:%02d", Int(readout.hour), Int(readout.hour * 60) % 60))
                 if readout.skegDown { Text("Skeg down") }
             }
-            .font(Typeface.plain(16 * scale)).monospacedDigit().foregroundStyle(Palette.snow.opacity(0.9))
+            .font(Typeface.words(16 * scale)).monospacedDigit().foregroundStyle(Palette.words.opacity(0.9))
         }
         .legible()
     }
@@ -179,8 +179,8 @@ struct NameView: View {
 
     var body: some View {
         VStack(spacing: 4 * scale) {
-            Text(name.title).font(Typeface.plain(60 * scale, .light)).tracking(-1.1 * scale)
-            Text(name.note).font(Typeface.plain(18 * scale)).foregroundStyle(Palette.snow.opacity(0.9))
+            Text(name.title).font(Typeface.words(60 * scale, 430)).tracking(-1.1 * scale)
+            Text(name.note).font(Typeface.words(18 * scale)).foregroundStyle(Palette.words.opacity(0.9))
         }
         .legible()
     }
@@ -194,7 +194,7 @@ struct CaptionView: View {
     @Environment(\.captionGround) private var ground
 
     var body: some View {
-        Text(text).font(Typeface.spoken(27 * scale * captionScale)).lineSpacing(4 * scale)
+        Text(text).font(Typeface.words(27 * scale * captionScale, 540)).lineSpacing(4 * scale)
             .multilineTextAlignment(.center)
             .frame(maxWidth: min(780 * scale * captionScale, room - 80 * scale))
             .fixedSize(horizontal: false, vertical: true)
@@ -231,7 +231,7 @@ struct HintView: View {
     var body: some View {
         HStack(spacing: 7 * scale) {
             ForEach(hint.glyphs, id: \.self) { GlyphView(glyph: $0, size: 15 * scale) }
-            Text(hint.label).font(Typeface.plain(18 * scale)).padding(.leading, 4 * scale)
+            Text(hint.label).font(Typeface.words(18 * scale)).padding(.leading, 4 * scale)
         }
         .legible()
     }

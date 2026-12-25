@@ -4,13 +4,27 @@ import Metal
 import SwiftUI
 
 /// Photographs a screen of the game without a window:
-/// Alpenglow --capture out.png --screen title|main|places|graphics|gear|strokes|...|pause|hud|tour|photo|loading
+/// Alpenglow --capture out.png --screen title|main|trip|boat|picture|strokes|...|pause|hud|tour|photo|loading
 /// [--size 3024x1964] [--row 2] [--drive 1] [--after 8] [--view 0] [--set reading.text=1.5] [--stop 2]
 @MainActor
 enum ScreenCapture {
     static func run(_ screen: String, to url: URL, resources: URL) throws {
+        try shoot(screen, to: url, load(resources))
+    }
+
+    static func load(_ resources: URL) throws -> (World, Skyline?) {
         guard let device = MTLCreateSystemDefaultDevice() else { throw BuildError.resource("No Metal GPU.") }
         Typeface.register(resources)
+        var skyline: Skyline?
+        let world = try World.load(resources, device: device, scale: 0.5, settings: Capture.settings) {
+            skyline = $0
+        }
+        return (world, skyline)
+    }
+
+    /// The world serves one screen after another.
+    static func shoot(_ screen: String, to url: URL, _ loaded: (World, Skyline?)) throws {
+        let (world, skyline) = loaded
         let size = (Capture.value("size") ?? "3024x1964").split(separator: "x").compactMap { Int($0) }
         // Captures start from fresh settings and never touch the player's own.
         let saves = SaveFolder(
@@ -22,15 +36,20 @@ enum ScreenCapture {
         director.interface.size = CGSize(width: size[0] / 2, height: size[1] / 2)
         director.settings = Capture.settings
         director.outfits.worn = Capture.outfit
+        if Capture.value("rest") != nil {
+            director.progress.rest = Progress.Rest(
+                place: Start.all[1].place, heading: Start.all[1].heading, near: "off Iseltwald", hour: 20,
+                weather: .fair, season: .july, stop: nil, when: Date().addingTimeInterval(-7300))
+        }
         // The same share every time makes two pictures comparable.
         if director.settings.display.resolution == .automatic { director.settings.display.resolution = .medium }
-        let world = try World.load(resources, device: device, scale: 0.5, settings: director.settings) {
-            director.interface.skyline = $0
-        }
+        director.interface.skyline = skyline
         let spec = MTLTextureDescriptor.texture2DDescriptor(
             pixelFormat: .bgra8Unorm, width: size[0], height: size[1], mipmapped: false)
         spec.usage = [.renderTarget, .shaderRead]
-        guard let output = device.makeTexture(descriptor: spec) else { throw MetalFailure.allocation("capture") }
+        guard let output = world.renderer.device.makeTexture(descriptor: spec) else {
+            throw MetalFailure.allocation("capture")
+        }
         if screen != "loading" {
             director.enter(world)
             settle(director, seconds: 5)
@@ -41,7 +60,7 @@ enum ScreenCapture {
                 director.focus(on: row)
                 settle(director, seconds: 3)
             }
-            for _ in 0..<48 {
+            for _ in 0..<(Capture.value("frames").flatMap(Int.init) ?? 48) {
                 director.tick(1.0 / 60)
                 try director.draw(1.0 / 60, to: output)?.waitUntilCompleted()
             }
@@ -57,14 +76,13 @@ enum ScreenCapture {
 
     private static func open(_ screen: String, _ director: Director) {
         let pages: [String: Interface.Page] = [
-            "places": .places, "tours": .tour, "credits": .credits, "journal": .journal, "find": .find,
+            "trip": .trip(.free), "day": .trip(.guided), "boat": .boat, "credits": .credits, "journal": .journal,
+            "find": .find, "strokes": .keys(.strokes), "keys": .keys(.hands), "pad": .keys(.pad),
         ]
         if screen == "title" { return }
         director.showMenu()
-        if let page = pages[screen] ?? Interface.ControlPage(rawValue: screen).map(Interface.Page.controls)
-            ?? SettingPage(rawValue: screen).map(Interface.Page.settings)
-            ?? OutfitPage(rawValue: screen).map(Interface.Page.boat)
-        {
+        if let page = pages[screen] ?? SettingPage(rawValue: screen).map(Interface.Page.settings) {
+            if let name = Capture.value("drawer") { director.interface.drawer = Drawer(rawValue: name) }
             if Capture.value("paused") != nil {
                 director.begin(at: Start.all[0])
                 settle(director, seconds: 6)
@@ -73,7 +91,7 @@ enum ScreenCapture {
             director.interface.query = Capture.value("query") ?? ""
             return director.interface.open(page)
         }
-        guard ["hud", "tour", "pause", "photo"].contains(screen) else { return }
+        guard ["hud", "tour", "pause", "question", "photo"].contains(screen) else { return }
         if screen == "tour" {
             director.beginTour(from: Capture.value("stop").flatMap(Int.init) ?? 0)
         } else {
@@ -84,7 +102,8 @@ enum ScreenCapture {
             director.scene?.camera.select(view)
         }
         settle(director, seconds: 1)
-        if screen == "pause" { director.pause() }
+        if screen == "pause" || screen == "question" { director.pause() }
+        if screen == "question" { director.press(7) }
         if screen == "photo" {
             director.wish.drive = 1
             settle(director, seconds: 5)

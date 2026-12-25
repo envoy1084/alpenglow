@@ -1,27 +1,32 @@
 /// The pages of the settings, in order.
 enum SettingPage: String, CaseIterable {
-    case display, graphics, camera, sound, controls, ride, reading, world
+    case picture, sound, controls, view, water, ease, finer, world
 
-    /// The ones under one heading. How the controls feel stands with the keys, and the day with the places.
-    static let tabs: [SettingPage] = [.display, .graphics, .camera, .sound, .ride, .reading]
+    /// The ones beside each other. `finer` opens from the picture, and the day stands with the trip.
+    static let tabs: [SettingPage] = [.picture, .sound, .controls, .view, .water, .ease]
 
     var title: String {
         switch self {
-        case .ride: "Paddling"
-        case .world: "Day and weather"
-        default: rawValue.prefix(1).uppercased() + rawValue.dropFirst()
+        case .picture: "Picture"
+        case .sound: "Sound"
+        case .controls: "Controls"
+        case .view: "View"
+        case .water: "On the water"
+        case .ease: "Easier to use"
+        case .finer: "Everything one by one"
+        case .world: "Weather and hour"
         }
     }
 
     var rows: [SettingRow] {
         switch self {
-        case .display: SettingRow.display
-        case .graphics: SettingRow.graphics
-        case .camera: SettingRow.camera
+        case .picture: SettingRow.picture
         case .sound: SettingRow.sound
         case .controls: SettingRow.controls
-        case .ride: SettingRow.ride
-        case .reading: SettingRow.reading
+        case .view: SettingRow.camera
+        case .water: SettingRow.ride
+        case .ease: SettingRow.reading
+        case .finer: SettingRow.graphics + SettingRow.drawing
         case .world: SettingRow.world
         }
     }

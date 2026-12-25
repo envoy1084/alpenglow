@@ -4,22 +4,20 @@ import simd
 
 /// What the game tells the player while it runs: speed, places, hints and messages.
 extension Director {
-    /// The page of the graphics tells twice a second what a frame costs.
-    func timeChip(_ dt: Float, _ world: World) {
-        guard interface.page == .settings(.graphics) else {
-            if interface.chip != nil { interface.chip = nil }
-            (chipClock, chipAge) = (0, 0)
+    /// Twice a second, for those who asked for it.
+    func count(_ dt: Float) {
+        guard settings.display.frames != .off else {
+            if interface.frames != nil { interface.frames = nil }
             return
         }
-        chipClock += dt
-        guard chipClock > 0.5 else { return }
-        let now = world.renderer.governor.milliseconds
-        guard now > 0 else { return }
-        // The first seconds still hold the page before and the way to this one.
-        let before = interface.chip.map(\.before) ?? now
-        interface.chip = (now, chipAge < 4 ? now : before)
-        chipAge += chipClock
-        chipClock = 0
+        counted = (counted.frames + 1, counted.time + dt, max(counted.longest, dt))
+        guard counted.time > 0.5 else { return }
+        let rate = Int((Float(counted.frames) / counted.time).rounded())
+        let mean = counted.time / Float(counted.frames) * 1000
+        interface.frames =
+            settings.display.frames == .simple
+            ? "\(rate)" : String(format: "%d, %.1f ms, longest %.1f ms", rate, mean, counted.longest * 1000)
+        counted = (0, 0, 0)
     }
 
     func travel(_ dt: Float, _ scene: Scene, _ world: World) {
