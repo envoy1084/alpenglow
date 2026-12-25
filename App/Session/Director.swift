@@ -164,7 +164,7 @@ final class Director {
     func enter(_ world: World, opening: Double? = nil, isFirst: Bool = false) {
         if let opening {
             settings.display.pace = opening
-            if isFirst { settings.suit(opening, refresh: machine.refresh) }
+            if isFirst { settings.suit(opening, refresh: machine.refresh, step: machine.refreshStep) }
         }
         self.world = world
         interface.credits = world.credits

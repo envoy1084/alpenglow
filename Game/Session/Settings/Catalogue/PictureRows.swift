@@ -16,7 +16,7 @@ extension SettingRow {
         pick(
             "Movement",
             "Pictures a second, up to what the display can show. Fewer keep the Mac cool, more move more smoothly.",
-            "", \.display.frameLimit, ["30", "40", "60", "90", "120", "No limit"], isPace: true),
+            "", \.display.frameLimit, ["30", "40", "60", "80", "90", "120", "No limit"], isPace: true),
         flag(
             "Full screen", "The lake fills the display. A window can be any size.", "", \.display.fullScreen,
             risky: true),

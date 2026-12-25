@@ -100,10 +100,16 @@ final class GameView: GameSurface {
         let screen = window?.screen ?? NSScreen.main
         director.machine.refresh = screen?.maximumFramesPerSecond ?? 60
         director.machine.highRange = (screen?.maximumPotentialExtendedDynamicRangeColorComponentValue ?? 1) > 1.05
+        // A display changes its beat only for a picture that fills it.
+        let varies =
+            display.fullScreen && !Self.staysWindowed
+            && screen?.minimumRefreshInterval != screen?.maximumRefreshInterval
+        director.machine.refreshStep = varies ? screen?.displayUpdateGranularity : nil
         let limit = director.frameRate
         let steady = director.machine.refresh % limit == 0
         let isSmoothed = director.isSmoothing
-        // Ninety does not divide 120. The display is asked for its own rate and each frame then waits its time.
+        // Eighty and ninety do not divide 120. The display is asked for its own rate and each frame then waits its
+        // time.
         preferredFramesPerSecond = isSmoothed ? limit / 2 : steady ? limit : director.machine.refresh
         director.framePause = steady ? 0 : 1 / Double(limit)
         let bright = display.highRange && director.machine.highRange

@@ -44,17 +44,19 @@ extension Settings {
     private static let slack = 80.0
 
     /// Whether this Mac is too slow for the look and the pictures a second that are chosen. Nobody knows for a mix.
-    func stutters(on refresh: Int) -> Bool {
+    func stutters(on refresh: Int, step: Double? = nil) -> Bool {
         guard let pace = display.pace, let look, let cost = Self.known.looks[look] else { return false }
-        return cost * pace / Self.known.opening * Double(display.frameLimit.rate(on: refresh)) > 1000 + Self.slack
+        let rate = display.frameLimit.rate(on: refresh, step: step)
+        return cost * pace / Self.known.opening * Double(rate) > 1000 + Self.slack
     }
 
     /// Chooses the richest look that keeps its pace on a Mac that takes `milliseconds` for the opening. One that has
     /// time left after the richest shows more pictures a second.
-    mutating func suit(_ milliseconds: Double, refresh: Int) {
+    mutating func suit(_ milliseconds: Double, refresh: Int, step: Double? = nil) {
         func keeps(_ level: Graphics.Level, _ limit: Display.FrameLimit) -> Bool {
             guard let cost = Self.known.looks[level] else { return false }
-            return cost * milliseconds / Self.known.opening * Double(limit.rate(on: refresh)) < 1000 + Self.slack
+            let rate = limit.rate(on: refresh, step: step)
+            return cost * milliseconds / Self.known.opening * Double(rate) < 1000 + Self.slack
         }
         choose(.low)
         for level in [Graphics.Level.medium, .high, .ultra] {
