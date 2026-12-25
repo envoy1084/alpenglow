@@ -166,24 +166,31 @@ vertex Negative expose(uint id [[vertex_id]], constant Frame &f [[buffer(0)]],
 fragment float4 develop(Negative in [[stage_in]], constant Frame &f [[buffer(0)]],
                         constant Grade &grade [[buffer(2)]], constant Finish &finish [[buffer(3)]],
                         texture2d<float> scene [[texture(0)]], texture2d<float> motion [[texture(1)]],
-                        texture2d<float> glow [[texture(2)]]) {
+                        texture2d<float> glow [[texture(2)]], depth2d<float> depth [[texture(3)]],
+                        texture2d<float> restless [[texture(4)]]) {
     float wet = f.sun.w * finish.drops;
     if (wet > .01)
         in.uv += lensDrops(in.uv, f.size.x / f.size.y, f.eye.w, wet);
     float2 move = motion.sample(smooth_, in.uv, level(0)).xy * f.jitter.z * finish.blur;
     move *= min(1., .03 / max(1e-6, length(move)));
     float3 c = bicubic(scene, in.uv);
-    // The rebuild and the step up to the panel both soften edges a little, so some of it is always undone.
-    {
-        float strength = .38 + finish.sharpening;
-        float2 texel = 1. / float2(scene.get_width(), scene.get_height());
-        float3 around = 0.;
-        for (int i = 0; i < 4; ++i)
-            around += scene.sample(smooth_, in.uv + texel * float2((i & 1) * 2 - 1, (i & 2) - 1), level(0)).rgb;
-        // In stops, so that an edge against the sky gains no more than one in the shade.
-        float3 edge = log2(max(c, 1e-5) / max(around * .25, 1e-5));
-        c *= exp2(clamp(edge * strength, -.6, .6));
-    }
+    // A newly exposed edge has no history on the far side. Give it coverage across one rebuilt pixel.
+    float2 drawn = in.uv + f.jitter.xy * float2(.5, -.5);
+    float2 reach = f.size.zw * .9;
+    float4 z = float4(depth.sample(smooth_, drawn - reach), depth.sample(smooth_, drawn + reach),
+                      depth.sample(smooth_, drawn + reach * float2(1., -1.)),
+                      depth.sample(smooth_, drawn + reach * float2(-1., 1.)));
+    float front = max(max(z.x, z.y), max(z.z, z.w)), back = min(min(z.x, z.y), min(z.z, z.w));
+    float edge = smoothstep(.04, .20, (front - back) / max(front, 1e-6));
+    float water = restless.sample(smooth_, drawn, level(0)).r;
+    float strength = (.18 + finish.sharpening) * (1. - edge) * saturate(1. - water * 3.);
+    float2 texel = 1. / float2(scene.get_width(), scene.get_height());
+    float3 mean = 0.;
+    for (int i = 0; i < 4; ++i)
+        mean += scene.sample(smooth_, in.uv + texel * float2((i & 1) * 2 - 1, (i & 2) - 1), level(0)).rgb * .25;
+    // Keep highlights in the water from drawing a dark line round the blade.
+    c += clamp((c - mean) * strength, -.3 * c, .45 * c);
+    c = mix(c, mean, .8 * edge * smoothstep(.003, .012, front));
     if (length(move * f.size.xy) > 1.) {
         float start = dither(in.clip.xy, f.jitter.w) - .5;
         float3 sum = 0.;

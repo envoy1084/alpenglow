@@ -411,12 +411,14 @@ final class Renderer {
                 command, scene: resolved, depth: depth, lens: scene.optics, fov: scene.eye.fov)
             try lens.measure(command, frame, scene: focused, skylight: sky.ambient, ridges: terrain.ridges)
             try lens.develop(
-                command, frame, scene: focused, grade: scene.grade, finish: finish, motion: motion, output: output)
+                command, frame, scene: focused, grade: scene.grade, finish: finish, target: target,
+                restless: water.restless, output: output)
             if let between, let middle {
                 let seen = try bokeh.apply(
                     command, scene: between, depth: depth, lens: scene.optics, fov: scene.eye.fov)
                 try lens.develop(
-                    command, frame, scene: seen, grade: scene.grade, finish: finish, motion: motion, output: middle
+                    command, frame, scene: seen, grade: scene.grade, finish: finish, target: target,
+                    restless: water.restless, output: middle
                 )
             }
             copy?.encode(command, from: output)

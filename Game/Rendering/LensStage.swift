@@ -60,7 +60,7 @@ final class LensStage {
 
     func develop(
         _ command: MTLCommandBuffer, _ frame: Frame, scene: MTLTexture, grade: Grade, finish: Finish,
-        motion: MTLTexture, output: MTLTexture
+        target: SceneTargets, restless: MTLTexture?, output: MTLTexture
     ) throws {
         let film =
             try films[output.pixelFormat]
@@ -74,7 +74,7 @@ final class LensStage {
             encoder.setVertexTexture(scene, index: 0)
             encoder.set(grade, at: 2)
             encoder.set(finish, at: 3)
-            encoder.setFragmentTextures([scene, motion, gathered])
+            encoder.setFragmentTextures([scene, target.motion, gathered, target.depth, restless])
             encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
         }
     }
