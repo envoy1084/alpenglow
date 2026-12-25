@@ -230,12 +230,13 @@ enum Capture {
         space = scene.around
         Capture.ride(scene)
         try renderer?.forget()
+        let settings = Capture.settings
+        if renderer == nil { TextureLibrary.halvings = settings.graphics.texturesHalved }
         let renderer =
             try renderer
             ?? Renderer(
                 device, resources: resources, lake: lake, farShore: scene.farShore, output: .bgra8Unorm)
         self.renderer = renderer
-        let settings = Capture.settings
         var quality = GraphicsQuality(settings.graphics, settings.display)
         quality.isMotionSmoothed = Capture.isSmooth
         try renderer.adopt(quality)
