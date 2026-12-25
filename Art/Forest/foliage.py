@@ -20,6 +20,9 @@ CLOSE = 12
 SPRUCE_BARK, BEECH_BARK, MAPLE_BARK, FIR_BARK, ASH_BARK, WILLOW_BARK, HAZEL_BARK, ALDER_BARK, SNAG = range(36, 45)
 BLADE = 45
 BLADE_ROWS = (ALDER, BEECH, HAZEL, ASH)
+# Art/Gardens/leaf_maps.py paints these. Apple has two twigs. The last three hold four pictures each.
+GARDEN = 46
+APPLE, LAUREL, THUJA, HYDRANGEA, BLOOM, KITCHEN, FLOWER = GARDEN, *range(GARDEN + 2, GARDEN + 8)
 # Width in metres, U limits enclosing both twig maps, and the covered fractions
 # reported for each by leaves.py. Trim empty margins without stretching the leaves.
 TWIG = {
@@ -29,9 +32,18 @@ TWIG = {
     ALDER: (0.33, 0.28, 0.73, (0.11, 0.10)), FIR: (0.37, 0.01, 0.90, (0.20, 0.29)),
     LARCH: (0.34, 0.07, 0.88, (0.22, 0.20)), LIME: (0.36, 0.25, 0.73, (0.15, 0.13)),
     WHITEBEAM: (0.33, 0.32, 0.76, (0.10, 0.10)), YEW: (0.30, 0.13, 0.98, (0.26, 0.31)),
+    APPLE: (0.36, 0.20, 0.80, (0.20, 0.20)), LAUREL: (0.34, 0.15, 0.85, (0.25, 0.25)), THUJA: (0.30, 0.21, 0.71, (0.17, 0.17)),
+    HYDRANGEA: (0.36, 0.10, 0.90, (0.30, 0.30)),
 }
 UP = np.array([0.0, 1.0, 0.0])
 RECORD = [("p", "<f4", 3), ("n", "<i2", 2), ("t", "<f2", 2), ("g", "u1", 4), ("s", "u1", 4)]
+
+
+def twig_layer(layer, variant):
+    """Where the close twigs of a spray are. The garden has two of apple and one of each other plant."""
+    if layer < GARDEN:
+        return layer + variant * CLOSE
+    return layer + (variant - 1 if layer == APPLE else 0)
 
 
 def unit(v):
@@ -203,7 +215,7 @@ class Mesh:
         span, left, right, coverage = TWIG[layer]
         if variant is None:
             variant = 1 + (self.count // 6) % 2
-        self.folded(root, way, flat, span * scale, left, right, droop, fold, layer + variant * CLOSE,
+        self.folded(root, way, flat, span * scale, left, right, droop, fold, twig_layer(layer, variant),
                     hue, coverage[variant - 1])
 
     def flat_twig(self, root, way, flat, scale, layer, droop, hue, variant):
@@ -222,7 +234,7 @@ class Mesh:
                 uv.append([u, v])
         self.middles.append((root + tip) / 2)
         self.areas.append(span * span * coverage[variant - 1])
-        self.add(place, normal, uv, np.tile([0, layer + variant * CLOSE, 1.0, hue], (4, 1)), [[0, 1, 2], [1, 3, 2]])
+        self.add(place, normal, uv, np.tile([0, twig_layer(layer, variant), 1.0, hue], (4, 1)), [[0, 1, 2], [1, 3, 2]])
 
     def blade(self, root, way, face, span, layer, hue, column):
         self.folded(root, way, face, span, 0., 1., .24, .17, BLADE, hue, .27)
