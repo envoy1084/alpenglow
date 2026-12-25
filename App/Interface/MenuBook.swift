@@ -236,7 +236,7 @@ struct MenuBook {
         let ago =
             now.timeIntervalSince(rest.when) < 90
             ? "just now" : words.localizedString(for: rest.when, relativeTo: now)
-        return "\(Outing.part(rest.hour)) \(rest.near), \(ago)"
+        return "\(Outing.part(rest.hour, on: rest.season.dayOfYear)) \(rest.near), \(ago)"
     }
 
     static func clock(_ hour: Float) -> String {

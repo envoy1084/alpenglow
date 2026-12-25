@@ -7,6 +7,7 @@ struct Room {
     float4 lamps, sun;
     float4 settings; // doors open, strength of the lamps by day, distance, share of the sky inside
     float4 ends[2], before[2];
+    float4 table; // mist, clouds, rain and autumn on the carved lake
 };
 
 constant float3 amber = float3(1., .56, .24);

@@ -63,7 +63,7 @@ struct DayView: View {
         words.locale = Locale(identifier: "en_GB")
         words.dateFormat = "d MMMM"
         return
-            "\(Outing.part(day.begun)) in \(MenuBook.named(day.season)), paddled on \(words.string(from: day.when))"
+            "\(Outing.part(day.begun, on: day.season.dayOfYear)) in \(MenuBook.named(day.season)), paddled on \(words.string(from: day.when))"
     }
 
     static func time(_ seconds: Float) -> String {

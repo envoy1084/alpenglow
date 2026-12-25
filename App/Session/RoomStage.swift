@@ -109,6 +109,7 @@ extension Director {
         room.plan(dt, settings.outing.opening, open: isPlanning)
         if scene.weather != room.weather { scene.weather = room.weather }
         room.light(dt, scene.boathouse, lamps(page), atOnce: atOnce)
+        scene.boathouse.gather(isPlanning ? settings.outing.opening : nil, dt, atOnce: atOnce)
         if isPlanning {
             scene.boathouse.lightRelief(hour: settings.outing.hour)
         } else if case .day(let id) = page, let day = day(id) {

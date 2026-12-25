@@ -78,15 +78,30 @@ vertex float4 carveShadow(uint id [[vertex_id]], device const Timber *points [[b
     return onCarving(float3(points[id].place), room);
 }
 
-inline float3 carving(float3 p, float3 v, float3 n, float2 uv, float3 wood, constant Room &room,
+constant float3 tableUp = float3(0., -.292372, .956305);
+
+// Clouds small enough for the table, and the shade they throw. They drift up the lake.
+inline float tableCloud(float2 uv, float time, float cover) {
+    float2 at = uv * float2(9., 5.) - time * float2(.05, .012);
+    float puff = brokenNoise(at) * .65 + brokenNoise(at * 2.7 + 9.) * .35;
+    return smoothstep(.72 - .55 * cover, .92 - .5 * cover, puff);
+}
+
+inline float3 carving(float3 p, float3 v, float3 n, float2 uv, float3 wood, float time, constant Room &room,
                       texture2d<float> bed, depth2d<float> peaks, float3 outside) {
     float3 d = p - tableCentre;
-    float height = dot(d, float3(0., -.292372, .956305));
+    float height = dot(d, tableUp);
     float layer = round((height - .006) / .00881);
     float3 oak = wood * float3(1.7, 1.95, 2.3) * (.72 + .4 * hash(float2(layer, 5.)));
     float3 resin = bed.sample(smooth_, uv, bias(rebuilt)).rgb * float3(.85, .74, .65);
     float lake = smoothstep(.001, -.003, height) * step(.0, min(min(uv.x, uv.y), min(1. - uv.x, 1. - uv.y)));
+    // In autumn the larches and beeches of the slopes glow, and the high ground bleaches.
+    float wooded = smoothstep(.004, .02, height) * smoothstep(.115, .07, height);
+    oak *= mix(float3(1.), mix(float3(1.12, 1.04, .9), float3(1.25, .70, .34), wooded), room.table.w * .8);
     float3 pigment = mix(oak, resin, lake);
+    float wet = room.table.z * step(.5, saturate(dot(n, tableUp)) + lake);
+    pigment *= 1. - .42 * wet * (1. - lake);
+    float cover = room.sun.w * room.table.y, shine = 0.;
     float power = room.sun.w > 0. ? 1. : room.lamps.x;
     float3 light = outside * .003;
     // The boat lamp catches the near slopes even when the light above the table is off.
@@ -101,6 +116,8 @@ inline float3 carving(float3 p, float3 v, float3 n, float2 uv, float3 wood, cons
             visibility += peaks.sample_compare(compare, coord, q.z + .0012) / 6.;
         }
         float3 l = normalize(room.sun.xyz - d);
+        if (cover > .02)
+            visibility *= 1. - .82 * tableCloud(uv, time, cover) * smoothstep(.02, .2, cover);
         float3 tint = room.sun.w > 0.
                           ? mix(float3(1., .51, .29), float3(1., .91, .75), smoothstep(.3, 1.5, room.sun.z))
                           : amber;
@@ -111,19 +128,32 @@ inline float3 carving(float3 p, float3 v, float3 n, float2 uv, float3 wood, cons
         if (room.sun.w == 0.)
             power *= .032;
         if (room.sun.w > 0.)
-            power *= 1.6;
+            // The film opens up for the dusk in the doorway, and the lamp has to step back with it.
+            power *= 1.6 * (1. - .8 * room.table.z) * pow(room.settings.y / 32., .75);
         light += power * (direct * pool + fill);
+        shine = power * pool * visibility * wet * pow(saturate(dot(n, normalize(l + v))), 90.) * .1;
     }
     float edge = min(min(uv.x, uv.y), min(1. - uv.x, 1. - uv.y));
     // Sawn through, the mountains show their layers. From above that edge is only a thin dark line.
-    float upright = 1. - smoothstep(.3, .6, abs(dot(n, float3(0., -.292372, .956305))));
-    if (edge < .0008 && upright > 0. && dot(v, float3(0., -.292372, .956305)) < .75) {
+    float upright = 1. - smoothstep(.3, .6, abs(dot(n, tableUp)));
+    if (edge < .0008 && upright > 0. && dot(v, tableUp) < .75) {
         float groove = .62 + .38 * smoothstep(.0, .22, abs(fract((height - .006) / .00881) - .5));
         light += amber * (room.lamps.y * .0032 + room.lamps.x * .02) + outside * .006;
         return pigment * light * groove * upright;
     }
-    return pigment * light * mix(.031, 1., smoothstep(.0001, .0015, edge)) +
-           lake * outside * .01 * pow(1. - saturate(dot(n, v)), 4.);
+    float3 c = (pigment * light + shine * float3(1., .9, .75)) * mix(.031, 1., smoothstep(.0001, .0015, edge)) +
+               lake * outside * .01 * pow(1. - saturate(dot(n, v)), 4.);
+    float mist = room.sun.w * max(room.table.x, room.table.z * .3);
+    if (mist > .01) {
+        // It lies on the lake and fills the valley, thinner towards its ragged top.
+        float2 at = uv * float2(7., 4.) - time * float2(.02, .006);
+        float ragged = brokenNoise(at) * .6 + brokenNoise(at * 3.1 + 4.) * .4;
+        float deep = max(0., .012 + .05 * ragged - height) / max(.3, dot(v, tableUp));
+        float veil =
+            .8 * (1. - exp(-deep * 26. * mist * smoothstep(.25, .7, ragged))) * smoothstep(0., .03, edge);
+        c = mix(c, light * float3(.30, .33, .37), veil);
+    }
+    return c;
 }
 
 fragment Shaded paintBoathouse(RoomIn in [[stage_in]], constant Frame &f [[buffer(0)]],
@@ -151,7 +181,7 @@ fragment Shaded paintBoathouse(RoomIn in [[stage_in]], constant Frame &f [[buffe
     if (kind == 9) {
         // On the cut edges the survey coordinates collapse to a line. Run the grain across the strata.
         float3 local = roomDirection(normal, room);
-        float height = dot(p - tableCentre, float3(0., -.292372, .956305));
+        float height = dot(p - tableCentre, tableUp);
         float2 cut = float2(uv.x + uv.y, height);
         base *= colour.sample(tiled, abs(local.z) < .5 ? cut : uv, bias(rebuilt)).rgb;
     } else if (mapped) {
@@ -181,7 +211,7 @@ fragment Shaded paintBoathouse(RoomIn in [[stage_in]], constant Frame &f [[buffe
     if (kind == 10 && item.surface.w < 0.) {
         c = amber * item.surface.y * .042;
     } else if (kind == 9) {
-        c = carving(p, v, n, uv, base, room, bed, peaks, outside);
+        c = carving(p, v, n, uv, base, f.eye.w, room, bed, peaks, outside);
     } else {
         float3 outward = roomDirection(normal, room);
         bool exposed = kind == 2 || (abs(p.x) > 3.70 && p.x * outward.x > 1.) ||
@@ -259,7 +289,7 @@ fragment Shaded paintBoathouse(RoomIn in [[stage_in]], constant Frame &f [[buffe
             if (kind == 5 && distance(p, tableCentre) < 1.16) {
                 float3 d = tableCentre + room.sun.xyz - p;
                 float3 reflected = mix(float3(.055, .043, .03), float3(.92, .7, .45), pow(saturate(n.z), 4.));
-                float strength = room.sun.w > 0. ? 1. : room.lamps.x * .045;
+                float strength = room.sun.w > 0. ? pow(room.settings.y / 32., .75) : room.lamps.x * .045;
                 c += strength * (base * reflected + lampGlint(d, n, v, .18, base) * 2.);
             }
             if (kind == 11)

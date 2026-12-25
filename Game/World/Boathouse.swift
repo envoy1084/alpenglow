@@ -75,6 +75,14 @@ final class Boathouse {
     var lamps = V4.zero
     /// Angle around the table in radians from its right edge, height in metres above its centre.
     var sunLamp: (angle: Float, height: Float)?
+    /// Mist, clouds, rain and autumn over the carved lake, each 0 to 1.
+    private(set) var tableSky = V4.zero
+
+    /// The weather of a trip gathers over the table within a second.
+    func gather(_ weather: Weather?, _ dt: Float, atOnce: Bool) {
+        let sky = weather.map { V4($0.mist, $0.clouds, $0.rain, $0.autumn) } ?? .zero
+        tableSky += (sky - tableSky) * (atOnce ? 1 : 1 - exp(-dt * 3))
+    }
 
     /// The four positions of the trial lamp, following its arc continuously through the west.
     func lightRelief(hour: Float) {

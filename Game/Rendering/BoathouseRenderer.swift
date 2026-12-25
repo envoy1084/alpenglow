@@ -15,6 +15,7 @@ final class BoathouseRenderer {
         var settings = V4.zero
         var ends = (V4.zero, V4.zero)
         var before = (V4.zero, V4.zero)
+        var table = V4.zero
     }
 
     private struct Piece {
@@ -99,6 +100,7 @@ final class BoathouseRenderer {
         room.lamps = house.lamps * gain
         previousDoors = frame.forward.w > 0 ? room.settings.x : house.doors
         room.settings = V4(house.doors, gain, range, 1 + day * 2.5)
+        room.table = house.tableSky
         if let sun = house.sunLamp {
             room.sun = V4(cos(sun.angle), sin(sun.angle), sun.height, 1)
         } else {

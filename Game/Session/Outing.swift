@@ -66,9 +66,9 @@ struct Outing: Codable, Equatable {
         set { clock = newValue == moment.hour ? nil : newValue }
     }
 
-    /// What people call this part of the day.
-    static func part(_ hour: Float) -> String {
-        switch hour {
+    /// What people call this part of the day. In October the evening is hours earlier than in July.
+    static func part(_ hour: Float, on dayOfYear: Float) -> String {
+        switch Weather().hour(like: hour, on: dayOfYear) {
         case ..<4.5: "Night"
         case ..<6: "First light"
         case ..<8.5: "Early morning"

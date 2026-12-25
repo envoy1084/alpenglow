@@ -38,7 +38,8 @@ struct DayArc: View {
             HStack(alignment: .firstTextBaseline, spacing: 12 * scale) {
                 Text(MenuBook.clock(hour)).font(Typeface.words(23 * scale, 640))
                     .foregroundStyle(isLit ? Palette.warm : Palette.chosen)
-                Text(Outing.part(hour)).font(Typeface.words(21 * scale)).foregroundStyle(Palette.quiet)
+                Text(Outing.part(hour, on: dayOfYear)).font(Typeface.words(21 * scale)).foregroundStyle(
+                    Palette.quiet)
             }
         }
         .padding(.vertical, 6 * scale)
