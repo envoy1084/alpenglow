@@ -1,7 +1,19 @@
 # Shore sources
 
-Run `research/scratchpad/venv/bin/python -I Art/Materials/ground.py` to rebuild the ground maps.
-It fetches 2K JPEGs and reads only the named JPEG maps in the ambientCG archives.
+`make assets` builds the shore. Its `waterfront` step plants the forest before placing roots under those trees.
+To rebuild just the loose stone, wood and ground with the lake, forest, waterfront and limestone already baked,
+use the scan library in `KAYAK_ASSETS` and run from the project root.
+
+```sh
+python=research/scratchpad/venv/bin/python
+"$python" -I Art/Materials/ground.py
+lockf -k /tmp/alpenglow-blender.lock blender -b --disable-autoexec --python-exit-code 1 \
+    --python Art/Shore/extract.py -- Branch Twig Tangle MossBlock MossSlab Root
+"$python" -I Art/Shore/stock.py Branch Twig Tangle MossBlock MossSlab Root
+"$python" -I Art/Shore/scatter.py
+```
+
+`ground.py` fetches 2K JPEGs and reads only the named maps in the ambientCG archives.
 The last relief layer stores the fine grain of Rock 051. The terrain samples it once within six metres.
 
 Scans are toned to one grey limestone and cut to three levels by the scripts in this folder. Sedge, reeds, pondweed, ivy,
@@ -13,6 +25,10 @@ centre XYZ, half extents XYZ and heading in radians. Rebuild the meshes before t
 `margin.py` paints and models hart's tongue, brambles, stonewort, moss cushions and shells here.
 `deposits.py` places wood and gravel at the surveyed mouths. Only the shading and the placement
 of existing wood scans change. `Lakeside.bin` marks the basin cells within 37 m of the lake at kayak draught.
+
+`heaps.py` drops blocks and wood on the surveyed slope. Crests in Coast Land Rocks 04 locate patches of closed
+limestone flakes. `undercut.py` reads `Forest/Plants.bin` to place roots, twigs and litter. The last float of each
+32-byte scatter record limits how far this detail shows in metres at High. Zero keeps the usual range for that kind.
 
 | Asset | Author | Licence | From |
 | --- | --- | --- | --- |

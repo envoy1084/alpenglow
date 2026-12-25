@@ -31,8 +31,8 @@ def sections(points):
     if hi < -.25 or lo > 1.0:
         return
     # The kayak spans -10 to +26 cm at rest. Use its nearest slice for partly submerged rocks.
-    bottom = -.1 if hi > -.1 else hi - .05
-    top = .26 if lo < .26 else lo + .05
+    bottom = min(-.1, hi - .05)
+    top = max(.26, lo + .05)
     band = points[(points[:, 1] >= bottom) & (points[:, 1] <= top)][:, ::2]
     if len(band) < 4:
         return
@@ -41,7 +41,8 @@ def sections(points):
     axes[:, 1] = [-axes[1, 0], axes[0, 0]]
     u, v = (band @ axes).T
     wide = np.ptp(u)
-    if wide < .16:
+    # Narrow, half-submerged stones can still catch the stem of the kayak.
+    if wide < .075:
         return
     count = min(17, int(np.ceil(wide / .16)))
     # Sample each slice through the middle. The corners of a bounding box would
@@ -66,7 +67,7 @@ def contacts(table, kinds):
     rows = []
     for index, kind in enumerate(kinds):
         name = kind["name"]
-        if "grown" in kind or name in ("Branch", "Root", "FaceA", "FaceB"):
+        if "grown" in kind or name in ("Branch", "Root", "Tangle", "Twig", "FaceA", "FaceB"):
             continue
         points = vertices(name, 0)
         instances = table[table["k"] == index]
