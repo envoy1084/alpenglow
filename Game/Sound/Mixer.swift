@@ -51,6 +51,8 @@ final class Mixer {
     private let near = (samples(Mixer.block), samples(Mixer.block))
     private let far = (samples(Mixer.block), samples(Mixer.block))
     private let room = Room()
+    private let valley = Room(outdoors: true)
+    private let send = samples(Mixer.block)
     private let limiter = Limiter()
     private var press = RangePress()
     private var muffle = (Smooth(), Smooth(), Smooth(), Smooth())
@@ -71,6 +73,7 @@ final class Mixer {
     deinit {
         buses.forEach { $0.deallocate() }
         scratch.deallocate()
+        send.deallocate()
         gains.deallocate()
         near.0.deallocate()
         near.1.deallocate()
@@ -145,10 +148,15 @@ final class Mixer {
                 toward: texture, listener: hearing.listener, buses[bus], buses[bus + 1], scratch: scratch,
                 count: count)
         }
+        var decay: Float = 0
+        send.update(repeating: 0, count: count)
         for voice in voices where !voice.free {
-            let bus = voice.group(listener: hearing.listener).rawValue * 2
-            voice.render(
-                listener: hearing.listener, buses[bus], buses[bus + 1], scratch: scratch, count: count)
+            let group = voice.group(listener: hearing.listener)
+            let bus = group.rawValue * 2
+            let seconds = voice.render(
+                listener: hearing.listener, buses[bus], buses[bus + 1], scratch: scratch,
+                send: send, level: gains[group.rawValue], count: count)
+            decay = max(decay, seconds)
         }
         let time = Float(count) / soundRate
         let ease = 1 - exp(-time / 0.02)
@@ -189,6 +197,7 @@ final class Mixer {
         let event = SoundGroup.event.rawValue * 2
         window.follow(body: near, event: (buses[event], buses[event + 1]), hush: hearing.hush, count: count)
         room.render(near.0, near.1, amount: enclosed, count: count)
+        valley.tail(send, far.0, far.1, seconds: decay, count: count)
         let tune = (buses[music], buses[music + 1])
         let touch = (
             buses[SoundGroup.interface.rawValue * 2], buses[SoundGroup.interface.rawValue * 2 + 1]

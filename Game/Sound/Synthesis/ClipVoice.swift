@@ -20,12 +20,19 @@ struct Shot {
     var cutoff: Float = 20000
     /// Seconds until it reaches the listener.
     var delay: Float = 0
+    var shade: Float = 0
+    /// A nearby attack the walls can answer.
+    var reflect = false
+    var returning = false
+    /// Decay time of the diffuse sound that follows a loud attack.
+    var tail: Float = 0
 }
 
 final class ClipVoice {
     private var shot: Shot?
     private var place: Double = 0
     private var tone = Smooth()
+    private var shadow = SoundShadow()
     private var ears = Ears()
 
     deinit { ears.free() }
@@ -43,11 +50,15 @@ final class ClipVoice {
         self.shot = shot
         place = 0
         tone = Smooth()
+        shadow = SoundShadow()
         ears.reset()
     }
 
-    func render(listener: Listener, _ left: Samples, _ right: Samples, scratch: Samples, count: Int) {
-        guard let shot else { return }
+    func render(
+        listener: Listener, _ left: Samples, _ right: Samples, scratch: Samples, send: Samples, level: Float,
+        count: Int
+    ) -> Float {
+        guard let shot else { return 0 }
         let data = shot.clip.data
         let last = shot.clip.count - 1
         let share = Smooth.share(shot.cutoff)
@@ -62,8 +73,15 @@ final class ClipVoice {
             scratch[n] = tone.pass((data[i] + (data[i + 1] - data[i]) * part) * shot.gain, share)
             place += Double(shot.pace)
         }
+        shadow.apply(scratch, shot.shade, count)
+        if shot.tail > 0, let p = shot.place {
+            let distance = max(shot.near, simd_distance(p, listener.place))
+            let gain = level * pow(shot.near / distance, shot.falloff)
+            for n in 0..<count { send[n] += gain * scratch[n] }
+        }
         ears.render(
             scratch, left, right, count: count, place: shot.place ?? listener.place, listener: listener,
             near: shot.near, falloff: shot.falloff, spread: shot.place == nil ? 1 : shot.spread)
+        return shot.tail
     }
 }

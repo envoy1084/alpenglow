@@ -16,6 +16,7 @@ struct Texture {
     /// Level and playback speed of the emitter's recording.
     var grain: Float = 0
     var pace: Float = 1
+    var shade: Float = 0
 }
 
 /// A sudden entry of something into water.
@@ -49,6 +50,7 @@ final class Emitter {
     private var sprayFilter = Resonator()
     private var spray: Float = 0
     private var sprayFall: Float = 0
+    private var shadow = SoundShadow()
     private var flutter = Smooth()
     private var now = Texture()
     private var heard = false
@@ -166,6 +168,7 @@ final class Emitter {
             grains?.render(
                 into: scratch, count: count, gain: grain.start, step: grain.step * each, pace: target.pace)
         }
+        shadow.apply(scratch, target.shade, count)
         ears.render(
             scratch, left, right, count: count, place: now.place, listener: listener, near: near, falloff: falloff,
             spread: spread)

@@ -21,6 +21,7 @@ final class SoundStage {
     let score: Score
     let mixer: Mixer
     private let board: SoundBoard
+    private var shading: Shading
     private let paddle: PaddleSound
     private let hull: HullSound
     private let paddler: PaddlerSound
@@ -66,6 +67,7 @@ final class SoundStage {
         deep = board.add(Emitter(.water, near: 10, spread: 0.8, seed: 241))
         score = Score(folder.appendingPathComponent("Score"))
         mixer = Mixer(board.emitters)
+        shading = Shading(lake, count: board.emitters.count)
     }
 
     /// Opens the speakers. Without it the stage stays silent and can be rendered to a file.
@@ -118,6 +120,8 @@ final class SoundStage {
                 forward: eye.forward), levels: levels, stems: score.levels, submerged: submerged,
             enclosed: max(enclosed, scene.boathouse.tied ? 1 : shelter.cover(eye.position)), hush: max(hush, night)
         )
+        valley.answer(eye.position)
+        shading.update(board, listener: eye.position, dt)
         mixer.post(hearing, board.textures, board.cues, music: score.playing)
         board.clear()
     }

@@ -7,7 +7,7 @@ final class SoundBoard {
     let library: ClipLibrary
     private(set) var emitters: [Emitter] = []
     var textures: [Texture] = []
-    private(set) var cues: [Cue] = []
+    var cues: [Cue] = []
     var noise = Noise(1084)
 
     init(_ library: ClipLibrary) { self.library = library }

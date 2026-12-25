@@ -136,7 +136,8 @@ final class Wildlife {
             Shot(
                 clip: list.any(&dice), group: .wildlife, place: singer.place,
                 gain: dice.between(0.38, 0.6) * close,
-                pace: singer.pace * dice.between(0.99, 1.01), near: singer.species.near, spread: 0.05))
+                pace: singer.pace * dice.between(0.99, 1.01), near: singer.species.near, spread: 0.05,
+                reflect: ["Raven", "Coot"].contains(singer.species.clip)))
         board.noise = dice
     }
 

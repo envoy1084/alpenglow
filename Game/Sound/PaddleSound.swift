@@ -98,7 +98,8 @@ final class PaddleSound {
         board.play(
             Shot(
                 clip: contact, group: .paddle, place: place, gain: 0.07 + 0.20 * force,
-                pace: pick.between(0.93, 1.08), near: 1.3, falloff: 0.5, delay: delay))
+                pace: pick.between(0.93, 1.08), near: 1.3, falloff: 0.5, delay: delay,
+                reflect: slap > 0.25 || force > 0.45))
         board.splash(
             emitter,
             Splash(
