@@ -258,6 +258,7 @@ final class Renderer {
         // Lamps on board come on while the sun goes down.
         let dusk = min(1, max(0, (0.06 - scene.weather.sun.y) / 0.10))
         person.clothes = scene.kayak.outfit
+        person.hour = scene.weather.hour
         near.isOn = quality.nearLight
         let craftObjects = craft.objects(
             scene.kayak, held: scene.body.paddle, deck: contact.deck, eye: scene.eye.position, dusk: dusk,
@@ -277,6 +278,7 @@ final class Renderer {
             weather: scene.weather, moved: frame.forward.w > 0)
         person.pose(
             scene.body, boat: craftObjects[0], time: scene.time, fov: scene.eye.fov, moved: frame.forward.w > 0)
+        frame.lens.x = person.inside ? 0.4 : 0
         try farShore.prepare(scene.farShore, scene.weather, eye: scene.eye.position)
         let command = try frames.submit(presenting: drawable, noSoonerThan: framePause) { command, slot in
             try wildlife.prepare(scene.wildlife.creatures, frame: frame, index: slot)
@@ -284,6 +286,7 @@ final class Renderer {
             let turn = Matrix([1, 0, 0, 0], [0, -1, 0, 0], [0, 0, 1, 0], [0, -2 * scene.eye.position.y, 0, 1])
             below.clip = fit * frame.clip * turn
             below.air.z = 1
+            below.lens.x = 0
             // What the vertices need comes first, so the GPU can raise them while it works on sky and water.
             try terrain.update(command, frame)
             try sky.clouds.shade(command, frame, terrain: terrain, whole: whole)

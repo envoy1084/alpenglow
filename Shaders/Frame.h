@@ -30,6 +30,7 @@ struct Frame {
     float4 wash;     // her speed, radians turned per metre, height and shift of the mirror's picture
     float4 veil;     // haze lying in the valley, second glow, share of a closed sky, base of the clouds in km
     float4x4 mirror; // from metres relative to the eye, below the lake, to the mirror's last picture
+    float4 lens;     // share of their true shape for things within arm's reach, 1 in the seat
 };
 
 struct Screen {

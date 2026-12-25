@@ -2,6 +2,7 @@
 #include "Droplets.h"
 #include "Near.h"
 #include "Models.h"
+#include "OwnLens.h"
 #include "Waterline.h"
 
 vertex ModelPoint placeModel(uint id [[vertex_id]], constant Frame &f [[buffer(0)]],
@@ -11,8 +12,8 @@ vertex ModelPoint placeModel(uint id [[vertex_id]], constant Frame &f [[buffer(0
     float4 p = float4(float3(v.place), 1.);
     ModelPoint out;
     out.offset = (item.now * p).xyz;
-    out.clip = f.clip * float4(out.offset, 1.);
-    out.before = f.previous * float4((item.before * p).xyz, 1.);
+    out.clip = onPicture(out.offset, f);
+    out.before = onLastPicture((item.before * p).xyz, f);
     out.normal = (item.now * float4(unfold(short2(v.normal)), 0.)).xyz;
     out.uv = v.uv;
     out.above[0] = f.air.z > 0. ? out.offset.y + f.eye.y + .01 : 1.;
@@ -194,7 +195,7 @@ fragment Shaded paintModel(ModelIn in [[stage_in]], bool front [[front_facing]],
     c += s.albedo * item.glow.rgb;
     Shaded out;
     out.color = float4(throughAir(c, in.offset, air), 1.);
-    out.motion = screenMotion(f.clip * float4(in.offset, 1.), in.before, f);
+    out.motion = screenMotion(onPicture(in.offset, f), in.before, f);
     return out;
 }
 

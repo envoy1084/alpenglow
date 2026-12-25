@@ -28,6 +28,7 @@ struct Frame {
     var wash = V4.zero
     var veil = V4.zero
     var mirror = identity
+    var lens = V4.zero
 }
 
 /// Reversed depth with no far plane keeps the kayak and the far summits equally sharp.
