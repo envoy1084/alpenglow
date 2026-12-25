@@ -31,7 +31,7 @@ struct GraphicsQuality: Codable, Equatable {
     var waterGrids = WaterGrids()
     /// Drops against the usual number.
     var sprayShare: Float = 1
-    /// Pixels round the horizon of the painted clouds. Painting takes 256 slices, so it must divide by them.
+    /// Pixels round the horizon of the painted clouds.
     var cloudWidth = 5120
     /// How closely the light between things is looked at. Mirrors `Rays` in Shaders/Frame/Near.metal.
     struct NearRays: Codable, Equatable {

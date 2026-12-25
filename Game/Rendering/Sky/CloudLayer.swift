@@ -6,7 +6,7 @@ import simd
 /// Clouds painted over a panorama a slice at a time, and the shade they throw over the basin.
 /// Two finished paintings drift with the wind and blend while the next is made.
 final class CloudLayer {
-    private static let slices = 512
+    static let slices = 512
     private static let shadeSlices = 32
     private let vapour, cumulus, cast: MTLComputePipelineState
     /// Tiling noise: soft masses, puffs, fine puffs.
@@ -106,10 +106,15 @@ final class CloudLayer {
 
     func paint(_ encoder: MTLComputeCommandEncoder, clear: MTLTexture, ambient: MTLBuffer, slices: Int) {
         let target = paintings[2]
-        let width = target.width / Self.slices
         let count = min(slices, Self.slices - slice)
-        brush(encoder, over: target, from: slice * width, width: count * width, clear, ambient)
+        let columns = Self.columns(of: target.width, from: slice, count: count)
+        brush(encoder, over: target, from: columns.lowerBound, width: columns.count, clear, ambient)
         slice += count
+    }
+
+    /// The columns that some slices cover. A width need not divide by the slices: every column belongs to one of them.
+    static func columns(of width: Int, from slice: Int, count: Int) -> Range<Int> {
+        slice * width / slices..<(slice + count) * width / slices
     }
 
     func shade(_ command: MTLCommandBuffer, _ frame: Frame, over ridges: RidgeShade, _ schedule: FrameSchedule)

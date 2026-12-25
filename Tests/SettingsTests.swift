@@ -99,6 +99,12 @@ extension Trials {
             check("parts of \(richer) below \(poorer)", Float(pairs.filter { $0.0 < $0.1 }.count), 0...0, "")
             check("parts above it", Float(pairs.filter { $0.0 > $0.1 }.count), 9...18, "")
         }
+        // A column of sky that no slice covers stays black. The clouds are painted a slice at a time.
+        for level in Level.allCases {
+            let width = quality(level).0.cloudWidth
+            let painted = (0..<CloudLayer.slices).flatMap { CloudLayer.columns(of: width, from: $0, count: 1) }
+            check("columns of sky left out on \(level)", painted == Array(0..<width) ? 0 : 1, 0...0, "")
+        }
         var own = quality(.low).1
         own.display.frameLimit = .thirty
         own.graphics.filmGrain = 1
