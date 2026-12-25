@@ -152,7 +152,8 @@ final class Renderer {
             largest: Self.size(max(governor.fixed ?? 0, quality.drawn.upperBound), of: output), output: output,
             rebuiltWidth: quality.rebuiltWidth)
         let eye = scene.eye
-        let aspect = Float(width) / Float(height)
+        // The display's shape. The drawn size is rounded, and a view that followed it would jump with the share.
+        let aspect = Float(output.width) / Float(output.height)
         let jitter = temporal.jitter(width: width, height: height)
         let turned = view(.zero, eye.forward, eye.up)
         let matrix = Lens.projection(fov: eye.fov, aspect: aspect) * turned
