@@ -13,6 +13,8 @@ final class TerrainRenderer {
     }
 
     let cliff: CliffRenderer
+    /// Set while the eye is in the boathouse.
+    var opening: BoathouseOpening?
     let survey: Survey
     let basin, shore, falls: MTLTexture
     /// Shade of the mountains (height it reaches, openness) and of the clouds.
@@ -82,7 +84,7 @@ final class TerrainRenderer {
         cliff.bindGround(encoder)
         encoder.setVertexTextures([basin, shore, falls, reliefs, cover, fallsCover, woods])
         let eye = simd_make_float3(frame.eye)
-        let sides = ViewSides(frame.clip)
+        let sides = ViewSides(frame.clip, through: opening)
         (mirror ? coarse : grid).draw(encoder, around: [eye.x, eye.z]) { low, high, spacing in
             // Heights are averaged over a cell, rocks stand out by a pace or two, woods add up to forty metres,
             // and the Earth curves away.
@@ -94,10 +96,10 @@ final class TerrainRenderer {
                 low: V3(low.x - 4, ground.x - 4 - drop, low.y - 4) - eye,
                 high: V3(high.x + 4, ground.y + 4 + (length(far) > 900 ? 40 : 0), high.y + 4) - eye)
         }
-        cliff.draw(encoder, frame)
+        cliff.draw(encoder, frame, through: opening)
         encoder.setRenderPipelineState(placeMountains)
         // Ripples break up what the lake mirrors, so half as fine will do there.
-        mountains.draw(encoder, frame, stray: mirror ? pixel : pixel / 2)
+        mountains.draw(encoder, frame, stray: mirror ? pixel : pixel / 2, through: opening)
     }
 
     /// Paints the marked pixels that nothing covered since.

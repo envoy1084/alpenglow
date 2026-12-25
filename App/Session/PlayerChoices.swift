@@ -33,15 +33,26 @@ extension Director {
         if let before { changeDay(from: before.outing) }
     }
 
+    /// The menu waits in the boathouse.
+    var isInRoom: Bool {
+        journey == nil && [.title, .menu].contains(interface.stage) && stagedStart == Boathouse.start
+    }
+
+    /// The most pictures a second. The room costs so little that it always moves smoothly, whatever the lake is set to.
+    var frameRate: Int {
+        isInRoom ? min(60, machine.refresh) : settings.display.frameLimit.rate(on: machine.refresh)
+    }
+
+    /// Whether every other picture is made from its neighbours.
+    var isSmoothing: Bool { settings.display.smoothMotion && machine.canSmooth && world != nil && !isInRoom }
+
     /// Picture, view and lake.
     func adoptPicture() {
         guard let world else { return }
         world.renderer.framePause = framePause
         do {
-            let limit = settings.display.frameLimit.rate(on: machine.refresh)
             // Of two pictures a frame only one is drawn.
-            let isSmoothed = settings.display.smoothMotion && machine.canSmooth
-            try world.adopt(settings, limit: isSmoothed ? limit / 2 : limit, headroom: headroom)
+            try world.adopt(settings, limit: isSmoothing ? frameRate / 2 : frameRate, headroom: headroom)
         } catch {
             say("The picture stays as it was. \(error.localizedDescription)")
         }

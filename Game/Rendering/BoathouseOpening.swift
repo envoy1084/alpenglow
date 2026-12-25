@@ -31,6 +31,11 @@ struct BoathouseOpening {
         return !shut && min(dot(left, offset), dot(right, offset)) >= -radius
     }
 
+    /// The same for a place as the eye sees it. What lies in the house or under it always shows.
+    func shows(_ offset: V3, reach: Float) -> Bool {
+        length(SIMD2(offset.x, offset.z)) < reach + 14 || sees(eye + offset, radius: reach)
+    }
+
     func swarms(_ centres: [V4]) -> [V4] {
         centres.filter { sees(simd_make_float3($0), radius: 2) }
     }

@@ -87,9 +87,6 @@ final class BoathouseRenderer {
                 BoathouseMesh(device, assets: assets, name: "Boathouse", models: models),
                 BoathouseLight(device, assets: assets)
             )
-        } else if range > 100 {
-            close = nil
-            previousSun = nil
         }
         room.axes = Boathouse.axes
         room.axes.columns.3 = V4(offset, 1)

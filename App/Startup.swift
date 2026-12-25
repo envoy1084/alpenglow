@@ -8,6 +8,7 @@ enum Startup {
         do {
             if try Playthrough.runIfAsked(resources: resources) { return }
             if try SoundCapture.runIfAsked(resources: resources) { return }
+            if try LobbyTimes.runIfAsked(resources: resources) { return }
             if try Capture.runIfAsked(resources: resources) { return }
         } catch {
             FileHandle.standardError.write(Data("\(error.localizedDescription)\n".utf8))

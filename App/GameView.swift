@@ -13,6 +13,7 @@ final class GameView: GameSurface {
     private var wheeled: Float = 0
     private var paced: Float?
     private var peeked = false
+    private var wasInRoom = false
 
     init(frame: NSRect, gpu: MTLDevice, resources: URL) {
         director = Director(saves: Rehearsal.saves ?? .standard)
@@ -99,9 +100,9 @@ final class GameView: GameSurface {
         let screen = window?.screen ?? NSScreen.main
         director.machine.refresh = screen?.maximumFramesPerSecond ?? 60
         director.machine.highRange = (screen?.maximumPotentialExtendedDynamicRangeColorComponentValue ?? 1) > 1.05
-        let limit = display.frameLimit.rate(on: director.machine.refresh)
+        let limit = director.frameRate
         let steady = director.machine.refresh % limit == 0
-        let isSmoothed = display.smoothMotion && director.machine.canSmooth && director.world != nil
+        let isSmoothed = director.isSmoothing
         // Ninety does not divide 120. The display is asked for its own rate and each frame then waits its time.
         preferredFramesPerSecond = isSmoothed ? limit / 2 : steady ? limit : director.machine.refresh
         director.framePause = steady ? 0 : 1 / Double(limit)
@@ -151,6 +152,11 @@ final class GameView: GameSurface {
             return nil
         }
         if interface.size != bounds.size { interface.size = bounds.size }
+        if director.isInRoom != wasInRoom {
+            wasInRoom = director.isInRoom
+            windowChanged()
+            director.adoptPicture()
+        }
         let stage = interface.stage
         usesRelativeMouse = stage == .playing
         overlay.passes = passing(stage)

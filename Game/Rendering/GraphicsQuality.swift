@@ -45,4 +45,16 @@ struct GraphicsQuality: Codable, Equatable {
     var buildingReach: Float = 1
     /// Makes the picture halfway between two frames too, for about 7 ms a frame on an M3 Pro.
     var isMotionSmoothed = false
+
+    /// For the boathouse. The room hardly moves, so its picture settles from fewer pixels, and what lies outside the
+    /// doors is small in it.
+    var indoors: GraphicsQuality {
+        var calm = self
+        calm.drawn = min(0.36, drawn.lowerBound)...min(0.55, drawn.upperBound)
+        calm.mirrorInterval = max(4, mirrorInterval)
+        calm.bankShadowInterval = max(8, bankShadowInterval)
+        calm.nearLight = nearLight.map { NearRays(slices: min(2, $0.slices), steps: min(5, $0.steps)) }
+        calm.groundReach = min(0.6, groundReach)
+        return calm
+    }
 }

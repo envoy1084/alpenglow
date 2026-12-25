@@ -36,6 +36,7 @@ enum ScreenCapture {
                 weather: .fair, season: .july, when: Date().addingTimeInterval(-7300))
         }
         // The same share every time makes two pictures comparable.
+        world.renderer.isForStills = !["lobby", "playthrough"].contains { Capture.value($0) != nil }
         world.renderer.governor.fixed = director.settings.display.resolution.share ?? 0.5
         director.interface.loaded = Capture.value("loaded").flatMap(Double.init) ?? 0.6
         let spec = MTLTextureDescriptor.texture2DDescriptor(

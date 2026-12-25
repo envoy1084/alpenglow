@@ -237,6 +237,7 @@ enum Capture {
             ?? Renderer(
                 device, resources: resources, lake: lake, farShore: scene.farShore, output: .bgra8Unorm)
         self.renderer = renderer
+        renderer.isForStills = true
         var quality = GraphicsQuality(settings.graphics, settings.display)
         quality.isMotionSmoothed = Capture.isSmooth
         try renderer.adopt(quality)

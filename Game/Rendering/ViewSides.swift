@@ -4,8 +4,11 @@ import simd
 /// The four side planes of a view, facing inwards. Places are metres from the eye.
 struct ViewSides {
     private let planes: [V4]
+    private var opening: BoathouseOpening?
 
-    init(_ clip: Matrix) {
+    /// From inside the boathouse only what stands before the open doors shows.
+    init(_ clip: Matrix, through opening: BoathouseOpening? = nil) {
+        self.opening = opening
         let rows = clip.transpose
         planes = [
             rows.columns.3 + rows.columns.0, rows.columns.3 - rows.columns.0, rows.columns.3 + rows.columns.1,
@@ -22,7 +25,7 @@ struct ViewSides {
     var each: (V4, V4, V4, V4) { (planes[0], planes[1], planes[2], planes[3]) }
 
     func sees(_ middle: V3, reach: Float) -> Bool {
-        planes.allSatisfy { dot($0, V4(middle, 1)) > -reach }
+        planes.allSatisfy { dot($0, V4(middle, 1)) > -reach } && opening?.shows(middle, reach: reach) != false
     }
 
     /// Whether any of an upright box may show.
@@ -30,5 +33,6 @@ struct ViewSides {
         let middle = V4((low + high) * 0.5, 1)
         let half = (high - low) * 0.5
         return planes.allSatisfy { dot($0, middle) > -dot(abs(simd_make_float3($0)), half) }
+            && opening?.shows(simd_make_float3(middle), reach: length(SIMD2(half.x, half.z))) != false
     }
 }

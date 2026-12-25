@@ -66,9 +66,11 @@ final class Mountains {
     }
 
     /// The mesh may be off by `stray` radians.
-    func draw(_ encoder: MTLRenderCommandEncoder, _ frame: Frame, stray: Float) {
+    func draw(
+        _ encoder: MTLRenderCommandEncoder, _ frame: Frame, stray: Float, through opening: BoathouseOpening?
+    ) {
         let eye = simd_make_float3(frame.eye)
-        let sides = ViewSides(frame.clip)
+        let sides = ViewSides(frame.clip, through: opening)
         let level = strays.lastIndex { $0 <= stray } ?? 0
         for block in blocks {
             let (low, high) = (block.low - eye, block.high - eye)

@@ -47,6 +47,11 @@ final class Renderer {
     var copy: PictureCopy?
     /// Least seconds between two frames, for rates that do not divide the display's.
     var framePause: Double = 0
+    /// For stills: nothing is left to settle in the frames after a cut.
+    var isForStills: Bool {
+        get { sky.paintsFinely }
+        set { sky.paintsFinely = newValue }
+    }
     var canSmooth: Bool { smoother != nil }
     /// The clouds have no picture yet at their new size.
     private var repaints = false
@@ -255,6 +260,9 @@ final class Renderer {
     ) throws -> MTLCommandBuffer {
         let whole = whole || repaints
         repaints = false
+        let opening = BoathouseOpening(eye: scene.eye.position, doors: scene.boathouse.doors)
+        let isInside = opening != nil
+        let quality = isInside ? quality.indoors : quality
         governor.update(within: quality.drawn)
         let size = Self.size(governor.fraction, of: output)
         let (width, height) = (size.x, size.y)
@@ -264,8 +272,6 @@ final class Renderer {
         guard let target = targets.last else { throw MetalFailure.allocation("scene targets") }
         let (color, motion, depth) = (target.color, target.motion, target.depth)
         if let reading = water.wake.reading() { scene.hear(reading, over: dt) }
-        let opening = BoathouseOpening(eye: scene.eye.position, doors: scene.boathouse.doors)
-        let isInside = opening != nil
         contact.update(
             dt, scene.kayak, scene.swell, scene.body,
             animals: scene.wildlife.pushes,
@@ -285,6 +291,8 @@ final class Renderer {
         opening?.expose(&frame)
         forest.opening = opening
         streams.opening = opening
+        terrain.opening = opening
+        water.opening = opening
         wildlife.opening = opening
         sky.clouds.prepare(&frame, cirrus: scene.weather.cirrus, whole: schedule.whole)
         let views = shadows.prepare(
@@ -316,7 +324,7 @@ final class Renderer {
             ? craft.ashore(scene.kayak, eye: scene.eye.position, dusk: dusk) : []
         frame.boat = craftObjects[0].now.inverse
         let company = lead.prepare(scene, dusk: dusk, moved: frame.forward.w > 0)
-        let sides = ViewSides(frame.clip)
+        let sides = ViewSides(frame.clip, through: opening)
         let objects =
             try craftObjects + ashore + company
             + settlement.objects(
@@ -357,7 +365,8 @@ final class Renderer {
             try water.update(
                 command, frame, swell: scene.swell, hull: craft.hull(scene.kayak), contact: contact,
                 solids: scene.moorings.standing(near: scene.kayak.position, within: 10), terrain: terrain,
-                sprayShare: quality.sprayShare, outfit: scene.kayak.outfit)
+                sprayShare: quality.sprayShare, outfit: scene.kayak.outfit,
+                isTied: isInside && scene.boathouse.tied)
 
             try shadows.draw(command, frame, views: views) { encoder, index in
                 boathouse.castShadows(encoder, view: views[index])

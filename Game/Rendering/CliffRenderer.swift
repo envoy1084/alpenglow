@@ -65,11 +65,14 @@ final class CliffRenderer {
         encoder.setVertexBytes(&count, length: MemoryLayout<Int32>.stride, index: 5)
     }
 
-    func draw(_ encoder: MTLRenderCommandEncoder, _ frame: Frame, shadow: ShadowMaps.View? = nil) {
+    func draw(
+        _ encoder: MTLRenderCommandEncoder, _ frame: Frame, shadow: ShadowMaps.View? = nil,
+        through opening: BoathouseOpening? = nil
+    ) {
         encoder.setRenderPipelineState(shadow == nil ? rock : shade)
         encoder.setCullMode(.none)
         withUnsafeBytes(of: frame.clip) { encoder.setMeshBytes($0.baseAddress!, length: $0.count, index: 2) }
-        let sides = ViewSides(frame.clip)
+        let sides = ViewSides(frame.clip, through: opening)
         for (index, wall) in walls.enumerated() {
             guard let (level, morph) = detail(wall, frame, sides, shadow: shadow) else { continue }
             let count = CliffWall.counts[level]

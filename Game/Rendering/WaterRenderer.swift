@@ -16,6 +16,9 @@ final class WaterRenderer {
     private let slope, chopSeed, rippleSeed, ripples, leans, chop, ripple: MTLTexture
     /// Direction and speed of the wind the ripples were seeded for.
     private var seeded: V3?
+    /// Set while the eye is in the boathouse.
+    var opening: BoathouseOpening?
+    private var turn = 0
     /// Sideways and upward shift of the swell, and the foam on its crests.
     let shape: MTLTexture
     let wake: WakeField
@@ -83,7 +86,7 @@ final class WaterRenderer {
 
     func update(
         _ command: MTLCommandBuffer, _ frame: Frame, swell: Swell, hull: WakeField.Hull, contact: WaterContact,
-        solids: [Obstacle], terrain: TerrainRenderer, sprayShare: Float, outfit: Outfit
+        solids: [Obstacle], terrain: TerrainRenderer, sprayShare: Float, outfit: Outfit, isTied: Bool
     ) throws {
         self.hull.wear(outfit)
         try command.compute("Waves") { encoder in
@@ -110,6 +113,15 @@ final class WaterRenderer {
             encoder.run(store, over: chop)
         }
         try command.mipmaps(shape, slope, chop, ripple)
+        // A boat that lies tied up in its house leaves no wake and throws no drops.
+        turn += 1
+        if isTied {
+            swirls = []
+            if turn % 2 == 0 {
+                try caustics.update(command, frame, waves: [slope, chop, ripple, wake.shape, wake.trail])
+            }
+            return
+        }
         try spray.update(command, frame, spouts: contact.spouts, shape: shape, wake: wake, share: sprayShare)
         try wake.advance(
             command, frame, hull: hull, contact: contact, solids: solids, swell: shape, terrain: terrain)
@@ -177,7 +189,7 @@ final class WaterRenderer {
         encoder.setFragmentTexture(caustics.map, index: CausticMap.slot)
         encoder.setFragmentTexture(sky.clouds.volume, index: 21)
         let eye = simd_make_float3(frame.eye)
-        let sides = ViewSides(frame.clip)
+        let sides = ViewSides(frame.clip, through: opening)
         grid.draw(encoder, around: [eye.x, eye.z]) { low, high, _ in
             // Dry land hides the lake that is drawn under it.
             if let ground = terrain.bounds(low - 4, high + 4), ground.x > 5 { return false }

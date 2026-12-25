@@ -68,6 +68,9 @@ final class SkyLight {
         ambient = buffer
     }
 
+    /// Clouds at their full size right after a cut, for stills.
+    var paintsFinely = false
+
     func update(_ command: MTLCommandBuffer, _ frame: Frame, _ schedule: FrameSchedule) throws {
         guard seeded, !schedule.whole else { return try paintWhole(command, frame) }
         for _ in 0..<schedule.skySteps { try takeStep(command, frame) }
@@ -92,7 +95,7 @@ final class SkyLight {
                 if sketch {
                     clouds.sketch(encoder, clear: clear, ambient: ambient)
                 } else {
-                    clouds.paint(encoder, clear: clear, ambient: ambient, slices: nil)
+                    clouds.paintWhole(encoder, clear: clear, ambient: ambient, finely: paintsFinely)
                 }
                 paint(encoder, strips: 0..<Self.strips)
             }

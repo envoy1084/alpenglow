@@ -12,6 +12,12 @@ final class CloudLayer {
     /// Tiling noise: soft masses, puffs, fine puffs.
     let volume: MTLTexture
     private var paintings: [MTLTexture]
+    /// The three at full size, and a coarse one for what must be there at once: the first look at a new light, and the
+    /// clouds behind the dark of a cut until a full painting takes their place.
+    private var canvases: [MTLTexture]
+    private let draft: MTLTexture
+    private var coarse: MTLTexture
+    private var isSketching = false
     /// Cloud clock at which each painting was begun, oldest first. The last is in progress.
     private var times: [Float] = [0, 0, 0]
     private var brush = Frame()
@@ -19,29 +25,43 @@ final class CloudLayer {
     private var shadeSlice = 0
     private var seeded = false
 
-    var older: MTLTexture { paintings[0] }
-    var newer: MTLTexture { paintings[1] }
+    var older: MTLTexture { isSketching ? draft : paintings[0] }
+    var newer: MTLTexture { isSketching ? draft : paintings[1] }
 
     init(_ device: MTLDevice, _ library: MTLLibrary, width: Int) throws {
         vapour = try library.kernel("bakeVapour")
         cumulus = try library.kernel("bakeClouds")
         cast = try library.kernel("castClouds")
         volume = try device.computeTarget(.rgba8Unorm, 128, 128, depth: 128, label: "Vapour")
-        paintings = try Self.canvases(device, width)
+        canvases = try Self.canvases(device, width)
+        paintings = canvases
+        coarse = try Self.canvas(device, width / 2)
+        draft = try Self.canvas(device, 640)
+    }
+
+    private static func canvas(_ device: MTLDevice, _ width: Int) throws -> MTLTexture {
+        try device.computeTarget(.rgba16Float, width, width / 4, label: "Clouds, \(width) wide")
     }
 
     private static func canvases(_ device: MTLDevice, _ width: Int) throws -> [MTLTexture] {
-        try (0..<3).map { try device.computeTarget(.rgba16Float, width, width / 4, label: "Clouds \($0)") }
+        try (0..<3).map { _ in try canvas(device, width) }
     }
 
     /// The next frame has to be painted whole.
-    func resize(_ device: MTLDevice, width: Int) throws { paintings = try Self.canvases(device, width) }
+    func resize(_ device: MTLDevice, width: Int) throws {
+        canvases = try Self.canvases(device, width)
+        paintings = canvases
+        coarse = try Self.canvas(device, width / 2)
+        slice = 0
+    }
 
     /// `whole` paints everything at once, for stills and after a cut in the weather.
     func prepare(_ frame: inout Frame, cirrus: Float, whole: Bool) {
         if slice == Self.slices {
             slice = 0
-            paintings.append(paintings.removeFirst())
+            // The coarse one leaves for good, and a full one that nobody shows is painted next.
+            paintings.removeFirst()
+            paintings.append(canvases.first { free in !paintings.contains { $0 === free } } ?? canvases[0])
             times.append(times.removeFirst())
         }
         if whole || !seeded {
@@ -57,9 +77,10 @@ final class CloudLayer {
         }
     }
 
-    /// The painting the picture shows after a cut, for a first look at the light it throws.
+    /// A small painting for a first look at the light it throws. Until `paint` it is the one that shows.
     func sketch(_ encoder: MTLComputeCommandEncoder, clear: MTLTexture, ambient: MTLBuffer) {
-        brush(encoder, over: older, from: 0, width: older.width, clear, ambient)
+        isSketching = true
+        brush(encoder, over: draft, from: 0, width: draft.width, clear, ambient)
     }
 
     private func brush(
@@ -73,14 +94,17 @@ final class CloudLayer {
         encoder.run(cumulus, over: target, size: MTLSize(width: width, height: target.height, depth: 1))
     }
 
-    /// Paints everything where `slices` is nil. The shade of the same frame comes first: it makes the noise.
-    func paint(_ encoder: MTLComputeCommandEncoder, clear: MTLTexture, ambient: MTLBuffer, slices: Int?) {
-        seeded = true
-        guard let slices else {
-            for target in paintings { brush(encoder, over: target, from: 0, width: target.width, clear, ambient) }
-            slice = 0
-            return
-        }
+    /// Everything at once, `finely` for a still and else fast enough to stay unseen behind the dark of a cut.
+    /// The shade of the same frame comes first: it makes the noise.
+    func paintWhole(_ encoder: MTLComputeCommandEncoder, clear: MTLTexture, ambient: MTLBuffer, finely: Bool) {
+        (seeded, isSketching) = (true, false)
+        slice = 0
+        let target = finely ? canvases[0] : coarse
+        paintings = [target, target, canvases[1]]
+        brush(encoder, over: target, from: 0, width: target.width, clear, ambient)
+    }
+
+    func paint(_ encoder: MTLComputeCommandEncoder, clear: MTLTexture, ambient: MTLBuffer, slices: Int) {
         let target = paintings[2]
         let width = target.width / Self.slices
         let count = min(slices, Self.slices - slice)
