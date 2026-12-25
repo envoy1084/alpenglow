@@ -84,7 +84,7 @@ struct CompassView: View {
                 if let x = offset(bearing, readout.heading, width) {
                     Text(Self.points[index])
                         .font(
-                            Typeface.words((index % 2 == 0 ? 15 : 12) * scale, index % 2 == 0 ? 650 : 470)
+                            Typeface.words((index % 2 == 0 ? 18 : 15) * scale, index % 2 == 0 ? 700 : 600)
                         )
                         .offset(x: x, y: 40 * scale)
                 }
@@ -106,6 +106,17 @@ struct CompassView: View {
                 ], startPoint: .leading, endPoint: .trailing)
         )
         .legible()
+        // A grey sky is nearly as bright as the letters.
+        .background(
+            EllipticalGradient(
+                stops: [
+                    .init(color: Palette.ink.opacity(0.40), location: 0),
+                    .init(color: Palette.ink.opacity(0.32), location: 0.3),
+                    .init(color: Palette.ink.opacity(0.12), location: 0.65), .init(color: .clear, location: 1),
+                ], endRadiusFraction: 0.5
+            )
+            .frame(width: width * 2.2, height: 280 * scale)
+        )
         .accessibilityLabel("Heading \(Int(readout.heading * 180 / .pi + 360) % 360) degrees")
     }
 
