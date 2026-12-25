@@ -38,7 +38,7 @@ def weaves():
     rib = np.maximum(np.exp(-(((x * 22) % 1 - 0.5) / 0.09) ** 2), np.exp(-(((y * 22) % 1 - 0.5) / 0.09) ** 2))
     yield "Ripstop", crease * 3 + rib * 1.6 + plain(x, y, 256) * 0.5, 0.35
     # A light shell crumples: flat facets that meet in soft ridges.
-    crumple = sum(size * np.abs(field(rng, blur)) for size, blur in ((2.6, 30), (0.9, 12), (0.3, 5)))
+    crumple = sum(size * np.abs(field(rng, blur)) for size, blur in ((1.5, 34), (0.4, 13), (0.08, 5)))
     yield "Shell", gaussian_filter(crumple, 1.6, mode="wrap") + plain(x, y, 256) * 0.55, 0.4
     yield "Cordura", plain(x, y, 64) * 5 * (1 + 0.12 * field(rng, 5)) + field(rng, 40) * 1.5, 0.9
     slope = np.abs((y * 24) % 2 - 1)
