@@ -54,6 +54,7 @@ final class Mixer {
     private let room = Room()
     private let valley = Room(outdoors: true)
     private let send = samples(Mixer.block)
+    private let hall = samples(Mixer.block)
     private let limiter = Limiter()
     private var press = RangePress()
     private var muffle = (Smooth(), Smooth(), Smooth(), Smooth())
@@ -75,6 +76,7 @@ final class Mixer {
         buses.forEach { $0.deallocate() }
         scratch.deallocate()
         send.deallocate()
+        hall.deallocate()
         gains.deallocate()
         near.0.deallocate()
         near.1.deallocate()
@@ -199,7 +201,12 @@ final class Mixer {
         }
         let event = SoundGroup.event.rawValue * 2
         window.follow(body: near, event: (buses[event], buses[event + 1]), hush: hearing.hush, count: count)
-        room.render(near.0, near.1, amount: enclosed, count: count)
+        // Her words stay clear of the echo in the boathouse.
+        let words = SoundGroup.speech.rawValue * 2
+        for n in 0..<count {
+            hall[n] = (near.0[n] + near.1[n] - buses[words][n] - buses[words + 1][n]) * 0.35
+        }
+        room.render(near.0, near.1, amount: enclosed, count: count, send: hall)
         valley.tail(send, far.0, far.1, seconds: decay, count: count)
         let tune = (buses[music], buses[music + 1])
         let touch = (

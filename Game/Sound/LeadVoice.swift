@@ -37,11 +37,12 @@ final class LeadVoice {
         guard let lead, let clip else { return }
         age = 0
         let mouth = lead.kayak.point(lead.body.eyes)
-        // She talks louder to somebody further off, as people do. Every word has to arrive over the water.
+        // She talks louder to somebody further off, as people do. Every word has to arrive over the water, so no cliff
+        // throws it back: two answers under a sentence sound like an echo in a tunnel.
         board.play(
             Shot(
                 clip: clip, group: .speech, place: mouth, near: 11, falloff: 0.35,
-                delay: distance(mouth, listener) / 343, reflect: true))
+                delay: distance(mouth, listener) / 343))
     }
 
     /// The vowels are loud and low. Eight samples taken together leave out the hiss of an S, which is said with the teeth
