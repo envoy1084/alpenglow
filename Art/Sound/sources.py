@@ -104,6 +104,9 @@ INSTRUMENTS = {
     "psaltery": ("VCSL", r"Bowed and Plucked/Pluck/"),
 }
 
+# Sound effects from the ElevenLabs library, saved by hand from a signed-in account as 48 kHz WAV. See CREDITS.md.
+LIBRARY = ("needles", "leaves", "breeze", "ridge", "lapping")
+
 
 def _fetch(url, target):
     if target.exists() and target.stat().st_size:
@@ -130,6 +133,11 @@ def recording(name):
         file = FREESOUND[name]
         folder = int(file.split("_")[0]) // 1000
         return decode(_fetch(f"https://cdn.freesound.org/previews/{folder}/{file}", CACHE / "freesound" / file))
+    if name in LIBRARY:
+        path = CACHE / "elevenlabs" / f"{name}.wav"
+        if not path.exists():
+            raise FileNotFoundError(f"{path} is missing. Save it from the ElevenLabs sound library, see CREDITS.md.")
+        return decode(path)
     if name in PLACES:
         path = PLACES[name][0]
         return decode(_fetch(COMMONS + path, CACHE / "commons" / f"{name}{Path(path).suffix}"))

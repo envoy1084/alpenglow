@@ -135,6 +135,29 @@ def strokes():
             save(f"Blade{force}", index, fade(band(water, 280, 15000), 0.015, 0.14))
 
 
+def level(x, seconds=0.6, share=0.8):
+    """Take the slow rise and fall out of a bed. The gusts of the game bring their own."""
+    power = signal.sosfiltfilt(signal.butter(1, 1 / seconds, fs=RATE, output="sos"), x**2)
+    return x / np.sqrt(np.maximum(power, 1e-3 * power.max())) ** share
+
+
+def weather():
+    """Air in needles and leaves, past the ears and over the ridges, and water that laps on a boat."""
+    for name, source, start, end, low, high in (
+        ("Needles", "needles", 0.5, 29.5, 140, 9000),
+        ("Leaves", "leaves", 0.5, 29.5, 420, 15000),
+        ("Breeze", "breeze", 0.5, 24.5, 70, 2600),
+        ("Ridge", "ridge", 0.5, 17.2, 90, 1800),
+        ("Lapping", "lapping", 0.1, 9.9, 170, 11000),
+    ):
+        x = band(recording(source)[int(start * RATE) : int(end * RATE)], low, high)
+        x = level(x) if name != "Lapping" else level(x, 1.5, 0.4)
+        x /= np.std(x)
+        # The same loudness for every bed, whatever its peaks are.
+        x = np.tanh(x / 5) * 5 * 0.14
+        save(name, 1, fade(x, 0.02, 0.02), np.abs(x).max())
+
+
 def ring(partials, seconds, strike=0.0008):
     """Sum of decaying modes: (Hz, level, seconds to fall 60 dB)."""
     t = np.arange(int(seconds * RATE)) / RATE
@@ -377,7 +400,7 @@ def valley():
 
 if __name__ == "__main__":
     wanted = sys.argv[1:]
-    for make in (recordings, cow_bells, church_bell, steamer, knocks, scrape, body, interface, strokes, boathouse, valley):
+    for make in (recordings, cow_bells, church_bell, steamer, knocks, scrape, body, interface, strokes, boathouse, valley, weather):
         if wanted and make.__name__ not in wanted:
             continue
         # The blade, room and valley packs must match whether baked alone or after all the older recordings.

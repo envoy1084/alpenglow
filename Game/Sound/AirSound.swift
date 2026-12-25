@@ -15,20 +15,29 @@ final class AirSound {
     private var around: [ForestMap.Sector] = []
     private var time: Float = 0
     private var next: Float = 0
-    private var last = V3.zero
+    private var motion = V3.zero
 
     init(_ board: SoundBoard, _ forest: ForestMap) throws {
         self.board = board
         self.forest = forest
+        let (leaf, needle) = (try board.library.first("Leaves"), try board.library.first("Needles"))
         for i in 0..<UInt32(ForestMap.sectors) {
             // The level already holds the distance, so these emitters only add direction and the dullness of air.
-            leaves.append(board.add(Emitter(.place, near: 400, spread: 0.35, seed: 131 + i)))
-            needles.append(board.add(Emitter(.place, near: 400, spread: 0.35, seed: 151 + i)))
+            leaves.append(
+                board.add(Emitter(.place, near: 400, spread: 0.35, recording: leaf, grain: 2.6, seed: 131 + i)))
+            needles.append(
+                board.add(Emitter(.place, near: 400, spread: 0.35, recording: needle, grain: 3, seed: 151 + i)))
         }
+        let ridge = try board.library.first("Ridge")
         for i in 0..<UInt32(2) {
-            ridges.append(board.add(Emitter(.nature, near: 4000, spread: 0.5, seed: 171 + i)))
+            ridges.append(
+                board.add(Emitter(.nature, near: 4000, spread: 0.5, recording: ridge, grain: 4, seed: 171 + i)))
         }
-        ears = Side.allCases.map { board.add(Emitter(.place, near: 1, ear: $0, seed: 181 + UInt32($0.rawValue))) }
+        let breeze = try board.library.first("Breeze")
+        ears = Side.allCases.map {
+            board.add(
+                Emitter(.place, near: 1, recording: breeze, grain: 2, ear: $0, seed: 181 + UInt32($0.rawValue)))
+        }
         deck = board.add(Emitter(.place, near: 1.6, recording: try board.library.first("RainDeck"), seed: 184))
         cap = board.add(
             Emitter(.place, near: 0.5, spread: 0.8, recording: try board.library.first("RainCap"), seed: 185))
@@ -86,32 +95,28 @@ final class AirSound {
             let wind = weather.windSpeed * here(at + way * reach)
             let force = simd_smoothstep(3, 4, min(weather.windSpeed, wind)) * pow(wind / 5, 1.8)
             var broad = Texture(place: sector.place)
-            broad.rush = 0.075 * force * sector.broadleaf * (0.15 + 0.85 * leafed)
-            broad.tone = 2300 + 420 * wind
-            broad.width = 1.9
+            broad.grain = 0.125 * force * sector.broadleaf * (0.15 + 0.85 * leafed)
+            broad.pace = 0.88 + 0.03 * min(10, wind)
             board.textures[leaves[i]] = broad
             var pine = Texture(place: sector.place)
-            pine.rush = 0.085 * force * sector.conifer
-            pine.tone = 520 + 95 * wind
-            pine.width = 1.1
+            pine.grain = 0.10 * force * sector.conifer
+            pine.pace = 0.86 + 0.03 * min(10, wind)
             board.textures[needles[i]] = pine
         }
         for (i, emitter) in ridges.enumerated() {
             let wind = weather.windSpeed * gust(time * 0.4 + Float(i) * 40)
             var texture = Texture(place: [i == 0 ? -1800 : 2600, 1300, i == 0 ? 2600 : 700])
-            texture.rush = 0.007 + 0.035 * pow(wind / 7, 2)
-            texture.tone = 170 + 22 * wind
-            texture.width = 1.2
+            texture.grain = 0.024 * pow(min(12, wind) / 7, 2)
+            texture.pace = 0.84 + 0.02 * min(12, wind)
             board.textures[emitter] = texture
         }
-        let motion = (eye - last) / dt
-        last = eye
+        // Only the boat moves the ears through the air. A camera in flight has none, and a nod of the head is no gust.
+        motion += (kayak.velocity - motion) * (1 - exp(-dt / 0.8))
         let wind = V3(way.x, 0, way.y) * weather.windSpeed * 0.7 * here([eye.x, eye.z])
-        let relative = wind - (length(motion) < 20 ? motion : .zero)
         for side in Side.allCases {
             board.textures[ears[side.rawValue]] = Texture(
-                place: eye, rush: Self.turbulence(relative, right: listener.right, side: side), tone: 220,
-                width: 1.5)
+                place: eye, grain: Self.turbulence(wind - motion, right: listener.right, side: side),
+                pace: 0.9 + 0.02 * min(12, length(wind)))
         }
         pour(weather.rain, eye, kayak, leafed)
     }
@@ -121,7 +126,7 @@ final class AirSound {
         let speed = length(wind)
         let across = dot(wind, right) / max(0.01, speed)
         let pressure = min(16, speed) * min(16, speed)
-        return 0.00029 * pressure * (1 + 0.54 * across * side.sign)
+        return 0.00015 * pressure * (1 + 0.54 * across * side.sign)
     }
 
     private func pour(_ rain: Float, _ eye: V3, _ kayak: Kayak, _ leafed: Float) {

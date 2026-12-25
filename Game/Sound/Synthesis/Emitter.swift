@@ -146,7 +146,8 @@ final class Emitter {
             var level = rush.start
             for n in 0..<count {
                 level += rush.step * each
-                let ripple = 1 + flutter.pass(noise.white(), 0.0022) * 14
+                // Two or three swells a second. Quicker ones turn water and air into a buzz.
+                let ripple = max(0, 1 + flutter.pass(noise.white(), 0.0003) * 36)
                 scratch[n] += filter.pass(noise.white()).band * level * ripple
             }
         }
