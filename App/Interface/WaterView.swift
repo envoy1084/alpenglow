@@ -1,72 +1,60 @@
 import EngineCore
 import SwiftUI
 
-/// The few things shown while paddling. They come when something changes and leave again.
+/// The few things shown while paddling. Each comes when it is of use and leaves again. The bow and the middle of the
+/// picture stay free: keys to press stand low on the left, speed and blade low on the right.
 struct WaterView: View {
     let interface: Interface
     @Environment(\.textScale) private var scale
+    @Environment(\.windowScale) private var window
 
-    var body: some View { GeometryReader { screen(width: $0.size.width) } }
-
-    private func screen(width: Double) -> some View {
+    var body: some View {
         ZStack {
             // Just enough shade at the edges for white on snow and cloud.
             VStack {
-                shade(from: .top).frame(height: 170 * scale)
+                shade(from: .top).frame(height: 170 * window).opacity(interface.compassShown ? 1 : 0)
                 Spacer()
-                shade(from: .bottom).frame(height: 190 * scale)
+                shade(from: .bottom).frame(height: 190 * window)
+                    .opacity(interface.readoutsShown || !interface.hints.isEmpty ? 1 : 0)
             }
-            .opacity(interface.readoutsShown ? 1 : 0)
-            VStack {
-                CompassView(interface: interface).padding(.top, 26 * scale)
-                    .opacity(interface.readoutsShown ? 1 : 0)
-                Spacer()
-                HStack(alignment: .bottom) {
-                    VStack(alignment: .leading, spacing: 14 * scale) {
-                        // Quiet, and always there: who steers the blade needs to see it.
-                        if let blade = interface.readout.blade {
-                            BladeView(blade: blade, stroke: interface.readout.stroke)
-                        }
-                        ReadoutView(readout: interface.readout, units: interface.settings.ride.units)
-                            .opacity(interface.readoutsShown ? 1 : 0)
+            CompassView(interface: interface).padding(.top, 26 * window)
+                .opacity(interface.compassShown ? 1 : 0)
+                .frame(maxHeight: .infinity, alignment: .top)
+            corner(.bottomLeading) {
+                VStack(alignment: .leading, spacing: 14 * scale) {
+                    ForEach(interface.hints) { HintView(hint: $0).transition(.opacity) }
+                }
+            }
+            corner(.bottomTrailing) {
+                VStack(alignment: .trailing, spacing: 16 * scale) {
+                    // Quiet, and always there: who steers the blade needs to see it.
+                    if let blade = interface.readout.blade, !interface.isQuiet {
+                        BladeView(blade: blade, stroke: interface.readout.stroke)
                     }
-                    Spacer()
+                    ReadoutView(readout: interface.readout, units: interface.settings.ride.units)
+                        .opacity(interface.readoutsShown ? 1 : 0)
                 }
-                .padding(.horizontal, 44 * scale).padding(.bottom, 34 * scale)
             }
-            VStack {
-                if let name = interface.name { NameView(name: name).transition(.opacity) }
-                Spacer()
+            if let name = interface.name {
+                NameView(name: name).frame(maxHeight: .infinity, alignment: .top).padding(.top, 150 * window)
+                    .transition(.opacity)
             }
-            .padding(.top, 150 * scale)
-            VStack(spacing: 20 * scale) {
-                Spacer()
-                if let caption = interface.caption {
-                    // The readouts stand beside it.
-                    CaptionView(text: caption, room: width - 400 * scale).transition(.opacity)
-                }
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 30 * scale) { hints(interface.hints) }.padding(.horizontal, 210 * scale)
-                    VStack(spacing: 10 * scale) {
-                        let half = (interface.hints.count + 1) / 2
-                        HStack(spacing: 26 * scale) { hints(Array(interface.hints.prefix(half))) }
-                        HStack(spacing: 26 * scale) { hints(Array(interface.hints.dropFirst(half))) }
-                    }
-                    // Beside the readouts instead of over them.
-                    .padding(.leading, 230 * scale)
-                }
-                .frame(maxWidth: width - 40 * scale)
+            if let caption = interface.caption {
+                CaptionView(text: caption).frame(maxHeight: .infinity, alignment: .bottom)
+                    .padding(.bottom, 44 * window).transition(.opacity)
             }
-            .padding(.bottom, 46 * scale)
         }
         .animation(.easeInOut(duration: 0.9), value: interface.readoutsShown)
+        .animation(.easeInOut(duration: 0.9), value: interface.compassShown)
         .animation(.easeInOut(duration: 1.1), value: interface.name)
-        .animation(.easeInOut(duration: 0.5), value: interface.caption)
+        .animation(.easeOut(duration: 0.18), value: interface.caption)
         .animation(.easeInOut(duration: 0.4), value: interface.hints)
+        .allowsHitTesting(false)
     }
 
-    private func hints(_ all: [Interface.Hint]) -> some View {
-        ForEach(all) { HintView(hint: $0).fixedSize().transition(.opacity) }
+    private func corner(_ place: Alignment, @ViewBuilder _ content: () -> some View) -> some View {
+        content().padding(.horizontal, 60 * window).padding(.bottom, 46 * window)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: place)
     }
 
     private func shade(from edge: UnitPoint) -> some View {
@@ -87,7 +75,7 @@ struct CompassView: View {
         let width = 430 * scale
         ZStack(alignment: .top) {
             if let skyline = interface.skyline {
-                Ridge(skyline: skyline, centre: readout.heading, span: Self.span, rise: 0.75)
+                Ridge(skyline: skyline, centre: readout.heading, span: Self.span, rise: 0.5)
                     .stroke(Palette.words.opacity(1), style: StrokeStyle(lineWidth: 1.8 * scale, lineJoin: .round))
                     .frame(width: width, height: 34 * scale)
             }
@@ -106,7 +94,7 @@ struct CompassView: View {
                 let slope = interface.skyline?.slope(next.x) ?? 0
                 Circle().fill(Palette.warm).frame(width: 7 * scale, height: 7 * scale)
                     .shadow(color: Palette.warm, radius: 6)
-                    .offset(x: x, y: (34 - 34 * Double(min(1, slope / 0.75)) - 3.5) * scale)
+                    .offset(x: x, y: (34 - 34 * Double(min(1, slope / 0.5)) - 3.5) * scale)
             }
         }
         .frame(width: width, height: 60 * scale, alignment: .top)
@@ -135,18 +123,18 @@ struct ReadoutView: View {
     @Environment(\.textScale) private var scale
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        VStack(alignment: .trailing, spacing: 0) {
             HStack(alignment: .firstTextBaseline, spacing: 7 * scale) {
                 Text(String(format: "%.1f", readout.speed * units.speed.scale))
                     .font(Typeface.words(46 * scale, 430)).monospacedDigit()
-                Text(units.speed.name).font(Typeface.words(17 * scale))
+                Text(units.speed.name).font(Typeface.words(20 * scale))
             }
             HStack(spacing: 16 * scale) {
                 Text(units.distance(readout.distance))
                 Text(String(format: "%d:%02d", Int(readout.hour), Int(readout.hour * 60) % 60))
                 if readout.skegDown { Text("Skeg down") }
             }
-            .font(Typeface.words(16 * scale)).monospacedDigit().foregroundStyle(Palette.words.opacity(0.9))
+            .font(Typeface.words(18 * scale)).monospacedDigit().foregroundStyle(Palette.words.opacity(0.9))
         }
         .legible()
     }
@@ -175,52 +163,18 @@ extension Settings.Units {
 
 struct NameView: View {
     let name: Interface.Name
-    @Environment(\.textScale) private var scale
+    @Environment(\.textScale) private var words
+    @Environment(\.windowScale) private var window
 
     var body: some View {
-        VStack(spacing: 4 * scale) {
-            Text(name.title).font(Typeface.words(60 * scale, 430)).tracking(-1.1 * scale)
-            Text(name.note).font(Typeface.words(18 * scale)).foregroundStyle(Palette.words.opacity(0.9))
+        // Large as it is, it grows less than the small print.
+        let scale = min(words, window * 1.35)
+        VStack(spacing: 2 * scale) {
+            Text(name.title).font(Typeface.words(78 * scale, 380)).tracking(-1.2 * scale)
+            Text(name.note).font(Typeface.words(max(20 * scale, 17 * words))).foregroundStyle(
+                Palette.words.opacity(0.9))
         }
         .legible()
-    }
-}
-
-struct CaptionView: View {
-    let text: String
-    let room: Double
-    @Environment(\.textScale) private var scale
-    @Environment(\.captionScale) private var captionScale
-    @Environment(\.captionGround) private var ground
-
-    var body: some View {
-        Text(text).font(Typeface.words(27 * scale * captionScale, 540)).lineSpacing(4 * scale)
-            .multilineTextAlignment(.center)
-            .frame(maxWidth: min(780 * scale * captionScale, room - 80 * scale))
-            .fixedSize(horizontal: false, vertical: true)
-            .legible()
-            // The ground below is the caption's own.
-            .environment(\.captionGround, .soft)
-            .padding(.horizontal, 40 * scale).padding(.vertical, 22 * scale)
-            .background {
-                if ground == .solid {
-                    RoundedRectangle(cornerRadius: 6 * scale).fill(Palette.ink.opacity(0.88))
-                } else {
-                    softGround
-                }
-            }
-    }
-
-    /// A pool of shade, so white words hold over bright water.
-    private var softGround: some View {
-        EllipticalGradient(
-            stops: [
-                .init(color: Palette.ink.opacity(0.34), location: 0),
-                .init(color: Palette.ink.opacity(0.24), location: 0.4),
-                .init(color: Palette.ink.opacity(0.07), location: 0.75), .init(color: .clear, location: 1),
-            ], center: .center
-        )
-        .padding(.vertical, -34 * scale)
     }
 }
 
@@ -230,26 +184,9 @@ struct HintView: View {
 
     var body: some View {
         HStack(spacing: 7 * scale) {
-            ForEach(hint.glyphs, id: \.self) { GlyphView(glyph: $0, size: 15 * scale) }
-            Text(hint.label).font(Typeface.words(18 * scale)).padding(.leading, 4 * scale)
+            ForEach(hint.glyphs, id: \.self) { GlyphView(glyph: $0, size: 17 * scale) }
+            Text(hint.label).font(Typeface.words(22 * scale, 540)).padding(.leading, 4 * scale)
         }
         .legible()
-    }
-}
-
-private struct CaptionGroundKey: EnvironmentKey { static let defaultValue = Settings.Reading.Backing.soft }
-
-private struct CaptionScaleKey: EnvironmentKey { static let defaultValue = 1.0 }
-
-extension EnvironmentValues {
-    /// Caption size apart from the rest of the text.
-    var captionScale: Double {
-        get { self[CaptionScaleKey.self] }
-        set { self[CaptionScaleKey.self] = newValue }
-    }
-
-    var captionGround: Settings.Reading.Backing {
-        get { self[CaptionGroundKey.self] }
-        set { self[CaptionGroundKey.self] = newValue }
     }
 }

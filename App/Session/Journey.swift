@@ -29,7 +29,7 @@ struct Journey {
         self.guide = guide
     }
 
-    mutating func update(_ dt: Float, kayak: Kayak, places: [Place]) -> [Event] {
+    mutating func update(_ dt: Float, kayak: Kayak, places: [Place], patience: Float = 1) -> [Event] {
         let now = SIMD2(kayak.position.x, kayak.position.z)
         distance += simd_distance(now, last)
         last = now
@@ -39,14 +39,14 @@ struct Journey {
         if let end = track.last, simd_distance(end, now) > Self.step, track.count < Self.most { track.append(now) }
         var events: [Event] = []
         for place in places where place.within > 0 {
-            let away = simd_distance(place.spot, now)
-            if away < place.within {
-                if greeted.insert(place.name).inserted { events.append(.near(place)) }
-            } else if away > place.within * 1.6 {
-                greeted.remove(place.name)
+            // Each place is named once a trip.
+            if simd_distance(place.spot, now) < place.within, greeted.insert(place.name).inserted {
+                events.append(.near(place))
             }
         }
-        if guide?.update(dt, at: now) == true, let stop = guide?.reached { events.append(.arrived(stop - 1)) }
+        if guide?.update(dt, at: now, patience: patience) == true, let stop = guide?.reached {
+            events.append(.arrived(stop - 1))
+        }
         return events
     }
 

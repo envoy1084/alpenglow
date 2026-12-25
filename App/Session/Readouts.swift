@@ -23,7 +23,9 @@ extension Director {
     func travel(_ dt: Float, _ scene: Scene, _ world: World) {
         guard var trip = journey else { return }
         let before = Int(trip.distance / 500)
-        for event in trip.update(dt, kayak: scene.kayak, places: world.places) {
+        for event in trip.update(
+            dt, kayak: scene.kayak, places: world.places, patience: settings.reading.patience)
+        {
             switch event {
             case .near(let place):
                 progress.places.insert(place.name)
@@ -37,12 +39,15 @@ extension Director {
         }
         journey = trip
         if Int(trip.distance / 500) > before { showReadouts() }
-        interface.setCaption(settings.reading.subtitles ? trip.guide?.line : nil)
+        sounds.update(dt, scene)
+        let spoken = settings.reading.subtitles ? trip.guide?.line : nil
+        interface.setCaption(
+            interface.isQuiet ? nil : spoken ?? (settings.reading.soundWords ? sounds.line : nil))
         let kayak = scene.kayak
         let heading = atan2(kayak.forward.x, -kayak.forward.z)
         if abs(angleDelta(heading - shownHeading)) > 0.6 {
             shownHeading = heading
-            showReadouts()
+            showCompass()
         }
         // The boat surges with each stroke. The number shows its pace, not the surge.
         let pace = abs(kayak.speed)
@@ -56,12 +61,15 @@ extension Director {
         readout.stroke = settings.controlMode == .advanced ? kayak.paddler.call : nil
         readout.blade = settings.controlMode == .advanced ? blade(kayak) : nil
         // A new value lays out the whole interface again, so a hidden one waits. A blade is always in sight.
-        if interface.readoutsShown || readout.blade != interface.readout.blade { interface.readout = readout }
+        if interface.readoutsShown || interface.compassShown || readout.blade != interface.readout.blade {
+            interface.readout = readout
+        }
         chart(readout.place, scene.lake)
-        hints.update(dt, wish: wish)
+        hints.update(dt, settings.controlMode == .advanced ? direct.actions : wish.actions)
         for action in hints.learned where !progress.learned.contains(action) { progress.learned.insert(action) }
         let shown =
-            settings.ride.hints ? hints.current(kayak, known: progress.learned, mode: settings.controlMode) : []
+            settings.ride.hints && !interface.isQuiet
+            ? hints.current(kayak, known: progress.learned, mode: settings.controlMode) : []
         interface.setHints(shown.map { interface.hint($0.0, $0.1) })
     }
 
@@ -86,12 +94,34 @@ extension Director {
         }
     }
 
-    func showReadouts() { readoutsLeft = 7 * settings.reading.patience }
+    func showReadouts() { readoutsLeft = 4 * settings.reading.patience }
+
+    func showCompass() { compassLeft = 4 * settings.reading.patience }
+
+    /// One key brings speed and course, and pressed again it clears the picture of everything.
+    func turnReadouts() {
+        if interface.isQuiet || !interface.readoutsShown {
+            interface.isQuiet = false
+            showReadouts()
+            showCompass()
+        } else {
+            interface.isQuiet = true
+        }
+    }
 
     private func announce(_ title: String, _ note: String) {
+        showCompass()
+        guard settings.ride.names, !interface.isQuiet else { return }
         interface.name = Interface.Name(title: title, note: note)
-        nameLeft = 6 * settings.reading.patience
-        showReadouts()
+        nameLeft = 4 * settings.reading.patience
+    }
+
+    private func isShown(_ when: Settings.Readouts, _ left: Float) -> Bool {
+        switch when {
+        case .always: !interface.isQuiet
+        case .fading: left > 0 && !interface.isQuiet
+        case .hidden: false
+        }
     }
 
     func say(_ notice: String) {
@@ -101,19 +131,20 @@ extension Director {
 
     func expireMessages(_ dt: Float) {
         readoutsLeft -= dt
+        compassLeft -= dt
         nameLeft -= dt
         messageLeft -= dt
         if nameLeft <= 0, interface.name != nil { interface.name = nil }
         if messageLeft <= 0, interface.notice != nil { interface.notice = nil }
-        let shown =
-            switch settings.ride.readouts {
-            case .always: true
-            case .fading: readoutsLeft > 0
-            case .hidden: false
-            }
+        let shown = isShown(settings.ride.readouts, readoutsLeft)
         if interface.readoutsShown != shown {
             interface.readout = readout
             interface.readoutsShown = shown
+        }
+        let compass = isShown(settings.ride.compass, compassLeft)
+        if interface.compassShown != compass {
+            interface.readout = readout
+            interface.compassShown = compass
         }
     }
 }

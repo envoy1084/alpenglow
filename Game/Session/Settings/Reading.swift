@@ -8,7 +8,7 @@ extension Settings {
             var filter: Float { Float(Self.allCases.firstIndex(of: self)!) }
         }
 
-        enum Backing: String, Codable, CaseIterable { case soft, solid }
+        enum Backing: String, Codable, CaseIterable { case soft, solid, none }
 
         /// 0.85 to 1.5.
         var text: Float = 1
@@ -17,6 +17,8 @@ extension Settings {
         var highContrast = false
         var reduceMotion = false
         var subtitles = true
+        /// Thunder, a whistle or a knock on the hull in words.
+        var soundWords = false
         var subtitleSize: Float = 1
         var subtitleBacking = Backing.soft
         /// Seconds a notice or a hint stays, against the usual time.

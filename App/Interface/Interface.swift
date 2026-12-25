@@ -165,6 +165,9 @@ final class Interface {
 
     var readout = Readout()
     var readoutsShown = false
+    var compassShown = false
+    /// Nothing but the lake, until the player asks for it again.
+    var isQuiet = false
     var hints: [Hint] = []
     var name: Name?
     var caption: String?

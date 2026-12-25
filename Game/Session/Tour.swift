@@ -32,8 +32,11 @@ struct TourGuide {
     let tour: Tour
     /// Stops reached so far. The next lantern is at this index.
     private(set) var reached: Int
+    /// What is being said, at most two lines of it.
     private(set) var line: String?
     private var queue: [String] = []
+    /// What is left of the sentence that has begun.
+    private var pieces: [String] = []
     private var left: Float = 0
     private var pause: Float = 2.5
 
@@ -48,15 +51,16 @@ struct TourGuide {
     var next: Tour.Stop? { reached < tour.stops.count ? tour.stops[reached] : nil }
     /// Share of the stops behind the boat, 0 to 1.
     var progress: Float { Float(reached) / Float(tour.stops.count) }
-    var complete: Bool { next == nil && queue.isEmpty && line == nil }
+    var complete: Bool { next == nil && queue.isEmpty && pieces.isEmpty && line == nil }
 
-    /// True when the boat has just arrived at a stop.
-    mutating func update(_ dt: Float, at place: SIMD2<Float>) -> Bool {
-        speak(dt)
+    /// True when the boat has just arrived at a stop. `patience` stretches the time to read.
+    mutating func update(_ dt: Float, at place: SIMD2<Float>, patience: Float = 1) -> Bool {
+        speak(dt / max(0.1, patience))
         guard let next, simd_distance(next.spot, place) < Self.arrival else { return false }
         reached += 1
         // The new stop matters more than what was left to say about the last one.
         queue = next.lines
+        pieces = []
         pause = line == nil ? 0.8 : 0
         left = min(left, 1.5)
         return true
@@ -67,14 +71,16 @@ struct TourGuide {
             left -= dt
             if left <= 0 {
                 line = nil
-                pause = 1.4
+                pause = pieces.isEmpty ? 1.4 : 0.15
             }
             return
         }
         pause -= dt
-        guard pause <= 0, !queue.isEmpty else { return }
-        let words = queue.removeFirst()
+        guard pause <= 0 else { return }
+        if pieces.isEmpty, !queue.isEmpty { pieces = Subtitle.pieces(queue.removeFirst()) }
+        guard !pieces.isEmpty else { return }
+        let words = pieces.removeFirst()
         line = words
-        left = 2.2 + Float(words.count) * 0.062
+        left = Subtitle.time(words)
     }
 }

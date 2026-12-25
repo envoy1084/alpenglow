@@ -25,7 +25,10 @@ extension Settings {
         var tiredness = true
         var hints = true
         var units = Units.metric
+        /// Speed, distance and hour, the compass, and the names of places passed.
         var readouts = Readouts.fading
+        var compass = Readouts.fading
+        var names = true
 
         enum Preset: String, CaseIterable { case calm, natural, expert, custom }
 

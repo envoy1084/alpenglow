@@ -129,6 +129,9 @@ extension Trials {
         }
         check("every lantern on the tour is reached in turn", Float(arrivals), 7...7, "stops")
         for _ in 0..<(60 * 120) { _ = guide.update(1.0 / 60, at: .zero) }
+        let lines = tour.stops.flatMap(\.lines).flatMap(Subtitle.pieces).map { $0.split(separator: "\n") }
+        check("lines of a subtitle", Float(lines.map(\.count).max() ?? 0), 1...2, "")
+        check("letters in its longest line", Float(lines.joined().map(\.count).max() ?? 0), 20...43, "")
         check("the tour ends once its last words are said", guide.complete ? 1 : 0, 1...1, "")
     }
 }

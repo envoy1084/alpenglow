@@ -10,13 +10,13 @@ struct BladeView: View {
 
     var body: some View {
         HStack(alignment: .bottom, spacing: 14 * scale) {
-            Canvas { draw(&$0, $1) }.frame(width: 128 * scale, height: 128 * scale)
-            VStack(alignment: .leading, spacing: 2 * scale) {
-                Text(stroke ?? "").font(Typeface.words(18 * scale, 650))
+            VStack(alignment: .trailing, spacing: 2 * scale) {
+                Text(stroke ?? "").font(Typeface.words(22 * scale, 620))
                 Text(blade.steepness > 0.5 ? "High shaft" : "Low shaft")
                 Text(facing)
             }
-            .font(Typeface.words(14 * scale)).foregroundStyle(Palette.words.opacity(0.9))
+            .font(Typeface.words(18 * scale)).foregroundStyle(Palette.words.opacity(0.9))
+            Canvas { draw(&$0, $1) }.frame(width: 128 * scale, height: 128 * scale)
         }
         .legible()
         .accessibilityElement(children: .ignore)

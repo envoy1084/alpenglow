@@ -19,11 +19,13 @@ final class Director {
     var board = StrokeBoard()
     var keeper = HeadingKeeper()
     var hints = HintCoach()
+    var sounds = SoundWords()
     private(set) var fade = Fade()
     private var veil: Float = 0
     /// What the instruments say now. The interface only gets it while someone can see it.
     var readout = Interface.Readout()
     var readoutsLeft: Float = 0
+    var compassLeft: Float = 0
     var shownHeading: Float = 0
     var messageLeft: Float = 0
     var nameLeft: Float = 0
@@ -192,6 +194,7 @@ final class Director {
         charted = nil
         interface.stage = .playing
         showReadouts()
+        showCompass()
     }
 
     /// The picture of the menu comes through the dark, from wherever the opening has flown.
@@ -279,6 +282,8 @@ final class Director {
         interface.name = nil
         interface.hints = []
         interface.readoutsShown = false
+        interface.compassShown = false
+        interface.isQuiet = false
     }
 
     func pause() {
@@ -325,6 +330,7 @@ final class Director {
             readout.speed = 0
             interface.stage = .playing
             showReadouts()
+            showCompass()
         }
     }
 

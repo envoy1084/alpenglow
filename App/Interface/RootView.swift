@@ -23,6 +23,7 @@ struct RootView: View {
             }
             .frame(width: space.size.width, height: space.size.height)
             .environment(\.textScale, fit * Double(interface.settings.reading.text))
+            .environment(\.windowScale, fit)
             .environment(\.solidGround, interface.settings.reading.highContrast)
             .environment(\.captionGround, interface.settings.reading.subtitleBacking)
             .environment(\.captionScale, Double(interface.settings.reading.subtitleSize))

@@ -142,8 +142,12 @@ extension SettingRow {
         flag("Getting tired", "Hard strokes use up strength, easy ones give it back.", "", \.ride.tiredness),
         flag("Hints", "Shows a key when it would help.", "", \.ride.hints),
         pick(
-            "Speed and course", "On the screen while you paddle.", "", \.ride.readouts,
-            ["When they change", "Always", "Never"]),
+            "Speed and distance", "Low on the right while you paddle.", "", \.ride.readouts,
+            ["Now and then", "Always", "Never"]),
+        pick(
+            "Compass", "The mountains ahead as a line, with the next lantern on it.", "", \.ride.compass,
+            ["When you turn", "Always", "Never"]),
+        flag("Names of places", "Stand over the water when you come to one.", "", \.ride.names),
         pick("Distances in", "", "", \.ride.units, ["Kilometres", "Miles", "Sea miles"]),
     ]
 
@@ -154,8 +158,9 @@ extension SettingRow {
             "Time to read", "How long notices and names of places stay.", "", \.reading.patience, in: 0.5...3,
             step: 0.25),
         flag("Subtitles", "What is said stands on the screen.", "", \.reading.subtitles),
+        flag("Sounds in words", "Thunder, a steamer's whistle or a knock on the hull.", "", \.reading.soundWords),
         percent("Size of subtitles", "", "", \.reading.subtitleSize, in: 0.8...2, step: 0.1),
-        pick("Behind subtitles", "", "", \.reading.subtitleBacking, ["Soft shade", "Dark ground"]),
+        pick("Behind subtitles", "", "", \.reading.subtitleBacking, ["Soft shade", "Dark ground", "Nothing"]),
         pick(
             "Hard to see", "Colours that look alike to you move apart.", "", \.reading.colours,
             ["None", "Red", "Green", "Blue", "All colours"]),

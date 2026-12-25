@@ -96,7 +96,7 @@ enum Action: String, CaseIterable, Codable {
         case .nearer: "Camera closer"
         case .farther: "Camera farther"
         case .photo: "Photo mode"
-        case .readouts: "Show readouts"
+        case .readouts: "Speed and compass"
         case .restart: "Start again (hold)"
         }
     }
