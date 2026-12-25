@@ -2,6 +2,7 @@
 #include "Boathouse.h"
 #include "DeckLight.h"
 #include "Near.h"
+#include "Woodlight.h"
 #include "Normals.h"
 #include "OwnLens.h"
 #include "Skin.h"
@@ -274,7 +275,10 @@ fragment Shaded paintPerson(PersonIn in [[stage_in]], constant Frame &f [[buffer
                             depth2d_array<float> shadow [[texture(5)]], texture2d<float> pores [[texture(6)]],
                             texture2d<float> diffusion [[texture(7)]],
                             texture2d<float> nearLight [[texture(21)]],
-                            texture2d<float> nearPlace [[texture(22)]]) {
+                            texture2d<float> nearPlace [[texture(22)]],
+                            texture2d<ushort> woodTiles [[texture(24)]],
+                            texture2d<float> woodFloor [[texture(25)]],
+                            texture3d<float> woodSky [[texture(26)]]) {
     int kind = int(look.color.w + .5);
     float3 toEye = normalize(-in.offset), smoothNormal = normalize(in.normal);
     // Seen from behind it is the inside of cloth, or the rounded edge of a shape.
@@ -421,6 +425,9 @@ fragment Shaded paintPerson(PersonIn in [[stage_in]], constant Frame &f [[buffer
     Near nigh = nearTo(in.before, f, nearLight, nearPlace);
     DeckLight under = deckLight(in.offset, s.normal, deck.rgb, farShadow(world, ridges).x, f, sh);
     float open = s.open * nigh.open;
+    Shelter shelter = shelterAt(world, Woodlight{woodTiles, woodFloor, woodSky});
+    float3 leaves = leafLight(shelter.roof(), world.y, f, sh) * open * farShadow(world, ridges).x;
+    open *= shelter.open(s.normal);
     s.open = open * (1. - under.hidden);
     cast *= nigh.sun;
 
@@ -475,7 +482,7 @@ fragment Shaded paintPerson(PersonIn in [[stage_in]], constant Frame &f [[buffer
     }
     // Both know the deck in view, so the stronger one counts and not their sum. The fingers and the shaft keep
     // a part of it from the hand.
-    c += s.albedo * max(nigh.bounce, under.glow * open) * .6;
+    c += s.albedo * (max(nigh.bounce, under.glow * open) * .6 + leaves);
     c = onSlip(c, s, in.offset, toEye, room);
     Shaded out;
     out.color = float4(throughAir(c, in.offset, air), 1.);

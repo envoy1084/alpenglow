@@ -131,21 +131,21 @@ inline float3 deepBed(float3 world, constant Frame &f, device const float4 *sh, 
     return float3(.15, .145, .11) / pi * day * exp(float3(.30, .115, .105) * world.y);
 }
 
-fragment Shaded paintGround(Screen screen [[stage_in]], GroundPlace in, constant Frame &f [[buffer(0)]],
-                            constant Survey &survey [[buffer(2)]], device const float4 *sh [[buffer(3)]],
-                            texture2d<float> basin [[texture(0)]], texture2d<float> shore [[texture(1)]],
-                            texture2d<float> photo [[texture(2)]], texture2d<float> cover [[texture(3)]],
-                            texture2d_array<float> colors [[texture(4)]],
-                            texture2d_array<float> reliefs [[texture(5)]], texture2d<float> sky [[texture(6)]],
-                            texture3d<float> air [[texture(7)]], texture2d<float> ridges [[texture(8)]],
-                            depth2d_array<float> shadow [[texture(9)]], texture2d<float> falls [[texture(10)]],
-                            texture2d<float> fallsCover [[texture(11)]], texture2d<float> woods [[texture(12)]],
-                            texture2d<float> widePhoto [[texture(13)]],
-                            texture2d<float> wideNormals [[texture(14)]],
-                            texture2d<float> wideShade [[texture(15)]], texture2d<float> older [[texture(16)]],
-                            texture2d<float> newer [[texture(17)]], texture2d<float> caustics [[texture(20)]],
-                            texture2d<float> nearLight [[texture(21)]],
-                            texture2d<float> nearPlace [[texture(22)]]) {
+fragment Shaded
+paintGround(Screen screen [[stage_in]], GroundPlace in, constant Frame &f [[buffer(0)]],
+            constant Survey &survey [[buffer(2)]], device const float4 *sh [[buffer(3)]],
+            texture2d<float> basin [[texture(0)]], texture2d<float> shore [[texture(1)]],
+            texture2d<float> photo [[texture(2)]], texture2d<float> cover [[texture(3)]],
+            texture2d_array<float> colors [[texture(4)]], texture2d_array<float> reliefs [[texture(5)]],
+            texture2d<float> sky [[texture(6)]], texture3d<float> air [[texture(7)]],
+            texture2d<float> ridges [[texture(8)]], depth2d_array<float> shadow [[texture(9)]],
+            texture2d<float> falls [[texture(10)]], texture2d<float> fallsCover [[texture(11)]],
+            texture2d<float> woods [[texture(12)]], texture2d<float> widePhoto [[texture(13)]],
+            texture2d<float> wideNormals [[texture(14)]], texture2d<float> wideShade [[texture(15)]],
+            texture2d<float> older [[texture(16)]], texture2d<float> newer [[texture(17)]],
+            texture2d<float> caustics [[texture(20)]], texture2d<float> nearLight [[texture(21)]],
+            texture2d<float> nearPlace [[texture(22)]], texture2d<ushort> woodTiles [[texture(24)]],
+            texture2d<float> woodFloor [[texture(25)]], texture3d<float> woodSky [[texture(26)]]) {
     bool cliff = in.stray.x >= cliffTag;
     float3 stray = cliff ? float3(0.) : in.stray.xyz;
     float3 sx = dfdx(stray), sy = dfdy(stray);
@@ -268,6 +268,11 @@ fragment Shaded paintGround(Screen screen [[stage_in]], GroundPlace in, constant
     float near = smoothstep(1500., 500., range) * (1. - max(bare, on.wood) * smoothstep(150., 450., range)),
           leafage = overhung(at, survey, cover, fallsCover), roof = leafage * (1. - .85 * upright),
           beside = lakeside(world.y);
+    Shelter shelter;
+    if (near > 0.)
+        shelter = shelterAt(world + n * .5, Woodlight{woodTiles, woodFloor, woodSky});
+    if (shelter.known)
+        roof = shelter.roof() * (1. - .85 * upright);
     if (near > 0.) {
         // Each block of four pixels takes one of the three faces a slope could be painted from. The upscaler
         // blends them.
@@ -324,7 +329,10 @@ fragment Shaded paintGround(Screen screen [[stage_in]], GroundPlace in, constant
         float3 tilt = u * ground.relief.x + v * ground.relief.y;
         float3 fine = normalize(n + (tilt - dot(tilt, n) * n) * 1.15);
         s.normal = normalize(mix(n, fine, near * saturate(1.2 - footprint * 4.)));
-        s.open *= mix(1., (.3 + .8 * ground.relief.z) * mix(1., mix(.25, .62, beside), roof), near);
+        s.open *= mix(1.,
+                      (.3 + .8 * ground.relief.z) *
+                          (shelter.known ? shelter.open(s.normal) : mix(1., mix(.25, .62, beside), roof)),
+                      near);
     }
     // Gaps between crowns and gullies in rock see less of the sky than what stands above them.
     float hollow = groundHeight(at, max(footprint, 5.), survey, land) -

@@ -5,6 +5,7 @@
 #include "Models.h"
 #include "OwnLens.h"
 #include "Waterline.h"
+#include "Woodlight.h"
 
 vertex ModelPoint placeModel(uint id [[vertex_id]], constant Frame &f [[buffer(0)]],
                              const device ModelVertex *points [[buffer(1)]],
@@ -114,15 +115,15 @@ inline void rainOnDeck(float3 at, float3 n, float pixel, bool shell, constant Fr
     s.coat = max(s.coat, water);
 }
 
-fragment Shaded paintModel(ModelIn in [[stage_in]], constant Room &room [[buffer(14)]],
-                           bool front [[front_facing]], constant Frame &f [[buffer(0)]],
-                           constant Item &item [[buffer(2)]], device const float4 *sh [[buffer(3)]],
-                           texture2d<float> color [[texture(0)]], texture2d<float> surface [[texture(1)]],
-                           texture2d<float> sky [[texture(2)]], texture3d<float> air [[texture(3)]],
-                           texture2d<float> ridges [[texture(4)]], depth2d_array<float> shadow [[texture(5)]],
-                           texture2d<float> caustics [[texture(20)]],
-                           texture2d<float> nearLight [[texture(21)]],
-                           texture2d<float> nearPlace [[texture(22)]]) {
+fragment Shaded paintModel(
+    ModelIn in [[stage_in]], constant Room &room [[buffer(14)]], bool front [[front_facing]],
+    constant Frame &f [[buffer(0)]], constant Item &item [[buffer(2)]], device const float4 *sh [[buffer(3)]],
+    texture2d<float> color [[texture(0)]], texture2d<float> surface [[texture(1)]],
+    texture2d<float> sky [[texture(2)]], texture3d<float> air [[texture(3)]],
+    texture2d<float> ridges [[texture(4)]], depth2d_array<float> shadow [[texture(5)]],
+    texture2d<float> caustics [[texture(20)]], texture2d<float> nearLight [[texture(21)]],
+    texture2d<float> nearPlace [[texture(22)]], texture2d<ushort> woodTiles [[texture(24)]],
+    texture2d<float> woodFloor [[texture(25)]], texture3d<float> woodSky [[texture(26)]]) {
     modelCoverage(item.glow.w, in.clip.xy, f);
     float4 map = surface.sample(tiled, in.uv, bias(rebuilt));
     float3 n = normalize(in.normal), toEye = normalize(-in.offset);
@@ -208,7 +209,11 @@ fragment Shaded paintModel(ModelIn in [[stage_in]], constant Room &room [[buffer
     Near nigh = nearTo(in.before, f, nearLight, nearPlace);
     s.open *= nigh.open;
     lit *= nigh.sun;
+    Shelter shelter = shelterAt(world, Woodlight{woodTiles, woodFloor, woodSky});
+    float3 under = leafLight(shelter.roof(), world.y, f, sh) * s.open * farShadow(world, ridges).x;
+    s.open *= shelter.open(s.normal);
     float3 c = shade(s, toEye, lit * causticSun(world, range, f, caustics), f, sh, sky);
+    c += s.albedo * (1. - s.metal) * under;
     if (item.finish.x > 1. && !enamel) {
         float3 r = reflect(-toEye, s.normal);
         float edge = .075 + .925 * pow(1. - saturate(dot(s.normal, toEye)), 5.);

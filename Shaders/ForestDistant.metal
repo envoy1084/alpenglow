@@ -36,7 +36,10 @@ struct DistantPoint {
 vertex DistantPoint placeDistant(uint id [[vertex_id]], uint instance [[instance_id]],
                                  constant Frame &f [[buffer(0)]], device const Plant *plants [[buffer(2)]],
                                  constant Kind *kinds [[buffer(3)]], device const Seen *seen [[buffer(4)]],
-                                 texture2d<float> ridges [[texture(0)]]) {
+                                 texture2d<float> ridges [[texture(0)]],
+                                 texture2d<ushort> woodTiles [[texture(24)]],
+                                 texture2d<float> woodFloor [[texture(25)]],
+                                 texture3d<float> woodSky [[texture(26)]]) {
     Seen one = seen[instance];
     Plant plant = plants[one.plant];
     Kind k = kinds[plant.kind];
@@ -66,7 +69,10 @@ vertex DistantPoint placeDistant(uint id [[vertex_id]], uint instance [[instance
     float3 world = out.offset + f.eye.xyz;
     float2 far = farShadow(world, ridges);
     out.sun = half3(far.x * heightLight(world.y, f));
-    out.light = half2(far.y, 1. - .70 * float(plant.closed) / 255. * saturate(1. - local.y / plant.height));
+    Shelter shelter = shelterAt(world, Woodlight{woodTiles, woodFloor, woodSky});
+    float shut = shelter.known ? shutBy(shelter, float3(0., 1., 0.))
+                               : float(plant.closed) / 255. * saturate(1. - local.y / plant.height);
+    out.light = half2(far.y, 1. - .70 * shut);
     out.kind = plant.kind;
     out.share = one.share;
     return out;

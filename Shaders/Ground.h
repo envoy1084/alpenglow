@@ -1,5 +1,5 @@
 #pragma once
-#include "Light.h"
+#include "Woodlight.h"
 
 struct Survey {
     float4 basin; // lowest height, range, width, texel

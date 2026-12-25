@@ -120,7 +120,10 @@ fragment Shaded paintStone(PlantIn in [[stage_in]], constant Frame &f [[buffer(0
                            depth2d_array<float> shadow [[texture(10)]], texture2d<float> color [[texture(11)]],
                            texture2d<float> surface [[texture(12)]], texture2d<float> caustics [[texture(20)]],
                            texture2d<float> nearLight [[texture(21)]],
-                           texture2d<float> nearPlace [[texture(22)]]) {
+                           texture2d<float> nearPlace [[texture(22)]],
+                           texture2d<ushort> woodTiles [[texture(24)]],
+                           texture2d<float> woodFloor [[texture(25)]],
+                           texture3d<float> woodSky [[texture(26)]]) {
     Land land{basin, shore, falls};
     float3 world = in.offset + f.eye.xyz, n = normalize(in.normal), broad = n;
     float range = length(in.offset);
@@ -212,12 +215,13 @@ fragment Shaded paintStone(PlantIn in [[stage_in]], constant Frame &f [[buffer(0
     if (range < 60.)
         s.albedo = mix(s.albedo, dirt, buried * .42);
     s.normal = n;
-    float roof = overhung(world.xz, survey, cover, fallsCover);
+    Shelter shelter = shelterAt(world + broad * .4, Woodlight{woodTiles, woodFloor, woodSky});
+    float roof = shelter.known ? shelter.roof() : overhung(world.xz, survey, cover, fallsCover);
     // Light under leaves has lost its blue.
     if (!isStone)
         s.albedo *= mix(float3(1.), float3(1.10, 1.08, .78), roof * (1. - .6 * lakeside(world.y)));
     float corner = mix(.39, 1., smoothstep(-.03, .22, lift));
-    s.open *= corner * mix(1., mix(.25, .62, lakeside(world.y)), roof);
+    s.open *= corner * (shelter.known ? shelter.open(n) : mix(1., mix(.25, .62, lakeside(world.y)), roof));
     float2 far = farShadow(world, ridges);
     s.open *= far.y;
     float lit = far.x * nearShadow(in.offset, broad, in.clip.xy, f, shadow);
@@ -254,7 +258,10 @@ fragment Shaded paintHerb(PlantIn in [[stage_in]], bool front [[front_facing]], 
                           depth2d_array<float> shadow [[texture(10)]], texture2d<float> color [[texture(11)]],
                           texture2d<float> surface [[texture(12)]], texture2d<float> caustics [[texture(20)]],
                           texture2d<float> nearLight [[texture(21)]],
-                          texture2d<float> nearPlace [[texture(22)]]) {
+                          texture2d<float> nearPlace [[texture(22)]],
+                          texture2d<ushort> woodTiles [[texture(24)]],
+                          texture2d<float> woodFloor [[texture(25)]],
+                          texture3d<float> woodSky [[texture(26)]]) {
     float4 paint = color.sample(tiled, in.uv);
     if (leafShare(paint.a, in.uv, float2(color.get_width(), color.get_height())) < .5)
         discard_fragment();
@@ -273,7 +280,9 @@ fragment Shaded paintHerb(PlantIn in [[stage_in]], bool front [[front_facing]], 
     s.coat = 0.;
     // Deep in a clump little sky is left.
     float depth = saturate(in.up / max(.12, kind.shape.y * .7));
-    float roof = overhung(world.xz, survey, cover, fallsCover), clear = map.w * mix(.35, 1., depth);
+    Shelter shelter = shelterAt(world, Woodlight{woodTiles, woodFloor, woodSky});
+    float roof = shelter.known ? shelter.roof() : overhung(world.xz, survey, cover, fallsCover),
+          clear = map.w * mix(.35, 1., depth);
     // What light reaches a plant beside others in the shade has come off the green around it, not from the sky.
     roof = max(roof, .8 * misted(world.xz, survey, fallsCover));
     s.albedo *= mix(float3(1.), float3(1.15, 1.05, .55), roof);
@@ -285,7 +294,8 @@ fragment Shaded paintHerb(PlantIn in [[stage_in]], bool front [[front_facing]], 
         float3 litter = mix(float3(.52, .46, .40), float3(1.45, .98, .79), dry);
         s.albedo *= mix(float3(1.), litter, bank);
     }
-    s.open = mix(clear * mix(1., .3, roof), map.w * mix(.54, .86, depth), .62 * bank * roof);
+    s.open = shelter.known ? clear * shelter.open(n)
+                           : mix(clear * mix(1., .3, roof), map.w * mix(.54, .86, depth), .62 * bank * roof);
     s.leaf = s.albedo * float3(.75, .85, .4);
     float under = smoothstep(0., -.3, world.y);
     s.albedo = mix(s.albedo, s.albedo * float3(.7, .75, .6), under) * mix(1., .75, f.air.w);

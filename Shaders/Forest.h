@@ -2,6 +2,7 @@
 #include "Light.h"
 #include "Normals.h"
 #include "Near.h"
+#include "Woodlight.h"
 
 // Mirrors `RECORD` in Art/Forest/plant.py.
 struct Plant {

@@ -213,13 +213,15 @@ inline bool leafAt(LeafIn in, bool wood, constant Frame &f, constant float *cove
     float lod = colors.calculate_unclamped_lod(spray, in.uv) + finer;
     // Asked of every pixel: the cut compares neighbours, and they must all have an answer.
     bool cut = cutLeaf(color.a, lod, in.layer, leafNoise(in.clip.xy, f.jitter.w), cover);
-    // A flat spray seen along its edge would show as a bright streak.
+    // A flat spray seen along its edge would show as a bright streak. Close by, a card is one leaf, and a leaf
+    // with holes would show the pattern they are drawn in.
     float3 plane = normalize(cross(dfdx(in.offset), dfdy(in.offset)));
     float away = length(in.offset), across = abs(dot(plane, in.offset)) / away;
-    float shown = leaf ? smoothstep(.03, .24, across) : 1.;
+    float afar = smoothstep(2., 7., away);
+    float shown = leaf ? smoothstep(.03 * afar, mix(.02, .24, afar), across) : 1.;
     // Under an overhang the thin stems reach the lens with their leaves.
     bool fade = !wood || plants[in.plant].bank == 2;
-    shown *= smoothstep(.45, .85, away);
+    shown *= smoothstep(.28, .5, away);
     if (notMine(in.share, noise) || (!wood && leaf && cut) || (fade && fract(noise + .37) >= shown))
         return false;
     float4 relief = reliefs.sample(spray, in.uv, in.layer, bias(finer));
@@ -288,7 +290,10 @@ fragment Shaded paintLeaves(Screen screen [[stage_in]], LeafPlace in, constant F
                             device const float4 *sh [[buffer(3)]], texture3d<float> air [[texture(2)]],
                             texture2d<float> ridges [[texture(3)]], depth2d_array<float> shadow [[texture(4)]],
                             texture2d<float> sky [[texture(6)]], texture2d<float> nearLight [[texture(21)]],
-                            texture2d<float> nearPlace [[texture(22)]]) {
+                            texture2d<float> nearPlace [[texture(22)]],
+                            texture2d<ushort> woodTiles [[texture(24)]],
+                            texture2d<float> woodFloor [[texture(25)]],
+                            texture3d<float> woodSky [[texture(26)]]) {
     if (in.mark.w >= 0.) {
         discard_fragment();
         return {};
@@ -300,6 +305,9 @@ fragment Shaded paintLeaves(Screen screen [[stage_in]], LeafPlace in, constant F
         nigh = nearTo(f.previous * float4(offset, 1.), f, nearLight, nearPlace);
     float shut;
     Foliage a = foliage(in, shut);
+    Shelter shelter = shelterAt(offset + f.eye.xyz, Woodlight{woodTiles, woodFloor, woodSky});
+    if (shelter.known)
+        shut = shutBy(shelter, a.normal);
     bool shore = (uint(in.mark.z) & 1) != 0;
     float3 c = lightFoliage(a, shut, shore, nigh, offset, screen.clip.xy, f, sh, air, ridges, shadow, sky);
     return {float4(c, 1.), in.motion};
@@ -313,7 +321,10 @@ fragment Shaded paintWood(LeafIn in [[stage_in]], constant Frame &f [[buffer(0)]
                           texture2d<float> sky [[texture(6)]], texture2d<float> nearLight [[texture(21)]],
                           texture2d<float> nearPlace [[texture(22)]],
                           texture2d_array<float> ground [[texture(7)]],
-                          texture2d_array<float> earth [[texture(8)]]) {
+                          texture2d_array<float> earth [[texture(8)]],
+                          texture2d<ushort> woodTiles [[texture(24)]],
+                          texture2d<float> woodFloor [[texture(25)]],
+                          texture3d<float> woodSky [[texture(26)]]) {
     Foliage a;
     if (!leafAt(in, true, f, cover, plants, colors, reliefs, a)) {
         discard_fragment();
@@ -338,8 +349,9 @@ fragment Shaded paintWood(LeafIn in [[stage_in]], constant Frame &f [[buffer(0)]
     }
     float4 before = float4(in.before.xy, 0., in.before.z);
     Near nigh = nearTo(before, f, nearLight, nearPlace);
-    float3 c = lightFoliage(a, shutIn(p, in.light.z), p.bank == 2, nigh, in.offset, in.clip.xy, f, sh, air,
-                            ridges, shadow, sky);
+    Shelter shelter = shelterAt(in.offset + f.eye.xyz, Woodlight{woodTiles, woodFloor, woodSky});
+    float shut = shelter.known ? shutBy(shelter, a.normal) : shutIn(p, in.light.z);
+    float3 c = lightFoliage(a, shut, p.bank == 2, nigh, in.offset, in.clip.xy, f, sh, air, ridges, shadow, sky);
     return {float4(c, 1.), screenMotion(f.clip * float4(in.offset, 1.), before, f)};
 }
 

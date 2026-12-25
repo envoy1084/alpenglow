@@ -33,6 +33,7 @@ final class Renderer {
     private var film = LensFilm()
     private let mist: MistRenderer
     private let litAir: LitAir
+    private let woodLight: WoodLight
     private let near: NearLight
     private let scatter: ScatterRenderer
     private let streams: StreamRenderer
@@ -86,6 +87,7 @@ final class Renderer {
             device, library, life: farShoreLife, lake: lake, assets: lake.folder.deletingLastPathComponent())
         mist = try MistRenderer(library)
         litAir = try LitAir(library)
+        woodLight = try WoodLight(device, assets: lake.folder.deletingLastPathComponent())
         near = try NearLight(device, library)
         scatter = try ScatterRenderer(device, library, assets: lake.folder.deletingLastPathComponent())
         streams = try StreamRenderer(device, library, assets: lake.folder.deletingLastPathComponent())
@@ -460,6 +462,7 @@ final class Renderer {
         encoder.set(frame, at: 0)
         encoder.setFragmentTexture(water.caustics.map, index: CausticMap.slot)
         near.bind(encoder)
+        woodLight.bind(encoder)
         // Whole surfaces first: the GPU shades only the nearest of them. Leaves have holes, so each layer of them
         // costs its shading, unless something in front is there already. The ground takes long to shade, so it only
         // marks where it is, and what stays in sight is painted last.
