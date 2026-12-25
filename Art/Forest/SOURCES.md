@@ -19,8 +19,28 @@ Run `make forest` from the repository root to fetch and cache the 2K Poly Haven 
 
 The height in each mesh header runs from the trunk foot to the highest tip. The separate lower bound includes branches hanging below the foot. The renderer frames the pictures with the finest mesh and tests visibility against the bounds of all four meshes. Rebuild the whole set together when the header changes.
 
-After the lake and buildings are in place, run `Art/Forest/plant.py`, `Art/Forest/shade.py`, then `Art/Shore/scatter.py`. Start with the cover maps written by the lake bake. Shading adds to the red channel.
+After the lake and buildings are in place, run `make woodland`. It plants, shades, scatters and runs `make bank` in order. Start with the cover maps written by the lake bake. Shading adds to the red channel.
 
 Run `make bank` after `Art/Shore/scatter.py`. It checks low stems against the posed rock and wall meshes and looks for a clear site within five metres. It fills any gaps in the bark cache with `Art/Forest/scans.py`. It reads the half-metre shore and tree surveys. It replaces the previous close records in `Plants.bin` and writes four levels each for BankAlder, BankBeech, BankAsh and BankHazel. Each has four individuals. The unsuffixed one leans over the water. B has shed a low fork, C grows sideways into a gap and D has lost its leader. These original forms reuse the bark and twig maps above.
 
 Byte 22 of each record is zero on shared trees, one on infill seen only at distance and two on close bank trees. The last two groups crossfade at 40 to 60 m. Cameras and wildlife use the close forms. The distant pictures and cover maps still use the original stand.
+
+Planting checks the survey over two metres. On grades steeper than 55°, a tree needs a dry shelf within 1.5 m.
+Above 65° only low yew, spruce and shrubs can move to one. Every shelf has a 1.2 m footprint and a grade below
+35°. Four percent of the tall stand forms groups of snags. The fine Giessbach survey supplies the shrub sites.
+
+The six wall openings in `shelves.py` are off. Add a wall name to `OPEN` when its rock is ready, for example
+`OPEN = ("stream",)`, then repeat the planting and bank bakes. The short understorey and the upper fringe stay.
+
+At all four levels the same gaps follow groups of broadleaf forks. Spruces have a bare stretch along the inside
+of each tier. Each main stem has three to six tapered roots. Run `make forest` and `make bank` together after
+changing the crown or root shapes. A meshlet group covers 32 tufts and must fit 1,024 batches during a fade.
+
+The fourth tag byte on wood stores the root's weight on the ground survey, from zero at the socket to 125 at
+the tip. A value of 255 marks the metre of litter under each tree. It uses the bank's litter map. The survey
+sets the height of this patch and the 25 cm band of earth on the bark.
+
+`make bank` finishes with eight overhanging forks. Each has four levels, a fixed foot and a low lateral
+measured along its centre line. The last byte of its plant is one. The twelve tips per tree in `Drips.bin`
+are float4 records in tree coordinates, with the plant index in w. Copy the meshes, tips and planting together.
+The lower fork rises as the hull nears. Rain leaves the twigs wet for up to 20 seconds.

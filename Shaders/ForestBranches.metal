@@ -38,6 +38,8 @@ void chooseBoughs(object_data Boughs &out [[payload]], mesh_grid_properties grid
     Branch b = branches[k.start + min(i, k.count - 1)];
     float3 centre = t.offset + t.out(b.bounds.xyz * t.scale.xyx);
     float radius = b.bounds.w * max(t.scale.x, t.scale.y) + .12 + p.height * .016;
+    if (p.spare)
+        radius += 1.32;
     bool show = i < k.count;
     for (int j = 0; j < 4; ++j)
         show &= dot(sight.planes[j], float4(centre, 1.)) >= -radius;
@@ -134,8 +136,9 @@ void spreadLeaves(LeafMesh mesh, const object_data Boughs &boughs [[payload]],
         bendTwig(mesh, lane, run, boughs.plant, p, kinds[p.kind], points, f);
         return;
     }
-    // The third point of a folded twig lies on its stem.
-    bool folded = points[run.first].tag.y >= firstTwig && points[run.first + 2].uv.x == .5h;
+    // A blade has the same fold as a twig, but its stem sits in one of four atlas columns.
+    uint layer = points[run.first].tag.y;
+    bool folded = layer == bladeLayer || (layer >= firstTwig && points[run.first + 2].uv.x == .5h);
     uint count = uint(run.count);
     uint quads = folded ? count / 3 : count / 4;
     if (lane == 0)

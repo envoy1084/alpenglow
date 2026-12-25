@@ -4,7 +4,7 @@ import numpy as np
 
 from scipy.spatial import cKDTree
 
-from foliage import ASH, MAPLE, TWIG, UP, WILLOW, YEW, Mesh, unit
+from foliage import ALDER, ASH, BEECH, MAPLE, TWIG, UP, WILLOW, YEW, Mesh, unit
 
 # Number of side shoots kept. Leave the longest shoot on each fork at every level.
 DETAIL = [(0.54, 1.12), (0.54, 1.12), (0.64, 1.22), (0.34, 1.58)]
@@ -39,6 +39,21 @@ def clumps(rng, low, height, spread, size, lean, skirt):
             tip = height - r * (0.45 + abs(np.sin(a * 1.7)) * 1.34)
             point[1] = min(tip, max(low + r * 0.55, point[1] + rng.normal(0, r * 0.64)))
             yield point, r, way, hue
+
+
+def gaps(tufts, lean, low, height, layer):
+    """Thin neighbours together in the inner two thirds. Keep the outer fringe."""
+    centres = np.array([spot for spot, *_ in tufts])
+    y = (centres[:, 1] - low) / (height - low)
+    x, z = centres[:, 0] - lean * np.maximum(0, y)**.78, centres[:, 2]
+    # Follow the curve of the crown rather than stripping all the tufts off the leader.
+    distance = np.hypot(x, z) / np.maximum(.35, 1 - y**2)
+    inner = distance < np.quantile(distance, .67)
+    angle = np.arctan2(z, x)
+    opening = np.sin(2 * angle + 9 * y) + .6 * np.cos(3 * angle - 14 * y)
+    # The beech and alder fans already have daylight between the outer forks.
+    kept = .72 if layer in (BEECH, ALDER) else .64
+    return inner & (opening > np.quantile(opening[inner], kept))
 
 
 def limbs(rng, points, low, height, stems, step, lean):
@@ -103,12 +118,7 @@ def wood(mesh, nodes, parent, level, height, stems, bark):
         r[0] = min(r[0], r[1] * 1.25) * (1.45 if p < 0 else 1)
         sides = max(3, int(np.clip(thick * 60, 4, 16) * [1.5, 1, 0.7, 0.5][level]))
         if p < 0:
-            foot = nodes[chain[0]]
-            for angle in np.arange(5) * 1.256 + foot[0]:
-                way = np.array([np.cos(angle), 0, np.sin(angle)])
-                root = foot + way * r[0]
-                mesh.tube([foot + UP * r[0], root, root + (way * 2.1 - UP) * r[0]],
-                          r[0] * np.array([0.65, 0.5, 0.11]), max(3, sides // 2), bark)
+            mesh.roots(np.random.default_rng(bark * 1000 + i), nodes[chain[0]], r[0], bark, level)
         mesh.tube(nodes[chain], r, sides, bark, 0.15 if thick > 0.1 else 0.5, turns=max(1, round(thick * 5)))
     return nodes[anchors] if anchors.any() else nodes
 
@@ -159,6 +169,9 @@ def broadleaf(seed, level, height, layer, bark, bole, spread, stems=1, spray=0.5
     mesh = Mesh(level == 0)
     low = height * bole
     keep, grow = DETAIL[level]
+    # Dense beech forks share a 1024-meshlet budget across 32 neighbouring tufts.
+    if layer == BEECH and level < 2 and spray >= .45:
+        keep, grow = keep * .92, grow * 1.04
     if layer in (MAPLE, ASH):
         spread *= 1.20
         skirt = max(skirt, 0.62)
@@ -167,8 +180,11 @@ def broadleaf(seed, level, height, layer, bark, bole, spread, stems=1, spray=0.5
     nodes, parent = limbs(shape, points, low, height, stems, step, lean)
     anchors = wood(mesh, nodes, parent, level, height, stems, bark)
     tree = cKDTree(anchors)
+    bare = gaps(tufts, lean, low, height, layer)
     for group, (spot, r, out, hue) in enumerate(tufts, 1):
-        mesh.group = group
+        if bare[group - 1]:
+            continue
+        mesh.group += 1
         # Give every level the same anchors and angles, including the end of each bough.
         dress = np.random.default_rng(seed * 10000 + group)
         fine = np.random.default_rng(seed * 10000 + group + 5000)

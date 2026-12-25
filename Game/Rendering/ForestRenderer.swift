@@ -36,12 +36,16 @@ final class ForestRenderer {
     private static let mirror = 1
     private static let shadow = 2
 
+    private let terrain: TerrainRenderer
     private let meshes: TreeMeshes
     private let pictures: TreePictures
     private let leaves, reliefs: MTLTexture
     private let cover: [Float]
     private let plants, blank, wood: MTLBuffer
     let depths: DepthPyramid
+    private let tips: MTLBuffer
+    private let dripping: MTLRenderPipelineState
+    private var wet: Float = 0
     private let branches: MTLRenderPipelineState
     private let count: Int
     private let findings: [Finding]
@@ -52,7 +56,11 @@ final class ForestRenderer {
     private var closeAt: Int { picturesAt + MemoryLayout<MTLDrawPrimitivesIndirectArguments>.stride }
     private var branchesAt: Int { closeAt + MemoryLayout<MTLDrawPrimitivesIndirectArguments>.stride }
 
-    init(_ device: MTLDevice, _ library: MTLLibrary, forest: Forest, queue: MTLCommandQueue) throws {
+    init(
+        _ device: MTLDevice, _ library: MTLLibrary, forest: Forest, terrain: TerrainRenderer,
+        queue: MTLCommandQueue
+    ) throws {
+        self.terrain = terrain
         let textures = TextureLibrary(device)
         leaves = try textures.layers(
             forest.folder.appendingPathComponent("Leaves"), color: true, queue: queue)
@@ -72,6 +80,11 @@ final class ForestRenderer {
             })
         else { throw MetalFailure.allocation("plants") }
         self.plants = plants
+        let drops = try Data(contentsOf: forest.folder.appendingPathComponent("Drips.bin"))
+        guard !drops.isEmpty, drops.count.isMultiple(of: MemoryLayout<V4>.stride),
+            let tips = drops.withUnsafeBytes({ device.makeBuffer(bytes: $0.baseAddress!, length: $0.count) })
+        else { throw BuildError.resource("Invalid Drips.bin. Run make bank.") }
+        self.tips = tips
 
         // The eye may see every level of a kind at once, and keeps a separate list for the mesh
         // shader. Each mirror or shadow view asks for only one mesh level, so its levels can overlap.
@@ -146,6 +159,7 @@ final class ForestRenderer {
         }
         paint = try leafPipeline(mirrored: false)
         paintMirror = try leafPipeline(mirrored: true)
+        dripping = try library.pipeline("fallFromTwig", "paintDrip", configure: moving)
         paintLeaves = try library.pipeline("fullscreen", "paintLeaves", configure: moving)
         card = try library.pipeline("placeCard", "paintCard", configure: moving)
         distant = try library.pipeline("placeDistant", "paintDistant", configure: moving)
@@ -261,9 +275,10 @@ final class ForestRenderer {
     }
 
     func draw(
-        _ encoder: MTLRenderCommandEncoder, _ frame: Frame, sky: SkyLight, shadows: ShadowMaps, ridges: MTLTexture,
+        _ encoder: MTLRenderCommandEncoder, _ frame: Frame, sky: SkyLight, shadows: ShadowMaps,
         mirror: Bool
     ) {
+        let ridges = terrain.ridges
         let finding = findings[mirror ? Self.mirror : Self.scene]
         encoder.setCullMode(.none)
         encoder.setVertexBuffer(plants, offset: 0, index: 2)
@@ -278,6 +293,11 @@ final class ForestRenderer {
         encoder.setRenderPipelineState(mirror ? paintMirror : paint)
         encoder.setFragmentTextures([leaves, reliefs, sky.air, ridges, shadows.map])
         encoder.setFragmentTexture(sky.sky, index: 6)
+        var survey = terrain.survey
+        encoder.setVertexBytes(&survey, length: MemoryLayout<TerrainRenderer.Survey>.stride, index: 5)
+        encoder.setVertexTextures([terrain.basin, terrain.shore, terrain.falls])
+        encoder.setFragmentTexture(terrain.colors, index: 7)
+        encoder.setFragmentTexture(terrain.reliefs, index: 8)
         drawMeshes(encoder, finding, levels: (mirror ? 3 : 0)..<Forest.levels)
         if !mirror {
             encoder.setRenderPipelineState(branches)
@@ -310,6 +330,16 @@ final class ForestRenderer {
             type: .triangleStrip, indirectBuffer: finding.draws, indirectBufferOffset: closeAt)
         encoder.setRenderPipelineState(distant)
         drawPictures(encoder, finding)
+
+        guard !mirror else { return }
+        wet = max(frame.air.w, wet - frame.day.w / 20)
+        guard wet > 0 else { return }
+        encoder.setRenderPipelineState(dripping)
+        encoder.setVertexBuffer(tips, offset: 0, index: 1)
+        encoder.setVertexBytes(&wet, length: MemoryLayout<Float>.stride, index: 4)
+        encoder.drawPrimitives(
+            type: .triangleStrip, vertexStart: 0, vertexCount: 4,
+            instanceCount: tips.length / MemoryLayout<V4>.stride)
     }
 
     /// Lights the leaves that nothing covered since they were drawn. Depth plays no part any more.

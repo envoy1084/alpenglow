@@ -63,21 +63,6 @@ def growth(leaders, layer, height, variant):
     return paths
 
 
-def roots(mesh, rng, radius, bark, level):
-    for angle in np.arange(7) * .898:
-        way = np.array([np.cos(angle), 0, np.sin(angle)])
-        side = np.cross(way, UP)
-        reach = radius * rng.uniform(5, 10)
-        toe = reach * way
-        foot = toe - UP * (.27 + .72 * max(0, toe[0]))
-        knee = toe * .47 + side * radius + UP * (.065 - .3 * toe[0])
-        spots = [UP * radius * 3.4, (way + UP * 1.64) * radius, knee, foot, foot - UP * .29]
-        along = np.linspace(0, 4, [16, 12, 8, 6][level])
-        root = PchipInterpolator(np.arange(5), spots)(along)
-        widths = np.interp(along, np.arange(5), [.73, .60, .39, .17, .03])
-        mesh.tube(root, radius * widths, [10, 8, 6, 4][level], bark)
-
-
 def dress(mesh, rng, stem, layer, hue, level):
     # Keep the same stem, tips, order and orientation through each change of detail.
     mesh.group += 1
@@ -160,7 +145,7 @@ def tree(name, level, variant):
     rng = np.random.default_rng(602 + layer + 103 * variant)
     mesh = Mesh(level == 0)
     radius = height * (.010 if layer == HAZEL else .017)
-    roots(mesh, rng, radius, bark, level)
+    mesh.roots(rng, np.zeros(3), radius, bark, level)
     for index, spine in enumerate(leaders):
         path = np.asarray(spine)
         thick = radius * (1. if not index or layer == HAZEL else .55)
@@ -176,6 +161,8 @@ def tree(name, level, variant):
             r[:3] *= [.6, 1.29, 1.08]
         else:
             r[:2] *= [1.66, 1.15]
+            # The shore can drop a whole ring depth on the lake side. Bury the cut below it.
+            spots[0] -= UP * .43
         mesh.tube(spots, r, [16, 11, 9, 6][level], bark, .38)
         spin = rng.uniform(0, np.pi * 2)
         for j in range(4 if index == 0 else 3, len(spots), 2 if layer in (ASH, HAZEL) else 1):
@@ -186,7 +173,8 @@ def tree(name, level, variant):
             direction = side + .36 * way + [.45, rng.uniform(-.45, .29), 0]
             if spots[j, 1] < 1.25:
                 direction[1] = max(.02, direction[1])
-            dead = j < 6 and rng.random() < .39
+            # Leave gaps around the lower forks. Bare laterals keep their twig skeletons.
+            dead = (j < 6 and rng.random() < .39) or (j < .64 * len(spots) and np.cos(spin + index) > .52)
             bough(mesh, rng, spots[j], unit(direction) * length, min(.027, r[j] * .62), bark, layer, level, dead)
     # The largest group count sets the dispatch height for every visible tree.
     # Neighbouring shoots together fit one 96-vertex batch at the coarsest level.

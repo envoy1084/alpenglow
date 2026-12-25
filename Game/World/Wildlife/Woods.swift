@@ -12,7 +12,7 @@ struct Woods {
     /// How far a plant spreads from its foot, as a share of its height. An overhanging one leans out over the water.
     private static let spread: [String: Float] = [
         "HazelA": 0.5, "HazelB": 0.6, "HazelC": 0.6, "Overhang": 1.3, "Thicket": 1,
-        "BankAlder": 0.8, "BankBeech": 1.1, "BankAsh": 0.8, "BankHazel": 1,
+        "BankAlder": 0.8, "BankBeech": 1.1, "BankAsh": 0.8, "BankHazel": 1, "BankSpruce": 0.75,
     ]
     private static let crown: Float = 0.27
     private static let widest: Float = 10

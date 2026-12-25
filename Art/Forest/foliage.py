@@ -90,6 +90,7 @@ class Mesh:
         self.count = 0
         self.group = 0
         self.groups = []
+        self.soil = False
 
     def add(self, place, normal, uv, tag, faces):
         self.place.append(np.asarray(place, np.float32))
@@ -145,6 +146,37 @@ class Mesh:
         cap = [[end, end + i, end + i + 1] for i in range(1, sides - 1)]
         faces = np.concatenate([faces.reshape(-1, 3), cap])
         self.add(place.reshape(-1, 3), ring.reshape(-1, 3), uv.reshape(-1, 2), tag.reshape(-1, 4), faces)
+
+    def roots(self, rng, foot, radius, bark, level):
+        """Taper each buttress into a crooked root. The last rings follow the slope in placeLeaf."""
+        if level < 2 and not self.soil:
+            self.root_bed(bark)
+            self.soil = True
+        count = rng.integers(3, 7)
+        for a in np.arange(count) * (2 * np.pi / count) + rng.uniform(-.31, .31, count):
+            out = np.array([np.cos(a), 0, np.sin(a)])
+            side = np.cross(out, UP)
+            length = np.clip(radius * rng.uniform(4., 8.), .28, 1.35)
+            bend = side * rng.uniform(-.22, .22) * length
+            t = np.linspace(0, 1, [12, 8, 5, 3][level])[:, None]
+            fall = radius * (2.4 * (1 - t)**4 + .32) - (.22 + radius) * t**3
+            path = foot + t * length * out + (4 * t * (1 - t)) * bend + fall * UP
+            widths = radius * np.interp(t[:, 0], [0, .18, .44, .8, 1], [.56, .64, .37, .16, .035])
+            sides = [10, 7, 5, 3][level]
+            self.tube(path, widths, sides, bark)
+            # The unused wood hue stores how far this root has left the trunk.
+            self.tag[-1][:, 3] = np.repeat(np.minimum(.49, t[:, 0] * 1.5), sides + 1)
+
+    def root_bed(self, bark):
+        """One patch per tree, even for a coppice. The renderer fits it to the ground in metres."""
+        x, z = np.mgrid[-6:7, -6:7].reshape(2, -1) / 6
+        points = np.stack([x, np.zeros_like(x), z], 1)
+        # A wood hue above .5 marks litter. The outer ring sinks under the soil.
+        tags = np.tile([0, bark, 0, 1], (len(x), 1))
+        cells = np.arange(len(x)).reshape(13, 13)[:-1, :-1].ravel()
+        cells = cells[np.hypot(x[cells] + 1 / 12, z[cells] + 1 / 12) < 1]
+        faces = (cells[:, None] + [0, 1, 13, 13, 1, 14]).reshape(-1, 3)
+        self.add(points, np.tile(UP, (len(x), 1)), points[:, ::2], tags, faces)
 
     def spray(self, root, way, flat, length, width, layer, droop, hue):
         """A bent card: root at the bottom middle, `flat` the direction its upper side looks."""

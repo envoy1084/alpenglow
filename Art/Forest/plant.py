@@ -21,6 +21,7 @@ from scatter import Bank  # noqa: E402
 
 import clearings  # noqa: E402
 import grow  # noqa: E402
+import shelves  # noqa: E402
 
 OUT = grow.OUT
 KIND = {name: i for i, name in enumerate(grow.KINDS)}
@@ -220,6 +221,24 @@ def bank(rng, g):
     return np.concatenate(parts)
 
 
+def falls_bank(ground):
+    """On the half-metre survey, follow woody cover down to the lip in broken patches."""
+    rng = np.random.default_rng(3650)
+    heights = ground.falls
+    low = (heights.grid > .15) & (heights.grid < 4.5)
+    edge = ndimage.binary_dilation(heights.grid < 0, iterations=10) & low
+    j, i = np.nonzero(edge)
+    x, z = [(v + rng.random(len(v)) - heights.size / 2) * heights.spacing + c for v, c in zip((i, j), FALLS)]
+    trees = np.fromfile(OUT.parent / "Lake/Falls.trees", "<f4").reshape(-1, 8)
+    gap = cKDTree(trees[:, [0, 2]]).query(np.stack([x, z], 1))[0]
+    drift = noise((heights.size // 4,) * 2, 3, rng)[j // 4, i // 4]
+    keep = heights.covers(x, z) & (gap < 23) & (drift > -.35) & (rng.random(len(x)) < .075)
+    x, z = x[keep], z[keep]
+    kinds = pick(rng, len(x), {"Thicket": 5, "HazelA": 1, "HazelB": 3, "AlderD": 2})
+    height = rng.uniform(.7, 1.9, len(x)) * np.where(kinds == KIND["Thicket"], 1, 1.65)
+    return record(rng, x, heights.at(x, z), z, height, kinds, np.full(len(x), .34))
+
+
 class Basin:
     """Six metre surveys of the whole basin."""
 
@@ -309,10 +328,10 @@ def beyond(rng, stand, basin):
     return parts
 
 
-def rooted(plants):
+def rooted(plants, ground):
     """Stands every tree on the ground the game draws, deep enough that no root shows on the lower side. Where that
     ground is under the lake nothing grows. Those by the water are seated in bank.py."""
-    ground, (x, _, z) = Bank(), plants["place"].T.astype(float)
+    x, _, z = plants["place"].T.astype(float)
     foot, steep = ground.at(x, z), np.linalg.norm(ground.slope(x, z), axis=1)
     free = plants["spare"][:, 0] == 0
     sunk = 0.04 + np.minimum(steep, 2.5) * plants["height"] * 0.022
@@ -335,9 +354,13 @@ def main():
     stand = noise((SIZE, SIZE), 70, rng)
     basin = Basin()
     wood = [crowns(rng, grove, stand), understorey(rng, grove), bank(rng, grove), beyond(rng, stand, basin), town(rng, stand, basin)]
-    plants = np.concatenate(wood)
+    del grove, basin
+    ground = Bank()
+    wood.append(falls_bank(ground))
+    plants = shelves.on_soil(np.concatenate(wood), ground)
     plants = clearings.clear(plants, WIDE, 9000)
-    plants = in_tiles(rooted(plants))
+    plants = in_tiles(rooted(plants, ground))
+    shelves.snags(plants)
     plants.tofile(OUT / "Plants.bin")
     print("Plants.bin", len(plants), "plants", {n: int((plants["kind"] == k).sum()) for n, k in KIND.items()})
 
