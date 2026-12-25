@@ -68,7 +68,8 @@ extension MenuBook {
                 director.change(row) { $0[keyPath: path] = min(range.upperBound, range.lowerBound + steps * step) }
             }
         }
-        let note = row.words(now)
+        let slow = row.isPace && now.stutters(on: director.machine.refresh)
+        let note = row.words(now) + (slow ? " May stutter on this Mac." : "")
         return MenuRow(
             title: row.title,
             note: missing ?? (row.needsRestart ? note + " Counts from the next start." : note), kind: kind,

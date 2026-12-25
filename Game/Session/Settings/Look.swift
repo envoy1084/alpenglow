@@ -40,6 +40,12 @@ extension Settings {
         24.0, [.medium: 23.8, .high: 29.4, .ultra: 35.7]
     )
 
+    /// Whether this Mac is too slow for the look and the pictures a second that are chosen. Nobody knows for a mix.
+    func stutters(on refresh: Int) -> Bool {
+        guard let pace = display.pace, let look, let cost = Self.known.looks[look] else { return false }
+        return cost * pace / Self.known.opening * Double(display.frameLimit.rate(on: refresh)) > 1000 * 1.05
+    }
+
     /// Chooses the richest look that keeps its pace on a Mac that takes `milliseconds` for the opening. One that has
     /// time left after the richest shows more pictures a second.
     mutating func suit(_ milliseconds: Double, refresh: Int) {

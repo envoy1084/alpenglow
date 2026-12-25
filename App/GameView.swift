@@ -44,14 +44,14 @@ final class GameView: GameSurface {
                     DispatchQueue.main.async { director.interface.loaded = share }
                 }
                 let opening =
-                    isFirst
+                    isFirst || settings.display.pace == nil
                     ? try FirstLook.measure(world, width: Int(screen.width), height: Int(screen.height)) : nil
                 return (world, opening)
             }
             DispatchQueue.main.async {
                 switch result {
                 case .success(let (world, opening)):
-                    director.enter(world, opening: opening)
+                    director.enter(world, opening: opening, isFirst: isFirst)
                     director.sound?.muted = Rehearsal.saves != nil
                     // Without speakers the game still plays.
                     do {

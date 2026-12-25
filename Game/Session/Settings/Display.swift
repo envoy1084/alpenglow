@@ -75,5 +75,7 @@ extension Settings {
         /// How far above paper white the brightest light may go, where the display can.
         var highlights: Float = 0.6
         var frames = Readout.off
+        /// Milliseconds a frame of the opening takes on this Mac, once `FirstLook` has measured it.
+        var pace: Double?
     }
 }

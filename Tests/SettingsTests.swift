@@ -111,6 +111,15 @@ extension Trials {
         }
         check("the look of a slow Mac", Float(found.first!), 60...60, "")
         check("the look of a fast one", Float(found.last!), 360...360, "")
+        var slow = Settings()
+        slow.display.pace = 24
+        slow.suit(24, refresh: 120)
+        let isWarned = slow.stutters(on: 120)
+        slow.choose(.ultra)
+        slow.display.frameLimit = .sixty
+        check(
+            "a word of warning for too much, and only then", !isWarned && slow.stutters(on: 120) ? 1 : 0, 1...1, ""
+        )
         let looks = found.map { $0 / 100 }
         check("faster Macs with a poorer look", Float(zip(looks, looks.dropFirst()).filter(>).count), 0...0, "")
         check("forty on a display of 60", Float(Settings.Display.FrameLimit.forty.rate(on: 60)), 30...30, "")

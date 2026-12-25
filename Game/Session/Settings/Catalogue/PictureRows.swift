@@ -12,11 +12,11 @@ extension SettingRow {
                 "Clear water and full woods, with some of the fine things left out.",
                 "Rich water and deep woods, as the lake is meant to look.",
                 "All there is, as fine as it goes. For strong Macs, and for pictures.",
-            ]),
+            ], isPace: true),
         pick(
             "Movement",
             "Pictures a second, up to what the display can show. Fewer keep the Mac cool, more move more smoothly.",
-            "", \.display.frameLimit, ["30", "40", "60", "90", "120", "No limit"]),
+            "", \.display.frameLimit, ["30", "40", "60", "90", "120", "No limit"], isPace: true),
         flag(
             "Full screen", "The lake fills the display. A window can be any size.", "", \.display.fullScreen,
             risky: true),

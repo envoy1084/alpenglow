@@ -19,6 +19,8 @@ struct SettingRow {
     var risky = false
     /// Read when the game starts.
     var needsRestart = false
+    /// Whether the choice may be too much for the Mac.
+    var isPace = false
     /// Says why this row does nothing on this Mac. Nil when it works.
     var missing: (Machine) -> String? = { _ in nil }
 
@@ -80,7 +82,7 @@ struct SettingRow {
 
     static func pick<Value: CaseIterable & Equatable>(
         _ title: String, _ note: String, _ heading: String, _ path: WritableKeyPath<Settings, Value>,
-        _ names: [String], risky: Bool = false, needsRestart: Bool = false,
+        _ names: [String], risky: Bool = false, needsRestart: Bool = false, isPace: Bool = false,
         missing: @escaping (Machine) -> String? = { _ in nil }
     ) -> SettingRow {
         let all = Array(Value.allCases)
@@ -89,7 +91,8 @@ struct SettingRow {
             title: title, note: note, heading: heading,
             kind: .choice(
                 names, get: { all.firstIndex(of: $0[keyPath: path]) ?? -1 },
-                set: { $0[keyPath: path] = all[$1] }), risky: risky, needsRestart: needsRestart, missing: missing)
+                set: { $0[keyPath: path] = all[$1] }), risky: risky, needsRestart: needsRestart, isPace: isPace,
+            missing: missing)
     }
 
     static func level(
