@@ -53,7 +53,7 @@ final class WaterRenderer {
         leans = try device.computeTarget(.rgba32Float, n, n, label: "Ripple lean")
         chop = try device.computeTarget(.rgba16Float, n, n, label: "Chop slope and its square", mipmaps: true)
         ripple = try device.computeTarget(.rgba16Float, n, n, label: "Ripple slope and its square", mipmaps: true)
-        wake = try WakeField(device, library)
+        wake = try WakeField(device, library, points: 1024)
         caustics = try CausticMap(device, library)
         spray = try SprayRenderer(device, library)
     }

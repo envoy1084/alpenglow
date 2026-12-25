@@ -7,7 +7,7 @@ import simd
 /// Waves, foam and whirls the boat makes, on a square of lake that follows it.
 final class WakeField {
     static let width: Float = 40.96
-    private static let points = 1024
+    private let points: Int
 
     /// Water pushed by a blade or the bow. Mirrors `Push` in Shaders/Wake.metal.
     struct Push {
@@ -33,8 +33,7 @@ final class WakeField {
         var turn: V4
     }
 
-    private let disturb, forwardRows, forwardColumns, backRows, backColumns, move, carry,
-        keep, hold, hear: MTLComputePipelineState
+    private let disturb, forward, back, move, carry, keep, hold, hear: MTLComputePipelineState
     /// Height and velocity potential of each cell.
     private let lake: MTLBuffer
     private let spectrum, moved: MTLTexture
@@ -50,19 +49,14 @@ final class WakeField {
     private var ear = 0
     private let heard = OSAllocatedUnfairLock<Echo.Reading?>(initialState: nil)
 
-    init(_ device: MTLDevice, _ library: MTLLibrary) throws {
-        let n = Self.points
+    init(_ device: MTLDevice, _ library: MTLLibrary, points: Int) throws {
+        self.points = points
+        let n = points
         disturb = try library.kernel("disturbWater")
-        func transform(columns: Bool, inverse: Bool) throws -> MTLComputePipelineState {
-            try library.kernel(
-                "transformWake",
-                constants: .waves(n, columns: columns, inverse: inverse, fresh: !columns && !inverse))
-        }
-        forwardRows = try transform(columns: false, inverse: false)
-        forwardColumns = try transform(columns: true, inverse: false)
-        backRows = try transform(columns: false, inverse: true)
-        backColumns = try transform(columns: true, inverse: true)
-        move = try library.kernel("moveWake")
+        forward = try library.kernel(
+            "transformWake", constants: .waves(n, columns: false, inverse: false, fresh: true))
+        move = try library.kernel("moveWake", constants: .waves(n, columns: true, inverse: false))
+        back = try library.kernel("transformWake", constants: .waves(n, columns: false, inverse: true))
         carry = try library.kernel("carryFoam")
         keep = try library.kernel("storeWake")
         hold = try library.kernel("holdStill")
@@ -110,16 +104,12 @@ final class WakeField {
         try command.compute("Wake") { encoder in
             encoder.setBuffer(lake, offset: 0, index: 0)
             encoder.setTextures([moved, spectrum])
-            encoder.transform(forwardRows, points: Self.points, signals: 1)
-            encoder.setTextures([spectrum, moved])
-            encoder.transform(forwardColumns, points: Self.points, signals: 1)
+            encoder.transform(forward, points: points, signals: 1)
             encoder.set(frame, at: 0)
-            encoder.setTextures([moved, spectrum])
-            encoder.run(move, over: moved)
             encoder.setTextures([spectrum, moved])
-            encoder.transform(backRows, points: Self.points, signals: 1)
+            encoder.transform(move, points: points, signals: 2, lines: points / 2 + 1)
             encoder.setTextures([moved, spectrum])
-            encoder.transform(backColumns, points: Self.points, signals: 1)
+            encoder.transform(back, points: points, signals: 1)
             encoder.set(hull, at: 1)
             encoder.setBuffer(lake, offset: 0, index: 8)
             encoder.setTextures([shape, spectrum, shape])
@@ -150,7 +140,7 @@ final class WakeField {
     }
 
     private func still(_ encoder: MTLComputeCommandEncoder, _ solid: Obstacle) {
-        let cell = Self.width / Float(Self.points)
+        let cell = Self.width / Float(points)
         // A corner cell, and as many as cover it whichever way it is turned.
         let reach = min(Self.width / 4, solid.reach) + cell * 2
         let first = ((SIMD2(solid.position.x, solid.position.z) - reach) / cell).rounded(.down)
@@ -160,7 +150,7 @@ final class WakeField {
             Solid(
                 place: V4(solid.position.x, solid.position.z, solid.halfExtents.x, solid.halfExtents.z),
                 turn: V4(turn.x, turn.y, first.x, first.y)), at: 1)
-        encoder.set(Int32(Self.points), at: 2)
+        encoder.set(Int32(points), at: 2)
         encoder.run(hold, over: shape, size: MTLSize(width: side, height: side, depth: 1))
     }
 }

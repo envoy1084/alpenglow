@@ -15,12 +15,12 @@ extension MTLFunctionConstantValues {
 }
 
 extension MTLComputeCommandEncoder {
-    /// Transforms as many lines as they have points, with `signals` complex numbers at each point.
-    func transform(_ kernel: MTLComputePipelineState, points: Int, signals: Int) {
+    /// Transforms `lines`, or as many as they have points, with `signals` complex numbers at each point.
+    func transform(_ kernel: MTLComputePipelineState, points: Int, signals: Int, lines: Int? = nil) {
         setComputePipelineState(kernel)
         for index in 0..<2 { setThreadgroupMemoryLength(points * signals * 8, index: index) }
         dispatchThreadgroups(
-            MTLSize(width: points, height: 1, depth: 1),
+            MTLSize(width: lines ?? points, height: 1, depth: 1),
             threadsPerThreadgroup: MTLSize(width: points / 4, height: 1, depth: 1))
         for index in 0..<2 { setThreadgroupMemoryLength(0, index: index) }
     }
