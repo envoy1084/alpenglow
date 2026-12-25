@@ -284,6 +284,11 @@ final class ForestRenderer {
         encoder.setRenderPipelineState(mirror ? paintMirror : paint)
         encoder.setFragmentTextures([leaves, reliefs, sky.air, ridges, shadows.map])
         encoder.setFragmentTexture(sky.sky, index: 6)
+        var survey = terrain.survey
+        encoder.setVertexBytes(&survey, length: MemoryLayout<TerrainRenderer.Survey>.stride, index: 5)
+        encoder.setVertexTextures([terrain.basin, terrain.shore, terrain.falls])
+        encoder.setFragmentTexture(terrain.colors, index: 7)
+        encoder.setFragmentTexture(terrain.reliefs, index: 8)
         drawMeshes(encoder, finding, levels: (mirror ? 3 : 0)..<Forest.levels)
         if !mirror {
             encoder.setRenderPipelineState(branches)

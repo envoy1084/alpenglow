@@ -35,3 +35,7 @@ The six wall openings in `shelves.py` are off. Add a wall name to `OPEN` when it
 At all four levels the same gaps follow groups of broadleaf forks. Spruces have a bare stretch along the inside
 of each tier. Each main stem has three to six tapered roots. Run `make forest` and `make bank` together after
 changing the crown or root shapes. A meshlet group covers 32 tufts and must fit 1,024 batches during a fade.
+
+The fourth tag byte on wood stores the root's weight on the ground survey, from zero at the socket to 125 at
+the tip. A value of 255 marks the metre of litter under each tree. It uses the bank's litter map. The survey
+sets the height of this patch and the 25 cm band of earth on the bark.

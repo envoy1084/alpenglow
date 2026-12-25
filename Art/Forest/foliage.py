@@ -90,6 +90,7 @@ class Mesh:
         self.count = 0
         self.group = 0
         self.groups = []
+        self.soil = False
 
     def add(self, place, normal, uv, tag, faces):
         self.place.append(np.asarray(place, np.float32))
@@ -148,6 +149,9 @@ class Mesh:
 
     def roots(self, rng, foot, radius, bark, level):
         """Taper each buttress into a crooked root. The last rings follow the slope in placeLeaf."""
+        if level < 2 and not self.soil:
+            self.root_bed(bark)
+            self.soil = True
         count = rng.integers(3, 7)
         for a in np.arange(count) * (2 * np.pi / count) + rng.uniform(-.31, .31, count):
             out = np.array([np.cos(a), 0, np.sin(a)])
@@ -161,7 +165,18 @@ class Mesh:
             sides = [10, 7, 5, 3][level]
             self.tube(path, widths, sides, bark)
             # The unused wood hue stores how far this root has left the trunk.
-            self.tag[-1][:, 3] = np.repeat(np.minimum(1, t[:, 0] * 3), sides + 1)
+            self.tag[-1][:, 3] = np.repeat(np.minimum(.49, t[:, 0] * 1.5), sides + 1)
+
+    def root_bed(self, bark):
+        """One patch per tree, even for a coppice. The renderer fits it to the ground in metres."""
+        x, z = np.mgrid[-6:7, -6:7].reshape(2, -1) / 6
+        points = np.stack([x, np.zeros_like(x), z], 1)
+        # A wood hue above .5 marks litter. The outer ring sinks under the soil.
+        tags = np.tile([0, bark, 0, 1], (len(x), 1))
+        cells = np.arange(len(x)).reshape(13, 13)[:-1, :-1].ravel()
+        cells = cells[np.hypot(x[cells] + 1 / 12, z[cells] + 1 / 12) < 1]
+        faces = (cells[:, None] + [0, 1, 13, 13, 1, 14]).reshape(-1, 3)
+        self.add(points, np.tile(UP, (len(x), 1)), points[:, ::2], tags, faces)
 
     def spray(self, root, way, flat, length, width, layer, droop, hue):
         """A bent card: root at the bottom middle, `flat` the direction its upper side looks."""

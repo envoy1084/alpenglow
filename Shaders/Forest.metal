@@ -1,4 +1,5 @@
 #include "LeafPlace.h"
+#include "Ground.h"
 
 // Only what stands above the lake is mirrored.
 constant bool mirrored [[function_constant(0)]];
@@ -142,12 +143,37 @@ struct LeafPoint {
 vertex LeafPoint placeLeaf(uint id [[vertex_id]], uint instance [[instance_id]],
                            constant Frame &f [[buffer(0)]], const device TreeVertex *points [[buffer(1)]],
                            const device Plant *plants [[buffer(2)]], constant Kind *kinds [[buffer(3)]],
-                           const device Seen *seen [[buffer(4)]]) {
+                           const device Seen *seen [[buffer(4)]], constant Survey &survey [[buffer(5)]],
+                           texture2d<float> basin [[texture(0)]], texture2d<float> shore [[texture(1)]],
+                           texture2d<float> falls [[texture(2)]]) {
     TreeVertex v = points[id];
     Seen one = seen[instance];
     Plant p = plants[one.plant];
     Kind k = kinds[p.kind];
+    // Roots meet a different slope under every instance. The other end stays at its socket.
+    bool bed = !isLeaf(v.tag.y) && v.tag.w > 127;
+    float soil = 0.;
+    if (bed || (!isLeaf(v.tag.y) && v.place.y < 2. && distance(p.place.xz, f.eye.xz) < 28.)) {
+        Stance t = stand(p, k, f);
+        if (bed)
+            v.place.xz *= min(1., p.height * .5) / t.scale.x;
+        float2 at = p.place.xz + t.out(float3(v.place) * t.scale.xyx).xz;
+        float contact = 1. - smoothstep(19., 28., length(t.offset));
+        soil = (groundHeight(at, .1, survey, Land{basin, shore, falls}) - p.place.y) * contact;
+        if (bed) {
+            float r = length(float2(v.uv));
+            float height = .017 - .17 * smoothstep(.66, 1., r + .12 * (valueNoise(at * 5.) - .5));
+            height -= .17 * smoothstep(11., 18., length(t.offset));
+            v.place.y = (soil + height) / t.scale.y;
+        } else if (v.tag.w > 0) {
+            v.place.y += soil * (float(v.tag.w) / 125.) / t.scale.y;
+        }
+    }
     LeafIn a = leafVertex(v, one, p, k, f);
+    if (bed)
+        a.tint.x = -1.;
+    else if (!isLeaf(v.tag.y))
+        a.light.z -= half(soil / p.height);
     LeafPoint out;
     out.offset = a.offset;
     out.clip = a.clip;
@@ -233,10 +259,10 @@ inline bool leafAt(LeafIn in, bool wood, constant Frame &f, constant float *cove
         float moss =
             saturate(brokenNoise(in.uv * float2(3., 5.)) * 1.7 - .45 - in.light.z * 1.6 - a.normal.z * .25);
         a.albedo = mix(a.albedo, float3(.033, .043, .014), moss * .8);
-        if (plants[in.plant].bank == 2) {
-            float damp = 1. - smoothstep(.01, .14, float(in.light.z) + .022 * moss);
-            a.albedo *= mix(float3(1.), float3(.37, .31, .26), damp);
-        }
+        float height = float(in.light.z) * plants[in.plant].height;
+        float damp = 1. - smoothstep(.0, .25, height + .045 * moss);
+        a.albedo = mix(a.albedo, a.albedo * float3(.34, .27, .19) + float3(.009, .006, .003), damp);
+        a.rough = mix(a.rough, .89, damp);
     }
     return true;
 }
@@ -285,13 +311,31 @@ fragment Shaded paintWood(LeafIn in [[stage_in]], constant Frame &f [[buffer(0)]
                           texture2d_array<float> reliefs [[texture(1)]], texture3d<float> air [[texture(2)]],
                           texture2d<float> ridges [[texture(3)]], depth2d_array<float> shadow [[texture(4)]],
                           texture2d<float> sky [[texture(6)]], texture2d<float> nearLight [[texture(21)]],
-                          texture2d<float> nearPlace [[texture(22)]]) {
+                          texture2d<float> nearPlace [[texture(22)]],
+                          texture2d_array<float> ground [[texture(7)]],
+                          texture2d_array<float> earth [[texture(8)]]) {
     Foliage a;
     if (!leafAt(in, true, f, cover, plants, colors, reliefs, a)) {
         discard_fragment();
         return {};
     }
     Plant p = plants[in.plant];
+    if (in.tint.x < 0.) {
+        float2 at = in.offset.xz + f.eye.xz;
+        Spot patch = {at, dfdx(in.offset.xz), dfdy(in.offset.xz)};
+        Sample leaves = matter(litter, patch, 1.8, at, ground, earth);
+        float3 up = normalize(cross(dfdy(in.offset), dfdx(in.offset)));
+        // Loose litter thins into the gravel. Stones and steep faces break the patch up.
+        float edge = length(in.uv) + .56 * (brokenNoise(at * 6.) - .45) - .31 * (leaves.relief.z - .5);
+        float kept = (1. - smoothstep(.04, .76, edge)) * smoothstep(.47, .9, abs(up.y));
+        if (dither(in.clip.xy, f.jitter.w) > kept) {
+            discard_fragment();
+            return {};
+        }
+        a.normal = normalize(up * sign(up.y) + float3(leaves.relief.x, 0., leaves.relief.y) * .6);
+        a.albedo = leaves.color * mix(.42, .77, smoothstep(.1, .85, length(in.uv)));
+        a.rough = leaves.roughness;
+    }
     float4 before = float4(in.before.xy, 0., in.before.z);
     Near nigh = nearTo(before, f, nearLight, nearPlace);
     float3 c = lightFoliage(a, shutIn(p, in.light.z), p.bank == 2, nigh, in.offset, in.clip.xy, f, sh, air,
