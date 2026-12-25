@@ -9,6 +9,10 @@ struct TripGuide {
         case began(Int)
         /// The boat came by the lantern of a chapter.
         case reached(Int)
+        /// The player did what a chapter asks for.
+        case met(Int)
+        /// The player went another way and is out there alone.
+        case strayed
         /// The morning is over. The next chapter waits somewhere else, in another light.
         case cut
         /// The guide goes home, and the lake belongs to the player.
@@ -154,6 +158,7 @@ struct TripGuide {
             }
         }
         if stage == .running || stage == .done { follow(dt, &events) }
+        let wasAway = isAway
         if stage != .free,
             let bark = care.update(dt, facts, course: course, off: off, isBusy: isWaiting || isEnding)
         {
@@ -162,6 +167,7 @@ struct TripGuide {
                 care.said(bark)
             }
         }
+        if isAway, !wasAway { events.append(.strayed) }
         if stage == .free { care.isAway = false }
         place(dt)
         if stage != .free { light(dt) }
@@ -216,7 +222,12 @@ struct TripGuide {
                 asked.insert(index)
                 say(line)
             }
-            if watch.isMet { complete(now, isMet: true) } else if hasLapsed { complete(now, isMet: false) }
+            if watch.isMet {
+                complete(now, isMet: true)
+                events.append(.met(chapter))
+            } else if hasLapsed {
+                complete(now, isMet: false)
+            }
         } else if let then = now.then, voice.isResting {
             ending += dt
             if ending > 1.5 {

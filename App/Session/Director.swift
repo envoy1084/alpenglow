@@ -205,6 +205,7 @@ final class Director {
     /// Hands over the paddle.
     func start(_ scene: Scene, guide: TripGuide? = nil) {
         let kayak = scene.kayak
+        if let guide { meetLead(guide, scene) } else { scene.part() }
         journey = Journey(
             from: SIMD2(kayak.position.x, kayak.position.z),
             begun: Journey.Start(
@@ -221,6 +222,7 @@ final class Director {
     }
 
     func showMenu() {
+        scene?.part()
         interface.stage = .menu
         // Who has seen the whole day begins it anew.
         let last = (world?.trip.chapters.count ?? 1) - 1
@@ -234,6 +236,10 @@ final class Director {
         let isHere =
             simd_distance(start.place, Boathouse.start.place) < 250 && settings.cameras.view == .seated
         let sky = chapter.flatMap { world?.trip.chapters[$0].sky.weather } ?? weather ?? settings.outing.opening
+        // She waits on the water when the doors open.
+        if isHere, let world, let chapter {
+            meetLead(TripGuide(world.trip, from: chapter, at: Boathouse.start.place), world.scene)
+        }
         depart(isHere: isHere, in: sky) { [self] in
             guard let world else { return }
             let scene = world.scene
@@ -352,6 +358,7 @@ final class Director {
                 again = TripGuide(world.trip, from: guide.chapter)
                 scene.weather = world.trip.chapters[guide.chapter].sky.weather
                 prepare(scene)
+                again.map { meetLead($0, scene) }
             } else {
                 scene.restart()
             }

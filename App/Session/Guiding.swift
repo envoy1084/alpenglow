@@ -14,12 +14,32 @@ extension Director {
         scene.steamer.rest(at: .iseltwald)
     }
 
+    /// Lena waits a little ahead, her bow the way it will go.
+    func meetLead(_ guide: TripGuide, _ scene: Scene) {
+        guard !guide.isFree else { return scene.part() }
+        let way = guide.post - guide.way.point(0)
+        scene.meet(at: guide.post, heading: atan2(way.x, -way.y) + 0.9)
+    }
+
+    /// What she says with the paddle.
+    private func gesture(_ event: TripGuide.Event, _ guide: TripGuide, _ lead: Lead) {
+        switch event {
+        case .began(let chapter) where chapter > guide.first:
+            if let next = guide.next { lead.ask(.point, towards: next.at) }
+        case .met(0), .finished: lead.ask(.greet)
+        case .strayed: lead.ask(.knock)
+        default: break
+        }
+    }
+
     func follow(_ event: TripGuide.Event, _ trip: inout Journey, _ scene: Scene) {
+        if let guide = trip.guide, let lead = scene.lead { gesture(event, guide, lead) }
         switch event {
         case .began(let chapter):
             progress.chapter = max(chapter, progress.chapter ?? 0)
             trip.keepsakes.note(trip.time)
         case .reached: trip.keepsakes.note(trip.time)
+        case .met, .strayed: break
         case .cut: goToEvening()
         case .finished:
             scene.steamer.castOff()
@@ -33,6 +53,7 @@ extension Director {
         let signs = settings.ride.signs
         scene.beacons = signs == .none ? [] : guide.beacons
         scene.lane = signs == .all ? guide.lane : nil
+        scene.lead?.post = guide.post
         guard !guide.isFree else { return }
         if guide.isHushed { (readoutsLeft, compassLeft) = (0, 0) }
         let season = scene.weather.dayOfYear
@@ -65,6 +86,7 @@ extension Director {
             world.scene.steamer.castOff()
             trip.guide = TripGuide(world.trip, from: chapter)
             trip.leap(to: now.at)
+            trip.guide.map { meetLead($0, world.scene) }
             journey = trip
         }
     }

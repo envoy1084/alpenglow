@@ -230,6 +230,7 @@ paddler:
 	for top in shirt jacket; do $(PYTHON) Art/Paddler/tailor.py $(PADDLER) $$top || exit 1; \
 	  for run in 0 1 2; do $(BLENDER) --python Art/Paddler/drape.py -- $(PADDLER) $$top $$run || exit 1; done; done
 	$(PYTHON) Art/Paddler/assemble.py $(PADDLER)
+	$(PYTHON) Art/Paddler/lena.py
 	$(PYTHON) Art/Paddler/cloth_maps.py
 	$(PYTHON) Art/Paddler/hand_maps.py $(PADDLER)
 	$(PYTHON) Art/Paddler/face_maps.py $(PADDLER)

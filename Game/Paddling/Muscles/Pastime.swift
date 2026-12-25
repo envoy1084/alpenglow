@@ -6,7 +6,7 @@ import simd
 /// stretch the back, turn round for the way behind. One now and then, and never the same twice running.
 struct Pastime {
     /// A moment of it, seen for the right side. Everything comes on top of the pose at rest.
-    private struct Key {
+    struct Key {
         /// Seconds since the last key.
         var after: Float
         /// The paddle's middle in metres, and its turn: the blade ahead or back about Y, up about Z.
@@ -18,8 +18,14 @@ struct Pastime {
         var gaze = SIMD2<Float>.zero
     }
 
-    private enum Kind: CaseIterable {
+    enum Kind {
         case shake, inspect, stretch, lookBack
+        /// Said to somebody: the paddle lifted over the head, a blade held out to where the way goes, and the shaft
+        /// knocked on the deck to be heard.
+        case greet, point, knock
+
+        /// What comes over somebody who is alone.
+        static let idle = [shake, inspect, stretch, lookBack]
 
         var keys: [Key] {
             switch self {
@@ -54,6 +60,25 @@ struct Pastime {
                 var held = round
                 held.after = 1.3
                 return [round, held, Key(after: 1.5)]
+            case .greet:
+                let up = Key(after: 0.95, shift: [0, 0.60, 0.06], turn: [0, 0, 0.24], seat: [0.06, 0, 0])
+                var over = up
+                (over.after, over.turn.z) = (0.42, -0.24)
+                var back = up
+                back.after = 0.42
+                return [up, over, back, over, Key(after: 1.1)]
+            case .point:
+                let out = Key(
+                    after: 1.0, shift: [-0.06, 0.22, -0.10], turn: [0, 0.95, 0.10], seat: [-0.04, 0.20, 0])
+                var held = out
+                (held.after, held.turn.z) = (1.6, 0.16)
+                return [out, held, Key(after: 1.2)]
+            case .knock:
+                let up = Key(after: 0.5, shift: [0, 0.05, -0.05])
+                let down = Key(after: 0.13, shift: [0, -0.07, -0.05])
+                var again = up
+                again.after = 0.22
+                return [up, down, again, down, again, down, Key(after: 0.7)]
             }
         }
     }
@@ -64,6 +89,8 @@ struct Pastime {
     private var clock: Float = 0
     private var wait: Float = 14
     private var seed = Seed(value: 41)
+    /// What somebody else asked for, and to which side. It waits for free hands.
+    private var asked: (kind: Kind, mirrored: Bool)?
 
     /// Nil while nothing is going on.
     private(set) var gaze: SIMD2<Float>?
@@ -78,6 +105,12 @@ struct Pastime {
         return (mirrored ? .left : .right, 1 - t)
     }
 
+    /// Something asked for is still going on, or waits.
+    var isSaying: Bool { asked != nil || !keys.isEmpty && !Kind.idle.contains(kind) }
+
+    /// Does this next, for the right side or `mirrored`.
+    mutating func ask(_ kind: Kind, mirrored: Bool) { asked = (kind, mirrored) }
+
     /// `free` says that the hands have nothing else to do.
     mutating func update(_ dt: Float, free: Bool) {
         if keys.isEmpty {
@@ -91,10 +124,14 @@ struct Pastime {
             gaze = nil
             return
         }
+        if let asked {
+            (kind, mirrored, keys, clock) = (asked.kind, asked.mirrored, asked.kind.keys, 0)
+            self.asked = nil
+        }
         if keys.isEmpty {
             wait -= dt
             guard wait < 0 else { return }
-            let others = Kind.allCases.filter { $0 != kind }
+            let others = Kind.idle.filter { $0 != kind }
             kind = others[min(others.count - 1, Int(seed.next() * Float(others.count)))]
             keys = kind.keys
             mirrored = seed.next() < 0.5

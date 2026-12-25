@@ -28,7 +28,8 @@ struct Body {
     private var grips = Grips()
     private var sheet = Sheet()
     private(set) var sleeves = Sleeves()
-    private var habits = Habits()
+    /// What nobody decides to do, and what the paddler looks at.
+    var habits = Habits()
     private var gaze = Gaze()
     private var breath: Float = 0
     /// How far a full chest lifts the shoulders, in metres.

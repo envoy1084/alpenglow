@@ -139,7 +139,7 @@ def cropped(p, ear, thick, rng):
     return drawn(p, thick**1.4, 60000, flow, lambda root: np.full(len(root), 0.0055), rng, 1.3)
 
 
-def paint_face(visage, side=4096):
+def paint_face(visage, side=4096, bearded=1.0):
     rng = np.random.default_rng(11)
     c = Canvas(visage, vs.FACE, 0, side // 2)
     p, x, y, z, marks = c.p, c.x, c.y, c.z, c.marks
@@ -165,7 +165,7 @@ def paint_face(visage, side=4096):
     color, ring, rim = tones(c, whole, lips, eyes)
     lines = wear(c)
     color *= tint(0.20 * lines, 0.16 * lines)
-    beard = beard_share(p, marks) * (0.85 + 0.25 * c.cloud(0.012, 83))
+    beard = bearded * beard_share(p, marks) * (0.85 + 0.25 * c.cloud(0.012, 83))
     hair = scalp(p, c.ear)
     share, thick = np.clip(beard, 0, 1), hair
     brow = step(1.7, 0.2, np.abs(off)) * along * front
@@ -189,7 +189,7 @@ def paint_face(visage, side=4096):
         color *= 1 - step(1.15, 0.75, away)[..., None] * dark * np.array([0.62, 0.78, 0.86])
     # Cut hairs show one by one, and as a cool shadow under the skin.
     color *= 1 - beard[..., None] * np.array([0.34, 0.27, 0.19])
-    dots = stubble(p, marks, share, rng)
+    dots = stubble(p, marks, share, rng) if bearded else np.zeros_like(beard)
     color *= 1 - dots[..., None] * np.array([0.86, 0.88, 0.90])
     roots = cropped(p, c.ear, thick, rng)
     color *= 1 - roots[..., None] * np.array([0.80, 0.83, 0.86])
@@ -227,6 +227,8 @@ def paint_scalp(visage, side=1024):
 def main(folder):
     visage = vs.Visage(np.load(folder / "seated.npz")["eyes"])
     write("Face", *paint_face(visage), preview=folder / "face.jpg")
+    # Lena, who is never close: a smaller picture, and no beard.
+    write("LenaFace", *paint_face(visage, side=1024, bearded=0.0), preview=folder / "lena.jpg")
     write("Scalp", *paint_scalp(visage), preview=folder / "scalp.jpg")
 
 

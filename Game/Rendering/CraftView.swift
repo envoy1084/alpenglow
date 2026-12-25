@@ -27,15 +27,22 @@ final class CraftView {
         ]
     }
 
+    /// Another boat of the same make, with a wake and a past of its own.
+    init(like other: CraftView) {
+        (kayak, tow, gear, paddles) = (other.kayak, other.tow, other.gear, other.paddles)
+    }
+
     /// Matrices are relative to the eye, so far shores do not cost precision near the camera. The kayak comes first.
     /// `held` is where the hands have the paddle. `dusk` is how bright a lamp on board burns, 0 to 1.
-    func objects(_ kayak: Kayak, held: PaddlePose, deck: DeckWater, eye: V3, dusk: Float, moved: Bool)
-        -> [ModelRenderer.Placed]
-    {
+    /// `grip` takes the paddle to somebody of another size.
+    func objects(
+        _ kayak: Kayak, held: PaddlePose, grip: Matrix = identity, deck: DeckWater, eye: V3, dusk: Float,
+        moved: Bool
+    ) -> [ModelRenderer.Placed] {
         let outfit = kayak.outfit
         let aboard = Set(outfit.gear.map(\.part))
         let boat = translation(kayak.position) * Matrix(kayak.attitude)
-        let shaft = boat * translation(held.centre) * Matrix(held.rotation)
+        let shaft = boat * grip * translation(held.centre) * Matrix(held.rotation)
         let present = (hull: boat, paddle: shaft)
         let before = moved ? last ?? present : present
         last = present
@@ -68,6 +75,16 @@ final class CraftView {
         // Without anybody there is nobody to hold it.
         if !kayak.unmanned { objects += paddle(outfit, now: shift * shaft, before: shift * before.paddle) }
         return objects
+    }
+
+    /// The lantern of the bow, set on the stern for who follows.
+    func sternLantern(on boat: ModelRenderer.Placed, dusk: Float) -> ModelRenderer.Placed {
+        let about = rotation(.pi, [0, 1, 0])
+        var lantern = ModelRenderer.Placed(
+            model: gear[2].near, far: gear[2].far, now: boat.now * about, before: boat.before * about,
+            gear: [Gear.lantern.part])
+        lantern.lamp = dusk
+        return lantern
     }
 
     /// In the boathouse one sees what stays behind.

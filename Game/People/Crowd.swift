@@ -144,9 +144,13 @@ final class Crowd {
 
     /// Called at the kayak's rate, so that hulls meet without jumps.
     func sail(_ dt: Float, scene: Scene) {
-        for knock in scene.moorings.takeShoves() { boats[knock.boat].shove(knock.impulse, at: knock.place) }
         for i in boats.indices { boats[i].update(dt, scene: scene, others: boats) }
     }
+
+    /// The hulls of the boats that are out. `first` is the number of the first boat among all that float.
+    func obstacles(first: Int) -> [Obstacle] { afloat.flatMap { boats[$0].obstacles(body: first + $0) } }
+
+    func shove(_ boat: Int, _ impulse: V3, at place: V3) { boats[boat].shove(impulse, at: place) }
 
     /// The other boats' part in the waves around the player.
     func pushes(near place: V3) -> [WakeField.Push] {

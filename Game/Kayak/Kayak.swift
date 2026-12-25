@@ -40,6 +40,10 @@ final class Kayak {
     /// The player chose that the boat cannot go over. It leans and always comes back.
     var staysUpright = false
     var tires = true
+    /// Feels what floats and stands around it. A guest steers clear on their own.
+    var meetsThings = true
+    /// Newton seconds that somebody else's hull gave this one since the last step, and where in the world.
+    private var shoves: [(impulse: V3, place: V3)] = []
     /// Share of the paddler's trunk under water.
     private(set) var under: Float = 0
     private var hipLoad: Float = 0
@@ -87,6 +91,8 @@ final class Kayak {
         crew = .aboard
         hipLoad = 0
     }
+
+    func shove(_ impulse: V3, at place: V3) { shoves.append((impulse, place)) }
 
     /// Keeps a boat that nobody paddles from drifting off, as a hand on a jetty would.
     func hold(at place: SIMD2<Float>, heading: Float, _ dt: Float) {
@@ -153,9 +159,13 @@ final class Kayak {
         // About the vertical, whichever way the boat leans.
         sum.moment += basis.transpose * V3(0, -controls.helm, 0)
         grounding.apply(dt, self, scene.lake, push)
-        for touch in scene.moorings.touches(self, for: dt) {
-            touch.local.y > 0.4 ? pushTrunk(touch.force, at: touch.local) : push(touch.force, at: touch.local)
+        if meetsThings {
+            for touch in scene.moorings.touches(self, for: dt) {
+                touch.local.y > 0.4 ? pushTrunk(touch.force, at: touch.local) : push(touch.force, at: touch.local)
+            }
         }
+        for (impulse, place) in shoves { push(impulse / dt, at: attitude.inverse.act(place - position)) }
+        shoves.removeAll(keepingCapacity: true)
         for side in Side.allCases {
             let local = blade(side)
             blades[side.rawValue].update(

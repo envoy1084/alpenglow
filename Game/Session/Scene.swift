@@ -13,6 +13,9 @@ final class Scene {
     let wildlife: Fauna
     private(set) var body: Body
     let crowd: Crowd
+    /// Who paddles ahead in a guided day.
+    private(set) var lead: Lead?
+    private let leadBones: Skeleton
     var controls = Controls()
     var camera = CameraRig()
     var days = DayCycle()
@@ -69,6 +72,7 @@ final class Scene {
             try HullShape(assets.appendingPathComponent("Models/Kayak.hull")), at: Start.all[0].place,
             heading: Start.all[0].heading)
         body = Body(try Skeleton(assets.appendingPathComponent("Models/Paddler.person")))
+        leadBones = try Skeleton(assets.appendingPathComponent("Models/Lena.person"))
         swell = Swell(wind: weather.windSpeed, direction: weather.windDirection)
         wildlife = try Fauna(lake, Forest(assets: assets), assets: assets)
         eye = look(0)
@@ -107,6 +111,32 @@ final class Scene {
         restart()
     }
 
+    /// Puts the guide's boat on the water, or moves it when it is there.
+    func meet(at place: SIMD2<Float>, heading: Float) {
+        if let lead, distance(lead.spot, place) < 8 { return }
+        if lead == nil { lead = Lead(kayak.shape, leadBones, at: place, heading: heading) }
+        lead?.move(to: place, heading: heading)
+    }
+
+    func part() { lead = nil }
+
+    /// Hulls that sail on their own.
+    private var hulls: [Obstacle] {
+        let first = moorings.bodies.count
+        return crowd.obstacles(first: first) + (lead?.obstacles(body: first + crowd.boats.count) ?? [])
+    }
+
+    /// What the player's kayak did to them comes back to them.
+    private func handOutShoves() {
+        for shove in moorings.takeShoves() {
+            if shove.boat < crowd.boats.count {
+                crowd.shove(shove.boat, shove.impulse, at: shove.place)
+            } else {
+                lead?.kayak.shove(shove.impulse, at: shove.place)
+            }
+        }
+    }
+
     /// Waves the wake grid holds around the hull, read after a frame was drawn.
     func hear(_ reading: Echo.Reading, over dt: Float) { swell.echo.hear(reading, over: dt) }
 
@@ -119,9 +149,11 @@ final class Scene {
                 steamer.advance(to: Float(ticks) * clock.seconds)
                 swell.wash = steamer.wash
                 moorings.update(
-                    clock.seconds, swell: swell, weather: weather, steamer: steamer, crowd: crowd,
+                    clock.seconds, swell: swell, weather: weather, steamer: steamer, others: hulls,
                     kayak: kayak.position)
                 kayak.update(clock.seconds, controls, scene: self)
+                handOutShoves()
+                lead?.paddle(clock.seconds, scene: self)
                 crowd.sail(clock.seconds, scene: self)
             }
             if boathouse.tied {
@@ -134,6 +166,7 @@ final class Scene {
             days.advance(dt, &weather)
             farShore.update(dt, weather)
             body.update(dt, kayak, weather)
+            lead?.update(dt, scene: self)
             crowd.update(dt, scene: self)
         }
         eye = look(dt)

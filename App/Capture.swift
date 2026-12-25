@@ -47,7 +47,7 @@ enum Capture {
     /// A camera that rides beside the kayak: metres right, up and ahead of the cockpit, aimed at another such point.
     static func ride(_ scene: Scene) {
         guard let from = vector("beside") else { return }
-        let kayak = scene.kayak
+        let kayak = value("watch") == "lead" ? scene.lead?.kayak ?? scene.kayak : scene.kayak
         let ahead = normalize(kayak.forward * V3(1, 0, 1))
         func place(_ p: V3) -> V3 {
             V3(kayak.position.x, 0, kayak.position.z) + V3(-ahead.z, 0, ahead.x) * p.x + V3(0, p.y, 0) + ahead
@@ -102,6 +102,15 @@ enum Capture {
         if let aperture = value("aperture").flatMap(Float.init) { scene.lens.aperture = aperture }
         if let focus = value("focus").flatMap(Float.init) { scene.lens.focus = focus }
         if let veil = value("veil").flatMap(Float.init) { scene.lens.veil = veil }
+        // Lena: metres ahead and to the right, and how far her bow points to the right of the player's.
+        if let spot = vector("lead") {
+            let there = scene.kayak.point([spot.y, 0, -spot.x])
+            let bow = scene.kayak.forward
+            scene.meet(at: [there.x, there.z], heading: atan2(bow.x, -bow.z) + spot.z * .pi / 180)
+            if let act = value("act") {
+                scene.lead?.ask(["greet": .greet, "point": .point, "knock": .knock][act] ?? .shake)
+            }
+        }
         if let spot = vector("lantern") {
             let goal = SIMD2(spot.x, spot.z)
             let place = SIMD2(scene.kayak.position.x, scene.kayak.position.z)

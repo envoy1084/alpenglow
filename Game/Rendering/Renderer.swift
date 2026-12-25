@@ -20,6 +20,7 @@ final class Renderer {
     private let farShore: FarShore
     private let craft: CraftView
     private let person: PersonRenderer
+    private let lead: LeadView
     private let crowd: CrowdRenderer
     private let settlement: Settlement
     let boathouse: BoathouseRenderer
@@ -85,7 +86,12 @@ final class Renderer {
         near = try NearLight(device, library)
         scatter = try ScatterRenderer(device, library, assets: lake.folder.deletingLastPathComponent())
         streams = try StreamRenderer(device, library, assets: lake.folder.deletingLastPathComponent())
-        person = try PersonRenderer(device, library, assets: lake.folder.deletingLastPathComponent())
+        let assets = lake.folder.deletingLastPathComponent()
+        let skins = try PersonSkins(device, library, assets: assets)
+        person = try PersonRenderer(device, skins, model: assets.appendingPathComponent("Models/Paddler.person"))
+        lead = LeadView(
+            CraftView(like: craft),
+            try PersonRenderer(device, skins, model: assets.appendingPathComponent("Models/Lena.person")))
         crowd = try CrowdRenderer(
             device, library, models,
             file: CrowdFile(lake.folder.deletingLastPathComponent().appendingPathComponent("Models/People.crowd")))
@@ -236,7 +242,8 @@ final class Renderer {
         if let reading = water.wake.reading() { scene.hear(reading, over: dt) }
         contact.update(
             dt, scene.kayak, scene.swell, scene.body,
-            others: scene.wildlife.pushes + scene.crowd.pushes(near: scene.kayak.position))
+            others: scene.wildlife.pushes + scene.crowd.pushes(near: scene.kayak.position)
+                + (scene.lead?.pushes ?? []))
         let opening = BoathouseOpening(eye: scene.eye.position, doors: scene.boathouse.doors)
         film.update(
             dt, eye: scene.eye.position, scene.swell, contact, rain: opening == nil ? scene.weather.rain : 0)
@@ -280,9 +287,10 @@ final class Renderer {
             scene.boathouse.tied
             ? craft.ashore(scene.kayak, eye: scene.eye.position, dusk: dusk) : []
         frame.boat = craftObjects[0].now.inverse
+        let company = lead.prepare(scene, dusk: dusk, moved: frame.forward.w > 0)
         let sides = ViewSides(frame.clip)
         let objects =
-            try craftObjects + ashore
+            try craftObjects + ashore + company
             + settlement.objects(
                 eye: scene.eye.position, sides: sides, lamp: scene.warning.lamp(scene.time),
                 detail: quality.buildingReach)
@@ -329,6 +337,7 @@ final class Renderer {
                     wildlife.castShadows(encoder)
                     if manned { person.castShadows(encoder) }
                 }
+                lead.castShadows(encoder)
                 crowd.castShadows(encoder)
                 forest.castShadows(encoder, index)
                 scatter.castShadows(encoder, index)
@@ -445,6 +454,7 @@ final class Renderer {
         if paddler {
             person.draw(encoder, sky: sky, shadows: shadows, ridges: terrain.ridges, mirror: mirror)
         }
+        lead.draw(encoder, sky: sky, shadows: shadows, ridges: terrain.ridges, mirror: mirror)
         terrain.place(
             encoder, frame, mirror: mirror, pixel: mirror ? frame.up.w / quality.mirrorShare : frame.up.w)
         forest.draw(encoder, frame, sky: sky, shadows: shadows, ridges: terrain.ridges, mirror: mirror)

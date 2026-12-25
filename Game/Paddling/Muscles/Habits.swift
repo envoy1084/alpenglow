@@ -10,6 +10,9 @@ struct Habits {
     /// How the trunk sits beyond the stroke's plan, as a rotation vector.
     var seat: V3 { V3(slouch.value, twist.value, side.value) + pastime.seat * calm.value }
 
+    /// Somebody or something to look at, to the left and up in radians. It goes before everything else.
+    var attention: SIMD2<Float>?
+
     var shaking: (side: Side, share: Float)? { pastime.shaking }
 
     private var untilLook: Float = 3
@@ -31,11 +34,18 @@ struct Habits {
         shift(dt)
     }
 
+    var isSaying: Bool { pastime.isSaying }
+    mutating func ask(_ kind: Pastime.Kind, mirrored: Bool) { pastime.ask(kind, mirrored: mirrored) }
+
     /// Eyes and head go to something for a moment and come back to the bow.
     private mutating func look(_ dt: Float, upset: Bool) {
         untilLook -= dt
         if upset {
             gaze = .zero
+            return
+        }
+        if let attention {
+            gaze = attention
             return
         }
         if let busy = pastime.gaze {
@@ -66,7 +76,9 @@ struct Habits {
         }
         let share = mix(0.3, 1, t: calm.value)
         slouch.pull(to: goal.x * share, speed: 2.2, dt)
-        twist.pull(to: goal.y * calm.value + 0.16 * gaze.x, speed: 2.6, dt)
+        // Whoever looks at somebody beside or behind them turns the shoulders too.
+        let turned = attention == nil ? 0.16 * gaze.x : mix(0.16, 0.42, t: calm.value) * gaze.x
+        twist.pull(to: goal.y * calm.value * (attention == nil ? 1 : 0.3) + turned, speed: 2.6, dt)
         side.pull(to: goal.z * share, speed: 1.8, dt)
     }
 

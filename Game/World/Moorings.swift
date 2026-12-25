@@ -151,7 +151,7 @@ final class Moorings {
 
     /// Called at the kayak's rate. Boats are slower, so they move on every fourth step.
     func update(
-        _ dt: Float, swell: Swell, weather: Weather, steamer: Steamer, crowd: Crowd, kayak: V3
+        _ dt: Float, swell: Swell, weather: Weather, steamer: Steamer, others: [Obstacle], kayak: V3
     ) {
         tick += 1
         guard tick % 4 == 0 else { return }
@@ -160,7 +160,6 @@ final class Moorings {
         for line in lines { pull(line, step) }
         for index in bodies.indices { bodies[index].move(step) }
         let here = SIMD2(kayak.x, kayak.z)
-        let others = crowd.afloat.flatMap { crowd.boats[$0].obstacles(body: bodies.count + $0) }
         near = (standing + boathouse.leaves + steamer.obstacles + bodies.indices.flatMap(boxes) + others).filter {
             distance(SIMD2($0.position.x, $0.position.z), here) < $0.reach + 3.2
         }
