@@ -178,6 +178,10 @@ def raise_(wall):
     colour[low] = tone
     influence = ramp(12., 8., y[low])
     projection[low] += (.86 * relief + (.3 - projection[low]) * .2) * influence + relief * (1. - influence)
+    # Towards the rim the blocks sink back into the face, or a straight ledge would mark where the cut ends.
+    ragged = 7. * (noise(x, y, 6., 57 + wall.seed) - .5)
+    inside = np.minimum(WIDE / 2 - abs(x), np.minimum(TALL - 3. - y, 40.)) + ragged
+    projection *= ramp(1., 11., inside)
     projection = np.maximum(.02, projection)
     if wall.roof:
         # Deep water touches a near-vertical survey here. The underside climbs towards the lake.

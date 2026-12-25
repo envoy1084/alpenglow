@@ -173,10 +173,20 @@ inline float cliffShare(float up, float grain) {
 // metres.
 inline float3 scanned(float2 side, float detail, texture2d_array<float> reliefs) {
     float2x2 turn = float2x2(.8, .6, -.6, .8);
-    float3 large = reliefs.sample(tiled, side / 19. + .31, uint(face), level(detail - 4.2)).rgb;
+    // The largest lies along the beds. A face shows many of its tiles at once, so its place wanders with a slow
+    // noise and no pattern forms (after Inigo Quilez, "Texture repetition").
+    float2x2 dip = float2x2(.976, .217, -.217, .976);
+    float2 bed = dip * side / float2(33., 15.);
+    float turnOf = valueNoise(side / 23.) * 9., first = floor(turnOf);
+    float2 here = sin(float2(3., 7.) * first), next = sin(float2(3., 7.) * (first + 1.));
+    float over = smoothstep(.35, .65, turnOf - first);
+    float3 large =
+        over < 1. ? reliefs.sample(tiled, bed + here, uint(face), level(detail - 4.2)).rgb : float3(0.);
+    if (over > 0.)
+        large = mix(large, reliefs.sample(tiled, bed + next, uint(face), level(detail - 4.2)).rgb, over);
     float3 medium = reliefs.sample(tiled, turn * side / 6.1, uint(rock), level(detail - 2.6)).rgb;
     float3 small = reliefs.sample(tiled, side / 1.9 + .17, uint(scree), level(detail - .9)).rgb;
-    float2 lean = (large.rg * 2. - 1.) * float2(1., -1.) * 1.1 +
+    float2 lean = ((large.rg * 2. - 1.) * float2(1., -1.)) * dip * 1.1 +
                   ((medium.rg * 2. - 1.) * float2(1., -1.)) * turn * .9 +
                   (small.rg * 2. - 1.) * float2(1., -1.) * .5;
     return float3(lean, (large.b - .5) * 1.7 + (medium.b - .5) * .8 + (small.b - .5) * .16);

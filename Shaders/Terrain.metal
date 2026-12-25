@@ -259,14 +259,16 @@ paintGround(Screen screen [[stage_in]], GroundPlace in, constant Frame &f [[buff
         upright = 1.;
     } else if (on.cliff > 0. && range < 500.)
         on.earth = lowBank(at, survey, land);
-    if (!cliff && bare > 0. && range < 6000.) {
+    // From across the water a cut wall takes the look of the rock around it, so its edges do not show.
+    float remote = cliff ? smoothstep(45., 125., range) : 1.;
+    if (remote * bare > 0. && range < 6000.) {
         // Beside an edge the neighbour lies on another slope, and what it strays by says nothing here.
         sx *= step(length_squared(sx), length_squared(dx));
         sy *= step(length_squared(sy), length_squared(dy));
-        float4 crag = cliffNormal(offset + in.stray.xyz + f.eye.xyz, dx + sx, dy + sy, n, footprint, reliefs);
-        n = normalize(mix(n, crag.xyz, bare));
+        float4 crag = cliffNormal(offset + stray + f.eye.xyz, dx + sx, dy + sy, n, footprint, reliefs);
+        n = normalize(mix(n, crag.xyz, bare * remote));
         // What lies back between the ledges sees less sky.
-        s.open *= mix(1., clamp(.62 + crag.w * .55, .22, 1.), bare);
+        s.open *= mix(1., clamp(.62 + crag.w * .55, .22, 1.), bare * remote);
     }
     float far_ = smoothstep(500., 1400., range) * smoothstep(1600., 1000., range);
     if (far_ > 0. && footprint < 6.) {
@@ -299,6 +301,7 @@ paintGround(Screen screen [[stage_in]], GroundPlace in, constant Frame &f [[buff
         float3 tilt = tilted(ground.relief.xy, side);
         if (cliff) {
             float4 marks = cliffMarks(in.stray.x);
+            marks.w *= 1. - remote;
             float seep = marks.y * smoothstep(.12, .54, ground.relief.z);
             float stain = smoothstep(.51, .71, brokenNoise(world.xy * float2(.92, .15)));
             float shelf = smoothstep(.28, .67, n.y);
