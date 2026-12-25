@@ -32,7 +32,7 @@ limestone flakes. `undercut.py` reads `Forest/Plants.bin` to place roots, twigs 
 
 Run `make cliffs` after the Falls survey. It caches the three Poly Haven glTF meshes and their 4K diffuse
 maps in `research/scratchpad/cliffs`. The shell at Giessbach replaces the old wall scans in this patch.
-The bake writes `Assets/Shore/Giessbach.cliff` and `Assets/Shore/cliff.json`. Keep these files together.
+The bake writes one `Assets/Shore/<Name>.cliff` for each wall and `Assets/Shore/cliff.json`. Keep these files together.
 The first holds a closed grid, material values and tile bounds for four levels. The second holds slices
 of the same grid at hull and paddler height. The cliff uses the bank's existing ground maps.
 

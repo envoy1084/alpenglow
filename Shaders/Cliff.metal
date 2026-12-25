@@ -4,10 +4,17 @@
 struct CliffView {
     float4 planes[4];
     float4 origin; // local origin relative to eye, fraction of the last step to the next level
+    float4 turn;   // the way along the wall
     float4 eye;
     uint4 grid; // columns, rows, step, tiles
     ShadowView shadow;
 };
+
+// From the axes of the wall to the world's.
+inline float3 turned(float3 p, float4 turn) {
+    float2 q = outOfWall(p.xz, turn.xy);
+    return float3(q.x, p.y, q.y);
+}
 
 struct CliffTile {
     float4 sphere, cone;
@@ -23,14 +30,15 @@ void chooseCliff(object_data VisibleCliff &out [[payload]], mesh_grid_properties
                  constant CliffView &view [[buffer(0)]], device const CliffTile *tiles [[buffer(1)]]) {
     uint index = 32 * group + lane;
     CliffTile tile = tiles[min(index, view.grid.w - 1)];
-    float3 centre = view.origin.xyz + tile.sphere.xyz;
+    float3 centre = view.origin.xyz + turned(tile.sphere.xyz, view.turn),
+           facing = turned(tile.cone.xyz, view.turn);
     float radius = tile.sphere.w;
     bool show = index < view.grid.w;
     if (view.shadow.centre.w > 0.) {
         float3 q = centre - view.shadow.centre.xyz;
         float reach = view.shadow.centre.w + radius;
         show &= abs(dot(view.shadow.right.xyz, q)) <= reach && abs(dot(view.shadow.up.xyz, q)) <= reach;
-        show &= dot(view.shadow.sun.xyz, tile.cone.xyz) >= -tile.cone.w;
+        show &= dot(view.shadow.sun.xyz, facing) >= -tile.cone.w;
     } else {
         for (int i = 0; i < 4; ++i)
             show &= dot(view.planes[i], float4(centre, 1.)) >= -radius;
@@ -38,7 +46,7 @@ void chooseCliff(object_data VisibleCliff &out [[payload]], mesh_grid_properties
             centre.y += 2. * view.eye.y;
         // The radius covers parallax across the tile. During a swap the normals can leave either cone.
         if (view.origin.w == 0.)
-            show &= dot(centre, tile.cone.xyz) <= radius + tile.cone.w * length(centre);
+            show &= dot(centre, facing) <= radius + tile.cone.w * length(centre);
     }
     uint offset = simd_prefix_exclusive_sum(uint(show)), count = simd_sum(uint(show));
     if (show)
@@ -90,8 +98,8 @@ void raiseCliff(CliffMesh mesh, const object_data VisibleCliff &set [[payload]],
             marks = mix(marks, (float4(a.marks) + float4(b.marks)) * .5, view.origin.w);
         }
         CliffOut out;
-        out.offset = view.origin.xyz + (back ? p.xyw : p.xyz) / 512.;
-        out.normal = normal * (back ? -1. : 1.);
+        out.offset = view.origin.xyz + turned((back ? p.xyw : p.xyz) / 512., view.turn);
+        out.normal = turned(normal, view.turn) * (back ? -1. : 1.);
         out.marks = marks / 255.;
         out.clip = view.shadow.centre.w > 0. ? onShadow(out.offset - view.shadow.centre.xyz, view.shadow)
                                              : clip * float4(out.offset, 1.);

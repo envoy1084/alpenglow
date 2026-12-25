@@ -41,15 +41,19 @@ def bounds(p, rear):
     return np.column_stack([centre, radius + .005, axis, sine + .0001]).astype("<f4")
 
 
-def write(file, origin, x, y, front, back, marks, coverage):
+def write(file, wall, x, y, front, back, marks, coverage):
     # 1/512 m in local axes keeps both sides of the rock within a millimetre of the bake.
-    offsets = np.rint((np.stack([x, y, front, back], -1) - origin[[0, 1, 2, 2]]) * 512.)
+    offsets = np.rint((np.stack([x, y, front, back], -1) - np.array([0., wall.origin[1], 0., 0.])) * 512.)
     if np.max(abs(offsets)) > 32767 or not np.isfinite(offsets).all():
         raise ValueError("Cliff outside its local coordinates")
     grid = np.zeros(x.shape, [("place", "<i2", 4), ("normal", "i1", 3), ("cover", "u1"), ("marks", "u1", 4)])
     grid["place"] = offsets
-    dy, dx = np.gradient(front, y[:, 0], x[0])
-    grid["normal"] = np.rint(unit(np.stack([dx, dy, -np.ones_like(x)], -1)) * 127)
+    normal = np.cross(np.gradient(offsets[..., [0, 1, 2]], axis=0), np.gradient(offsets[..., [0, 1, 2]], axis=1))
+    # Rows that fold onto the edge of the ground have no face. They look the way the edge does.
+    for i in range(1, len(normal)):
+        flat = np.linalg.norm(normal[i], axis=-1) < 1e-6
+        normal[i, flat] = normal[i - 1, flat]
+    grid["normal"] = np.rint(unit(normal) * 127)
     grid["cover"] = np.rint(coverage * 255)
     grid["marks"] = np.rint(np.clip(marks, 0, 1) * 255)
 
@@ -61,7 +65,7 @@ def write(file, origin, x, y, front, back, marks, coverage):
             p = positions[::stride, ::stride, :][..., [0, 1, side]]
             tiles.append(bounds(p, side == 3))
         counts.append(2 * len(tiles[-1]))
-    head = dict(origin=origin.tolist(), rows=len(x), columns=x.shape[1], counts=counts,
+    head = dict(origin=wall.origin.tolist(), along=wall.axes[0].tolist(), rows=len(x), columns=x.shape[1], counts=counts,
                 low=positions.min((0, 1))[:3].tolist(), high=positions.max((0, 1))[[0, 1, 3]].tolist())
     header = json.dumps(head).encode()
     header += b" " * (-(8 + len(header)) % 16)

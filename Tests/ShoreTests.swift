@@ -14,6 +14,17 @@ extension Trials {
         }
         check("bow clears the Giessbach roof and hits its toe", strike ?? 0, -2290.5 ... -2288.5, "m south")
 
+        // The headland does not face north, so its slices are turned.
+        let corner = try calm()
+        corner.kayak.reset(at: [3931.8, -2333], heading: atan2(-0.4, -0.92))
+        corner.controls.drive = 1
+        var struck: SIMD2<Float>?
+        run(corner, 10) { _ in
+            if struck == nil, let hit = corner.moorings.knock, hit.rock { struck = [hit.place.x, hit.place.z] }
+        }
+        let way = (struck ?? .zero) - [3931.8, -2333]
+        check("bow strikes the headland", dot(way, [-0.4, 0.92]), 6.5...9.5, "m on")
+
         let scene = try calm()
         let boat = scene.kayak
         boat.reset(at: [-949, 611], heading: .pi / 2)

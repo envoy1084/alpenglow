@@ -2,6 +2,7 @@
 
 import json
 import subprocess
+from functools import cache
 from pathlib import Path
 
 import numpy as np
@@ -34,6 +35,11 @@ def files(name):
                 raise ValueError(f"Incomplete download of {path}")
             temp.replace(path)
     return json.loads(manifest.read_text()), binary, image
+
+
+@cache
+def outcrop(name):
+    return Outcrop(name)
 
 
 class Outcrop:
@@ -74,8 +80,12 @@ class Outcrop:
         return (10. - hit["tfar"]).reshape(x.shape), value.reshape(x.shape), good.reshape(x.shape)
 
 
-def ledges(x, y, spacing):
+COAST, RIDGE, BLOCK = "coastal_cliff_02", "mountainside", "namaqualand_cliff_02"
+
+
+def ledges(x, y, spacing, seed):
     """Cut seven overlapping coastal panels. The other scans supply the long ledge and the two ends."""
+    rng = np.random.default_rng(seed)
     weight = np.zeros_like(x)
     relief = np.zeros_like(x)
     value = np.zeros_like(x)
@@ -97,17 +107,21 @@ def ledges(x, y, spacing):
         value[:, patch] += w * tone
         weight[:, patch] += w
 
-    coast = Outcrop("coastal_cliff_02")
-    for i, (source, scale, angle) in enumerate([(-16, 1.28, 9), (6, 1.21, -12), (-5, 1.34, -8),
-                                                (16, 1.30, 14), (0, 1.38, 6), (-11, 1.28, -7), (11, 1.36, 11)]):
-        place(coast, 3692 + 9 * i, -.95, source, 10.7, scale, angle, i % 2 == 1)
-    ridge = Outcrop("mountainside")
-    place(ridge, 3704, -.6, 0, 11, 1.24, 13, True)
-    place(ridge, 3738, 3, 0, 10, .91, -9)
-    block = Outcrop("namaqualand_cliff_02")
-    place(block, 3720, 4, 0, 21, 1.16, -8, True)
-    place(block, 3696, 6, 0, 17, 1.08, 6)
-    place(block, 3745, 5.5, 0, 18, 1.25, -11)
+    coast, ridge, block = outcrop(COAST), outcrop(RIDGE), outcrop(BLOCK)
+    panels = [(-16, 1.28, 9), (6, 1.21, -12), (-5, 1.34, -8),
+                                                (16, 1.30, 14), (0, 1.38, 6), (-11, 1.28, -7), (11, 1.36, 11)]
+    if seed:
+        rng.shuffle(panels)
+    for i, (source, scale, angle) in enumerate(panels):
+        place(coast, 9 * i - 27, -.95, source, 10.7, scale, angle, (i + seed) % 2 == 1)
+    # Every wall sets them elsewhere, or one would meet the same ledge at each.
+    side = 1 if seed % 2 == 0 else -1
+    by = rng.uniform(-4, 4) if seed else 0
+    place(ridge, side * -15 + by, -.6, 0, 11, 1.24, 13, True)
+    place(ridge, side * 19 + by, 3, 0, 10, .91, -9)
+    place(block, side + by, 4, 0, 21, 1.16, -8, True)
+    place(block, side * -23 + by, 6, 0, 17, 1.08, 6)
+    place(block, side * 26 + by, 5.5, 0, 18, 1.25, -11)
     fade = np.clip(12. - y, 0., 1.)
     print("scan coverage below 12 m", np.mean(weight[(y >= 0) & (y < 12)] > 0).round(3))
     return relief / np.maximum(weight, 1.) * fade, 1. + (value - weight) / np.maximum(weight, 1.) * fade

@@ -23,8 +23,9 @@ struct GroundIn {
 vertex GroundPoint raiseGround(uint id [[vertex_id]], constant Frame &f [[buffer(0)]],
                                constant float4 *grid [[buffer(1)]], constant Survey &survey [[buffer(2)]],
                                device const CliffPoint *wall [[buffer(3)]],
-                               constant float4 &corner [[buffer(4)]], texture2d<float> basin [[texture(0)]],
-                               texture2d<float> shore [[texture(1)]], texture2d<float> falls [[texture(2)]],
+                               constant CliffPlace *walls [[buffer(4)]], constant int &wallCount [[buffer(5)]],
+                               texture2d<float> basin [[texture(0)]], texture2d<float> shore [[texture(1)]],
+                               texture2d<float> falls [[texture(2)]],
                                texture2d_array<float> reliefs [[texture(3)]],
                                texture2d<float> cover [[texture(4)]],
                                texture2d<float> fallsCover [[texture(5)]],
@@ -44,7 +45,7 @@ vertex GroundPoint raiseGround(uint id [[vertex_id]], constant Frame &f [[buffer
     GroundPoint out;
     float3 place = raised(at, step, range, h, range < 130. ? standing(at, survey, cover, fallsCover).y : 0.,
                           survey, land, reliefs);
-    place = behindCliff(place, at, h, corner, wall);
+    place = behindCliff(place, at, h, walls, wallCount, wall);
     float3 rest = float3(at.x, h, at.y) - f.eye.xyz;
     h = place.y + woodsLift(at, step, range, woods);
     out.offset = float3(place.x, h - range * range / 1.272e7, place.z) - f.eye.xyz;
