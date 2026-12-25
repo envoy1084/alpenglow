@@ -26,6 +26,8 @@ inline float woodsLift(float2 at, float spacing, float range, texture2d<float> w
 
 // The ground's normal where woods seen from afar cover it.
 inline float3 woodsNormal(float3 n, float2 at, float footprint, float range, texture2d<float> woods) {
+    if (range <= 900.)
+        return n;
     float e = max(footprint, 6.);
     float2 rise =
         float2(woodsLift(at + float2(e, 0.), e, range, woods) - woodsLift(at - float2(e, 0.), e, range, woods),

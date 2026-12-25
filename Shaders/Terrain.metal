@@ -113,6 +113,8 @@ inline float3 crowns(float2 at) {
 // hue.
 inline float3 turfed(float3 seen, float2 at) {
     float green = smoothstep(.02, .08, seen.g - max(seen.r, seen.b)) * smoothstep(.05, .11, luminance(seen));
+    if (green <= 0.)
+        return seen;
     float3 turf = float3(.060, .088, .024) * clamp(luminance(seen) / .11, .7, 1.25);
     // Swaths and tufts, which the photograph is too coarse to hold.
     turf *= .62 + .42 * brokenNoise(at * .11) + .36 * brokenNoise(at * .9 + 7.);
@@ -132,7 +134,14 @@ inline float murk(float3 offset, float height) {
     return max(0., -height) / sqrt(1. - out / 1.777);
 }
 
-// The bed under so much lake that less than a hundredth of it comes through: chalk, in its mean light.
+// Whether less than a hundredth of the bed comes through so much lake. Water.metal takes off the light that
+// flour spreads, which grows with the depth. A lens in the water sees farther than one above it.
+inline bool isDrowned(float3 offset, float height, constant Frame &f) {
+    float path = murk(offset, height);
+    return path > 9. || (f.eye.y > .3 && path * (1. + 1.6 * height * height) * .46 > 5.);
+}
+
+// Such a bed: chalk, in its mean light.
 inline float3 deepBed(float3 world, constant Frame &f, device const float4 *sh, texture2d<float> ridges) {
     float2 far = farShadow(world, ridges);
     float3 day = f.sunlight.rgb * saturate(f.sun.y) * far.x + skylight(float3(0., 1., 0.), sh) * far.y;
@@ -169,7 +178,7 @@ paintGround(Screen screen [[stage_in]], GroundPlace in, constant Frame &f [[buff
     world.y += length_squared(offset.xz) / 1.272e7;
     float4 before = f.previous * float4(offset, 1.);
     float2 motion = screenMotion(f.clip * float4(offset, 1.), before, f);
-    if (murk(offset, world.y) > 9.)
+    if (isDrowned(offset, world.y, f))
         return {float4(deepBed(world, f, sh, ridges), 1.), motion};
     // Where the lines of sight through the pixels beside and below meet the triangle.
     float3 plane = unfolded(in.facing);
@@ -258,7 +267,8 @@ paintGround(Screen screen [[stage_in]], GroundPlace in, constant Frame &f [[buff
     Surface s;
     s.albedo = mix(seen * .9, leaves, saturate(here.x));
     float bare = max(on.cliff, barren(seen) * smoothstep(.14, .24, 1. - broad.y)) * (1. - saturate(here.x));
-    if (bare > 0. && !bareWall)
+    // Up to here only the scans show, and nothing of the colours seen from afar.
+    if (bare > 0. && range > 150.)
         s.albedo = mix(s.albedo, limestone(seen, world, n, footprint, colors), bare);
     s.roughness = .92;
     s.metal = 0.;
