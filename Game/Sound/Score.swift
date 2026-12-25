@@ -4,6 +4,9 @@ import simd
 
 /// Chooses when music plays, which piece, and how many of its players join in. Silence is most of it.
 final class Score {
+    /// What a guided day wants to hear now.
+    struct Programme: Equatable { var piece: String? }
+
     private static let stems = ["keys", "strings", "plucked", "horn"]
     private let folder: URL
     private(set) var playing: MusicStream?
@@ -15,6 +18,8 @@ final class Score {
     private var rest: Float = 90
     private var credit: Float = 0
     private var rehearsal = false
+    /// Seconds since the guided day asked for the piece that is not playing yet.
+    private var called: Float = 0
     private var arrival: SIMD2<Float>?
     private var hornAt: Float?
     private var leaveAt: Float?
@@ -91,6 +96,16 @@ final class Score {
         rest = 90
     }
 
+    /// A guided day is written like a film. A free one earns its music.
+    private func next(_ moment: MusicMoments.Cue?, _ mood: Mood) -> String? {
+        if let programme = mood.programme {
+            guard let piece = programme.piece, !heard.contains(piece), called > 6 else { return nil }
+            return piece
+        }
+        guard let moment, rest <= 0, credit >= 20 else { return nil }
+        return choose(moment, mood)
+    }
+
     private func choose(_ moment: MusicMoments.Cue, _ mood: Mood) -> String? {
         switch moment {
         case .storm: return heard.contains(Piece.storm) ? nil : Piece.storm
@@ -110,6 +125,7 @@ final class Score {
 
     func update(_ mood: Mood, waiting: Bool, _ dt: Float) {
         let moment = moments.update(mood, dt)
+        called = mood.programme?.piece == nil || mood.programme?.piece == name ? 0 : called + dt
         // Save 32 seconds in every hundred. Reserve the next bar and the whole exit before spending the last.
         credit += dt * (playing == nil ? 0.32 : -0.68)
         rest -= dt
@@ -122,14 +138,13 @@ final class Score {
             let seconds = playing.seconds
             let next = bar?.left ?? 0
             let interrupted = mood.hush > 0 || overboard > 10 || (mood.storm > 0.6 && name != Piece.storm)
-            if leaveAt == nil, interrupted || (!rehearsal && credit <= (8 + next) * 0.68) {
+            let isOver = mood.programme.map { $0.piece != name } ?? (!rehearsal && credit <= (8 + next) * 0.68)
+            if leaveAt == nil, interrupted || isOver {
                 leaveAt = seconds + next
             }
             if let leaveAt, seconds >= leaveAt + 8 { return stop() }
         } else {
-            guard let moment, rest <= 0, credit >= 20, !mood.overboard, mood.hush == 0,
-                let name = choose(moment, mood)
-            else { return }
+            guard !mood.overboard, mood.hush == 0, let name = next(moment, mood) else { return }
             do {
                 try start(name)
                 if moment == .arrival { arrival = mood.goal?.spot }

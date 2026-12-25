@@ -469,7 +469,7 @@ final class Director {
             scene.camera.photo.move(carry * dt, scene.subject)
         }
         scene.update(dt)
-        sound?.update(dt, scene, progress: journey?.guide?.progress ?? 0)
+        sound?.update(dt, scene, guide: journey?.guide)
         interface.setEye(
             interface.stage == .title || interface.stage == .menu || interface.stage == .paused
                 ? EyeFrame(scene.eye, aspect: interface.aspect) : nil)

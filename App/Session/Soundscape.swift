@@ -23,8 +23,7 @@ final class Soundscape {
     func touch(_ touch: SoundStage.Touch) { stage.touch(touch) }
     func discover(_ place: String) { stage.discover(place) }
 
-    /// `progress` is the share of the tour that is done.
-    func update(_ dt: Float, _ scene: Scene, progress: Float) {
+    func update(_ dt: Float, _ scene: Scene, guide: TripGuide?) {
         hush += ((scene.frozen ? 0 : 1) - hush) * (1 - exp(-dt * 4))
         // Leaving for a settings preview also unties the boat, but it never goes through the doors.
         if tied, !scene.boathouse.tied, scene.camera.view == .seated,
@@ -33,7 +32,9 @@ final class Soundscape {
             stage.castOff(music: !muted && firstDeparture())
         }
         tied = scene.boathouse.tied
-        stage.journey = progress
+        stage.journey = guide?.progress ?? 0
+        stage.programme = guide.flatMap { $0.isFree ? nil : Score.Programme(piece: $0.music) }
+        stage.hush = guide?.isHushed == true ? 1 : 0
         // The boat keeps its speed while the world is held, so its water would go on rushing.
         stage.levels = Levels(
             master: muted ? 0 : volumes.master, water: volumes.water * hush,

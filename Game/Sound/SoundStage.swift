@@ -13,6 +13,8 @@ final class SoundStage {
     var enclosed: Float = 0
     /// Share of the guided tour that is done.
     var journey: Float = 0
+    /// The guided day calls its own pieces, and nothing else plays: nil is silence.
+    var programme: Score.Programme?
     /// A staged quiet moment. At 1 the far bed falls by 12 dB in six seconds.
     var hush: Float = 0
 
@@ -127,13 +129,13 @@ final class SoundStage {
             clear: 1 - simd_smoothstep(0.7, 1.05, weather.clouds), speed: scene.kayak.speed,
             open: min(1, max(0, (shore.distance - 40) / 160)), journey: journey,
             overboard: scene.kayak.capsized || scene.kayak.crew != .aboard,
-            goal: goal(scene), flash: scene.farShore.storm.strike?.time, hush: hush)
+            goal: goal(scene), flash: scene.farShore.storm.strike?.time, hush: hush, programme: programme)
     }
 
     /// A lantern takes precedence over a free trip's nearest landmark.
     private func goal(_ scene: Scene) -> Mood.Goal? {
         let boat = SIMD2(scene.kayak.position.x, scene.kayak.position.z)
-        var target = scene.lantern
+        var target = scene.beacons.first?.spot
         for (name, place, reach) in Self.landmarks {
             let distance = simd_distance(place, boat)
             if distance < reach { discover(name) }

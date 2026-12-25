@@ -27,6 +27,7 @@ struct Mood {
     var goal: Goal?
     var flash: Float?
     var hush: Float = 0
+    var programme: Score.Programme?
 
     var morning: Bool { hour < 13 }
 }
