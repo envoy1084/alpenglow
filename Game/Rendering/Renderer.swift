@@ -467,15 +467,16 @@ final class Renderer {
         // costs its shading, unless something in front is there already. The ground takes long to shade, so it only
         // marks where it is, and what stays in sight is painted last.
         boathouse.draw(encoder, sky: sky, shadows: shadows, ridges: terrain.ridges, mirror: mirror)
+        let pixel = mirror ? frame.up.w / quality.mirrorShare : frame.up.w
         models.draw(
-            encoder, objects, sky: sky, shadows: shadows, ridges: terrain.ridges, view: frame.clip,
+            encoder, objects, sky: sky, shadows: shadows, ridges: terrain.ridges, view: frame.clip, pixel: pixel,
             far: mirror)
         if paddler {
             person.draw(encoder, sky: sky, shadows: shadows, ridges: terrain.ridges, mirror: mirror)
         }
         lead.draw(encoder, sky: sky, shadows: shadows, ridges: terrain.ridges, mirror: mirror)
         terrain.place(
-            encoder, frame, mirror: mirror, pixel: mirror ? frame.up.w / quality.mirrorShare : frame.up.w)
+            encoder, frame, mirror: mirror, pixel: pixel)
         forest.draw(encoder, frame, sky: sky, shadows: shadows, mirror: mirror)
         scatter.draw(encoder, mirror ? .mirror : .seen, terrain: terrain, sky: sky, shadows: shadows)
         wildlife.draw(encoder, sky: sky, shadows: shadows, ridges: terrain.ridges, mirror: mirror)

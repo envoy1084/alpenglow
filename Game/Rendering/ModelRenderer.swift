@@ -150,7 +150,7 @@ final class ModelRenderer {
 
     func draw(
         _ encoder: MTLRenderCommandEncoder, _ objects: [Placed], sky: SkyLight, shadows: ShadowMaps,
-        ridges: MTLTexture, view: Matrix, far: Bool
+        ridges: MTLTexture, view: Matrix, pixel: Float, far: Bool
     ) {
         let sides = ViewSides(view)
         encoder.setCullMode(.none)
@@ -165,7 +165,8 @@ final class ModelRenderer {
             guard sides.sees(middle, reach: model.reach) else { continue }
             encoder.setVertexBuffer(model.dressing, offset: 0, index: 3)
             let fades = !far && object.coverage != 1
-            for part in model.parts where part.isShown(object.gear) {
+            let away = max(0, length(middle) - model.reach)
+            for part in model.parts where part.isShown(object.gear) && !part.isLost(at: away, pixel: pixel) {
                 guard let skin = part.maps else { continue }
                 let cuts = fades || part.skin == Self.lattice
                 encoder.setRenderPipelineState(

@@ -26,8 +26,16 @@ struct Model {
         let tint: V3
         let origin: V3
         let triangles: Range<Int>
+        /// Square metres, and what share of the whole model's that is.
+        let area, share: Float
         /// The same in pieces along the part. Empty for models that are seen whole.
         let slices: [ModelSlice]
+
+        /// Cords, bolts and buckles cost as much from afar as by the hand and end up smaller than a pixel. `pixel` is
+        /// its size in radians.
+        func isLost(at distance: Float, pixel: Float) -> Bool {
+            share < 0.12 && area < 96 * distance * distance * pixel * pixel
+        }
 
         /// `gear` names what is on board. Nil shows every part.
         func isShown(_ gear: Set<String>?) -> Bool {
@@ -199,14 +207,29 @@ struct Model {
         self.middle = (low + high) / 2
         bounds = Bounds(low: low, high: high)
         reach = simd_length((high - low) / 2)
-        parts = try zip(head.parts, slices).map { part, slices in
+        let areas = data.withUnsafeBytes { raw in
+            func corner(_ place: Int) -> V3 {
+                let index = Int(raw.loadUnaligned(fromByteOffset: middle + place * 4, as: UInt32.self))
+                return raw.loadUnaligned(fromByteOffset: start + index * 24, as: V3.self)
+            }
+            return head.parts.map { part in
+                stride(from: part.start, to: part.start + part.count, by: 3).reduce(Float(0)) { sum, first in
+                    let origin = corner(first)
+                    return sum + simd_length(cross(corner(first + 1) - origin, corner(first + 2) - origin)) / 2
+                }
+            }
+        }
+        let whole = max(areas.reduce(0, +), 1e-6)
+        parts = try zip(zip(head.parts, areas), slices).map { item, slices in
+            let (part, area) = item
             let terms = Model.terms(part.name)
             return Part(
                 name: terms.name, with: terms.with, without: terms.without, skin: part.skin,
                 maps: try skin?(part.skin),
                 tint: V3(part.tint[0], part.tint[1], part.tint[2]),
                 origin: V3(part.origin[0], part.origin[1], part.origin[2]),
-                triangles: (part.start / 3)..<((part.start + part.count) / 3), slices: slices)
+                triangles: (part.start / 3)..<((part.start + part.count) / 3), area: area, share: area / whole,
+                slices: slices)
         }
     }
 }

@@ -174,9 +174,12 @@ paintGround(Screen screen [[stage_in]], GroundPlace in, constant Frame &f [[buff
     float footprint = range * f.up.w;
     float3 n = groundNormal(at, footprint, survey, land), broad = n;
     gradient2d wide(dx.xz / farSpan, dy.xz / farSpan);
-    float3 seen = turfed(photo.sample(smooth_, at / farSpan + .5, wide).rgb, at);
+    // By a cut wall all of it is stone. The photograph and what grows on the ground are only asked from afar.
+    bool bareWall = cliff && range < 140.;
+    float3 seen = bareWall ? float3(.2) : turfed(photo.sample(smooth_, at / farSpan + .5, wide).rgb, at);
     float beyond = outsideBasin(at);
-    n = woodsNormal(n, at, footprint, range, woods);
+    if (!bareWall)
+        n = woodsNormal(n, at, footprint, range, woods);
     if (beyond > 0.) {
         seen = mix(
             seen,
@@ -186,11 +189,13 @@ paintGround(Screen screen [[stage_in]], GroundPlace in, constant Frame &f [[buff
             beyond);
         n = normalize(mix(n, mountainNormal(at, footprint, wideNormals), beyond));
     }
-    seen = fields(seen, world, broad, range, footprint);
-    float3 here = standing(spot, survey, cover, fallsCover);
+    if (!bareWall)
+        seen = fields(seen, world, broad, range, footprint);
+    float3 here = bareWall ? float3(0.) : standing(spot, survey, cover, fallsCover);
     // Woods too far for single trees: the lidar's canopy, dark where the photograph shows conifers.
-    here.x =
-        max(here.x, smoothstep(3., 9., 40. * woods.sample(smooth_, at / farSpan + .5, wide).r) * (1. - beyond));
+    if (!bareWall)
+        here.x = max(here.x, smoothstep(3., 9., 40. * woods.sample(smooth_, at / farSpan + .5, wide).r) *
+                                 (1. - beyond));
     here.x = max(here.x, darkWoods(seen, world.y, broad) * beyond);
     float3 leaves =
         mix(float3(.012, .026, .009), float3(.034, .060, .012), smoothstep(.03, .13, luminance(seen)));
@@ -217,7 +222,7 @@ paintGround(Screen screen [[stage_in]], GroundPlace in, constant Frame &f [[buff
     Covering on;
     // The walls stand out from the survey and draw a narrow ledge between them upright, so it is rock like
     // them.
-    float3 wall = groundNormal(at, max(footprint, 5.), survey, land);
+    float3 wall = bareWall ? broad : groundNormal(at, max(footprint, 5.), survey, land);
     float ledge = smoothstep(.34, .5, 1. - wall.y) * (1. - cliffShare(n.y, .5));
     n = normalize(mix(n, wall, ledge));
     on.cliff = max(max(cliffShare(n.y, grain), ledge), upright);
@@ -233,7 +238,7 @@ paintGround(Screen screen [[stage_in]], GroundPlace in, constant Frame &f [[buff
     Surface s;
     s.albedo = mix(seen * .9, leaves, saturate(here.x));
     float bare = max(on.cliff, barren(seen) * smoothstep(.14, .24, 1. - broad.y)) * (1. - saturate(here.x));
-    if (bare > 0.)
+    if (bare > 0. && !bareWall)
         s.albedo = mix(s.albedo, limestone(seen, world, n, footprint, colors), bare);
     s.roughness = .92;
     s.metal = 0.;
@@ -336,11 +341,13 @@ paintGround(Screen screen [[stage_in]], GroundPlace in, constant Frame &f [[buff
                       near);
     }
     // Gaps between crowns and gullies in rock see less of the sky than what stands above them.
-    float hollow = groundHeight(at, max(footprint, 5.), survey, land) -
-                   groundHeight(at, max(footprint * 4., 28.), survey, land) +
-                   woodsLift(at, max(footprint, 5.), range, woods) -
-                   woodsLift(at, max(footprint * 4., 28.), range, woods);
-    s.open *= mix(1., clamp(.72 + hollow * .055, .22, 1.), smoothstep(300., 1200., range));
+    if (range > 300.) {
+        float hollow = groundHeight(at, max(footprint, 5.), survey, land) -
+                       groundHeight(at, max(footprint * 4., 28.), survey, land) +
+                       woodsLift(at, max(footprint, 5.), range, woods) -
+                       woodsLift(at, max(footprint * 4., 28.), range, woods);
+        s.open *= mix(1., clamp(.72 + hollow * .055, .22, 1.), smoothstep(300., 1200., range));
+    }
     detailFarGround(s, world, seen, saturate(here.x), range, footprint, f);
     float2 far = mix(farShadow(world, ridges), farShadow(world, wideShade, mountainSpan), beyond);
     float lit = far.x * nearShadow(offset, mix(broad, wall, upright), screen.clip.xy, f, shadow);

@@ -21,7 +21,7 @@ final class ShadowMaps {
     /// Metres up the sun's rays, beyond the half width, after which the sun's own breadth has blurred a shadow by
     /// more than a texel of the next wider square. The narrow squares take those shadows from there. Drawing every
     /// tree along a low ray into them would cost more than the whole picture.
-    private static let blurred: Float = 26
+    private static let blurred: [Float] = [8, 26]
     /// Squares that take their distant shadows from the next.
     private static let filled = 2
     private let fill: MTLRenderPipelineState
@@ -49,7 +49,7 @@ final class ShadowMaps {
     }
 
     /// How far up the sun's rays from its centre a square draws what casts shadows itself.
-    static func near(_ index: Int) -> Float { index < filled ? widths[index] + blurred : .infinity }
+    static func near(_ index: Int) -> Float { index < filled ? widths[index] + blurred[index] : .infinity }
 
     /// `focus` is what the sharpest square should hold, usually the kayak. `schedule` says when the others may be
     /// drawn anew. A square that no longer reaches the view does not wait.
