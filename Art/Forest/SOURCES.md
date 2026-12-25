@@ -1,6 +1,6 @@
 # Trees on Lake Brienz
 
-The trees, leaf masks, transmission maps and smooth beech bark are original. The species mix is an estimate. The lidar records height and the shape of the crown. It cannot identify each species. The scripts use the lake survey in `Assets/Lake` and its source tiles. Tree heights and positions come from swissSURFACE3D and swissALTI3D, with SWISSIMAGE for cover. Credit © swisstopo.
+The trees, leaf masks, transmission maps and smooth beech bark are original. The lidar records height and the shape of the crown, not the species. `mixture.py` gives each tall tree needles or leaves by the forest mix rate of the National Forest Inventory (WSL, Federal Office for the Environment FOEN, Open Government Data, 10 m cells). Which needle or leaf tree it is remains an estimate. The scripts use the lake survey in `Assets/Lake` and its source tiles. Tree heights and positions come from swissSURFACE3D and swissALTI3D, with SWISSIMAGE for cover. Credit © swisstopo.
 
 Eight scans include colour, normals, displacement and roughness. All are [CC0](https://polyhaven.com/en/license).
 
