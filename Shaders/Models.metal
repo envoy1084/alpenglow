@@ -197,7 +197,7 @@ fragment Shaded paintModel(ModelIn in [[stage_in]], constant Room &room [[buffer
     c += s.albedo * item.glow.rgb;
     Shaded out;
     out.color = float4(throughAir(c, in.offset, air), 1.);
-    out.motion = screenMotion(onPicture(in.offset, f), in.before, f);
+    out.motion = lensMotion(in.clip.xy, in.before, f);
     return out;
 }
 
