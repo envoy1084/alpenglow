@@ -19,6 +19,7 @@ def conifer(seed, level, height, skirt, spread, layer=SPRUCE, dead=False):
     radius = 0.0098 * height * (1 - levels / height) ** 0.85 + 0.012
     radius[0] *= 1.35
     mesh.tube(trunk, radius, [20, 14, 8, 5][level], bark, turns=2)
+    mesh.roots(np.random.default_rng(seed + 401), trunk[0], radius[0], bark, level)
     keep, grow = DETAIL[level]
     # A silver fir has horizontal limbs. Use more, smaller fans at distance
     # so the open outline never reads as one solid shelf.
@@ -69,8 +70,14 @@ def conifer(seed, level, height, skirt, spread, layer=SPRUCE, dead=False):
 
         # The spray of a whole bough is a long leaf shape, widest near a third of its length.
         count = max(2, int(length / 0.105 * keep / small * (0.75 if larch else 1.02)))
+        # A run of bare wood at the socket lets the trunk show through between the curtains.
+        # Open the same side of each tier on all four meshes.
+        bare = .30 + .15 * np.cos(a * 2. + y * 1.7)
         for i in range(count):
-            f = 0.14 + 0.86 * (i + dress.random()) / count
+            along = (i + dress.random()) / count
+            if along < bare * .65:
+                continue
+            f = 0.14 + 0.86 * along
             spot = np.array([np.interp(f, s, spots[:, c]) for c in range(3)])
             k = min(steps - 1, int(f * steps))
             way = unit(spots[k + 1] - spots[k])

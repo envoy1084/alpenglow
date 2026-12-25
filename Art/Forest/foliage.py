@@ -146,6 +146,23 @@ class Mesh:
         faces = np.concatenate([faces.reshape(-1, 3), cap])
         self.add(place.reshape(-1, 3), ring.reshape(-1, 3), uv.reshape(-1, 2), tag.reshape(-1, 4), faces)
 
+    def roots(self, rng, foot, radius, bark, level):
+        """Taper each buttress into a crooked root. The last rings follow the slope in placeLeaf."""
+        count = rng.integers(3, 7)
+        for a in np.arange(count) * (2 * np.pi / count) + rng.uniform(-.31, .31, count):
+            out = np.array([np.cos(a), 0, np.sin(a)])
+            side = np.cross(out, UP)
+            length = np.clip(radius * rng.uniform(4., 8.), .28, 1.35)
+            bend = side * rng.uniform(-.22, .22) * length
+            t = np.linspace(0, 1, [12, 8, 5, 3][level])[:, None]
+            fall = radius * (2.4 * (1 - t)**4 + .32) - (.22 + radius) * t**3
+            path = foot + t * length * out + (4 * t * (1 - t)) * bend + fall * UP
+            widths = radius * np.interp(t[:, 0], [0, .18, .44, .8, 1], [.56, .64, .37, .16, .035])
+            sides = [10, 7, 5, 3][level]
+            self.tube(path, widths, sides, bark)
+            # The unused wood hue stores how far this root has left the trunk.
+            self.tag[-1][:, 3] = np.repeat(np.minimum(1, t[:, 0] * 3), sides + 1)
+
     def spray(self, root, way, flat, length, width, layer, droop, hue):
         """A bent card: root at the bottom middle, `flat` the direction its upper side looks."""
         way = unit(way)

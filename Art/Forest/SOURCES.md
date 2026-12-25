@@ -31,3 +31,7 @@ Above 65° only low yew, spruce and shrubs can move to one. Every shelf has a 1.
 
 The six wall openings in `shelves.py` are off. Add a wall name to `OPEN` when its rock is ready, for example
 `OPEN = ("stream",)`, then repeat the planting and bank bakes. The short understorey and the upper fringe stay.
+
+At all four levels the same gaps follow groups of broadleaf forks. Spruces have a bare stretch along the inside
+of each tier. Each main stem has three to six tapered roots. Run `make forest` and `make bank` together after
+changing the crown or root shapes. A meshlet group covers 32 tufts and must fit 1,024 batches during a fade.
