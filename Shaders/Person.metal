@@ -1,4 +1,5 @@
 #include "Beads.h"
+#include "Boathouse.h"
 #include "DeckLight.h"
 #include "Near.h"
 #include "Normals.h"
@@ -266,11 +267,12 @@ inline float3 eyeColor(float2 spot, float2 slant) {
 
 fragment Shaded paintPerson(PersonIn in [[stage_in]], constant Frame &f [[buffer(0)]],
                             constant Look &look [[buffer(2)]], device const float4 *sh [[buffer(3)]],
-                            constant float4 &water [[buffer(7)]], constant float4 &deck [[buffer(16)]],
-                            texture2d<float> color [[texture(0)]], texture2d<float> map [[texture(1)]],
-                            texture2d<float> sky [[texture(2)]], texture3d<float> air [[texture(3)]],
-                            texture2d<float> ridges [[texture(4)]], depth2d_array<float> shadow [[texture(5)]],
-                            texture2d<float> pores [[texture(6)]], texture2d<float> diffusion [[texture(7)]],
+                            constant float4 &water [[buffer(7)]], constant Room &room [[buffer(14)]],
+                            constant float4 &deck [[buffer(16)]], texture2d<float> color [[texture(0)]],
+                            texture2d<float> map [[texture(1)]], texture2d<float> sky [[texture(2)]],
+                            texture3d<float> air [[texture(3)]], texture2d<float> ridges [[texture(4)]],
+                            depth2d_array<float> shadow [[texture(5)]], texture2d<float> pores [[texture(6)]],
+                            texture2d<float> diffusion [[texture(7)]],
                             texture2d<float> nearLight [[texture(21)]],
                             texture2d<float> nearPlace [[texture(22)]]) {
     int kind = int(look.color.w + .5);
@@ -473,6 +475,7 @@ fragment Shaded paintPerson(PersonIn in [[stage_in]], constant Frame &f [[buffer
     }
     // Both know the deck in view, so the stronger one counts and not their sum.
     c += s.albedo * max(nigh.bounce, under.glow * open);
+    c = onSlip(c, s, in.offset, toEye, room);
     Shaded out;
     out.color = float4(throughAir(c, in.offset, air), 1.);
     out.motion = screenMotion(onPicture(in.offset, f), in.before, f);

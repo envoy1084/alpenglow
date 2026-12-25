@@ -50,7 +50,9 @@ inline float3 onSlip(float3 c, Surface s, float3 offset, float3 toEye, constant 
                   lampGlint(d, n, v, s.roughness, float3(.04)) * matt * matt;
     float daylight = .006 * room.settings.w + .18 * room.settings.x * smoothstep(-3.7, 1.9, p.y);
     float beam = smoothstep(-1.8, -.35, p.y);
-    float3 lit = c * daylight + wash * amber * room.lamps.y * spotAt(d) * (.0015 + .19 * beam);
+    // The planks and the walls throw some of it back, the bright floor more than the dark roof.
+    float3 back = s.albedo * s.open * amber * room.lamps.y * .0026 * (1. - .35 * n.z);
+    float3 lit = c * daylight + wash * amber * room.lamps.y * spotAt(d) * (.0015 + .19 * beam) + back;
     return mix(lit, c, smoothstep(-.15, .30, edge));
 }
 
@@ -62,4 +64,20 @@ inline float slipDaylight(float3 offset, constant Room &room) {
     float cover = smoothstep(3.85, 3.60, abs(p.x)) * smoothstep(-8.25, -7.8, p.y) * smoothstep(1.94, 1.42, p.y);
     float entrance = room.settings.x * smoothstep(-4.5, 2.1, p.y) * smoothstep(2.2, 1.35, abs(p.x));
     return mix(1., .008 + .21 * entrance * entrance, cover);
+}
+
+// A reflection that passes under the edge of the planks finds only the dark there. `reach` is how far it went.
+inline float shownOnSlip(float3 offset, float3 ray, float reach, constant Room &room) {
+    if (room.settings.z > 110.)
+        return 1.;
+    float3 p = roomPoint(offset, room), r = roomDirection(ray, room);
+    if (abs(p.x) > 3.85 || p.y < -8.25 || p.y > 1.6)
+        return 1.;
+    float side = abs(p.x) > 1.6 ? 0. : (1.6 - p.x * sign(r.x)) / max(abs(r.x), 1e-4);
+    float back = p.y < -4.7 ? 0. : r.y < 0. ? (p.y + 4.7) / -r.y : 1e4;
+    float edge = min(side, back);
+    if (p.y + r.y * edge > 1.6)
+        return 1.;
+    float under = smoothstep(.42, .34, p.z + r.z * edge) * smoothstep(edge + .3, edge + .6, reach);
+    return 1. - .96 * under;
 }

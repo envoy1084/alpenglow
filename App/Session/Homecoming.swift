@@ -113,8 +113,10 @@ extension Director {
     func hangPrints(_ page: Interface.Page?) {
         let first = page == .journal ? interface.row / PrintSheet.count * PrintSheet.count : 0
         let shown = Array(days.dropFirst(first).prefix(PrintSheet.count))
-        guard shown.map(\.id) != hung, let boathouse = world?.renderer.boathouse else { return }
+        guard shown.map(\.id) != hung, let room = world?.renderer.boathouse else { return }
         hung = shown.map(\.id)
+        // Safe to send: the prints are the one thing `hang` touches, and they have a lock.
+        nonisolated(unsafe) let boathouse = room
         DispatchQueue.global(qos: .userInitiated).async { [album] in
             guard let sheet = PrintSheet.draw(shown, album) else { return }
             boathouse.hang(sheet)

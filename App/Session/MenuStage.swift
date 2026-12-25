@@ -194,7 +194,7 @@ extension Director {
             if journey == nil, !outfits.worn.gear.contains(piece), let ashore = GearAshore.place(piece) {
                 // Over the boat to the planks on its right side, halfway between the two places of the thing.
                 let there = SIMD2(ashore.spot.x - Boathouse.slip.x, Boathouse.slip.y - ashore.spot.y)
-                return boat(-68, 26, 3.6, V3((there.x + spot.x) * 0.6, 0.28, (there.y + spot.z) / 2), 34)
+                return boat(-84, 34, 3.1, V3((there.x + spot.x) * 0.6, 0.28, (there.y + spot.z) / 2), 34)
             }
             let side: Float = spot.x < -0.05 ? -1 : 1
             // What lies ahead of the paddler is seen over the bow, the rest over the stern.

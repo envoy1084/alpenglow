@@ -115,6 +115,13 @@ inline float3 carving(float3 p, float3 v, float3 n, float2 uv, float3 wood, cons
         light += power * (direct * pool + fill);
     }
     float edge = min(min(uv.x, uv.y), min(1. - uv.x, 1. - uv.y));
+    // Sawn through, the mountains show their layers. From above that edge is only a thin dark line.
+    float upright = 1. - smoothstep(.3, .6, abs(dot(n, float3(0., -.292372, .956305))));
+    if (edge < .0008 && upright > 0. && dot(v, float3(0., -.292372, .956305)) < .75) {
+        float groove = .62 + .38 * smoothstep(.0, .22, abs(fract((height - .006) / .00881) - .5));
+        light += amber * (room.lamps.y * .0032 + room.lamps.x * .02) + outside * .006;
+        return pigment * light * groove * upright;
+    }
     return pigment * light * mix(.031, 1., smoothstep(.0001, .0015, edge)) +
            lake * outside * .01 * pow(1. - saturate(dot(n, v)), 4.);
 }
@@ -242,7 +249,7 @@ fragment Shaded paintBoathouse(RoomIn in [[stage_in]], constant Frame &f [[buffe
             }
             // The shade keeps the lamp off the upper prints, and one wants to see all of them.
             if (!timber && p.y > 1.55 && p.x < -1.9 && p.z > 1.4)
-                pool = max(pool, room.lamps.z * .0072);
+                pool = max(pool, room.lamps.z * .0105);
             c = base * (1. - metal * .72) * (skyTint * skyShare * .36 + amber * pool) + spec;
             if (timber && room.sun.w > 0.)
                 c += base * amber * .003 * smoothstep(1.38, .72, distance(p, tableCentre));
