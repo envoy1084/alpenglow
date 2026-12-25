@@ -210,6 +210,7 @@ final class Renderer {
             frame.squall = V4(dot(boat, wind) - squall.away, squall.strength, 0, 0)
         }
         frame.squall.z = contact.deck.soak ?? 0
+        frame.squall.w = contact.deck.drips
         frame.air = V4(weather.dust, weather.clouds, 0, weather.rain)
         frame.wake = V4(scene.kayak.position.x, scene.kayak.position.z, WakeField.width, dt)
         let wash = scene.steamer.wash

@@ -19,6 +19,11 @@ struct DeckWater {
     /// Seconds a downpour takes to cover all, and dry air to take it back.
     private static let soaking: Float = 150
 
+    /// How much of what runs off the blades and the shaft stands on the deck by the cockpit, 0 to 1.
+    private(set) var drips: Float = 0
+    /// Seconds of paddling until as many drops stand there as roll off again.
+    private static let dripping: Float = 45
+
     private static let deepest: Float = 0.025
     /// Seconds for half a sheet to leave over the rounded deck, and for a wet deck to dry in the sun.
     private static let shedding: Float = 0.30
@@ -57,5 +62,7 @@ struct DeckWater {
             film[i] = max(film[i], min(Self.deepest, over))
             damp[i] = film[i] > 0.0008 ? 1 : damp[i] * exp(-dt / Self.drying)
         }
+        let falling = kayak.paddler.isStroking
+        drips += ((falling ? 1 : 0) - drips) * (1 - exp(-dt / (falling ? Self.dripping : Self.drying)))
     }
 }

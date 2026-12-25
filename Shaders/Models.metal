@@ -115,6 +115,21 @@ inline void rainOnDeck(float3 at, float3 n, float pixel, bool shell, constant Fr
     s.coat = max(s.coat, water);
 }
 
+// What the blades and the shaft shed at every stroke stands in beads by the cockpit, most of it off to the
+// sides.
+inline void dripsOnDeck(float3 at, float3 n, float pixel, constant Frame &f, thread Surface &s) {
+    float up = (f.boat * float4(n, 0.)).y, side = abs(at.x);
+    float place =
+        smoothstep(-1.45, -.75, at.z) * smoothstep(.75, .25, at.z) * (.35 + .65 * smoothstep(.05, .22, side));
+    float amount = .9 * f.squall.w * place * smoothstep(.2, .7, up);
+    if (amount < .01)
+        return;
+    float3 drop = dropletsOn(at.xz, amount, pixel);
+    s.normal = normalize(s.normal + (float4(drop.x, 0., drop.y, 0.) * f.boat).xyz * drop.z);
+    s.roughness = mix(s.roughness, .05, drop.z);
+    s.coat = max(s.coat, drop.z);
+}
+
 fragment Shaded paintModel(
     ModelIn in [[stage_in]], constant Room &room [[buffer(14)]], bool front [[front_facing]],
     constant Frame &f [[buffer(0)]], constant Item &item [[buffer(2)]], device const float4 *sh [[buffer(3)]],
@@ -204,6 +219,8 @@ fragment Shaded paintModel(
     }
     if (f.squall.z > 0. && abs(aboard.x) < .5 && abs(aboard.z) < 2.8 && aboard.y > -.1 && !held)
         rainOnDeck(aboard, n, length(in.offset) * f.up.w, shell, f, s);
+    if (f.squall.w > 0. && shell && aboard.y > -.1)
+        dripsOnDeck(aboard, n, length(in.offset) * f.up.w, f, s);
     float lit = farShadow(world, ridges).x * nearShadow(in.offset, n, in.clip.xy, f, shadow);
     float range = length(in.offset);
     Near nigh = nearTo(in.before, f, nearLight, nearPlace);
