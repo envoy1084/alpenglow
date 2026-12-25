@@ -17,11 +17,12 @@ import numpy as np
 from scipy import ndimage
 
 ROOT = Path(__file__).resolve().parents[2]
-for folder in ("Shore", "Forest"):
+for folder in ("Shore", "Forest", "Gardens"):
     sys.path.insert(0, str(ROOT / "Art" / folder))
 from bank_trees import FORMS  # noqa: E402
 from foliage import RECORD as VERTEX, SPRUCE_BARK, SNAG  # noqa: E402
 from plant import KIND, RECORD  # noqa: E402
+from plants import KINDS as GARDEN  # noqa: E402
 from scatter import Bank  # noqa: E402
 
 OUT = ROOT / "Assets/Light/Wood.bin"
@@ -41,7 +42,7 @@ def names():
     overhangs = [line.split('"')[1::2] for line in text.split("static let overhangs")[1].split("]")[1].splitlines()]
     bank = [name + suffix for suffix in ("", "B", "C", "D") for name in ("BankAlder", "BankBeech", "BankAsh", "BankHazel")]
     walls = [pair[i] for pair in overhangs for i in range(0, len(pair), 2)]
-    return list(KIND) + bank + walls
+    return list(KIND) + bank + walls + list(GARDEN)
 
 
 @cache
