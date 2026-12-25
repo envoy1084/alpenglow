@@ -11,6 +11,8 @@ import simd
 /// [--rain 0] [--shot crane, with --view 3] [--beside x,y,z --at x,y,z]
 /// [--passes] [--script "drive=1:6 slide=1:0.8"] [--place x,z,heading] [--watch grebe --from 2,0.5,3]
 /// [--size 3024x1964] [--frames 60] [--steady] [--times list.txt] [--set graphics.water=low]
+/// `--scale .5` draws at that share of the size. `--scale .33-.5` moves it up and down between the two, a step every ten
+/// frames. `--goal 60` leaves it to the game, which gets a new frame 60 times a second.
 /// `--smooth` draws 30 frames a second and also writes the frame before, `out.before.png`, and the generated picture
 /// between the two, `out.middle.png`. A film gets all of them.
 /// `--captures list.txt` loads the game once and draws every line of the list: "out.png --view 0 --after 4".
@@ -54,6 +56,13 @@ enum Capture {
         scene.fixedEye = Eye(
             position: eye, forward: normalize(place(vector("at") ?? .zero) - eye),
             fov: value("fov").flatMap(Float.init) ?? 48)
+    }
+
+    /// The share after some steps up and down between two.
+    static func moved(_ step: Int, _ ends: [Float]) -> Float {
+        let steps = max(1, Int(((ends[1] - ends[0]) / DrawnShare.step).rounded()))
+        let place = step % (2 * steps)
+        return min(ends[1], ends[0] + Float(min(place, 2 * steps - place)) * DrawnShare.step)
     }
 
     /// The lake as the arguments describe it.
@@ -174,7 +183,10 @@ enum Capture {
         try renderer.adopt(quality)
         scene.kayak.outfit = Capture.outfit
         renderer.finish = Finish(settings, headroom: value("headroom").flatMap(Float.init) ?? 1)
-        renderer.governor.fixed = value("scale").flatMap(Float.init) ?? 0.5
+        let shares = (value("scale") ?? "0.5").split(separator: "-").compactMap { Float($0) }
+        let pace = value("goal").flatMap(Double.init).map { 1 / $0 }
+        renderer.governor.fixed = pace == nil ? shares.first ?? 0.5 : nil
+        renderer.governor.interval = pace ?? renderer.governor.interval
         let spec = MTLTextureDescriptor.texture2DDescriptor(
             pixelFormat: .bgra8Unorm, width: size[0], height: size[1], mipmapped: false)
         spec.usage = [.renderTarget, .shaderRead]
@@ -198,10 +210,16 @@ enum Capture {
         var watched: Int?
         let steps = Capture.isSmooth ? 2 : 1
         func output(_ index: Int) -> MTLTexture { pictures[Capture.isSmooth ? index % 2 : 0] }
+        // When the display would ask for the next frame.
+        var due = 0.0
+        let step = Float(pace ?? 1.0 / 60)
         for index in 0..<count {
+            while CACurrentMediaTime() < due { usleep(300) }
             let began = CACurrentMediaTime()
+            if let pace { due = max(due + pace, began) }
+            if shares.count == 2, pace == nil { renderer.governor.fixed = Capture.moved(index / 10, shares) }
             Capture.ride(scene)
-            for _ in 0..<steps { scene.update(1.0 / 60) }
+            for _ in 0..<steps { scene.update(step) }
             // Follow the nearest animal of a kind from a fixed offset.
             if let kind = value("watch").flatMap(AnimalKind.init), let from = Capture.vector("from") {
                 watched = watched ?? scene.wildlife.nearest(kind, to: scene.kayak.position)?.id
@@ -222,9 +240,11 @@ enum Capture {
             let stepped = CACurrentMediaTime()
             // The light meter settles at once.
             let command = try renderer.draw(
-                scene, dt: Float(steps) / 60, elapsed: index == 0 ? 60 : nil, output: output(index),
+                scene, dt: Float(steps) * step, elapsed: index == 0 ? 60 : nil, output: output(index),
                 whole: index == 0, middle: middle)
-            list?.add(index, command, began: began, stepped: stepped, drawn: CACurrentMediaTime())
+            list?.add(
+                index, command, began: began, stepped: stepped, drawn: CACurrentMediaTime(),
+                share: renderer.governor.fraction, relief: renderer.governor.relief)
             if Capture.isSteady {
                 if index >= 8 { ends.append(command) }
                 if index == count - 1 { command.waitUntilCompleted() }

@@ -234,7 +234,7 @@ final class Renderer {
             scene, dt: dt, elapsed: elapsed ?? dt, width: width, height: height, output: output)
         schedule.begin(
             frame, number: Int(count), anew: frame.forward.w == 0 || pictured == nil, whole: whole,
-            quality: quality)
+            quality: quality, relief: governor.relief)
         let mirrors = schedule.mirrors
         sky.clouds.prepare(&frame, cirrus: scene.weather.cirrus, whole: schedule.whole)
         let views = shadows.prepare(

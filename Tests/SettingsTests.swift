@@ -39,6 +39,7 @@ extension Trials {
         }
         if !idle.isEmpty { print("  nothing comes of \(idle.joined(separator: ", "))") }
         check("graphics rows that change nothing", Float(idle.count), 0...0, "")
+        drawnShare()
         try lakeSettings()
         bindings()
         try reader()
