@@ -51,7 +51,7 @@ def fender(m, at, anchor):
 
 
 def row_fittings(model, groups):
-    """The owner's hull and its existing gear stay in the Blender export."""
+    """The author's hull and its existing gear stay in the Blender export."""
     m = Mesh()
     classic = model == "RowClassic"
     covered = model == "RowLakeCovered"

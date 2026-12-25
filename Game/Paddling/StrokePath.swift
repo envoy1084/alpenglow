@@ -3,8 +3,8 @@ import Foundation
 import simd
 
 /// One stroke on the right side as a path of the working blade. The left side mirrors it.
-/// Shapes follow research/scratchpad/strokes.md: plant by the feet, bury before power,
-/// drift out along the bow wave, slice out at the hip.
+/// It is planted by the feet, buried before the power comes on, drifts out along the bow wave and slices out at
+/// the hip.
 struct StrokePath {
     struct Key {
         /// Share of the stroke at which the blade is here.

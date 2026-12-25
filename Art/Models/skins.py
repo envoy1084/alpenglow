@@ -27,12 +27,6 @@ def compress(image, target, color, fine=False):
                         "--wrap_mode=Repeat", f"--output={target}", str(file)], check=True, stdout=subprocess.DEVNULL)
 
 
-def compress_layers(strip, target, color):
-    """A tall strip of square layers becomes `<target>.0.ktx`, `<target>.1.ktx` and so on."""
-    for k in range(strip.height // strip.width):
-        compress(strip.crop((0, k * strip.width, strip.width, (k + 1) * strip.width)), f"{target}.{k}.ktx", color, True)
-
-
 def distant(name):
     """Keep the 512 px and smaller levels of the same ASTC chain for the permanent far model."""
     for kind in ("color", "surface"):

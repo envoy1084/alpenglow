@@ -7,7 +7,7 @@ final class DepthsRenderer {
     private static let motes = 5000
     private let murk, specks: MTLRenderPipelineState
 
-    init(_ device: MTLDevice, _ library: MTLLibrary) throws {
+    init(_ library: MTLLibrary) throws {
         murk = try library.pipeline("fullscreen", "drown", depth: .invalid)
         specks = try library.pipeline("driftMotes", "paintMote", depth: .invalid) {
             let color = $0.colorAttachments[0]!

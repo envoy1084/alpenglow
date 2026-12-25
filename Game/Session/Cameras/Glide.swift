@@ -25,6 +25,4 @@ struct Glide<Value: SIMD> where Value.Scalar == Float {
     }
 
     mutating func push(_ change: Value) { rate += change }
-    /// Moves value and goal together, as when an angle passes north.
-    mutating func shift(_ change: Value) { value += change }
 }

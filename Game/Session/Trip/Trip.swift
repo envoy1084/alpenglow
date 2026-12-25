@@ -4,10 +4,6 @@ import simd
 
 /// The guided day as data: chapters along the shore, each with a light, something to do and a few words.
 struct Trip: Decodable {
-    struct Lead: Decodable {
-        let name: String
-    }
-
     struct Line: Decodable {
         /// What brings it: start, done, known, facing, strokes:1, near:90, wake:40, slow:12 or quiet:25.
         let on: Cue
@@ -85,8 +81,6 @@ struct Trip: Decodable {
     }
     enum Ending: String, Decodable { case cut, free }
 
-    let name: String
-    let lead: Lead
     /// Each thing is learned by itself: the keys show at once, nothing runs off, and the next begins when one is done.
     var isLesson = false
     private(set) var chapters: [Chapter]
@@ -152,12 +146,10 @@ extension Trip {
 }
 
 extension Trip {
-    private enum Key: String, CodingKey { case name, lead, chapters, barks, tales, lesson }
+    private enum Key: String, CodingKey { case chapters, barks, tales, lesson }
 
     init(from decoder: Decoder) throws {
         let box = try decoder.container(keyedBy: Key.self)
-        name = try box.decode(String.self, forKey: .name)
-        lead = try box.decode(Lead.self, forKey: .lead)
         chapters = try box.decode([Chapter].self, forKey: .chapters)
         barks = try box.decode([String: [Bark]].self, forKey: .barks)
         tales = try box.decodeIfPresent([Tale].self, forKey: .tales) ?? []

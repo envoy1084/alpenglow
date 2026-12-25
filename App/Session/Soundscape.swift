@@ -26,7 +26,6 @@ final class Soundscape {
     }
 
     func touch(_ touch: SoundStage.Touch) { stage.touch(touch) }
-    func discover(_ place: String) { stage.discover(place) }
 
     func update(_ dt: Float, _ scene: Scene, guide: TripGuide?, opening: Bool = false, indoors: String? = nil) {
         hush += ((scene.frozen ? 0 : 1) - hush) * (1 - exp(-dt * 4))

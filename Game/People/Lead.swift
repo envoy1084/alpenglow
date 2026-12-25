@@ -44,7 +44,6 @@ final class Lead {
 
     var spot: SIMD2<Float> { SIMD2(kayak.position.x, kayak.position.z) }
     private var heading: Float { atan2(kayak.forward.x, -kayak.forward.z) }
-    var isResting: Bool { !isUnderWay }
 
     func move(to place: SIMD2<Float>, heading: Float, speed: Float = 0) {
         kayak.reset(at: place, heading: heading, speed: speed)
@@ -66,7 +65,7 @@ final class Lead {
     func obstacles(body: Int) -> [Obstacle] {
         let way = kayak.pointVelocity(.zero)
         return Obstacle.hull(
-            at: kayak.position, half: Self.half, heading: heading, velocity: way, mass: 100, body: body)
+            at: kayak.position, half: Self.half, heading: heading, velocity: way, body: body)
     }
 
     var pushes: [WakeField.Push] {

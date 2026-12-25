@@ -46,7 +46,6 @@ struct TripVoice {
     /// Idle, and the quiet after the last line is over as well.
     var isResting: Bool { isIdle && pause <= 0 }
     func waits(for cue: Trip.Cue) -> Bool { queue.contains { $0.cue == cue } }
-    func isSaying(_ cue: Trip.Cue) -> Bool { now?.cue == cue }
 
     /// Says nothing for a while, so that the listener can see what it is about.
     mutating func wait(_ seconds: Float) { pause = max(pause, seconds) }

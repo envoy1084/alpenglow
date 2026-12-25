@@ -30,7 +30,8 @@ struct SoundWords {
 
     private mutating func say(_ words: String) {
         line = "[\(words)]"
-        left = Subtitle.time(words)
+        // Thirteen letters a second and a moment to find it.
+        left = min(6.5, max(2, Float(words.count) / 13 + 0.5))
     }
 
     /// Where it is, as seen by who looks at the picture.

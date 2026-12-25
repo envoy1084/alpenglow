@@ -14,8 +14,6 @@ enum AnimalKind: String, CaseIterable, Decodable {
 struct Animal {
     let kind: AnimalKind
     let position: V3
-    /// True while it calls, sings or rings its bell.
-    let calling: Bool
 }
 
 /// How a bird holds itself. Zero is at rest: wings folded, neck as modelled.

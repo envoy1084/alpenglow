@@ -24,9 +24,5 @@ struct OutfitBook: Codable, Equatable {
 
     mutating func wear(_ index: Int) { worn = kept[index].outfit }
 
-    mutating func replace(_ index: Int) { kept[index].outfit = worn }
-
-    mutating func rename(_ index: Int, _ name: String) { if !name.isEmpty { kept[index].name = name } }
-
     mutating func drop(_ index: Int) { kept.remove(at: index) }
 }

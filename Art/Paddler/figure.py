@@ -21,7 +21,6 @@ STANDING = {
     "wrist": np.array([0.388, 0.915, -0.065]),
 }
 ARM = [sk.SHOULDER, sk.UPPER, sk.ELBOW, sk.FOREARM, sk.HAND]
-PARENTS = {sk.SHOULDER: sk.CLAVICLE, sk.UPPER: sk.SHOULDER, sk.ELBOW: sk.UPPER, sk.FOREARM: sk.ELBOW, sk.HAND: sk.FOREARM}
 
 
 def smoother(quads, count, rounds):

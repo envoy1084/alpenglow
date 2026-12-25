@@ -271,7 +271,7 @@ final class Moorings {
             let middle = body.point([0, (hull.freeboard - hull.draft) / 2, z])
             return Obstacle(
                 position: middle, halfExtents: V3(wide, (hull.freeboard + hull.draft) / 2, long), heading: heading,
-                velocity: body.velocity, mass: hull.mass, body: index)
+                velocity: body.velocity, body: index)
         }
         if hull.round || hull.long == hull.wide { return [box(0, hull.wide * 0.9, hull.long * 0.9)] }
         return [

@@ -6,7 +6,6 @@ import simd
 /// Air takes the hiss out with distance. Close by, the weight of the water is felt more than heard.
 final class Falls {
     private struct Stream: Decodable {
-        let name: String
         let flow: Float
         let line: [[Float]]
     }

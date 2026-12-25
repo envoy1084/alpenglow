@@ -11,10 +11,6 @@ struct Storm {
         /// 0 to 1.
         let power: Float
 
-        /// Metres to a listener. Thunder arrives about three seconds later for every kilometre.
-        func distance(from listener: V3) -> Float { simd_distance(place, listener) }
-        func delay(to listener: V3) -> Float { distance(from: listener) / 343 }
-
         /// Brightness now. A flash is a few return strokes down one channel, then an afterglow.
         func glow(at now: Float) -> Float {
             let age = now - time

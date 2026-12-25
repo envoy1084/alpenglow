@@ -32,17 +32,4 @@ struct EyeFrame: Equatable {
     }
 
     func spot(_ place: V3) -> SIMD2<Float>? { spot(towards: place - position) }
-
-    /// Compass bearing in the middle of the picture.
-    var bearing: Float { atan2(ahead.x, -ahead.z) }
-
-    /// The mountains as they stand in the picture, from its left edge to its right.
-    func ridge(_ skyline: Skyline) -> [SIMD2<Float>] {
-        let reach = min(1.3, atan(half.x) * 1.35)
-        let steps = 260
-        return (0...steps).compactMap { index in
-            let bearing = bearing + (Float(index) / Float(steps) * 2 - 1) * reach
-            return spot(towards: V3(sin(bearing), skyline.slope(bearing), -cos(bearing)))
-        }
-    }
 }

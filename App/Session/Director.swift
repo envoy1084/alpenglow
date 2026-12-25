@@ -515,7 +515,7 @@ final class Director {
             interface.stage == .title || interface.stage == .menu || interface.stage == .paused
                 ? EyeFrame(scene.eye, aspect: interface.aspect) : nil)
         count(dt)
-        focusLens(dt, scene)
+        focusLens(scene)
         lookWait -= dt
         if playing {
             holdCamera(dt, isDown: cameraHeldDown, scene)
@@ -528,7 +528,7 @@ final class Director {
         expireMessages(dt)
     }
 
-    private func focusLens(_ dt: Float, _ scene: Scene) {
+    private func focusLens(_ scene: Scene) {
         // Long lists of words read better over a soft picture.
         scene.grade.light =
             (fade.isBright ? 1 : fade.light) * (interface.stage == .opening ? scene.camera.opening.light : 1)

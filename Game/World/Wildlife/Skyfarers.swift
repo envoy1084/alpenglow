@@ -25,7 +25,6 @@ final class Skyfarers: Band {
     private let home: V3
     private let ceiling: Float
     private var birds: [Bird] = []
-    private var thermal: V3
     private var seed: Seed
     private var ripples = Ripples()
     private var calling = 0
@@ -40,7 +39,6 @@ final class Skyfarers: Band {
         (self.kind, self.model, self.wings, self.way, self.home, self.ceiling, self.range) =
             (kind, model, wings, way, home, ceiling, range)
         self.seed = seed
-        thermal = home
         for _ in 0..<count {
             let a = self.seed.next() * 2 * .pi
             let radius = wings.turn * self.seed.between(0.9, 1.6)

@@ -131,7 +131,7 @@ final class Renderer {
         } else {
             smoother = nil
         }
-        depths = try DepthsRenderer(device, library)
+        depths = try DepthsRenderer(library)
         backdrop = try library.pipeline("fullscreen", "drawSky") {
             $0.colorAttachments.addSceneTargets()
         }

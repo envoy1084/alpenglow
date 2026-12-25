@@ -5,7 +5,7 @@
 | [Human Base Meshes 1.4.1](https://download.blender.org/demo/asset-bundles/human-base-meshes/human-base-meshes-bundle-v1.4.1.zip) | Blender Studio and the Blender community | CC0, as stated in the bundle README | Multires sculpt and UV tiles for the hands |
 | [ICT-FaceKit](https://github.com/ICT-VGL/ICT-FaceKit), light model | USC Institute for Creative Technologies | MIT | Head, expressions, teeth and lash strips. Random identity weights make the person |
 | [MakeHuman](https://static.makehumancommunity.org/) base mesh and `middleage_lightskinned_male_diffuse.png` | MakeHuman community | CC0 | Skin tones, warped onto the head |
-| `Kayak.blend` in the owner's kayak project | The owner | Own work | Cockpit rim and hull |
+| `Kayak.blend` in the author's kayak project | The author | Own work | Cockpit rim and hull |
 
 The head is an invented person: fixed random weights over a model averaged from many scans. The scripts make the clothes,
 eyes, hair, rig, weights and maps.

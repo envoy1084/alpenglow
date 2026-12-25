@@ -15,7 +15,7 @@ extension SmallBoat {
         let half = V3(stands ? 0.37 : 0.27, stands ? 0.09 : 0.26, long)
         return Obstacle.hull(
             at: V3(spot.x, place.columns.3.y, spot.y), half: half, heading: heading, velocity: V3(way.x, 0, way.y),
-            mass: mass, body: body)
+            body: body)
     }
 
     /// An impulse in newton seconds at a place in the world. The water that moves along makes the hull heavier.
@@ -43,7 +43,7 @@ extension SmallBoat {
 extension Obstacle {
     /// A slim hull as three boxes that follow its taper.
     static func hull(
-        at place: V3, half: V3, heading: Float, velocity: V3, mass: Float, body: Int
+        at place: V3, half: V3, heading: Float, velocity: V3, body: Int
     ) -> [Obstacle] {
         let ahead = SIMD2(sin(heading), -cos(heading))
         return [(Float(0), Float(0.5), Float(1)), (-0.67, 0.17, 0.62), (0.67, 0.17, 0.62)].map {
@@ -52,7 +52,7 @@ extension Obstacle {
             return Obstacle(
                 position: place + V3(off.x, (half.y - 0.1) / 2, off.y),
                 halfExtents: V3(half.x * taper, (half.y + 0.1) / 2, share * half.z), heading: heading,
-                velocity: velocity, mass: mass, body: body)
+                velocity: velocity, body: body)
         }
     }
 }

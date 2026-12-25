@@ -95,13 +95,6 @@ struct Bindings: Equatable {
         return true
     }
 
-    mutating func reset(_ action: Action, _ device: Device, to layout: Layout = .both) {
-        for place in 0..<Self.places {
-            let usual = (device == .pad ? Layout.pad(action, mode) : layout.hands(action, mode))[place]
-            if let usual { _ = bind(action, place: place, to: usual) } else { clear(action, device, place: place) }
-        }
-    }
-
     mutating func reset(_ device: Device, to layout: Layout = .both) {
         let fresh = Bindings(mode, layout)
         if device == .pad { pad = fresh.pad } else { hands = fresh.hands }

@@ -28,7 +28,6 @@ struct ReelView: View {
     }
 
     let interface: Interface
-    @Environment(\.textScale) private var scale
 
     var body: some View {
         let (words, fit) = (interface.reelWords, interface.layout.fit)

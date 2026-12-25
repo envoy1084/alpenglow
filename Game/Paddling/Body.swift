@@ -104,7 +104,7 @@ struct Body {
             middles: Side.allCases.map {
                 0.5 * (places[Skeleton.index($0, .elbow)] + places[Skeleton.index($0, .hand)])
             }, weather: weather)
-        features(level)
+        features()
         sheet.update(dt, kayak)
         turns[Skeleton.Extra.deck.index] = simd_quatf(angle: sheet.tilt, axis: [0, 0, 1])
         places[Skeleton.Extra.deck.index] = skeleton[.deck] + V3(0, sheet.rise, 0)
@@ -173,7 +173,7 @@ struct Body {
         follow(neck + 1, neck)
     }
 
-    private mutating func features(_ level: V3) {
+    private mutating func features() {
         let skull = Skeleton.Trunk.head.rawValue
         func set(_ bone: Skeleton.Extra, _ turn: simd_quatf) {
             turns[bone.index] = turns[skull] * turn

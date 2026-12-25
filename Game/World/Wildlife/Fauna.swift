@@ -73,7 +73,7 @@ final class Fauna {
 
     /// For the sound of the world.
     var animals: [Animal] {
-        creatures.map { Animal(kind: $0.kind, position: $0.position, calling: $0.calling) }
+        creatures.map { Animal(kind: $0.kind, position: $0.position) }
     }
 
     func nearest(_ kind: AnimalKind, to place: V3) -> Creature? {

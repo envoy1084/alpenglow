@@ -21,21 +21,6 @@ struct DirectWish: Equatable {
         get { calls[row.rawValue * 2 + side.rawValue] }
         set { calls[row.rawValue * 2 + side.rawValue] = newValue }
     }
-
-    func joined(_ other: DirectWish) -> DirectWish {
-        var all = self
-        all.calls = pointwiseMax(calls, other.calls)
-        all.ahead = ahead || other.ahead
-        all.behind = behind || other.behind
-        all.wide = wide || other.wide
-        all.support = support || other.support
-        all.edge = abs(other.edge) > abs(edge) ? other.edge : edge
-        all.pitch = abs(other.pitch) > abs(pitch) ? other.pitch : pitch
-        all.roll = roll || other.roll
-        all.exit = exit || other.exit
-        all.sprint = sprint || other.sprint
-        return all
-    }
 }
 
 /// The advanced controls. One press is one stroke on that side. Held past its end, a forward stroke trails into a
@@ -104,7 +89,7 @@ struct StrokeBoard {
         waited += dt
         for row in DirectWish.Row.allCases {
             for side in Side.allCases where wish[row, side] > 0.25 && before[row, side] <= 0.25 {
-                next = Call(row: row, side: side, stroke: Self.stroke(row, side, wish, kayak))
+                next = Call(row: row, side: side, stroke: Self.stroke(row, wish, kayak))
                 waited = 0
             }
         }
@@ -148,7 +133,7 @@ struct StrokeBoard {
     }
 
     /// The table of all strokes: the row under the finger, and where the other hand says the blade should go.
-    static func stroke(_ row: DirectWish.Row, _ side: Side, _ wish: DirectWish, _ kayak: Kayak) -> Paddler.Stroke {
+    static func stroke(_ row: DirectWish.Row, _ wish: DirectWish, _ kayak: Kayak) -> Paddler.Stroke {
         let moving = abs(kayak.speed) > 0.9
         let still = wish.ahead && wish.behind
         switch row {

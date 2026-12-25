@@ -219,10 +219,6 @@ class Dresser:
         cut = place[quads].mean(1)[:, 1] < ankle + 0.02
         return [sheet(SHOE, place, quads[~low & cut], w), sheet(SOLE, place, quads[low], w)]
 
-    def head_points(self, turn, rise, r, centre=(0, 0.812, 0.045)):
-        d = np.stack([np.cos(rise) * np.sin(turn), np.sin(rise), -np.cos(rise) * np.cos(turn)], -1)
-        return self.from_head(np.asarray(centre) + d * r[..., None])
-
     def from_head(self, q):
         return (q - [0, 0.7856, -0.025]) * self.p.grown + self.p.eyes.mean(0)
 

@@ -26,7 +26,6 @@ final class Kayak {
     private(set) var bilge = Bilge()
     private(set) var card = CompassCard()
     private(set) var cord = SlackCord()
-    private(set) var wetted: Float = 0
     /// What it carries, how it is painted, and the paddle.
     var outfit = Outfit() {
         didSet {
@@ -153,7 +152,6 @@ final class Kayak {
         let lift = shape.pressure(rotation: basis) { [position] offset in
             water.height(offset) - offset.y - position.y
         }
-        wetted = lift.wetted
         sum.force += basis.transpose * lift.force
         sum.moment += basis.transpose * lift.moment
         push([0, -body.dryMass * HullShape.gravity, 0], at: body.dryCentre)

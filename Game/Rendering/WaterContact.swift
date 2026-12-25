@@ -111,7 +111,7 @@ final class WaterContact {
             }
         }
         let entry = Float(-0.10)
-        if before < entry, depth >= entry, motion.y < -0.25 { splashIn(middle, tip, across, motion) }
+        if before < entry, depth >= entry, motion.y < -0.25 { splashIn(tip, across, motion) }
         let exit = Float(0.02)
         if before > exit, depth <= exit, blades[i].pull > 0.12 {
             leaveWhirls(i, middle)
@@ -133,7 +133,7 @@ final class WaterContact {
                 scatter: 0.7, radius: 0.0012...0.0046))
     }
 
-    private func splashIn(_ middle: V3, _ tip: V3, _ across: V3, _ motion: V3) {
+    private func splashIn(_ tip: V3, _ across: V3, _ motion: V3) {
         let hard = min(3, length(motion))
         let edge = across * bladeHalf.width
         let place = V3(tip.x, max(tip.y, 0.0) + 0.01, tip.z)

@@ -36,9 +36,6 @@ struct Deck {
         return mix(row(tops[i]), row(tops[i + 1]), t: along - Float(i))
     }
 
-    /// Metres between the shaft or the hands on it and what lies below. Negative is inside.
-    static func clearance(_ pose: PaddlePose) -> Float { gaps(pose).min() ?? 0 }
-
     /// The pose lifted just enough to pass over, blended in from `margin` metres above.
     static func over(_ pose: PaddlePose, margin: Float = 0.02) -> PaddlePose {
         let nearest = -margin * log(gaps(pose).reduce(0) { $0 + exp(-$1 / margin) })
@@ -46,6 +43,7 @@ struct Deck {
         return pose.moved([0, rise, 0])
     }
 
+    /// Metres between the shaft or the hands on it and what lies below. Negative is inside.
     private static func gaps(_ pose: PaddlePose) -> [Float] {
         stride(from: -neck, through: neck, by: 0.04).map { s -> Float in
             let p = pose.centre + pose.axis * s

@@ -44,7 +44,7 @@ struct PhotoCamera {
         place = footing.move(0, to: spot, subject, water: 0.08)
     }
 
-    func eye(_ subject: CameraSubject) -> Eye {
+    var eye: Eye {
         let forward = CameraSubject.direction(yaw, pitch)
         let right = CameraSubject.direction(yaw + .pi / 2, 0)
         let up = cross(right, forward)

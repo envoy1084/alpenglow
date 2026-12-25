@@ -42,8 +42,6 @@ struct HullShape {
         /// World axes, newtons, and moment about the hull origin.
         var force = V3.zero
         var moment = V3.zero
-        /// Wetted skin in square metres.
-        var wetted: Float = 0
     }
 
     /// Water pressure over every wetted triangle. `depth` gives metres below the surface for each corner.
@@ -90,6 +88,5 @@ struct HullShape {
             : (a + b + c) / 3
         result.force += push
         result.moment += cross(at, push)
-        result.wetted += length(area)
     }
 }

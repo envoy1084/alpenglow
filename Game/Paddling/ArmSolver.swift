@@ -12,7 +12,6 @@ struct ArmSolver {
     /// One arm as it could be.
     struct Answer {
         var elbow: V3
-        var wrist: V3
         /// How uneasy the joints are. About 1 is the edge of comfort.
         var strain: Float
     }
@@ -64,7 +63,7 @@ struct ArmSolver {
         let along = (upper * upper - lower * lower + far * far) / (2 * far)
         let out = max(0, upper * upper - along * along).squareRoot()
         let elbow = task.shoulder + way * along + bend * out
-        return Answer(elbow: elbow, wrist: task.wrist, strain: strain(task, elbow))
+        return Answer(elbow: elbow, strain: strain(task, elbow))
     }
 
     private func strain(_ task: Task, _ elbow: V3) -> Float {

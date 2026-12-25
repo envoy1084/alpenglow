@@ -2,7 +2,7 @@ import EngineCore
 import Foundation
 import simd
 
-/// Sea trials on flat, windless water, checked against measured boats. See research/plan/001-alpenglow.md.
+/// Sea trials on flat, windless water, checked against measured boats.
 @main
 enum Trials {
     static var failures = 0

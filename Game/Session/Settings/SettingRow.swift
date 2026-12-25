@@ -52,19 +52,6 @@ struct SettingRow {
         return note
     }
 
-    /// One step up or down. Choices go round, amounts stop at their ends.
-    func step(_ settings: inout Settings, _ by: Int) {
-        switch kind {
-        case .flag(let path): settings[keyPath: path].toggle()
-        case .amount(let path, let range, let step, _):
-            let steps = ((settings[keyPath: path] - range.lowerBound) / step).rounded() + Float(by)
-            settings[keyPath: path] = min(range.upperBound, max(range.lowerBound, range.lowerBound + steps * step))
-        case .choice(let names, let get, let set):
-            let now = get(settings)
-            set(&settings, now < 0 ? 0 : (now + by + names.count) % names.count)
-        }
-    }
-
     /// Puts this row back to what it was in `usual`.
     func reset(_ settings: inout Settings, to usual: Settings = Settings()) {
         switch kind {

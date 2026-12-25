@@ -112,7 +112,7 @@ struct FilmCamera {
     }
 
     private mutating func change(_ subject: CameraSubject, _ boat: Mark, _ beat: Beat?, _ cut: inout Int) {
-        var chosen = next.flatMap { isGood($0, subject, boat, from: 0) ? $0 : nil }
+        var chosen = next.flatMap { isGood($0, subject, boat) ? $0 : nil }
         for _ in 0..<(shot == nil && tries > 40 ? 1 : 40) where chosen == nil { chosen = attempt(subject, boat) }
         // With no place for any camera the boat is followed from behind.
         if chosen == nil, shot == nil { return }
@@ -154,7 +154,7 @@ struct FilmCamera {
         let kind = only ?? kinds[tries / 2 % kinds.count].0
         tries += 1
         let book = ShotBook(subject: subject, boat: boat, side: line)
-        guard let shot = book.shot(kind, &seed), isGood(shot, subject, boat, from: 0) else { return nil }
+        guard let shot = book.shot(kind, &seed), isGood(shot, subject, boat) else { return nil }
         return shot
     }
 
@@ -165,7 +165,7 @@ struct FilmCamera {
     }
 
     /// Plays the shot in thought: the camera stays in free air, the boat stays in sight, and it is no repeat.
-    private func isGood(_ shot: FilmShot, _ subject: CameraSubject, _ boat: Mark, from: Float) -> Bool {
+    private func isGood(_ shot: FilmShot, _ subject: CameraSubject, _ boat: Mark) -> Bool {
         if let last = self.shot, only == nil {
             let turned = abs(angleDelta(Self.bearing(shot, boat) - bearing))
             // Two shots of one size from nearly one place look like a mistake.

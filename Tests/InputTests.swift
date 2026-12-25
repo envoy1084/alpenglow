@@ -91,7 +91,7 @@ extension Trials {
         let wrong = StrokeLesson.all.flatMap { lesson in
             Side.allCases.filter { side in
                 let kayak = (lesson.needsSpeed ? way : rest).kayak
-                return StrokeBoard.stroke(lesson.row, side, lesson.wish(side), kayak) != lesson.stroke
+                return StrokeBoard.stroke(lesson.row, lesson.wish(side), kayak) != lesson.stroke
             }.map { "\(lesson.title) \($0)" }
         }
         check("the keys of every lesson call its stroke \(wrong)", Float(wrong.count), 0...0, "wrong")

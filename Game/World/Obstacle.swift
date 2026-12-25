@@ -9,9 +9,7 @@ struct Obstacle {
     /// Radians clockwise from north, for its -Z side.
     var heading: Float
     var velocity = V3.zero
-    /// Nil when it stands on the lake bed.
-    var mass: Float?
-    /// Which moored body it belongs to, so that a push reaches it.
+    /// Which moored body it belongs to, nil when it stands on the lake bed, so that a push reaches it.
     var body: Int?
 
     var reach: Float { length(SIMD2(halfExtents.x, halfExtents.z)) }

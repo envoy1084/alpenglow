@@ -7,7 +7,6 @@ import simd
 /// A baked animal: skin, feathers or fins, its skeleton at rest and its measurements. See Art/Wildlife/atlas.py.
 struct AnimalModel {
     struct Bone: Decodable {
-        let name: String
         let parent: Int
         let head: V3
     }

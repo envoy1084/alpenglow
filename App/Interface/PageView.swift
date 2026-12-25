@@ -5,7 +5,6 @@ import SwiftUI
 struct PageView: View {
     let director: Director
     let page: Interface.Page
-    @Environment(\.textScale) private var scale
     private var interface: Interface { director.interface }
 
     var body: some View {
@@ -53,7 +52,6 @@ struct ListPage: View {
     let director: Director
     let page: Interface.Page
     @Environment(\.textScale) private var scale
-    @Environment(\.solidGround) private var solid
     private var interface: Interface { director.interface }
 
     var body: some View {

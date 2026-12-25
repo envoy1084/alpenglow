@@ -155,7 +155,7 @@ struct CameraRig {
             eye = beside.update(
                 dt, subject, look: look, distance: distance, stiffness: taste.stiffness, sway: sway)
         case .film: eye = film.update(dt, subject, beat: beat, sway: sway, cut: &shot)
-        case .photo: eye = photo.eye(subject)
+        case .photo: eye = photo.eye
         case .menu: eye = menu.update(dt, subject, still: reduceMotion)
         case .reel: eye = reel?.update(subject) ?? Eye(position: subject.eyes, forward: subject.kayak.forward)
         case .title:

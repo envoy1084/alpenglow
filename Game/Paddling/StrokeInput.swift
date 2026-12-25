@@ -15,20 +15,6 @@ struct Wish: Equatable {
     var roll = false
     var exit = false
     var sprint = false
-
-    var atRest: Bool { self == Wish() }
-
-    /// The stronger wish of two devices wins on each axis.
-    func joined(_ other: Wish) -> Wish {
-        func stronger(_ a: Float, _ b: Float) -> Float { abs(a) >= abs(b) ? a : b }
-        return Wish(
-            drive: stronger(drive, other.drive), turn: stronger(turn, other.turn),
-            lean: stronger(lean, other.lean), slide: stronger(slide, other.slide),
-            sternRudder: sternRudder || other.sternRudder, bowRudder: bowRudder || other.bowRudder,
-            brace: brace || other.brace, braceLeft: braceLeft || other.braceLeft,
-            braceRight: braceRight || other.braceRight, roll: roll || other.roll,
-            exit: exit || other.exit, sprint: sprint || other.sprint)
-    }
 }
 
 /// Turns wishes into paddling. A tap is one whole stroke. Holding settles into a rhythm that starts

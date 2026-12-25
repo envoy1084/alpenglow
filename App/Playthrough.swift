@@ -188,14 +188,14 @@ final class Playthrough {
             if falls == 0, time > 300, time < 320, player != .beginner {
                 wants[.roll] = 1
             } else {
-                paddle(scene, guide, &wants)
+                paddle(guide, &wants)
             }
         }
         press(wants)
     }
 
-    private func paddle(_ scene: Scene, _ guide: TripGuide, _ wants: inout [Action: Float]) {
-        if guide.trip.isLesson, guide.isLearning, practise(guide, kayak: scene.kayak, &wants) { return }
+    private func paddle(_ guide: TripGuide, _ wants: inout [Action: Float]) {
+        if guide.trip.isLesson, guide.isLearning, practise(guide, &wants) { return }
         let isLast = guide.chapter == guide.trip.chapters.count - 1 && !guide.trip.isLesson
         let ahead = isLast ? 1.5 * Float.pi : guide.course ?? guide.next.map { guide.facts.bearing(to: $0.at) }
         // A beginner sees late where the way goes, and not to the degree.
@@ -230,7 +230,7 @@ final class Playthrough {
     }
 
     /// Does what a lesson asks, some seconds after the word. False for what paddling on does.
-    private func practise(_ guide: TripGuide, kayak: Kayak, _ wants: inout [Action: Float]) -> Bool {
+    private func practise(_ guide: TripGuide, _ wants: inout [Action: Float]) -> Bool {
         let isExpert = player == .expert
         let isLate = guide.voice.waits(for: .start) || guide.isTalking
         switch guide.trip.chapters[guide.chapter].id {

@@ -113,7 +113,7 @@ struct Paddler {
         }
     }
 
-    private mutating func begin(_ stroke: Stroke, _ side: Side, _ dt: Float, pitch: Float = 0) {
+    private mutating func begin(_ stroke: Stroke, _ side: Side, _ dt: Float) {
         let linked = path(self.stroke) != nil && path(stroke) != nil
         self.stroke = stroke
         self.side = side

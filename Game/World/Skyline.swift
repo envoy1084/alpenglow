@@ -7,11 +7,9 @@ struct Skyline {
     static let count = 1440
     /// Tangent of the elevation angle for each quarter of a degree of compass bearing.
     let slopes: [Float]
-    let centre: SIMD2<Float>
 
     /// `eye` is the height it is seen from, in metres above the lake.
     init(_ lake: LakeSurvey, from centre: SIMD2<Float>, eye: Float = 1) {
-        self.centre = centre
         let edge = lake.basin.width * 0.5 - 20
         slopes = (0..<Self.count).map { index in
             let bearing = Float(index) / Float(Self.count) * 2 * .pi

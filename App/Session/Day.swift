@@ -55,13 +55,6 @@ struct DayFolder {
         for name in names { try? FileManager.default.removeItem(at: url(name)) }
     }
 
-    /// Pictures of a trip that never reached the journal, because the game stopped before it did.
-    func clean(keeping days: [Day]) {
-        let known = Set(days.flatMap(\.pictures))
-        let there = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
-        remove(there.filter { !known.contains($0) })
-    }
-
     /// `size` is the longest side in pixels.
     func image(_ name: String, size: Int) -> CGImage? {
         guard let source = CGImageSourceCreateWithURL(url(name) as CFURL, nil) else { return nil }
