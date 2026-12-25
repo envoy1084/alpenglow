@@ -1,4 +1,4 @@
-"""Recordings and instruments the game's sound is made from, all CC0 or public domain, and how to fetch them.
+"""Recordings and instruments the game's sound is made from, CC0, CC BY or public domain, and how to fetch them.
 
 Python loads them as float arrays at 48 kHz. Needs ffmpeg. Writes nothing outside research/scratchpad/sources.
 """
@@ -35,8 +35,34 @@ PLACES = {
     "storm3": ("2/26/Thunderstorm_after_hot_summer_day_17_minutes_03_of_04.ogg", "stephan", "public domain"),
 }
 
-# name: (iNaturalist observation, sound file, author), all CC0.
+# Public Freesound previews. Each is CC0. See CREDITS.md for the authors.
+FREESOUND = {
+    "Wings": "530479_2532248-hq.mp3",
+    "Pebbles": "398698_4297074-hq.mp3",
+    "Bark": "535457_2587400-hq.mp3",
+    "RainLeaves": "671244_12024730-hq.mp3",
+    "RainDeck": "801338_14079354-hq.mp3",
+    "Hum": "170768_377731-hq.mp3",
+    "Handle": "335748_367313-hq.mp3",
+    "Laugh": "397673_997090-hq.mp3",
+    "Crowd": "678668_14787385-hq.mp3",
+    "RainCap": "760054_11666191-hq.mp3",
+    "Lantern": "434152_1661766-hq.mp3",
+}
+
+# iNaturalist observation, sound file and author. All CC0 except GoldenEagle, CC BY.
 WILDLIFE = {
+    "Cormorant": (108097119, "367008.wav", "jeremybarker"),
+    "Chough": (122634474, "477212.wav", "sastreo"),
+    "Gull": (272715678, "1393338.m4a", "icemuon"),
+    "Goosander": (107690914, "363717.wav", "jeremybarker"),
+    "Tufted": (272814647, "1394417.m4a", "crazycootlady"),
+    "CragMartin": (218612206, "1092171.wav", "margherita_bg"),
+    "AlpineSwift": (290266805, "1527677.wav", "margherita_bg"),
+    "Swallow": (161406508, "695351.m4a", "david_hurtado"),
+    "GoldenEagle": (269339316, "1366788.wav", "robin robinson"),
+    "Heron": (356208685, "1909936.wav", "ellyne"),
+    "Kingfisher": (187015100, "828467.wav", "norrland"),
     "chaffinch1": (83643013, "257104.m4a", "andrawaag"),
     "chaffinch2": (40871019, "64403.wav", "iNaturalist user d1618d96"),
     "chaffinch3": (111625448, "394798.m4a", "copperysprite"),
@@ -100,6 +126,10 @@ def recording(name):
         # britelife, CC0. The public preview includes the first 30 seconds we need.
         url = "https://cdn.freesound.org/previews/155/155853_1431067-hq.mp3"
         return decode(_fetch(url, CACHE / "freesound" / "kayak.mp3"))
+    if name in FREESOUND:
+        file = FREESOUND[name]
+        folder = int(file.split("_")[0]) // 1000
+        return decode(_fetch(f"https://cdn.freesound.org/previews/{folder}/{file}", CACHE / "freesound" / file))
     if name in PLACES:
         path = PLACES[name][0]
         return decode(_fetch(COMMONS + path, CACHE / "commons" / f"{name}{Path(path).suffix}"))
