@@ -341,6 +341,7 @@ final class Renderer {
                 crowd.castShadows(encoder)
                 forest.castShadows(encoder, index)
                 scatter.castShadows(encoder, index)
+                terrain.cliff.draw(encoder, frame, shadow: views[index])
             }
 
             try command.render("Scene", color: color, depth: depth, secondary: motion, notes: target.ground) {
