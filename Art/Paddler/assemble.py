@@ -225,6 +225,8 @@ def main(folder):
         if look in ("Shirt", "Jacket", "Cuff"):
             # The same holds for a sleeve that lies against the vest here and swings clear in a stroke.
             light = settled(np.maximum(light, 0.62 * piece.tags["grip"][:, 0]), piece, 3)
+        if look in ("Jacket", "Cuff"):
+            piece.tags["grip"] = garment.hung(piece, normals_of(piece.place, piece.triangles))
         table = pack(piece, light, piece.tags.get("thin", 0))
         for level in range(3):
             # Reuse the finer indices where chords would cut through the shaft, cap or foam, or let skin through a sleeve.

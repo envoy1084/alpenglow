@@ -10,6 +10,8 @@ struct Habits {
     /// How the trunk sits beyond the stroke's plan, as a rotation vector.
     var seat: V3 { V3(slouch.value, twist.value, side.value) + pastime.seat * calm.value }
 
+    var shaking: (side: Side, share: Float)? { pastime.shaking }
+
     private var untilLook: Float = 3
     private var isLooking = false
     private var untilShift: Float = 5

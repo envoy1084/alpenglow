@@ -71,6 +71,13 @@ struct Pastime {
     private var shift = V3.zero
     private var turn = V3.zero
 
+    /// The side whose blade is being shaken dry at this moment, and how hard, 0 to 1.
+    var shaking: (side: Side, share: Float)? {
+        let t = (clock - Self.shake.lowerBound) / (Self.shake.upperBound - Self.shake.lowerBound)
+        guard !keys.isEmpty, kind == .shake, t > 0, t < 1 else { return nil }
+        return (mirrored ? .left : .right, 1 - t)
+    }
+
     /// `free` says that the hands have nothing else to do.
     mutating func update(_ dt: Float, free: Bool) {
         if keys.isEmpty {
@@ -125,10 +132,12 @@ struct Pastime {
         return nil
     }
 
+    private static let shake: ClosedRange<Float> = 0.95...1.70
+
     /// Three quick turns of the wrists that throw the drops off.
     private var shaken: Float {
-        let t = (clock - 0.95) / 0.75
-        return t > 0 && t < 1 ? 0.34 * sin(t * 6 * .pi) * (1 - t) : 0
+        guard let share = shaking?.share else { return 0 }
+        return 0.34 * sin((1 - share) * 6 * .pi) * share
     }
 
     func held(_ plan: PaddlePose, _ share: Float) -> PaddlePose {

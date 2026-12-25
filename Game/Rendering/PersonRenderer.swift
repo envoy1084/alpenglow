@@ -63,6 +63,14 @@ final class PersonRenderer {
         }
     }
 
+    /// Mirrors `Cloth` in Shaders/Person.metal.
+    private struct Cloth {
+        /// How far the loose cloth of the left and the right sleeve swings, now and in the frame before.
+        var sway: (V3, V3, V3, V3)
+        /// 1 a short sleeve that an arm pushes out, 2 a long one that hangs loose, 0 neither.
+        var kind: UInt32
+    }
+
     private struct Part: Decodable {
         let look: String
         let start, count, level: Int
@@ -94,8 +102,9 @@ final class PersonRenderer {
     private(set) var inside = false
     /// Colours of shirt, vest and cap, and whether the sunglasses and the spray deck are on.
     var clothes = Outfit()
-    /// How wet all of them is, and the clock that moves the water.
-    private var water = SIMD2<Float>.zero
+    /// How wet all of them is, the clock that moves the water, and how far up the sleeves are wet.
+    private var water = V4.zero
+    private var sway = [V3](repeating: .zero, count: 4)
     private var last: [Matrix]?
     /// What the watch shows.
     var hour: Float = 0
@@ -229,7 +238,7 @@ final class PersonRenderer {
             return (look, map)
         case "Jacket":
             return cloth(
-                0x1C3B43, 0x17323A, "Shell", repeats: 7, roughness: 0.62, fuzz: 0.05, weave: 0.9, wet: 0.27)
+                0x1C3B43, 0x17323A, "Shell", repeats: 7, roughness: 0.7, fuzz: 0.05, weave: 0.9, wet: 0.27)
         case "Cuff": return cloth(0x1B1D20, 0x1B1D20, "Jersey", repeats: 26, roughness: 0.84, fuzz: 0.2)
         case "Vest": return cloth(0x253F51, 0x1C3044, "Cordura", repeats: 16, roughness: 0.78)
         case "VestSide": return cloth(0x15232B, 0x15232B, "Cordura", repeats: 16, roughness: 0.8)
@@ -281,8 +290,9 @@ final class PersonRenderer {
         previousExpression = expression
         expression.set(body.face.shapes)
         if !moved || last == nil { previousExpression = expression }
+        water = V4(body.soaked, time, body.sleeves.soaked, 0)
+        sway = body.sleeves.sway + (moved && last != nil ? Array(sway.prefix(2)) : body.sleeves.sway)
         last = body.bones
-        water = SIMD2(body.soaked, time)
         let distance = length(simd_make_float3(boat.now * V4(body.eyes, 1)))
         inside = distance < Self.headRoom
         // Choose by projected size so a long lens can still see the eyes. Leave a band at each
@@ -348,7 +358,10 @@ final class PersonRenderer {
             guard headless ? !Self.head.contains(part.name) : !Self.floors.contains(part.name) else { continue }
             encoder.setRenderPipelineState(part.look.color.w == Kind.hair.rawValue ? paintHair : paint)
             encoder.set(dressed(part.look, as: part.name), at: 2)
-            encoder.set(UInt32(part.name == "Shirt" ? 1 : 0), at: 15)
+            encoder.set(
+                Cloth(
+                    sway: (sway[0], sway[1], sway[2], sway[3]),
+                    kind: part.name == "Shirt" ? 1 : ["Jacket", "Cuff"].contains(part.name) ? 2 : 0), at: 15)
             encoder.setFragmentTexture(part.color, index: 0)
             encoder.setFragmentTexture(part.weave, index: 1)
             mesh.draw(encoder, triangles: part.triangles)

@@ -240,7 +240,7 @@ final class Renderer {
         }
         if let reading = water.wake.reading() { scene.hear(reading, over: dt) }
         contact.update(
-            dt, scene.kayak, scene.swell,
+            dt, scene.kayak, scene.swell, scene.body,
             others: scene.wildlife.pushes + scene.crowd.pushes(near: scene.kayak.position))
         film.update(dt, eye: scene.eye.position, scene.swell, contact, rain: scene.weather.rain)
         var frame = try compose(

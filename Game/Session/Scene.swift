@@ -124,7 +124,7 @@ final class Scene {
             airPath += weather.windDirection * weather.windSpeed * 0.6 * dt
             days.advance(dt, &weather)
             farShore.update(dt, weather)
-            body.update(dt, kayak, rain: weather.rain)
+            body.update(dt, kayak, weather)
             crowd.update(dt, scene: self)
         }
         eye = look(dt)

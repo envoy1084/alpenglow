@@ -13,8 +13,9 @@ struct PersonVertex {
     packed_uchar4 bones[2];
     packed_uchar4 weights[2];
     float seam; // metres to the nearest sewn edge, negative on the other panel
-    packed_uchar4
-        open; // sky seen, transmission, how firmly the arm keeps a sleeve out or how deep a nostril is, how far
+    // Sky seen, transmission, then: how firmly the arm keeps a sleeve out and how far, or how loosely a sleeve
+    // hangs and how near it is to the cuff, or how deep a nostril is.
+    packed_uchar4 open;
 };
 
 // Mirrors `PersonRenderer.Look` in Swift.
@@ -32,7 +33,7 @@ struct PersonPoint {
     float3 offset;
     float3 normal;
     float2 uv;
-    float4 more; // seam, open, soft, deep
+    float4 more; // seam, open, soft, deep in a nostril or near the cuff
     float above [[clip_distance]][1];
 };
 
@@ -173,6 +174,13 @@ inline float3 keepOut(float3 p, const device PersonVertex &v, constant Joint *bo
     return p + orient(q, out / r) * max(0., skin - r) * firm;
 }
 
+// Mirrors `PersonRenderer.Cloth` in Swift.
+struct Cloth {
+    float3 sway[4];
+    uint kind;
+};
+enum ClothKind { noCloth, shortSleeve, longSleeve };
+
 vertex PersonPoint placePerson(uint id [[vertex_id]], constant Frame &f [[buffer(0)]],
                                const device PersonVertex *points [[buffer(1)]],
                                constant Joint *now [[buffer(5)]], constant Joint *before [[buffer(6)]],
@@ -181,7 +189,7 @@ vertex PersonPoint placePerson(uint id [[vertex_id]], constant Frame &f [[buffer
                                constant Expression &expression [[buffer(11)]],
                                constant Expression &oldExpression [[buffer(12)]],
                                const device ShapeOffset *creases [[buffer(13)]],
-                               constant Sleeve *sleeves [[buffer(14)]], constant uint &isShirt [[buffer(15)]]) {
+                               constant Sleeve *sleeves [[buffer(14)]], constant Cloth &cloth [[buffer(15)]]) {
     const device PersonVertex &v = points[id];
     float3 p = v.place, old = p;
     float3 n = unfold(short2(v.normal)), ignored = n;
@@ -193,7 +201,12 @@ vertex PersonPoint placePerson(uint id [[vertex_id]], constant Frame &f [[buffer
     PersonPoint out;
     out.offset = moveJoint(m, p);
     float3 past = moveJoint(skinned(v, before), old);
-    if (isShirt) {
+    if (cloth.kind == longSleeve) {
+        float loose = float(uchar4(v.open).z) / 255.;
+        uint side = v.place[0] > 0. ? 1 : 0;
+        out.offset += cloth.sway[side] * loose;
+        past += cloth.sway[2 + side] * loose;
+    } else if (cloth.kind == shortSleeve) {
         out.offset = keepOut(out.offset, v, now, sleeves);
         past = keepOut(past, v, before, sleeves);
     }
@@ -201,7 +214,8 @@ vertex PersonPoint placePerson(uint id [[vertex_id]], constant Frame &f [[buffer
     out.before = onLastPicture(past, f);
     out.normal = orient(m, normalize(n));
     out.uv = v.uv;
-    out.more = float4(v.seam, float3(uchar4(v.open).xyz) / 255.);
+    float4 more = float4(uchar4(v.open)) / 255.;
+    out.more = float4(v.seam, more.xy, cloth.kind == longSleeve ? more.w : more.z);
     out.above[0] = f.air.z > 0. ? out.offset.y + f.eye.y + .01 : 1.;
     return out;
 }
@@ -252,7 +266,7 @@ inline float3 eyeColor(float2 spot, float2 slant) {
 
 fragment Shaded paintPerson(PersonIn in [[stage_in]], constant Frame &f [[buffer(0)]],
                             constant Look &look [[buffer(2)]], device const float4 *sh [[buffer(3)]],
-                            constant float2 &water [[buffer(7)]], constant float4 &deck [[buffer(16)]],
+                            constant float4 &water [[buffer(7)]], constant float4 &deck [[buffer(16)]],
                             texture2d<float> color [[texture(0)]], texture2d<float> map [[texture(1)]],
                             texture2d<float> sky [[texture(2)]], texture3d<float> air [[texture(3)]],
                             texture2d<float> ridges [[texture(4)]], depth2d_array<float> shadow [[texture(5)]],
@@ -355,6 +369,11 @@ fragment Shaded paintPerson(PersonIn in [[stage_in]], constant Frame &f [[buffer
                                          beadLayer(in.uv + 2.3, .0026, .30, pixel).cover) *
                                          splash * saturate(1.4 - pixel / .001);
     wet = max(wet, water.x * smoothstep(-.1, .25, water.x - brokenNoise(in.uv * 6. + 4.) * .2));
+    // Cloth drinks from the cuff up, farther along some threads than along others.
+    if (kind == clothKind && in.more.w > 0.) {
+        float line = 1. - water.z + .16 * (brokenNoise(in.uv * float2(38., 11.)) - .5);
+        wet = max(wet, smoothstep(line - .015, line + .03, in.more.w) * step(.01, water.z));
+    }
     float beads = 0.;
     if (kind == sheetKind) {
         // Water stands on neoprene in beads, and runs off towards the rim until it finds a way over.

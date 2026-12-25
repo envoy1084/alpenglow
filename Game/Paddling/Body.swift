@@ -17,10 +17,17 @@ struct Body {
     private(set) var soaked: Float = 0
     /// The paddle as the hands really hold it. The stroke's own is what the water feels.
     private(set) var paddle = Hold.rest.paddle
+    /// The blade that is shaken dry at this moment: its middle, the way along it and across it, and how hard.
+    var shaken: (middle: V3, along: V3, across: V3, share: Float)? {
+        habits.shaking.map {
+            (paddle.blade($0.side), paddle.axis * $0.side.sign, cross(paddle.face, paddle.axis), $0.share)
+        }
+    }
     private var physique: Physique
     private var feel = BoatFeel()
     private var grips = Grips()
     private var sheet = Sheet()
+    private(set) var sleeves = Sleeves()
     private var habits = Habits()
     private var gaze = Gaze()
     private var breath: Float = 0
@@ -57,7 +64,7 @@ struct Body {
         physique = Physique(skeleton)
     }
 
-    mutating func update(_ dt: Float, _ kayak: Kayak, rain: Float) {
+    mutating func update(_ dt: Float, _ kayak: Kayak, _ weather: Weather) {
         let paddler = kayak.paddler
         breath += dt * 2 * .pi * mix(0.24, 0.62, t: min(1, paddler.effort))
         habits.update(dt, paddler, upset: paddler.roll != nil || kayak.needsExit || kayak.under > 0.3)
@@ -85,10 +92,15 @@ struct Body {
         head()
         live(dt, kayak, held)
         let shell = max(0, kayak.under * 3 - 0.5)
-        soaked = max(soaked * exp(-dt / 80), min(1, shell), min(0.7, soaked + rain * dt * 0.05))
+        soaked = max(soaked * exp(-dt / 80), min(1, shell), min(0.7, soaked + weather.rain * dt * 0.05))
         face.update(
             dt, lead: gaze.lead, effort: min(1, paddler.effort), breath: sin(breath),
             splashed: kayak.under > 0.3)
+        sleeves.update(
+            dt, kayak,
+            middles: Side.allCases.map {
+                0.5 * (places[Skeleton.index($0, .elbow)] + places[Skeleton.index($0, .hand)])
+            }, weather: weather)
         features(level)
         sheet.update(dt, kayak)
         turns[Skeleton.Extra.deck.index] = simd_quatf(angle: sheet.tilt, axis: [0, 0, 1])

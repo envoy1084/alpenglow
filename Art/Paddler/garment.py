@@ -243,6 +243,16 @@ def cuffed(worn, top):
     return out
 
 
+def hung(worn, normals):
+    """How loosely each point of a long sleeve hangs from the arm, and how near it is to the cuff, both 0 to 1."""
+    up = np.where(worn.tags["sleeve"], worn.tags["end"], 1.0)
+    # Tight where the cuff gathers it and over the bent elbow, and loosest in between, under the arm.
+    lower = step(0.055, 0.120, up) * step(0.262, 0.185, up)
+    upper = 0.6 * step(0.300, 0.360, up) * step(0.470, 0.400, up)
+    below = step(0.5, -0.8, normals[:, 1])
+    return np.stack([(lower + upper) * (0.25 + 0.75 * below), np.clip(1 - up / 0.56, 0, 1) * worn.tags["sleeve"]], 1)
+
+
 def tuck(worn, over, trunk):
     """Presses the garment flat where the pieces `over` it lie. There it moves with the `trunk`, as they do."""
     scene = EmbreeScene()

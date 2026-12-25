@@ -30,7 +30,7 @@ final class WaterContact {
     private var blades = [Blade(), Blade()]
     private var bowWet = false
     /// Parts of a drop owed to later frames.
-    private var owed: [Float] = [Float](repeating: 0, count: 8 + DeckWater.stations)
+    private var owed: [Float] = [Float](repeating: 0, count: 10 + DeckWater.stations)
 
     private func drops(_ rate: Float, _ dt: Float, _ line: Int) -> Int {
         owed[line] += rate * dt
@@ -39,7 +39,7 @@ final class WaterContact {
         return whole
     }
 
-    func update(_ dt: Float, _ kayak: Kayak, _ swell: Swell, others: [WakeField.Push]) {
+    func update(_ dt: Float, _ kayak: Kayak, _ swell: Swell, _ body: Body, others: [WakeField.Push]) {
         pushes = []
         spouts = []
         guard dt > 0 else { return }
@@ -47,6 +47,7 @@ final class WaterContact {
         let shape = kayak.outfit.paddle.blade
         bladeHalf = (shape.span / 2, shape.width / 2)
         for side in Side.allCases { blade(side, dt, kayak) }
+        fling(dt, kayak, body)
         bow(dt, kayak, swell)
         deck.update(dt, kayak, swell)
         for station in 0..<DeckWater.stations { pour(station, dt, kayak) }
@@ -189,6 +190,24 @@ final class WaterContact {
                 speed: motion * 0.95, scatter: 0.05, radius: 0.0015...0.0034))
     }
 
+    /// Drops fly off the edges of a blade that is shaken.
+    private func fling(_ dt: Float, _ kayak: Kayak, _ body: Body) {
+        guard let blade = body.shaken else { return }
+        let middle = kayak.point(blade.middle)
+        let (along, across) = (kayak.attitude.act(blade.along), kayak.attitude.act(blade.across))
+        let end = along * bladeHalf.length
+        for (line, sign) in [(8, Float(1)), (9, -1)] {
+            let edge = middle + across * bladeHalf.width * sign
+            let count = drops(420 * blade.share, dt, line)
+            guard count > 0 else { continue }
+            spouts.append(
+                .init(
+                    .droplet, from: edge - end * 0.6, to: edge + end, count: count,
+                    speed: across * sign * 1.1 + along * 0.7 + V3(0, 0.35, 0) + kayak.pointVelocity(blade.middle),
+                    scatter: 0.55, radius: 0.0007...0.0024))
+        }
+    }
+
     /// A pump throws half a litre over the side on each pull, one pull a second.
     private func pump(_ dt: Float, _ kayak: Kayak, _ swell: Swell) {
         guard kayak.bilge.isPumping else { return }
@@ -246,7 +265,7 @@ final class WaterContact {
     private func pour(_ station: Int, _ dt: Float, _ kayak: Kayak) {
         let film = deck.film[station]
         guard film > 0.0015 else { return }
-        let count = drops(film * 9000, dt, 8 + station)
+        let count = drops(film * 9000, dt, 10 + station)
         guard count > 0 else { return }
         let z = DeckWater.place(station).z
         let half = 0.29 * pow(max(0, 1 - z * z / 4.2), 0.6)
