@@ -4,8 +4,7 @@ struct GraphicsQuality: Codable, Equatable {
     /// Pixels across of the picture MetalFX rebuilds. The film stage carries it on to the panel.
     var rebuiltWidth = 2304
     /// Least and most of the panel's width the scene is drawn at before that. The governor moves between them.
-    var leastScale: Float = 0.42
-    var mostScale: Float = 0.75
+    var drawn: ClosedRange<Float> = 0.42...0.75
     /// Width of the lake's mirror picture against the scene's. Waves never let the lake show the finest detail.
     var mirrorShare: Float = 0.7
     /// Frames from one mirror picture to the next.
@@ -34,8 +33,14 @@ struct GraphicsQuality: Codable, Equatable {
     var sprayShare: Float = 1
     /// Pixels round the horizon of the painted clouds. Painting takes 256 slices, so it must divide by them.
     var cloudWidth = 5120
-    /// Things close together shade and light each other.
-    var nearLight = true
+    /// How closely the light between things is looked at. Mirrors `Rays` in Shaders/Near.metal.
+    struct NearRays: Codable, Equatable {
+        /// Planes through each place, and looks along each of their two sides.
+        var slices: Int32
+        var steps: Int32
+    }
+    /// Nil leaves things close together without light and shade from each other.
+    var nearLight: NearRays? = NearRays(slices: 2, steps: 6)
     /// How far off buildings and boats show every board, against the usual.
     var buildingReach: Float = 1
     /// Makes the picture halfway between two frames too, for about 7 ms a frame on an M3 Pro.

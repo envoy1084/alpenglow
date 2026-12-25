@@ -13,10 +13,10 @@ inline bool hidden(float3 centre, float radius, constant Frame &f, texture2d<flo
     float2 scale = float2(length(float3(f.previous[0].x, f.previous[1].x, f.previous[2].x)),
                           length(float3(f.previous[0].y, f.previous[1].y, f.previous[2].y)));
     float2 span = radius * (scale + abs(ndc)) / (q.w - radius);
-    float2 mid = (.5 + float2(.5, -.5) * ndc) * f.size.xy;
-    float2 extent = .5 * span * f.size.xy + 2.;
+    float2 size = f.lens.yz, mid = (.5 + float2(.5, -.5) * ndc) * size;
+    float2 extent = .5 * span * size + 2.;
     float2 low = mid - extent, high = mid + extent;
-    if (any(low < 0.) || any(high >= f.size.xy))
+    if (any(low < 0.) || any(high >= size))
         return false;
     uint mip = uint(max(0., ceil(log2(max(extent.x, extent.y) * .5))));
     if (mip > 6 || mip >= pyramid.get_num_mip_levels())

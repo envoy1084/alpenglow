@@ -21,13 +21,19 @@ final class WaterRenderer {
     let wake: WakeField
     let caustics: CausticMap
     let spray: SprayRenderer
-    private(set) var behind: MTLTexture?
-    private(set) var bed: MTLTexture?
+    /// Pictures of the scene's size.
+    private struct Targets {
+        let behind, bed, restless: MTLTexture
+        let places: [MTLTexture]
+    }
+    private var targets = SizedPictures<Targets>()
+    var behind: MTLTexture? { targets.last?.behind }
+    var bed: MTLTexture? { targets.last?.bed }
     /// Where the picture is lake, for the temporal rebuild.
-    private(set) var restless: MTLTexture?
+    var restless: MTLTexture? { targets.last?.restless }
     private(set) var hull: HullField
     /// Where the nearest water of each pixel is, while the lake is drawn.
-    private(set) var places: [MTLTexture] = []
+    var places: [MTLTexture] { targets.last?.places ?? [] }
     private var swirls: [WakeField.Swirl] = []
     private let mark: MTLComputePipelineState
 
@@ -120,16 +126,18 @@ final class WaterRenderer {
 
     /// The water bends light from what lies under it, so it needs a copy of the picture so far.
     func copyScene(_ command: MTLCommandBuffer, color: MTLTexture, depth: MTLTexture) throws {
-        if behind?.width != color.width || behind?.height != color.height {
-            behind = try color.device.renderTarget(
-                color.pixelFormat, color.width, color.height, label: "Under water")
-            bed = try color.device.renderTarget(
-                depth.pixelFormat, depth.width, depth.height, label: "Under water depth")
-            places = try Self.placeFormats.map {
-                try color.device.renderTarget(
-                    $0, color.width, color.height, label: "Water place", transient: true)
-            }
-            restless = try color.device.computeTarget(.r8Unorm, color.width, color.height, label: "Restless")
+        let device = color.device
+        try targets.select(color.width, color.height) {
+            Targets(
+                behind: try device.renderTarget(
+                    color.pixelFormat, color.width, color.height, label: "Under water"),
+                bed: try device.renderTarget(
+                    depth.pixelFormat, depth.width, depth.height, label: "Under water depth"),
+                restless: try device.computeTarget(.r8Unorm, color.width, color.height, label: "Restless"),
+                places: try Self.placeFormats.map {
+                    try device.renderTarget(
+                        $0, color.width, color.height, label: "Water place", transient: true)
+                })
         }
         guard let blit = command.makeBlitCommandEncoder(), let behind, let bed else {
             throw MetalFailure.encoding("water copy")

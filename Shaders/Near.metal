@@ -32,10 +32,15 @@ inline uint partsBetween(float low, float high) {
     return first > 31 || count == 0 ? 0 : (count > 31 ? 0xFFFFFFFF : ((1u << count) - 1u) << first);
 }
 
+// Planes through a place, and looks along each of their two sides. Mirrors `GraphicsQuality.NearRays` in Swift.
+struct Rays {
+    int slices, steps;
+};
+
 kernel void gatherNear(texture2d<float> small [[texture(0)]], texture2d<float> away [[texture(1)]],
                        texture2d<float, access::write> light [[texture(2)]],
                        texture2d<float, access::write> place [[texture(3)]], constant Frame &f [[buffer(0)]],
-                       uint2 at [[thread_position_in_grid]]) {
+                       constant Rays &rays [[buffer(1)]], uint2 at [[thread_position_in_grid]]) {
     float2 size = float2(away.get_width(), away.get_height()), texel = 1. / size,
            uv = (float2(at) + .5) * texel;
     float d = away.read(at).x;
@@ -60,7 +65,7 @@ kernel void gatherNear(texture2d<float> small [[texture(0)]], texture2d<float> a
     float reach = .9 + .035 * d, thick = .10 + .010 * d;
     float wide = min(reach / (d * f.up.w * 2.), 96.);
     float turn = dither(float2(at), f.jitter.w), start = dither(float2(at) + 37.7, f.jitter.w + 11.);
-    const int slices = 2, steps = 6;
+    const int slices = rays.slices, steps = rays.steps;
     float3 sum = 0.;
     float free_ = 0.;
     float3 rightward = normalize(f.right.xyz), upward = normalize(f.up.xyz);

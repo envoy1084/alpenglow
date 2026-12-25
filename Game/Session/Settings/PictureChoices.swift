@@ -27,7 +27,7 @@ extension GraphicsQuality {
             caustics: pick(graphics.waterSimulation, (384, 768, 768, 1024)))
         sprayShare = pick(graphics.spray, (0.3, 0.6, 1, 1.8))
         cloudWidth = pick(graphics.clouds, (2560, 3840, 5120, 7680))
-        nearLight = graphics.nearLight
+        nearLight = graphics.nearLight ? NearRays(slices: 2, steps: 6) : nil
         buildingReach = pick(graphics.buildings, (0.5, 0.75, 1, 1.7))
     }
 }
