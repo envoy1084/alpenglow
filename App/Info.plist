@@ -2,16 +2,27 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "https://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+    <key>CFBundleDevelopmentRegion</key><string>en</string>
     <key>CFBundleDisplayName</key><string>Alpenglow</string>
     <key>CFBundleExecutable</key><string>Alpenglow</string>
-    <key>CFBundleIdentifier</key><string>local.alpenglow.lake</string>
+    <key>CFBundleIconFile</key><string>AppIcon</string>
+    <key>CFBundleIconName</key><string>AppIcon</string>
+    <key>CFBundleIdentifier</key><string>xyz.envoy1084.alpenglow</string>
+    <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
     <key>CFBundleName</key><string>Alpenglow</string>
     <key>CFBundlePackageType</key><string>APPL</string>
-    <key>CFBundleShortVersionString</key><string>0.1</string>
+    <key>CFBundleShortVersionString</key><string>1.0.0</string>
+    <key>CFBundleSupportedPlatforms</key><array><string>MacOSX</string></array>
     <key>CFBundleVersion</key><string>1</string>
-    <key>LSApplicationCategoryType</key><string>public.app-category.games</string>
+    <key>GCSupportedGameControllers</key>
+    <array><dict><key>ProfileName</key><string>ExtendedGamepad</string></dict></array>
+    <key>GCSupportsControllerUserInteraction</key><true/>
+    <key>ITSAppUsesNonExemptEncryption</key><false/>
+    <key>LSApplicationCategoryType</key><string>public.app-category.simulation-games</string>
     <key>LSMinimumSystemVersion</key><string>15.0</string>
+    <key>LSSupportsGameMode</key><true/>
     <key>NSHighResolutionCapable</key><true/>
+    <key>NSHumanReadableCopyright</key><string>© 2026 Vedant Chainani. Survey data © swisstopo.</string>
     <key>NSMotionUsageDescription</key><string>Alpenglow uses headphone motion to keep sounds in place as you turn your head.</string>
     <key>NSPrincipalClass</key><string>NSApplication</string>
 </dict>

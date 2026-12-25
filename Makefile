@@ -21,6 +21,8 @@ TRIED := $(GAME) $(filter-out App/Startup.swift,$(APP))
 SWIFT_DIRS := App Game Tests Engine/Sources Engine/Package.swift
 # Fonts, place names, the guided day and the credits.
 RESOURCES := $(shell find App/Resources -type f ! -name '.DS_Store')
+# Drawn in layers with Icon Composer. macOS makes the dark, clear and tinted looks from them.
+ICON := $(OUT)/icon/Assets.car
 # Bakes the game loads. The rest of Assets is source material for them.
 BAKES := $(shell find Assets -type f ! -name 'Basin.png' ! -name '.DS_Store' 2>/dev/null)
 
@@ -28,21 +30,22 @@ BAKES := $(shell find Assets -type f ! -name 'Basin.png' ! -name '.DS_Store' 2>/
 DEV := $(OUT)/Dev.app/Contents
 
 .PHONY: dev app run engine format lint test check clean
-dev: $(DEV)/MacOS/Alpenglow $(OUT)/Alpenglow.metallib
+dev: $(DEV)/MacOS/Alpenglow $(OUT)/Alpenglow.metallib $(ICON)
 	@mkdir -p $(DEV)/Resources
 	@cp App/Info.plist $(DEV)/
-	@ln -sfn $(CURDIR)/Assets $(CURDIR)/App/Resources/* $(CURDIR)/$(OUT)/Alpenglow.metallib $(DEV)/Resources/
+	@ln -sfn $(CURDIR)/Assets $(CURDIR)/App/Resources/* $(CURDIR)/$(OUT)/Alpenglow.metallib \
+		$(CURDIR)/$(OUT)/icon/* $(DEV)/Resources/
 
 app: Alpenglow.app/Contents/_CodeSignature/CodeResources
 
 # Swap the signed bundle in one step, so a running game keeps its own code pages.
-Alpenglow.app/Contents/_CodeSignature/CodeResources: $(OUT)/Alpenglow $(OUT)/Alpenglow.metallib App/Info.plist $(BAKES) $(RESOURCES) Makefile
+Alpenglow.app/Contents/_CodeSignature/CodeResources: $(OUT)/Alpenglow $(OUT)/Alpenglow.metallib $(ICON) App/Info.plist $(BAKES) $(RESOURCES) Makefile
 	rm -rf $(STAGED)
 	mkdir -p $(BUNDLE)/MacOS $(BUNDLE)/Resources
 	cp App/Info.plist $(BUNDLE)/
 	cp $(OUT)/Alpenglow $(BUNDLE)/MacOS/
 	cp $(OUT)/Alpenglow.metallib $(BUNDLE)/Resources/
-	cp -R App/Resources/ $(BUNDLE)/Resources/
+	cp -R App/Resources/ $(OUT)/icon/ $(BUNDLE)/Resources/
 	cp -cR Assets $(BUNDLE)/Resources/
 	# Structures sample the source photograph during the bake. The renderer only loads Basin.ktx.
 	rm -f $(BUNDLE)/Resources/Assets/Lake/Basin.png
@@ -63,6 +66,11 @@ $(filter-out $(patsubst %.d,%.air,$(wildcard $(OUT)/*.d)),$(AIR)): $(HEADERS)
 
 $(OUT)/Alpenglow.metallib: $(AIR)
 	xcrun metallib $^ -o $@
+
+$(ICON): $(shell find App/AppIcon.icon -type f ! -name '.DS_Store')
+	mkdir -p $(dir $@)
+	xcrun actool App/AppIcon.icon --compile $(dir $@) --app-icon AppIcon --platform macosx --target-device mac \
+		--minimum-deployment-target 15.0 --output-partial-info-plist $(OUT)/icon.plist > /dev/null
 
 engine: $(ENGINE)/libEngine.a
 
@@ -94,7 +102,7 @@ format:
 	xcrun clang-format -i $(SHADERS) $(HEADERS)
 
 lint: $(ENGINE)/libEngine.a
-	plutil -lint App/Info.plist
+	plutil -lint App/Info.plist App/Resources/PrivacyInfo.xcprivacy
 	xcrun swift-format lint --strict -r $(SWIFT_DIRS)
 	xcrun clang-format --Werror --dry-run $(SHADERS) $(HEADERS)
 	$(SWIFT) -typecheck $(MODULES) $(GAME) $(APP)

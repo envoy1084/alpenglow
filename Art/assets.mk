@@ -1,4 +1,4 @@
-.PHONY: assets cliffs forest woodland bank gardens woodlight waterfront boathouse pack-models paddler people wildlife
+.PHONY: assets cliffs forest woodland bank gardens woodlight waterfront boathouse pack-models paddler people wildlife icon
 
 # Rebuild everything in Assets from its sources. Needs Blender, about 6 GB of disk for the surveys, and:
 #   ffmpeg         on the PATH, for the sounds
@@ -159,3 +159,6 @@ people:
 	$(BLENDER) $(BODY_MESHES) --python Art/People/extract.py -- $(PEOPLE)
 	$(PYTHON) Art/People/build.py $(PEOPLE)
 	$(PYTHON) Art/People/place.py
+
+icon:
+	$(PYTHON) Art/Icon/draw.py App/AppIcon.icon/Assets/Picture.png
