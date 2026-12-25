@@ -198,13 +198,13 @@ final class WaterContact {
         let end = along * bladeHalf.length
         for (line, sign) in [(8, Float(1)), (9, -1)] {
             let edge = middle + across * bladeHalf.width * sign
-            let count = drops(420 * blade.share, dt, line)
+            let count = drops(1500 * blade.share, dt, line)
             guard count > 0 else { continue }
             spouts.append(
                 .init(
                     .droplet, from: edge - end * 0.6, to: edge + end, count: count,
                     speed: across * sign * 1.1 + along * 0.7 + V3(0, 0.35, 0) + kayak.pointVelocity(blade.middle),
-                    scatter: 0.55, radius: 0.0007...0.0024))
+                    scatter: 0.55, radius: 0.0010...0.0032))
         }
     }
 

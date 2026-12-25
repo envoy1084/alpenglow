@@ -29,7 +29,7 @@ def join(pieces):
                  np.vstack([p.triangles + b for p, b in zip(pieces, base)]), np.vstack([p.uv for p in pieces]),
                  np.concatenate([p.seam for p in pieces]),
                  None if first.weights is None else np.vstack([p.weights for p in pieces]))
-    for tag in ("normals", "shapes", "turns", "poses", "pose_turns", "grip"):
+    for tag in ("normals", "shapes", "turns", "poses", "pose_turns", "grip", "hang"):
         if all(tag in p.tags for p in pieces):
             whole.tags[tag] = np.concatenate([p.tags[tag] for p in pieces])
     return whole

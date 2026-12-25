@@ -9,6 +9,7 @@ the file's pose, so the game only needs each joint's place.
 """
 
 import json
+import pickle
 import struct
 import sys
 from pathlib import Path
@@ -70,20 +71,34 @@ def draped(folder, top):
     return np.load(folder / f"{top.name}.npz"), [(np.load(a), np.load(b)["place"]) for a, b in names]
 
 
+def sewn(folder, keys, top, cloth, runs):
+    """Learning the folds takes minutes, so they are kept until the cloth or the way they are learned changes."""
+    kept = folder / f"{top.name}_sewn.pickle"
+    sources = [Path(garment.__file__), Path(tailor.__file__), *folder.glob(f"{top.name}_draped[0-9].npz")]
+    if kept.exists() and kept.stat().st_mtime > max(source.stat().st_mtime for source in sources):
+        return pickle.loads(kept.read_bytes())
+    piece = garment.build(keys, top, cloth, runs)
+    kept.write_bytes(pickle.dumps(piece))
+    return piece
+
+
 def dress(folder):
     seated = np.load(folder / "seated.npz")
     joints, eyes = seated["joints"], seated["eyes"]
     rng = np.random.default_rng(4)
     figure, keys = tailor.load(folder), Keys(joints)
     cloth, runs = draped(folder, SHIRT)
-    shirt = garment.build(keys, SHIRT, cloth, runs)
-    jacket = garment.build(keys, JACKET, *draped(folder, JACKET))
+    shirt = sewn(folder, keys, SHIRT, cloth, runs)
+    jacket = sewn(folder, keys, JACKET, *draped(folder, JACKET))
     torso = Trunk(figure, runs[0][1][tailor.DRESS + tailor.SIT - 1], cloth["along"])
     foam = vest.build(torso, shirt)
     pieces = [legs.seat(), *foam]
     for worn, top in ((shirt, SHIRT), (jacket, JACKET)):
         garment.tuck(worn, foam, torso)
-        pieces += [*garment.cuffed(worn, top), garment.collar_floor(worn, top.look + "Floor")]
+        parts = garment.cuffed(worn, top)
+        for part in parts:
+            part.tags["hang"] = garment.hung(part)
+        pieces += [*parts, garment.collar_floor(worn, top.look + "Floor")]
     pieces += watch.build(jacket, joints)
     for side in "LR":
         pieces.extend([legs.trousers(joints, side), *legs.shoe(joints, side)])
@@ -226,7 +241,7 @@ def main(folder):
             # The same holds for a sleeve that lies against the vest here and swings clear in a stroke.
             light = settled(np.maximum(light, 0.62 * piece.tags["grip"][:, 0]), piece, 3)
         if look in ("Jacket", "Cuff"):
-            piece.tags["grip"] = garment.hung(piece, normals_of(piece.place, piece.triangles))
+            piece.tags["grip"] = piece.tags["hang"]
         table = pack(piece, light, piece.tags.get("thin", 0))
         for level in range(3):
             # Reuse the finer indices where chords would cut through the shaft, cap or foam, or let skin through a sleeve.

@@ -238,7 +238,7 @@ final class PersonRenderer {
             return (look, map)
         case "Jacket":
             return cloth(
-                0x1C3B43, 0x17323A, "Shell", repeats: 7, roughness: 0.7, fuzz: 0.05, weave: 0.9, wet: 0.27)
+                0x23525C, 0x1B424B, "Shell", repeats: 7, roughness: 0.7, fuzz: 0.05, weave: 0.9, wet: 0.27)
         case "Cuff": return cloth(0x1B1D20, 0x1B1D20, "Jersey", repeats: 26, roughness: 0.84, fuzz: 0.2)
         case "Vest": return cloth(0x253F51, 0x1C3044, "Cordura", repeats: 16, roughness: 0.78)
         case "VestSide": return cloth(0x15232B, 0x15232B, "Cordura", repeats: 16, roughness: 0.8)
