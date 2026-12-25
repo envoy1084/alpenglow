@@ -44,7 +44,10 @@ inline float3 onSlip(float3 c, Surface s, float3 offset, float3 toEye, constant 
         return c;
     float3 n = roomDirection(s.normal, room), v = roomDirection(toEye, room);
     float3 d = pendants[1] - p;
-    float3 wash = s.albedo * saturate(dot(n, normalize(d))) / pi + lampGlint(d, n, v, s.roughness, float3(.04));
+    // A bulb is small, and cloth would shine like varnish under it.
+    float matt = saturate(1.15 - s.roughness);
+    float3 wash = s.albedo * saturate(dot(n, normalize(d))) / pi +
+                  lampGlint(d, n, v, s.roughness, float3(.04)) * matt * matt;
     float daylight = .006 * room.settings.w + .18 * room.settings.x * smoothstep(-3.7, 1.9, p.y);
     float beam = smoothstep(-1.8, -.35, p.y);
     float3 lit = c * daylight + wash * amber * room.lamps.y * spotAt(d) * (.0015 + .19 * beam);

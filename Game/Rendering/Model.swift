@@ -78,6 +78,18 @@ struct Model {
     }
     let panels: [Panel]
 
+    /// The corners of a box round the parts that come with this gear. Only sliced models know it.
+    func box(of gear: String) -> (low: V3, high: V3)? {
+        var box: (low: V3, high: V3)?
+        for part in parts where part.with.isEmpty || part.with == [gear] {
+            for slice in part.slices {
+                let (low, high) = (part.origin + slice.low, part.origin + slice.high)
+                box = box.map { (simd_min($0.low, low), simd_max($0.high, high)) } ?? (low, high)
+            }
+        }
+        return box
+    }
+
     private struct Head: Decodable {
         struct Part: Decodable {
             let name, skin: String

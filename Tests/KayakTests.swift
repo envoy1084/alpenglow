@@ -58,7 +58,7 @@ enum Trials {
     static func main() throws {
         let trials: [(name: String, run: () throws -> Void)] = [
             ("menu", menu), ("settings", settings), ("input", input), ("strokes", strokes), ("keys", keys),
-            ("tour", tour),
+            ("tour", tour), ("journal", journal),
             ("cameras", cameras),
             ("kayak", kayak), ("outfit", outfit),
             ("world", world), ("handling", handling), ("capsizes", capsizes), ("shore", shore),

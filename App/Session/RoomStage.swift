@@ -69,7 +69,8 @@ extension Interface.Page {
     /// Shown in the boathouse. The others need the lake: what they change is seen there.
     var isIndoors: Bool {
         switch self {
-        case .main, .trip, .map, .boat, .journal, .credits, .question, .find, .keys(.hands), .keys(.pad): true
+        case .main, .trip, .map, .day, .boat, .journal, .credits, .question, .find, .keys(.hands), .keys(.pad):
+            true
         case .settings(let page): ![.picture, .finer, .view, .world].contains(page)
         case .keys(.strokes), .pause, .photo: false
         }
@@ -78,7 +79,7 @@ extension Interface.Page {
     /// Where one stands in the room. Nil walks round the boat.
     fileprivate var stand: Boathouse.View? {
         switch self {
-        case .trip: .table
+        case .trip, .day: .table
         case .map: .map
         case .journal: .wall
         case .credits: .doors
@@ -103,9 +104,12 @@ extension Director {
         room.light(dt, scene.boathouse, lamps(page), atOnce: atOnce)
         if isPlanning {
             scene.boathouse.lightRelief(hour: settings.outing.hour)
+        } else if case .day(let id) = page, let day = day(id) {
+            scene.boathouse.lightRelief(hour: day.ended)
         } else if scene.camera.menu.isThere {
             scene.boathouse.sunLamp = nil
         }
+        hangPrints(page)
         // The paddler only comes along to try things on.
         scene.kayak.unmanned = !(page == .boat && [.clothes, .paddle].contains(interface.drawer))
     }
@@ -122,9 +126,10 @@ extension Director {
             case "Settings": return [0.12, 0, 0, 1]
             default: return [0.3, 0, 0, 0]
             }
-        case .boat: return [0.2, 1, 0, 0.3]
-        case .journal: return [0, 0, 1, 0]
-        case .credits, .trip, .map: return .zero
+        // Bright enough to see every strap.
+        case .boat: return [0.4, 4, 0, 0.6]
+        case .journal: return [0, 0, 2.4, 0]
+        case .credits, .trip, .map, .day: return .zero
         default: return [0.3, 0.2, 0, 1]
         }
     }

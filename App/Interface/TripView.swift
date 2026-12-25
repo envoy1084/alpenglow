@@ -5,7 +5,6 @@ struct TripView: View {
     let director: Director
     let page: Interface.Page
     @Environment(\.textScale) private var scale
-    @Environment(\.solidGround) private var solid
     private var interface: Interface { director.interface }
 
     var body: some View {
@@ -13,7 +12,7 @@ struct TripView: View {
         let layout = interface.layout
         let edge = layout.margin
         ZStack(alignment: .topLeading) {
-            shade
+            TableShade()
             if case .trip(let kind) = page { TripTable(director: director, kind: kind) }
             TabRow(director: director, page: page, size: 28)
                 .padding(.leading, edge).padding(.top, 44 * layout.fit)
@@ -30,23 +29,6 @@ struct TripView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
             }
         }
-    }
-
-    private var shade: some View {
-        VStack(spacing: 0) {
-            LinearGradient(colors: [Palette.ink.opacity(0.62), .clear], startPoint: .top, endPoint: .bottom)
-                .frame(height: 150 * scale)
-            Spacer(minLength: 0)
-            LinearGradient(
-                stops: [
-                    .init(color: .clear, location: 0),
-                    .init(color: Palette.ink.opacity(solid ? 0.94 : 0.80), location: 0.36),
-                    .init(color: Palette.ink.opacity(solid ? 0.96 : 0.90), location: 1),
-                ], startPoint: .top, endPoint: .bottom
-            )
-            .frame(height: 470 * scale)
-        }
-        .allowsHitTesting(false)
     }
 
     @ViewBuilder private func place(_ rows: [MenuRow]) -> some View {

@@ -70,6 +70,22 @@ final class CraftView {
         return objects
     }
 
+    /// In the boathouse one sees what stays behind.
+    func ashore(_ kayak: Kayak, eye: V3, dusk: Float) -> [ModelRenderer.Placed] {
+        Gear.allCases.filter { !kayak.outfit.gear.contains($0) }.compactMap { piece in
+            let pair = piece == .towLine ? tow : Outfit.usualGear.contains(piece) ? gear[0] : gear[2]
+            guard let place = GearAshore.place(piece), let box = pair.near.box(of: piece.part) else { return nil }
+            let now = translation(-eye) * place.moved(low: box.low, high: box.high)
+            var placed = ModelRenderer.Placed(
+                model: pair.near, far: pair.far, now: now, before: now, gear: [piece.part])
+            placed.lamp = dusk
+            if kayak.outfit.bags != .asMade {
+                placed.coats["Gear_Coated"] = ModelRenderer.Coat(paint: kayak.outfit.bags, base: Self.bases.bag)
+            }
+            return placed
+        }
+    }
+
     /// How far from the middle the rings sit that keep water off the hands.
     private static let dripRing: Float = 0.5
 

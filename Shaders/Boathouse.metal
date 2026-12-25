@@ -240,6 +240,9 @@ fragment Shaded paintBoathouse(RoomIn in [[stage_in]], constant Frame &f [[buffe
                 spec += room.lamps[i] * amber * lampGlint(d, n, v, rough, f0) * min(energy * 3., direct) *
                         (timber ? .002 : .032);
             }
+            // The shade keeps the lamp off the upper prints, and one wants to see all of them.
+            if (!timber && p.y > 1.55 && p.x < -1.9 && p.z > 1.4)
+                pool = max(pool, room.lamps.z * .0072);
             c = base * (1. - metal * .72) * (skyTint * skyShare * .36 + amber * pool) + spec;
             if (timber && room.sun.w > 0.)
                 c += base * amber * .003 * smoothstep(1.38, .72, distance(p, tableCentre));

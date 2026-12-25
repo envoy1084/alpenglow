@@ -21,7 +21,6 @@ final class Director {
     var hints = HintCoach()
     var sounds = SoundWords()
     private(set) var fade = Fade()
-    private var veil: Float = 0
     /// What the instruments say now. The interface only gets it while someone can see it.
     var readout = Interface.Readout()
     var readoutsLeft: Float = 0
@@ -59,6 +58,11 @@ final class Director {
     var carry = V3.zero
     /// The next frame is also saved as a picture.
     var pictureWanted = false
+    /// The next frame that can be read goes into the journal.
+    var momentWanted = false
+    /// Pictures of the days, and which days hang on the wall.
+    let album: DayFolder
+    var hung: [Date]?
     var quit: () -> Void = {}
     /// Runs when the player changes a setting that belongs to the window.
     var windowChanged: () -> Void = {}
@@ -116,6 +120,7 @@ final class Director {
 
     init(saves: SaveFolder = .standard) {
         self.saves = saves
+        album = DayFolder(saves)
         settings = saves.read("Settings", over: Settings())
         bindingSets = saves.read("Keys") ?? BindingSets()
         outfits = saves.read(SaveFile.outfits.rawValue) ?? OutfitBook()
@@ -152,10 +157,6 @@ final class Director {
             return Interface.Mark(
                 name: place.name, place: V3(place.x, place.isPeak ? ground : max(3, ground), place.z),
                 isPeak: place.isPeak)
-        }
-        DispatchQueue.global(qos: .utility).async { [interface, lake = world.scene.lake] in
-            let shape = LakeShape(lake)
-            DispatchQueue.main.async { interface.lakeShape = shape }
         }
         sound = Soundscape(world.sound)
         apply(after: nil)
@@ -195,7 +196,12 @@ final class Director {
 
     /// Hands over the paddle.
     private func start(_ scene: Scene, guide: TourGuide? = nil) {
-        journey = Journey(from: SIMD2(scene.kayak.position.x, scene.kayak.position.z), guide: guide)
+        let kayak = scene.kayak
+        journey = Journey(
+            from: SIMD2(kayak.position.x, kayak.position.z),
+            begun: Journey.Start(
+                hour: scene.weather.hour, heading: atan2(kayak.forward.x, -kayak.forward.z),
+                stop: guide.map { $0.reached - 1 }), guide: guide)
         strokes = StrokeInput()
         board = StrokeBoard()
         keeper = HeadingKeeper()
@@ -261,32 +267,8 @@ final class Director {
             weather: weather)
     }
 
-    /// Writes the trip into the journal, also when the game ends in the middle of it.
-    func bankJourney() {
-        guard let journey else { return }
-        if journey.distance > Progress.shortest, let scene, !scene.kayak.capsized, scene.kayak.crew == .aboard {
-            progress.rest = resting(journey, scene)
-        }
-        progress.add(journey)
-        self.journey = nil
-    }
-
-    private func resting(_ journey: Journey, _ scene: Scene) -> Progress.Rest {
-        let kayak = scene.kayak
-        let spot = SIMD2(kayak.position.x, kayak.position.z)
-        let near = world?.places.filter { !$0.isPeak }.min {
-            simd_distance($0.spot, spot) < simd_distance($1.spot, spot)
-        }
-        let isClose = near.map { simd_distance($0.spot, spot) < 1200 } ?? false
-        let day = settings.outing
-        return Progress.Rest(
-            place: spot, heading: atan2(kayak.forward.x, -kayak.forward.z),
-            near: isClose ? "off \(near!.name)" : "far out on the lake", hour: scene.weather.hour,
-            weather: day.weather, season: day.season, stop: journey.guide.map { $0.reached - 1 }, when: Date())
-    }
-
-    private func stopJourney() {
-        bankJourney()
+    @discardableResult private func stopJourney() -> Day? {
+        let day = bankJourney()
         waitingView = nil
         scene?.camera.aside = 0
         scene?.lantern = nil
@@ -303,6 +285,7 @@ final class Director {
         interface.readoutsShown = false
         interface.compassShown = false
         interface.isQuiet = false
+        return day
     }
 
     func pause() {
@@ -334,10 +317,11 @@ final class Director {
     func leave() {
         interface.show(nil)
         fade.through { [self] in
-            stopJourney()
+            let day = stopJourney()
             room = RoomStage(progress.rest)
             if let scene { enterRoom(scene) }
             showMenu()
+            if let day { interface.open(.day(day.id)) }
         }
     }
 
@@ -347,14 +331,18 @@ final class Director {
         fade.through { [self] in
             guard let scene, let world else { return }
             leaveMenu(scene)
-            if let journey { progress.add(journey) }
+            if let journey { album.remove(progress.add(journey, as: nil) + journey.keepsakes.taken.map(\.name)) }
             scene.frozen = false
             if let guide = journey?.guide {
                 scene.begin(at: world.tour.stops[min(guide.reached, world.tour.stops.count) - 1].start)
             } else {
                 scene.restart()
             }
-            journey = Journey(from: scene.start.place, guide: journey?.guide)
+            journey = Journey(
+                from: scene.start.place,
+                begun: Journey.Start(
+                    hour: scene.weather.hour, heading: scene.start.heading,
+                    stop: journey?.guide.map { $0.reached - 1 }), guide: journey?.guide)
             readout.speed = 0
             interface.stage = .playing
             showReadouts()
@@ -470,9 +458,6 @@ final class Director {
 
     private func focusLens(_ dt: Float, _ scene: Scene) {
         // Long lists of words read better over a soft picture.
-        let isSoft = interface.page == .journal
-        veil += ((isSoft ? 0.009 : 0) - veil) * (1 - exp(-dt * (settings.reading.reduceMotion ? 30 : 5)))
-        scene.lens.veil = veil
         scene.grade.light = fade.isBright ? 1 : fade.light
         let glare = Double(fade.glare)
         if interface.glare != glare { interface.glare = glare }
@@ -492,6 +477,7 @@ final class Director {
             abs(remainder($0.hour - weather.hour, 24)) > 0.02 || abs($0.clouds - weather.clouds) > 0.05
         }
         lastWeather = weather
+        copyMoment(output)
         return try world.renderer.draw(
             world.scene, dt: world.scene.frozen ? 0 : dt, elapsed: dt, output: output, drawable: drawable,
             whole: jumped ?? true, middle: between)

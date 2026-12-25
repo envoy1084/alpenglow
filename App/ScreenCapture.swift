@@ -48,6 +48,7 @@ enum ScreenCapture {
         if screen != "loading" {
             director.enter(world)
             settle(director, seconds: 5)
+            try live(screen, director, output)
             open(screen, director)
             director.wish.drive = Capture.value("drive").flatMap(Float.init) ?? 0
             settle(director, seconds: Capture.value("after").flatMap(Float.init) ?? 3)
@@ -69,12 +70,36 @@ enum ScreenCapture {
         for _ in 0..<Int(seconds * 60) { director.tick(1.0 / 60) }
     }
 
+    /// Paddles whole trips first, for the pages that look back at them. `--trips` says how many.
+    private static func live(_ screen: String, _ director: Director, _ output: MTLTexture) throws {
+        guard screen == "home" || screen == "wall" else { return }
+        let hours: [Float] = [8, 18.6, 12, 20.6, 7]
+        for trip in 0..<(Capture.value("trips").flatMap(Int.init) ?? 1) {
+            director.settings.outing.hour = hours[trip % hours.count]
+            director.begin(at: Start.all[(trip + 1) % Start.all.count])
+            director.wish.drive = 1
+            for _ in 0..<Int((Capture.value("paddle").flatMap(Float.init) ?? 100) * 60) {
+                director.tick(1.0 / 60)
+                guard director.momentWanted else { continue }
+                // The light meter needs a while.
+                for _ in 0..<40 { try director.draw(1.0 / 60, to: output)?.waitUntilCompleted() }
+                director.momentWanted = true
+                try director.draw(1.0 / 60, to: output)?.waitUntilCompleted()
+                RunLoop.main.run(until: Date().addingTimeInterval(0.4))
+            }
+            director.wish.drive = 0
+            director.leave()
+            settle(director, seconds: 4)
+            RunLoop.main.run(until: Date().addingTimeInterval(1))
+        }
+    }
+
     private static func open(_ screen: String, _ director: Director) {
         let pages: [String: Interface.Page] = [
             "trip": .trip(.free), "day": .trip(.guided), "boat": .boat, "credits": .credits, "journal": .journal,
-            "find": .find, "strokes": .keys(.strokes), "keys": .keys(.hands), "pad": .keys(.pad),
+            "wall": .journal, "find": .find, "strokes": .keys(.strokes), "keys": .keys(.hands), "pad": .keys(.pad),
         ]
-        if screen == "title" { return }
+        if screen == "title" || screen == "home" { return }
         director.showMenu()
         if screen == "leaving" {
             // The way out through the doors. `--after` picks the moment.
@@ -85,7 +110,9 @@ enum ScreenCapture {
             return director.begin(at: Start.all.first { $0.name == name } ?? Start.all[1])
         }
         if let page = pages[screen] ?? SettingPage(rawValue: screen).map(Interface.Page.settings) {
-            if let name = Capture.value("drawer") { director.interface.drawer = Drawer(rawValue: name) }
+            if let name = Capture.value("drawer") {
+                director.interface.drawer = Drawer.allCases.first { "\($0)" == name }
+            }
             if Capture.value("paused") != nil {
                 director.begin(at: Start.all[0])
                 settle(director, seconds: 6)

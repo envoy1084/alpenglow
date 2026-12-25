@@ -14,7 +14,7 @@ struct MenuBook {
         case .trip(.guided): "A day on the lake"
         case .trip(.free): "Paddle freely"
         case .map: "Map"
-        case .journal: "Journal"
+        case .journal, .day: "Journal"
         case .settings(let page): page.title
         case .boat: "Your boat"
         case .keys(.strokes): "Strokes"
@@ -35,7 +35,9 @@ struct MenuBook {
         case .boat: boat
         case .keys(let page): keys(page)
         case .find: found
-        case .map, .journal, .credits: []
+        case .map, .credits: []
+        case .journal: director.days.map(print)
+        case .day(let id): director.day(id).map(remember) ?? []
         case .pause: pause
         case .photo: PhotoBook(director: director).rows
         case .question: answers
@@ -160,6 +162,30 @@ struct MenuBook {
             },
             open("More about the day", .settings(.world)),
             MenuRow(title: "Go out", kind: .go { director.goOut(kind) }, verb: "Go out"),
+        ]
+    }
+
+    // MARK: The journal
+
+    private func print(_ day: Day) -> MenuRow {
+        MenuRow(
+            title: day.from, kind: .action { interface.open(.day(day.id)) }, verb: "Look", key: "\(day.when)")
+    }
+
+    private func remember(_ day: Day) -> [MenuRow] {
+        let isHome = interface.pages.count < 3
+        return [
+            .act(isHome ? "Home" : "Back to the wall", verb: "Choose") { director.back() },
+            .act("Paddle there again", "The same hour and the same sky", verb: "Go out") {
+                director.repeatDay(day)
+            },
+            .act("Throw away", apart: true, verb: "Throw away") {
+                director.ask(
+                    Interface.Question(
+                        title: "Throw this day away?", note: "Its pictures go with it.", no: "Keep it",
+                        yes: "Throw away"
+                    ) { director.throwAway(day) })
+            },
         ]
     }
 

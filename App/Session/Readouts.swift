@@ -29,15 +29,19 @@ extension Director {
             switch event {
             case .near(let place):
                 progress.places.insert(place.name)
+                trip.keepsakes.note(trip.time)
                 announce(place.name, place.kind)
             case .arrived(let stop):
                 progress.tourStop = max(stop, progress.tourStop ?? 0)
                 sound?.discover(world.tour.stops[stop].name)
                 announce(world.tour.stops[stop].name, "Stop \(stop + 1) of \(world.tour.stops.count)")
                 scene.lantern = trip.guide?.next?.spot
+                trip.keepsakes.note(trip.time)
             }
         }
         journey = trip
+        keepMoments(scene)
+        comeHome(trip, scene.kayak)
         if Int(trip.distance / 500) > before { showReadouts() }
         sounds.update(dt, scene)
         let spoken = settings.reading.subtitles ? trip.guide?.line : nil

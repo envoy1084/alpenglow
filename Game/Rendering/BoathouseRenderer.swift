@@ -2,6 +2,8 @@ import EngineCore
 import EngineMetal
 import Foundation
 import Metal
+import MetalKit
+import os
 import simd
 
 /// The same geometry appears in the lake and in the direct view.
@@ -33,6 +35,8 @@ final class BoathouseRenderer {
     private let emptyDepth: MTLTexture
     private var close: (house: BoathouseMesh, light: BoathouseLight)?
     private var room = Room()
+    /// The player's own photographs. They are read from files on another thread.
+    private let prints = OSAllocatedUnfairLock<MTLTexture?>(uncheckedState: nil)
     private var previousDoors: Float = 1
     private var previousSun: V4?
     private var visible = false
@@ -52,6 +56,15 @@ final class BoathouseRenderer {
         cast = try library.pipeline("castBoathouse", nil)
         carve = try library.pipeline("carveShadow", nil)
         test = try device.depthTest(write: true)
+    }
+
+    /// Puts other photographs on the wall, on a sheet laid out like Art/Boathouse/Journal.jpg.
+    func hang(_ sheet: CGImage) {
+        let options: [MTKTextureLoader.Option: Any] = [
+            .generateMipmaps: true, .SRGB: true, .textureStorageMode: MTLStorageMode.private.rawValue,
+        ]
+        let hung = try? MTKTextureLoader(device: device).newTexture(cgImage: sheet, options: options)
+        prints.withLockUnchecked { $0 = hung }
     }
 
     func prepare(_ scene: Scene, frame: Frame) throws {
@@ -144,7 +157,8 @@ final class BoathouseRenderer {
                 if part.tie && !tied { continue }
                 if part.kind == 9 && mirror { continue }
                 let skin = house.skins[part.skin]
-                encoder.setFragmentTexture(skin?.color ?? sky.sky, index: 8)
+                let photographs = part.skin == "Journal" ? prints.withLockUnchecked { $0 } : nil
+                encoder.setFragmentTexture(photographs ?? skin?.color ?? sky.sky, index: 8)
                 encoder.setFragmentTexture(skin?.surface ?? sky.sky, index: 9)
                 var material = piece(part)
                 material.surface.w = coverage

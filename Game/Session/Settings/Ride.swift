@@ -29,6 +29,8 @@ extension Settings {
         var readouts = Readouts.fading
         var compass = Readouts.fading
         var names = true
+        /// Whether the game takes pictures for the journal by itself.
+        var keepsakes = true
 
         enum Preset: String, CaseIterable { case calm, natural, expert, custom }
 

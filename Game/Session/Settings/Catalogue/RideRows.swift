@@ -147,6 +147,9 @@ extension SettingRow {
         pick(
             "Compass", "The mountains ahead as a line, with the next lantern on it.", "", \.ride.compass,
             ["When you turn", "Always", "Never"]),
+        flag(
+            "Pictures of the day", "On a trip the game now and then takes a picture for your journal.", "",
+            \.ride.keepsakes),
         flag("Names of places", "Stand over the water when you come to one.", "", \.ride.names),
         pick("Distances in", "", "", \.ride.units, ["Kilometres", "Miles", "Sea miles"]),
     ]

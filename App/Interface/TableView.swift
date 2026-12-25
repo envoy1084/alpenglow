@@ -13,6 +13,17 @@ struct TableSpots {
         return CGPoint(x: Double(spot.x) * size.width, y: Double(spot.y) * size.height)
     }
 
+    /// The edge of a print on the wall by the doors. `half` is its size across and up.
+    func outline(_ middle: V3, half: SIMD2<Float>) -> Path {
+        let corners = [SIMD2<Float>(-1, 1), [1, 1], [1, -1], [-1, -1]].compactMap { corner in
+            eye.spot(Boathouse.world(middle + V3(corner.x * half.x, 0, corner.y * half.y)))
+        }
+        return Path { path in
+            path.addLines(corners.map { CGPoint(x: Double($0.x) * size.width, y: Double($0.y) * size.height) })
+            path.closeSubpath()
+        }
+    }
+
     /// A way over the water, rounded at its corners as a thread is.
     func thread(_ way: [SIMD2<Float>]) -> Path {
         let points = way.map { self($0) }

@@ -4,6 +4,13 @@ import simd
 
 /// One trip on the water: how far, past which places, and how far along the tour.
 struct Journey {
+    /// How it began, to go there again.
+    struct Start {
+        let hour, heading: Float
+        var stop: Int?
+    }
+
+    let begun: Start
     private(set) var distance: Float = 0
     private(set) var time: Float = 0
     /// Times the paddler came back up.
@@ -11,6 +18,9 @@ struct Journey {
     /// The way so far, with a point every few boat lengths.
     private(set) var track: [SIMD2<Float>]
     var guide: TourGuide?
+    var keepsakes = Keepsakes()
+    /// Names of the places met, in their order.
+    private(set) var met: [String] = []
     private var last: SIMD2<Float>
     /// Places greet the boat once until it has been well away again.
     private var greeted: Set<String> = []
@@ -23,7 +33,8 @@ struct Journey {
         case arrived(Int)
     }
 
-    init(from place: SIMD2<Float>, guide: TourGuide? = nil) {
+    init(from place: SIMD2<Float>, begun: Start, guide: TourGuide? = nil) {
+        self.begun = begun
         last = place
         track = [place]
         self.guide = guide
@@ -41,6 +52,7 @@ struct Journey {
         for place in places where place.within > 0 {
             // Each place is named once a trip.
             if simd_distance(place.spot, now) < place.within, greeted.insert(place.name).inserted {
+                met.append(place.name)
                 events.append(.near(place))
             }
         }

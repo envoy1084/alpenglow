@@ -11,7 +11,7 @@ final class Interface {
     enum Stage { case loading, title, menu, leaving, playing, paused, photo }
 
     enum Page: Hashable {
-        case main, trip(Trip), map, boat, journal, credits, pause, photo, find, question
+        case main, trip(Trip), map, boat, journal, day(Date), credits, pause, photo, find, question
         case settings(SettingPage), keys(KeyPage)
 
         /// The pages that share one heading, in the order of their tabs. Empty for a page on its own.
@@ -165,7 +165,6 @@ final class Interface {
     /// Frames a second, for those who want to see them.
     var frames: String?
     var progress = Progress()
-    var lakeShape: LakeShape?
     var failure: String?
 
     var readout = Readout()
@@ -223,7 +222,7 @@ final class Interface {
     var layout: PageLayout {
         PageLayout(
             size: size, textSize: Double(settings.reading.text), hasNote: page != .photo,
-            extra: page == .boat ? 84 : 0)
+            extra: page == .boat ? 116 : 0)
     }
 
     func open(_ page: Page, at row: Int = 0) {

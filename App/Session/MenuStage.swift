@@ -191,6 +191,11 @@ extension Director {
         if let piece = MenuBook(director: self).piece {
             let spot = piece.load.moment / piece.load.mass
             if piece == .deckLines { return boat(62, 24, 5.4, [0, 0.2, 0], 34) }
+            if journey == nil, !outfits.worn.gear.contains(piece), let ashore = GearAshore.place(piece) {
+                // Over the boat to the planks on its right side, halfway between the two places of the thing.
+                let there = SIMD2(ashore.spot.x - Boathouse.slip.x, Boathouse.slip.y - ashore.spot.y)
+                return boat(-68, 26, 3.6, V3((there.x + spot.x) * 0.6, 0.28, (there.y + spot.z) / 2), 34)
+            }
             let side: Float = spot.x < -0.05 ? -1 : 1
             // What lies ahead of the paddler is seen over the bow, the rest over the stern.
             return boat(

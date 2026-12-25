@@ -34,6 +34,9 @@ extension Director {
         restingPointer = NSEvent.mouseLocation
         let count = rows.count
         if interface.page == .credits, step == .up || step == .down { return scroll(step == .up ? -1 : 1) }
+        if interface.page == .journal, count > 0, let by = [.up: -3, .down: 3, .left: -1, .right: 1][step] {
+            return focus(on: min(count - 1, max(0, interface.row + by)))
+        }
         switch step {
         case .up where count > 0: focus(on: (interface.row + count - 1) % count)
         case .down where count > 0: focus(on: (interface.row + 1) % count)
@@ -144,6 +147,13 @@ extension Director {
         interface.drawer = interface.drawer == drawer ? nil : drawer
         let now = rows.firstIndex { $0.title == drawer.rawValue && $0.key == "drawer" } ?? 0
         focus(on: interface.drawer == nil ? now : now + 1)
+    }
+
+    /// A click on the thing itself, on the boat or on the planks.
+    func handle(_ piece: Gear) {
+        interface.drawer = Outfit.usualGear.contains(piece) ? .deck : .longer
+        guard let row = rows.firstIndex(where: { $0.key == piece.rawValue }) else { return }
+        press(row)
     }
 
     func ask(_ question: Interface.Question) {

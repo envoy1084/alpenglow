@@ -40,6 +40,8 @@ final class Renderer {
     let governor: ResolutionGovernor
     private(set) var quality: GraphicsQuality
     var finish = Finish()
+    /// Gets the next frame as well.
+    var copy: PictureCopy?
     /// Least seconds between two frames, for rates that do not divide the display's.
     var framePause: Double = 0
     var canSmooth: Bool { smoother != nil }
@@ -283,10 +285,13 @@ final class Renderer {
         let craftObjects = craft.objects(
             scene.kayak, held: scene.body.paddle, deck: contact.deck, eye: scene.eye.position, dusk: dusk,
             moved: frame.forward.w > 0)
+        let ashore =
+            scene.boathouse.tied
+            ? craft.ashore(scene.kayak, eye: scene.eye.position, dusk: dusk) : []
         frame.boat = craftObjects[0].now.inverse
         let sides = ViewSides(frame.clip)
         let objects =
-            try craftObjects
+            try craftObjects + ashore
             + settlement.objects(
                 eye: scene.eye.position, sides: sides, lamp: scene.warning.lamp(scene.time),
                 detail: quality.buildingReach)
@@ -422,6 +427,8 @@ final class Renderer {
                     command, frame, scene: seen, grade: scene.grade, finish: finish, motion: motion, output: middle
                 )
             }
+            copy?.encode(command, from: output)
+            copy = nil
             governor.watch(command)
         }
         return command

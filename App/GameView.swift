@@ -80,7 +80,7 @@ final class GameView: GameSurface {
 
     @objc private func screenChanged() { windowChanged() }
     @objc private func willQuit() {
-        director.bankJourney()
+        _ = director.bankJourney()
         director.saveNow()
     }
 
@@ -154,6 +154,8 @@ final class GameView: GameSurface {
         hands.gather(dt, keyboard)
         director.headroom = Float(window?.screen?.maximumExtendedDynamicRangeColorComponentValue ?? 1)
         director.tick(dt)
+        // Only a frame that is open for reading can be copied. The next one is.
+        if pacer == nil, framebufferOnly == director.momentWanted { framebufferOnly = !director.momentWanted }
         let drawing = try director.draw(
             dt, to: canvas.picture, between: canvas.between, drawable: canvas.drawable)
         if director.pictureWanted {

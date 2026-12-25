@@ -9,7 +9,9 @@ final class Boathouse {
     static let right = V3(-0.28, 0, -0.96)
     static let heading = atan2(forward.x, -forward.z)
     static let axes = Matrix(V4(right, 0), V4(forward, 0), [0, 1, 0, 0], V4(origin, 1))
-    static let berth = world([0.22, -0.95, 0])
+    /// Where the kayak lies in the room.
+    static let slip = SIMD2<Float>(0.22, -0.95)
+    static let berth = world(V3(slip.x, slip.y, 0))
     static let bearing = heading - 1.5 * .pi / 180
 
     static func world(_ p: V3) -> V3 { origin + right * p.x + forward * p.y + V3(0, p.z, 0) }
@@ -60,6 +62,13 @@ final class Boathouse {
         return world(
             table + V3(p.x, p.y * cos(tilt) - height * sin(tilt), p.y * sin(tilt) + height * cos(tilt)))
     }
+
+    /// Middles of the photographs on the wall by the doors, from the upper left to the lower right.
+    static let prints: [V3] = [
+        [-3.357, 1.568, 2.400], [-2.753, 1.568, 2.406], [-2.194, 1.568, 2.406], [-3.306, 1.568, 2.050],
+        [-2.771, 1.568, 2.031], [-2.193, 1.568, 2.047], [-3.316, 1.568, 1.659], [-2.778, 1.568, 1.675],
+        [-2.213, 1.568, 1.663],
+    ]
 
     enum Lamp: Int, CaseIterable { case table, boat, wall, bench }
     var tied = false
@@ -147,7 +156,7 @@ final class Boathouse {
                 Camera(from: [-2.57, -3.55, 2.24], to: [-2.59, -1.77, 1.20], fov: 44, shift: [0, -0.085])
             case .map: Camera(from: [-2.6, -3.30, 2.42], to: [-2.61, -1.84, 1.34], fov: 41)
             case .boat: Camera(from: [2.05, 1, 1.75], to: [-0.30, -1.35, 0.20], fov: 48, shift: [-0.07, 0])
-            case .wall: Camera(from: [-2.45, -0.75, 1.95], to: [-2.75, 1.6, 1.98], fov: 44, shift: [-0.02, 0])
+            case .wall: Camera(from: [-2.45, -0.75, 1.95], to: [-2.75, 1.6, 1.98], fov: 44, shift: [-0.17, 0])
             case .doors: Camera(from: [0, -5.2, 1.6], to: [0, 1.5, 1.62], fov: 46)
             case .set: Camera(from: [-1.35, -3.3, 1.72], to: [-1, 1.5, 1.62], fov: 46, shift: [-0.15, 0])
             case .seat: Camera(from: [0.19, -1.28, 0.92], to: [0.12, 3, 0.62], fov: 58)

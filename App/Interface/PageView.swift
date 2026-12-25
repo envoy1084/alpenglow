@@ -17,7 +17,8 @@ struct PageView: View {
                 case .pause: PauseView(director: director)
                 case .trip: TripView(director: director, page: page)
                 case .map: MapView(director: director)
-                case .journal: JournalView(interface: interface)
+                case .journal: JournalView(director: director)
+                case .day(let id): if let day = director.day(id) { DayView(director: director, day: day) }
                 case .credits: CreditsView(interface: interface)
                 case .question: QuestionView(director: director)
                 default:
@@ -40,7 +41,7 @@ struct PageView: View {
 
     @ViewBuilder private var beside: some View {
         switch page {
-        case .boat: BoatView(director: director).allowsHitTesting(false)
+        case .boat: BoatView(director: director)
         case .keys(.strokes): StrokeView(director: director)
         default: Color.clear.allowsHitTesting(false)
         }

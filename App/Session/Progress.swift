@@ -17,8 +17,8 @@ struct Progress: Codable, Equatable {
     var rolls = 0
     /// Names of the places that greeted the boat.
     var places: Set<String> = []
-    /// Ways over the lake, the newest last.
-    var tracks: [[SIMD2<Float>]] = []
+    /// The trips one can look back at, the newest last.
+    var days: [Day] = []
 
     /// Where the last trip ended, so that the next can go on from there.
     var rest: Rest?
@@ -38,16 +38,19 @@ struct Progress: Codable, Equatable {
     }
 
     static let shortest: Float = 60
-    private static let kept = 40
+    private static let kept = 200
 
-    mutating func add(_ trip: Journey) {
+    /// Returns the pictures of days that made room.
+    mutating func add(_ trip: Journey, as day: Day?) -> [String] {
         distance += trip.distance
         time += trip.time
         rolls += trip.rolls
-        guard trip.distance > Self.shortest else { return }
+        guard day != nil || trip.distance > Self.shortest else { return [] }
         trips += 1
         longest = max(longest, trip.distance)
-        tracks.append(trip.track)
-        if tracks.count > Self.kept { tracks.removeFirst(tracks.count - Self.kept) }
+        if let day { days.append(day) }
+        let old = days.prefix(max(0, days.count - Self.kept))
+        days.removeFirst(old.count)
+        return old.flatMap(\.pictures)
     }
 }
