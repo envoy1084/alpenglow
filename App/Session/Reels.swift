@@ -33,7 +33,7 @@ extension Director {
         world.scene.weather = now.sky.weather
         world.scene.begin(at: now.start)
         world.scene.camera.select(settings.cameras.view)
-        let evening = TripGuide(world.trip, from: chapter)
+        let evening = TripGuide(world.trip, from: chapter, told: guide.told)
         world.scene.steamer.castOff()
         if let date = evening.steamer { world.scene.steamer.comeBy(date.place, in: date.seconds) }
         trip.guide = evening

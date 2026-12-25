@@ -121,6 +121,14 @@ enum Goal: Decodable {
         }
     }
 
+    /// Whether it comes by itself to who just paddles on.
+    fileprivate var isOnTheWay: Bool {
+        switch self {
+        case .passed, .bank: true
+        default: false
+        }
+    }
+
     fileprivate var isFacing: Bool { if case .facing = self { true } else { false } }
 
     /// Whether the boat does something else for it than follow the way.
@@ -149,6 +157,7 @@ struct GoalWatch {
 
     var isMet: Bool { group.isAny ? met.contains(true) : !met.contains(false) }
     var isRest: Bool { group.goals.contains(where: \.isRest) }
+    var isOnTheWay: Bool { group.goals.allSatisfy(\.isOnTheWay) }
     var isPatient: Bool { group.goals.contains(where: \.isPatient) }
     /// Whether the player has to turn away from the course for it.
     var turnsAway: Bool { group.goals.contains(where: \.isFacing) }

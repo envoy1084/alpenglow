@@ -35,6 +35,9 @@ struct TripFacts {
     var staysUpright = false
     /// The player calls every stroke.
     var isAdvanced = false
+    /// The animal the player has before their eyes, if it is worth a word.
+    var animal: AnimalKind?
+    var dayOfYear: Float = 0
     /// Where the guide's boat is, and not only where it should be.
     var lead: SIMD2<Float>?
 
@@ -52,6 +55,7 @@ struct TripWatcher {
     private var wet = [false, false]
     private var wasInWake = false
     private var untilBank: Float = 0
+    private var untilAnimal: Float = 0
 
     /// `isActive` tells that a key, a stick or the mouse was used.
     mutating func update(_ dt: Float, _ scene: Scene, isActive: Bool) -> TripFacts {
@@ -76,6 +80,12 @@ struct TripWatcher {
         if untilBank <= 0 {
             untilBank = 0.5
             facts.bank = Self.bank(from: facts.place, scene.lake)
+        }
+        facts.dayOfYear = scene.weather.dayOfYear
+        untilAnimal -= dt
+        if untilAnimal <= 0 {
+            untilAnimal = 0.25
+            facts.animal = Self.animal(before: scene.eye, scene.wildlife)
         }
         follow(scene.steamer.wash)
         let isOver = kayak.capsized && kayak.crew == .aboard
@@ -107,6 +117,26 @@ struct TripWatcher {
         } else if isIn, (facts.wake ?? 0) > -45 {
             wasInWake = true
         }
+    }
+
+    /// How far off, in metres, somebody still points at it.
+    private static func reach(_ kind: AnimalKind) -> Float {
+        switch kind {
+        case .goldenEagle, .kite, .chamois: 170
+        case .swan, .heron: 60
+        case .grebe, .cormorant, .goosander, .kingfisher, .mallard, .duckling: 38
+        default: 0
+        }
+    }
+
+    /// The nearest one in the middle of what the player sees.
+    private static func animal(before eye: Eye, _ wildlife: Fauna) -> AnimalKind? {
+        wildlife.creatures.filter { creature in
+            let off = creature.position - eye.position
+            let gap = length(off)
+            return gap > 2 && gap < reach(creature.kind) && dot(off / gap, eye.forward) > 0.87
+        }
+        .min { distance($0.position, eye.position) < distance($1.position, eye.position) }?.kind
     }
 
     static func bank(from place: SIMD2<Float>, _ lake: LakeSurvey) -> Float {

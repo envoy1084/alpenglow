@@ -24,7 +24,8 @@ extension Director {
         guard var trip = journey else { return }
         let before = Int(trip.distance / 500)
         for event in trip.update(
-            dt, scene, places: world.places, isActive: isActive, patience: settings.reading.patience)
+            dt, scene, places: world.places, isActive: isActive, patience: settings.reading.patience,
+            heard: progress.heard, isAgain: progress.canPaddle || !progress.heard.isEmpty)
         {
             switch event {
             case .near(let place):

@@ -10,6 +10,7 @@ extension Trials {
         let lesson = try Trip.load(resources, "Lesson")
         let written = [trip, lesson].flatMap {
             $0.chapters.flatMap(\.lines).map(\.text) + $0.barks.values.joined().map(\.text)
+                + $0.tales.flatMap(\.lines).map(\.text)
         }
         let silent = written.flatMap { line in
             [("left", "right"), ("right", "left")].map { side, far in
@@ -47,6 +48,14 @@ extension Trials {
             check("times it was the wrong one", Float(willing.wrong), 0...0, "")
             check("the steamer came by as near as", willing.steamer, 60...160, "m")
             check("the least depth under it", willing.shallowest, 1.5...300, "m")
+            check("things she told", Float(willing.told.count), 7...18, "")
+            check("tales that were cut short", Float(willing.cut), 0...0, "")
+
+            var again = try Walker(trip, kind)
+            again.heard = Set(willing.told)
+            again.paddle(26 * 60) { $0.follow() }
+            let fresh = again.told.filter { !again.heard.contains($0) }
+            check("of them new on the second day", Float(fresh.count), 5...18, "")
         }
 
         var pupil = try Walker(lesson, nil)
@@ -96,6 +105,12 @@ struct Walker {
     let kind: Weather.Kind?
     var guide: TripGuide
     var began: [Int] = []
+    /// What she told, in its order, and what the player knew before.
+    var told: [String] = []
+    var heard: Set<String> = []
+    /// Tales of which the last line never came.
+    var cut = 0
+    private var telling: String?
     var time: Float = 0
     var shallowest: Float = 300
     var nearest: Float = 100
@@ -131,6 +146,7 @@ struct Walker {
         }
         guard guide.line != line else { return }
         line = guide.line
+        if line == telling { telling = nil }
         guard let line, let side = ["left", "right"].first(where: line.contains) else { return }
         if line.contains("We’re going") {
             named += 1
@@ -170,17 +186,23 @@ struct Walker {
             time += dt
             let facts = watcher.update(dt, scene, isActive: wish.drive != 0 || wish.turn != 0 || gaze != nil)
             shallowest = min(shallowest, -scene.lake.height(facts.place.x, facts.place.y))
-            let events = guide.update(dt, facts)
-            listen(facts)
+            let events = guide.update(dt, facts, heard: heard)
             for event in events {
                 switch event {
                 case .began(let chapter): began.append(chapter)
                 case .cut:
-                    guide = TripGuide(guide.trip, from: guide.chapter + 1, kind: kind)
+                    guide = TripGuide(guide.trip, from: guide.chapter + 1, kind: kind, told: guide.told)
                     begin(guide.trip.chapters[guide.chapter])
+                case .told(let tale):
+                    if telling != nil {
+                        cut += 1; print("cut", telling ?? "", "in", guide.trip.chapters[guide.chapter].id, time)
+                    }
+                    told.append(tale)
+                    telling = guide.trip.tales.first { $0.id == tale }?.lines.last?.text
                 case .finished, .reached, .met, .strayed: break
                 }
             }
+            listen(facts)
             scene.weather = guide.sky.weather
             scene.steamer.keep(guide.steamer)
             if !guide.isFree, guide.trip.chapters[guide.chapter].meetsSteamer {

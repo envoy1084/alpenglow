@@ -7,6 +7,8 @@ struct Progress: Codable, Equatable {
     var chapter: Int?
     /// Went through the lesson with Lena to its end.
     var canPaddle = false
+    /// What Lena has told so far.
+    var heard: Set<String> = []
     /// Metres paddled over all trips.
     var distance: Float = 0
     /// Controls already used, so their hints stay away.

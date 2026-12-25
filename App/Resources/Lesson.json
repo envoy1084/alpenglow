@@ -249,17 +249,41 @@
     }
   ],
   "barks": {
-    "up": [{"text": "There you are! Nicely done.", "seconds": 2.6}],
-    "late:25": [{"text": "Take your time. I’m right here.", "seconds": 2.9}],
-    "late:70": [{"text": "We can just float for a bit, too.", "seconds": 3.0}],
-    "astray:1": [{"text": "Hey, over here. On your {side}.", "seconds": 2.9}],
+    "up": [
+      {"text": "There you are! Nicely done.", "seconds": 2.6},
+      {"text": "Ha! Cold, isn’t it? You’re up, though.", "seconds": 3.4}
+    ],
+    "late:25": [
+      {"text": "Take your time. I’m right here.", "seconds": 2.9},
+      {"text": "All good? I’m in no hurry, honestly.", "seconds": 3.2}
+    ],
+    "late:70": [
+      {"text": "We can just float for a bit, too.", "seconds": 3.0},
+      {"text": "Or we stay here. Here’s nice, too.", "seconds": 3.1}
+    ],
+    "astray:1": [
+      {"text": "Hey, over here. On your {side}.", "seconds": 2.9},
+      {"text": "Psst. Wrong way. I’m on your {side}.", "seconds": 3.3}
+    ],
     "astray:2": [{"text": "Hang on, I’m coming to you.", "seconds": 2.6}],
-    "wander": [{"text": "That way? Sure. You lead.", "seconds": 2.7}],
+    "wander": [
+      {"text": "That way? Sure. You lead.", "seconds": 2.7},
+      {"text": "Ooh, a detour. Go on, then.", "seconds": 3.0}
+    ],
     "blown": [{"text": "Whoa, that gust got us both.\nCome back in, nice and slow.", "seconds": 5.0}],
     "far:250": [{"text": "Want to go back to where we were?", "seconds": 3.0}],
-    "aground": [{"text": "Stones. Just push off backwards.", "seconds": 3.4}],
-    "over": [{"text": "You’re fine! Hold roll, come on up.", "seconds": 3.2}],
+    "aground": [
+      {"text": "Stones. Just push off backwards.", "seconds": 3.4},
+      {"text": "That crunch? That’s the lake’s edge.\nPush off backwards.", "seconds": 4.8}
+    ],
+    "over": [
+      {"text": "You’re fine! Hold roll, come on up.", "seconds": 3.2},
+      {"text": "Okay, you’re wet now anyway.\nHold roll. Up you come.", "seconds": 4.6}
+    ],
     "swimming": [{"text": "Grab the boat. I’ve got you.\nClimb back in from the side.", "seconds": 4.8}],
-    "tired": [{"text": "Have a breather. She’ll keep gliding.", "seconds": 3.3}]
+    "tired": [
+      {"text": "Have a breather. She’ll keep gliding.", "seconds": 3.3},
+      {"text": "Arms gone? Mine too. Rest a bit.", "seconds": 3.9}
+    ]
   }
 }

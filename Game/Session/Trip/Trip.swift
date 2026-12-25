@@ -17,8 +17,12 @@ struct Trip: Decodable {
         let gap: Float
         /// Only for those who call every stroke, or only for those who do not.
         var isAdvanced: Bool?
+        /// Only for those who have been out with her before, or only for those who have not.
+        var isAgain: Bool?
 
-        private enum CodingKeys: String, CodingKey { case on, text, seconds, gap, isAdvanced = "advanced" }
+        private enum CodingKeys: String, CodingKey {
+            case on, text, seconds, gap, isAdvanced = "advanced", isAgain = "again"
+        }
     }
 
     /// Said when something goes differently.
@@ -87,6 +91,7 @@ struct Trip: Decodable {
     var isLesson = false
     private(set) var chapters: [Chapter]
     let barks: [String: [Bark]]
+    let tales: [Tale]
 
     static func load(_ resources: URL, _ name: String = "Trip") throws -> Trip {
         try JSONDecoder().decode(
@@ -147,7 +152,7 @@ extension Trip {
 }
 
 extension Trip {
-    private enum Key: String, CodingKey { case name, lead, chapters, barks, lesson }
+    private enum Key: String, CodingKey { case name, lead, chapters, barks, tales, lesson }
 
     init(from decoder: Decoder) throws {
         let box = try decoder.container(keyedBy: Key.self)
@@ -155,6 +160,7 @@ extension Trip {
         lead = try box.decode(Lead.self, forKey: .lead)
         chapters = try box.decode([Chapter].self, forKey: .chapters)
         barks = try box.decode([String: [Bark]].self, forKey: .barks)
+        tales = try box.decodeIfPresent([Tale].self, forKey: .tales) ?? []
         isLesson = try box.decodeIfPresent(Bool.self, forKey: .lesson) ?? false
     }
 }

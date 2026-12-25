@@ -25,6 +25,11 @@ struct TripVoice {
             (text, seconds) = (bark.text, bark.seconds)
             self.rank = rank
         }
+
+        init(_ line: Trip.Tale.Line) {
+            (text, seconds, gap) = (line.text, line.seconds, line.gap ?? TripTeller.gap)
+            rank = .chat
+        }
     }
 
     /// What is being said now.

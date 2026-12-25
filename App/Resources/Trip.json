@@ -12,8 +12,10 @@
       "music": "Daybreak",
       "goal": {"any": [{"looked": 40}, {"seconds": 10}]},
       "lines": [
-        {"on": "start", "text": "Morning! I’m Lena.", "seconds": 2.3, "gap": 0.8},
-        {"on": "start", "text": "No rush. Have a look around first.", "seconds": 3.1, "gap": 0.8},
+        {"on": "start", "text": "Morning! I’m Lena.", "seconds": 2.3, "gap": 0.8, "again": false},
+        {"on": "start", "text": "No rush. Have a look around first.", "seconds": 3.1, "gap": 0.8, "again": false},
+        {"on": "start", "text": "Morning! You came back.", "seconds": 2.4, "gap": 0.8, "again": true},
+        {"on": "start", "text": "Good. I didn’t want to paddle alone.", "seconds": 3.2, "gap": 0.8, "again": true},
         {
           "on": "done",
           "text": "That’s Iseltwald, behind you.\nEverybody’s still asleep.",
@@ -93,12 +95,6 @@
           "on": "done",
           "text": "The glaciers grind it to dust,\nand the rivers carry it all down here.",
           "seconds": 5.6,
-          "gap": 0.8
-        },
-        {
-          "on": "quiet:25",
-          "text": "It’s 260 metres deep out there.\nI try not to think about it.",
-          "seconds": 5.0,
           "gap": 0.8
         }
       ]
@@ -267,18 +263,302 @@
     }
   ],
   "barks": {
-    "bend": [{"text": "We’re going {turn} here. Stay with me.", "seconds": 3.4}],
-    "up": [{"text": "There you are! Nicely done.", "seconds": 2.6}],
-    "late:25": [{"text": "Take your time. I’m right here.", "seconds": 2.9}],
-    "late:70": [{"text": "We can just float for a bit, too.", "seconds": 3.0}],
-    "astray:1": [{"text": "Hey, over here. On your {side}.", "seconds": 2.9}],
+    "bend": [
+      {"text": "We’re going {turn} here. Stay with me.", "seconds": 3.4},
+      {"text": "Round the corner. We’re going {turn}.", "seconds": 3.3},
+      {"text": "Follow me round. We’re going {turn}.", "seconds": 3.2}
+    ],
+    "up": [
+      {"text": "There you are! Nicely done.", "seconds": 2.6},
+      {"text": "Ha! Cold, isn’t it? You’re up, though.", "seconds": 3.4}
+    ],
+    "late:25": [
+      {"text": "Take your time. I’m right here.", "seconds": 2.9},
+      {"text": "All good? I’m in no hurry, honestly.", "seconds": 3.2}
+    ],
+    "late:70": [
+      {"text": "We can just float for a bit, too.", "seconds": 3.0},
+      {"text": "Or we stay here. Here’s nice, too.", "seconds": 3.1}
+    ],
+    "astray:1": [
+      {"text": "Hey, over here. On your {side}.", "seconds": 2.9},
+      {"text": "Psst. Wrong way. I’m on your {side}.", "seconds": 3.3}
+    ],
     "astray:2": [{"text": "Hang on, I’m coming to you.", "seconds": 2.6}],
-    "wander": [{"text": "That way? Sure. You lead.", "seconds": 2.7}],
+    "wander": [
+      {"text": "That way? Sure. You lead.", "seconds": 2.7},
+      {"text": "Ooh, a detour. Go on, then.", "seconds": 3.0}
+    ],
     "blown": [{"text": "Whoa, that gust got us both.\nCome back in, nice and slow.", "seconds": 5.0}],
     "far:250": [{"text": "Want to go back to where we were?", "seconds": 3.0}],
-    "aground": [{"text": "Stones. Just push off backwards.", "seconds": 3.4}],
-    "over": [{"text": "You’re fine! Hold roll, come on up.", "seconds": 3.2}],
+    "aground": [
+      {"text": "Stones. Just push off backwards.", "seconds": 3.4},
+      {"text": "That crunch? That’s the lake’s edge.\nPush off backwards.", "seconds": 4.8}
+    ],
+    "over": [
+      {"text": "You’re fine! Hold roll, come on up.", "seconds": 3.2},
+      {"text": "Okay, you’re wet now anyway.\nHold roll. Up you come.", "seconds": 4.6}
+    ],
     "swimming": [{"text": "Grab the boat. I’ve got you.\nClimb back in from the side.", "seconds": 4.8}],
-    "tired": [{"text": "Have a breather. She’ll keep gliding.", "seconds": 3.3}]
-  }
+    "tired": [
+      {"text": "Have a breather. She’ll keep gliding.", "seconds": 3.3},
+      {"text": "Arms gone? Mine too. Rest a bit.", "seconds": 3.9}
+    ]
+  },
+  "tales": [
+    {
+      "id": "betli", "chapters": ["turn"],
+      "lines": [
+        {"text": "My boat’s called Betli, by the way.\nAfter a girl from Brienz.", "seconds": 5.1},
+        {"text": "She was twelve when she started\nrowing tourists across this lake.", "seconds": 5.3},
+        {"text": "That’s over two hundred years ago.\nI’ll tell you the rest later. It’s good.", "seconds": 6.1}
+      ]
+    },
+    {
+      "id": "betli-famous", "chapters": ["colour", "island", "wind"], "after": "betli",
+      "lines": [
+        {"text": "Okay, so. Betli.\nHer real name was Elisabetha.", "seconds": 4.0},
+        {"text": "People came from all over for her.\nParis even made a play about it.", "seconds": 5.5},
+        {"text": "Painters too. They all painted her face.\nNobody painted the blisters.", "seconds": 5.9}
+      ]
+    },
+    {
+      "id": "betli-letters", "chapters": ["bay", "steamer"], "after": "betli",
+      "lines": [
+        {"text": "I still owe you the end of that story.\nAbout Betli.", "seconds": 4.3},
+        {"text": "She got engaged to a teacher.\nUp on a hill, in April.", "seconds": 4.5},
+        {"text": "His family said no. A boat girl?\nThey gave her 800 francs to go away.", "seconds": 6.0},
+        {"text": "And she had to give back\nall his letters.", "seconds": 3.6, "gap": 1.2},
+        {"text": "So she copied them first.\nEvery single one.", "seconds": 3.7, "gap": 1.8},
+        {"text": "Yeah. That’s who my boat’s named after.", "seconds": 3.4}
+      ]
+    },
+    {
+      "id": "jetty", "chapters": ["turn", "colour"],
+      "lines": [
+        {"text": "That little jetty, back in the village?\nIt’s famous in Korea.", "seconds": 5.1},
+        {"text": "A love story on TV. He sat right there\nand played the piano.", "seconds": 5.0},
+        {"text": "Four hundred people live there.\nSome days a thousand come for the photo.", "seconds": 5.9},
+        {"text": "So now there’s a gate. Five francs.\nYou’re getting all this for free.", "seconds": 5.6}
+      ]
+    },
+    {
+      "id": "deep", "chapters": ["colour"],
+      "lines": [
+        {"text": "It’s 260 metres deep out there.\nI try not to think about it.", "seconds": 5.0}
+      ]
+    },
+    {
+      "id": "one-fisherman", "chapters": ["colour", "wind"],
+      "lines": [
+        {"text": "There’s one fisherman left\non this whole lake. One.", "seconds": 4.3},
+        {"text": "He goes out before the sun’s up.\nTwo gulls go everywhere with him.", "seconds": 5.4},
+        {"text": "I wave. He nods.\nThat’s a long conversation, for him.", "seconds": 5.4}
+      ]
+    },
+    {
+      "id": "brienzlig", "chapters": ["colour", "island"],
+      "lines": [
+        {"text": "You know there’s a fish under you\nthat lives nowhere else in the world?", "seconds": 5.8},
+        {"text": "The Brienzlig. It’s about this long.\nOkay, you can’t see my hand.", "seconds": 5.6},
+        {"text": "It stays small. The lake’s too clean,\nthere’s hardly anything to eat.", "seconds": 5.6}
+      ]
+    },
+    {
+      "id": "no-road", "chapters": ["turn", "colour", "island"],
+      "lines": [
+        {"text": "For ages there wasn’t even a road\nto Iseltwald.", "seconds": 4.0},
+        {"text": "If you wanted anything,\nit came over the water.", "seconds": 4.0},
+        {"text": "So this isn’t a hobby, what we’re doing.\nIt’s the bus.", "seconds": 4.5}
+      ]
+    },
+    {
+      "id": "snail", "chapters": ["island"],
+      "lines": [
+        {"text": "Nobody can tell me why it’s called\nSnail Island. I’ve asked everyone.", "seconds": 5.6},
+        {"text": "My theory? Been there for ever,\nand it still hasn’t got anywhere.", "seconds": 5.3},
+        {"text": "It’s got a chapel and a barbecue.\nWhat else do you need, really.", "seconds": 5.3}
+      ]
+    },
+    {
+      "id": "burned", "chapters": ["colour", "wind"],
+      "lines": [
+        {"text": "In 1342 the neighbours came over\nand burned the whole village down.", "seconds": 5.5},
+        {"text": "We’re over it.", "seconds": 1.6, "gap": 1.4},
+        {"text": "Mostly.", "seconds": 1.1}
+      ]
+    },
+    {
+      "id": "ammunition", "chapters": ["wind", "colour"],
+      "lines": [
+        {"text": "Want to know a secret?\nThere’s old ammunition down there.", "seconds": 4.8},
+        {"text": "After the war the army had too much.\nSo they sank it. 280 tonnes.", "seconds": 6.3},
+        {"text": "It’s way down in the mud. It’s fine.\nJust, you know. Paddle gently.", "seconds": 5.5}
+      ]
+    },
+    {
+      "id": "foehn", "chapters": ["wind"],
+      "lines": [
+        {"text": "This is just the morning wind.\nThe one I run from is the Föhn.", "seconds": 5.1},
+        {"text": "It falls down off the mountains, warm,\nand then it just goes mad.", "seconds": 5.3},
+        {"text": "When the peaks look near enough to lick,\nthat’s when you go home.", "seconds": 5.3}
+      ]
+    },
+    {
+      "id": "mum", "chapters": ["turn", "colour", "island", "wind"],
+      "lines": [
+        {"text": "My mum thinks this is a phase.", "seconds": 2.8, "gap": 1.2},
+        {"text": "It’s been eleven years.", "seconds": 2.3}
+      ]
+    },
+    {
+      "id": "phone", "chapters": ["island", "wind", "colour"],
+      "lines": [
+        {"text": "Can I ask you something? When did you\nlast do nothing for an hour?", "seconds": 5.4, "gap": 2.2},
+        {"text": "You don’t have to say.\nThis counts, by the way.", "seconds": 4.0}
+      ]
+    },
+    {
+      "id": "winter", "chapters": ["wind", "island", "colour"],
+      "lines": [
+        {"text": "I come out in January, too.\nThere’s snow right down to the water.", "seconds": 5.3},
+        {"text": "It’s so quiet you can hear\nyour paddle drip.", "seconds": 3.8},
+        {"text": "Then I can’t feel my hands\nfor about a day. Worth it.", "seconds": 4.5}
+      ]
+    },
+    {
+      "id": "october", "chapters": ["turn", "colour", "island"], "days": [265, 325],
+      "lines": [
+        {"text": "This is my favourite time of year.\nEverybody’s gone home.", "seconds": 4.8},
+        {"text": "The trees go mad for two weeks,\nand hardly anyone’s here to see it.", "seconds": 5.5}
+      ]
+    },
+    {
+      "id": "rowed", "chapters": ["bay"],
+      "lines": [
+        {"text": "It was women who rowed them over here.\nFor thirty years, it was a proper job.", "seconds": 6.2},
+        {"text": "In long skirts.\nI’ve got dry trousers, and I complain.", "seconds": 6.0}
+      ]
+    },
+    {
+      "id": "teacher", "chapters": ["bay", "steamer"],
+      "lines": [
+        {"text": "The path up there? A village teacher\nbuilt that. With gunpowder.", "seconds": 5.3},
+        {"text": "He wanted everyone to see the falls.\nThen he put his kids next to them.", "seconds": 5.8},
+        {"text": "So you’d get up there, out of breath,\nand a whole family sings at you.", "seconds": 5.7}
+      ]
+    },
+    {
+      "id": "railway", "chapters": ["bay", "steamer"],
+      "lines": [
+        {"text": "There’s a tiny railway up to the hotel.\nIt’s from 1879.", "seconds": 4.6},
+        {"text": "It used to run on water. Fill up\nthe top car till it’s heavy, let go,", "seconds": 5.6, "gap": 0.2},
+        {"text": "and it pulls the other one up.\nI love that. No engine, just the stream.", "seconds": 5.8}
+      ]
+    },
+    {
+      "id": "saved", "chapters": ["bay", "steamer"],
+      "lines": [
+        {"text": "They nearly knocked that hotel down,\nyou know. It stood empty for years.", "seconds": 5.9},
+        {"text": "Then one stubborn man asked\nthe whole country for money.", "seconds": 4.7},
+        {"text": "And people sent it. Loads of them.\nAnd there it is.", "seconds": 4.3}
+      ]
+    },
+    {
+      "id": "vanished", "chapters": ["steamer", "bay"],
+      "lines": [
+        {"text": "One day in 1832 the waterfall stopped.\nJust like that.", "seconds": 5.5, "gap": 1.0},
+        {"text": "The stream had found a hole in the rock\nand gone down it.", "seconds": 4.8},
+        {"text": "So the vicar went up with some men,\nand they put a plug in it.", "seconds": 5.1},
+        {"text": "So, yeah. What you’re hearing?\nThat’s a very good plug.", "seconds": 5.4}
+      ]
+    },
+    {
+      "id": "nine-days", "chapters": ["steamer"],
+      "lines": [
+        {"text": "She’d been running for nine days,\nthe Lötschberg, when the war started.", "seconds": 5.8},
+        {"text": "So they tied her up. For years.\nBrand new, going nowhere.", "seconds": 5.1},
+        {"text": "I think that’s why she’s so loud now.", "seconds": 3.3}
+      ]
+    },
+    {
+      "id": "carvers", "chapters": ["bay", "steamer"],
+      "lines": [
+        {"text": "Brienz is just over there. In 1816\nthe summer never came. No harvest.", "seconds": 5.8},
+        {"text": "So one man sat down and started\ncarving little boxes for the tourists.", "seconds": 5.7},
+        {"text": "Now there’s a school for it.\nHalf my class can carve you a bear.", "seconds": 5.3}
+      ]
+    },
+    {
+      "id": "swan", "sees": "swan",
+      "lines": [
+        {"text": "Mind the swan.\nHe thinks this is his lake.", "seconds": 3.8},
+        {"text": "I’m not going to be the one to tell him.", "seconds": 3.5}
+      ]
+    },
+    {
+      "id": "grebe", "sees": "grebe",
+      "lines": [
+        {"text": "Oh, look. The one with the punk hair?\nThat’s a grebe.", "seconds": 4.5},
+        {"text": "Guess where it comes up when it dives.\nYou’ll be wrong. I always am.", "seconds": 5.6}
+      ]
+    },
+    {
+      "id": "heron", "sees": "heron",
+      "lines": [
+        {"text": "Heron. See him? He can stand\nlike that for an hour.", "seconds": 4.4},
+        {"text": "I can’t even do it\nin the queue at the shop.", "seconds": 3.8}
+      ]
+    },
+    {
+      "id": "ducks", "sees": "mallard",
+      "lines": [
+        {"text": "Don’t look at the ducks.\nThey’ll think you’ve got bread.", "seconds": 4.7}
+      ]
+    },
+    {
+      "id": "ducklings", "sees": "duckling",
+      "lines": [
+        {"text": "Oh no. Look at the little ones.\nOkay. Slow, slow.", "seconds": 5.2}
+      ]
+    },
+    {
+      "id": "cormorant", "sees": "cormorant",
+      "lines": [
+        {"text": "That black one’s a cormorant.\nThe fisherman is not a fan.", "seconds": 4.8}
+      ]
+    },
+    {
+      "id": "goosander", "sees": "goosander",
+      "lines": [
+        {"text": "Goosanders. They fish as a team.\nIt’s basically a heist.", "seconds": 5.0}
+      ]
+    },
+    {
+      "id": "kite", "sees": "kite",
+      "lines": [
+        {"text": "Look up. See the forked tail?\nThat’s a red kite.", "seconds": 4.4},
+        {"text": "Hardly flaps. Just steers with the tail.\nThat’s good paddling, that is.", "seconds": 5.8}
+      ]
+    },
+    {
+      "id": "eagle", "sees": "goldenEagle",
+      "lines": [
+        {"text": "Stop. Look up. No, higher.", "seconds": 3.3},
+        {"text": "That’s an eagle. That’s an actual eagle.", "seconds": 3.5}
+      ]
+    },
+    {
+      "id": "kingfisher", "sees": "kingfisher",
+      "lines": [
+        {"text": "There! Blue! Did you see it?\nKingfisher. Oh, you’re lucky.", "seconds": 5.3}
+      ]
+    },
+    {
+      "id": "chamois", "sees": "chamois",
+      "lines": [
+        {"text": "Up on the rocks. Chamois.\nNo rope, no helmet, no problem.", "seconds": 5.9}
+      ]
+    }
+  ]
 }

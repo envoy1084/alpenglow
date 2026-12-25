@@ -40,6 +40,8 @@ struct TripCare {
 
     mutating func newLesson() { recent.subtract([.late, .laterStill]) }
 
+    func times(_ bark: Bark) -> Int { count[bark, default: 0] }
+
     mutating func said(_ bark: Bark) {
         count[bark, default: 0] += 1
         recent.insert(bark)

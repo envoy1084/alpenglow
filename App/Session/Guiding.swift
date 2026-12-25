@@ -63,6 +63,7 @@ extension Director {
                 scene.wildlife.surface(at: [there.x, there.z])
             }
         case .reached: trip.keepsakes.note(trip.time)
+        case .told(let tale): progress.heard.insert(tale)
         case .met, .strayed: break
         case .cut: goToEvening()
         case .finished:

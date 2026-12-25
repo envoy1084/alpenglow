@@ -44,7 +44,8 @@ struct Journey {
 
     /// `isActive` tells that the player did something.
     mutating func update(
-        _ dt: Float, _ scene: Scene, places: [Place], isActive: Bool, patience: Float = 1
+        _ dt: Float, _ scene: Scene, places: [Place], isActive: Bool, patience: Float = 1,
+        heard: Set<String> = [], isAgain: Bool = false
     ) -> [Event] {
         let kayak = scene.kayak
         let now = SIMD2(kayak.position.x, kayak.position.z)
@@ -64,7 +65,8 @@ struct Journey {
         }
         if guide != nil {
             let facts = watcher.update(dt, scene, isActive: isActive)
-            events += (guide?.update(dt, facts, patience: patience) ?? []).map(Event.trip)
+            events += (guide?.update(dt, facts, patience: patience, heard: heard, isAgain: isAgain) ?? []).map(
+                Event.trip)
         }
         return events
     }
