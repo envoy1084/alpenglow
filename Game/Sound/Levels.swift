@@ -53,10 +53,12 @@ enum SoundGroup: Int, CaseIterable {
 
     var trim: Float {
         switch self {
-        case .water, .bank, .voice: 0.54
-        case .paddle: 1.52
-        case .wildlife, .farLife: 1.61
-        case .nature, .place, .event: 3.6
+        // At the seat, water and breath are within arm's reach. Keep the blade 9 dB above their trim.
+        case .water, .bank, .voice: 0.17
+        case .paddle: 0.48
+        case .wildlife, .farLife: 0.60
+        case .nature: 2.86
+        case .place, .event: 3.6
         case .music: 0.6
         case .interface: 1
         }

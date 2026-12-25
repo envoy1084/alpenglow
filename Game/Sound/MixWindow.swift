@@ -25,7 +25,8 @@ struct MixWindow {
         }
         self.body = pressure(body, self.body)
         self.event = pressure(event, self.event)
-        let share = min(1, max(0, (max(self.body, self.event) - 0.025) / 0.065))
+        // Leave the bed steady between ordinary strokes. A hard catch or a strike can move it.
+        let share = min(1, max(0, (max(self.body, self.event) - 0.045) / 0.095))
         place = pow(10, -6 * share / 20)
         self.hush += min(dt / 6, max(-dt / 6, min(1, max(0, hush)) - self.hush))
         bed = place * pow(10, -12 * self.hush / 20)

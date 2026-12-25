@@ -102,7 +102,7 @@ final class AirSound {
 
     private func pour(_ rain: Float, _ eye: V3) {
         board.textures[shower] = Texture(
-            place: eye, rush: 0.05 * rain * rain, tone: 2600, width: 2, grain: 0.085 * pow(rain, 0.8),
+            place: eye, rush: 0.04 * rain * rain, tone: 2600, width: 2, grain: 0.068 * pow(rain, 0.8),
             pace: 1.1 - 0.35 * rain)
         // Drops on the lake close by ring one by one.
         board.textures[drops] = Texture(

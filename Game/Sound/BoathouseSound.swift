@@ -39,7 +39,7 @@ final class BoathouseSound {
     }
 
     func castOff(music: Bool) {
-        play(rope.any(&noise), .water, 0.14, [1.2, -1, 0.5])
+        play(rope.any(&noise), .water, 0.38, [1.2, -1, 0.5])
         if music { board.play(Shot(clip: departure, group: .music, gain: 0.37, pace: 0.58, delay: 0.45)) }
     }
 
@@ -94,13 +94,13 @@ final class BoathouseSound {
         pull -= dt
         if pull <= 0 {
             pull = noise.between(5, 14)
-            play(rope.any(&noise), .water, 0.12, [1.2, -2, 0.45])
+            play(rope.any(&noise), .water, 0.34, [1.2, -2, 0.45])
         }
         lap -= dt
         if lap <= 0 {
             lap = noise.between(1.4, 4.8)
             let side: Float = noise.unit() > 0.5 ? 1.6 : -1.6
-            play(wash.any(&noise), .water, noise.between(0.10, 0.23), [side, noise.between(-5, 0), 0])
+            play(wash.any(&noise), .water, noise.between(0.3, 0.67), [side, noise.between(-5, 0), 0])
         }
     }
 

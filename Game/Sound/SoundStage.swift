@@ -108,12 +108,14 @@ final class SoundStage {
         }
 
         room.update(scene, dt)
+        let night = scene.weather.night * (1 - simd_smoothstep(0, 3, scene.weather.windSpeed))
         let right = cross(eye.forward, eye.up)
         let hearing = Hearing(
             listener: Listener(
                 place: eye.position, right: length_squared(right) > 1e-6 ? normalize(right) : [1, 0, 0],
                 forward: eye.forward), levels: levels, stems: score.levels, submerged: submerged,
-            enclosed: max(enclosed, scene.boathouse.tied ? 1 : shelter.cover(eye.position)), hush: hush)
+            enclosed: max(enclosed, scene.boathouse.tied ? 1 : shelter.cover(eye.position)), hush: max(hush, night)
+        )
         mixer.post(hearing, board.textures, board.cues, music: score.playing)
         board.clear()
     }
