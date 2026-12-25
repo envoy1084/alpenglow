@@ -62,9 +62,10 @@ final class Wildlife {
     /// Open, gentle ground above the lake that no surveyed tree covers.
     private func findMeadows() {
         var dice = Noise(77)
-        for _ in 0..<4000 where meadows.count < 40 {
-            let x = dice.between(-1500, 1500)
-            let z = dice.between(-1500, 1500)
+        for _ in 0..<16000 where meadows.count < 240 {
+            let radius: Float = meadows.count < 40 ? 1500 : 7600
+            let x = dice.between(-radius, radius)
+            let z = dice.between(-radius, radius)
             let height = lake.height(x, z)
             guard height > 12, height < 420, lake.normal(x, z).y > 0.87 else { continue }
             let trees = forest.around([x, height, z]).reduce(0) { $0 + $1.broadleaf + $1.conifer }
@@ -165,14 +166,15 @@ final class Wildlife {
     private func spot(_ place: Species.Place, _ eye: V3) -> V3? {
         var dice = board.noise
         defer { board.noise = dice }
+        if place == .tree {
+            let near = forest.perches.filter { (144...22500).contains(simd_distance_squared($0, eye)) }
+            return near.isEmpty ? nil : near.any(&dice)
+        }
         for _ in 0..<60 {
             let turn = dice.unit() * 2 * .pi
             let way = V3(cos(turn), 0, sin(turn))
             switch place {
-            case .tree:
-                guard !forest.perches.isEmpty else { return nil }
-                let perch = forest.perches.any(&dice)
-                if (12...150).contains(simd_distance(perch, eye)) { return perch }
+            case .tree: return nil
             case .rocks:
                 let p = eye + way * dice.between(12, 130)
                 let height = lake.height(p.x, p.z)

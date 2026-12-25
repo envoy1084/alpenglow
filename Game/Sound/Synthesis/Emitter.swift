@@ -40,6 +40,7 @@ final class Emitter {
     private let near: Float
     private let falloff: Float
     private let spread: Float
+    private let ear: Side?
     private let hasGrains: Bool
     private var grains: Grains?
     private let bubbles: Bubbles
@@ -62,12 +63,13 @@ final class Emitter {
     /// `near` is the distance of full level in metres. `spread` 1 surrounds the listener.
     init(
         _ group: SoundGroup, near: Float, falloff: Float = 1, spread: Float = 0, recording: Clip? = nil,
-        grain seconds: Float = 0.3, seed: UInt32
+        grain seconds: Float = 0.3, ear: Side? = nil, seed: UInt32
     ) {
         self.group = group
         self.near = near
         self.falloff = falloff
         self.spread = spread
+        self.ear = ear
         hasGrains = recording != nil
         grains = recording.map { Grains($0, seconds: seconds, seed: seed &+ 77) }
         bubbles = Bubbles(seed: seed &+ 1)
@@ -167,6 +169,12 @@ final class Emitter {
         if hasGrains, grain.start > 1e-6 || now.grain > 1e-6 {
             grains?.render(
                 into: scratch, count: count, gain: grain.start, step: grain.step * each, pace: target.pace)
+        }
+        // Turbulence against the pinna reaches just that ear, without travel through air or around the head.
+        if let ear {
+            let channel = ear == .left ? left : right
+            for n in 0..<count { channel[n] += scratch[n] }
+            return
         }
         shadow.apply(scratch, target.shade, count)
         ears.render(
