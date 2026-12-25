@@ -29,11 +29,13 @@ struct Splash {
     var cavity: Float = 0
     /// Small bubbles thrown off.
     var spray: Int = 8
+    /// Seconds of fine spray thrown off a blade.
+    var mist: Float = 0
 }
 
 /// A place in the world that keeps sounding: noise, bubbles and pieces of a recording in one body.
 final class Emitter {
-    let group: SoundGroup
+    private let group: SoundGroup
     private let near: Float
     private let falloff: Float
     private let spread: Float
@@ -44,6 +46,9 @@ final class Emitter {
     private var noise: Noise
     private var filter = Resonator()
     private var splashFilter = Resonator()
+    private var sprayFilter = Resonator()
+    private var spray: Float = 0
+    private var sprayFall: Float = 0
     private var flutter = Smooth()
     private var now = Texture()
     private var heard = false
@@ -69,10 +74,23 @@ final class Emitter {
 
     deinit { ears.free() }
 
+    func group(at place: V3, listener: Listener) -> SoundGroup {
+        switch group {
+        case .wildlife: return simd_distance_squared(place, listener.place) <= 900 ? .wildlife : .farLife
+        case .place: return simd_distance_squared(place, listener.place) <= 240 * 240 ? .place : .nature
+        default: return group
+        }
+    }
+
     func burst(_ hit: Splash) {
         splash = min(2, splash + hit.strength)
         splashFall = exp(-1 / (hit.length * soundRate))
         splashTone = hit.tone
+        if hit.mist > 0 {
+            sprayFilter.tune(5200, width: 1.15)
+            spray = 0.21 * hit.strength
+            sprayFall = exp(-4 / (hit.mist * soundRate))
+        }
         if hit.cavity > 0 { drip(hit.cavity * noise.between(0.85, 1.2), hit.strength * 0.8, 0) }
         for _ in 0..<hit.spray {
             let size = hit.cavity > 0 ? min(hit.cavity * 0.5, 4) : 1.6
@@ -129,10 +147,17 @@ final class Emitter {
             }
         }
         if splash > 1e-4 {
-            splashFilter.tune(splashTone * (0.55 + 0.45 * min(1, splash)), width: 1.7)
+            let centre = group == .paddle ? splashTone : splashTone * (0.55 + 0.45 * min(1, splash))
+            splashFilter.tune(centre, width: 1.7)
             for n in 0..<count {
                 splash *= splashFall
                 scratch[n] += splashFilter.pass(noise.white()).band * splash * splash * 0.8
+            }
+        }
+        if spray > 1e-4 {
+            for n in 0..<count {
+                scratch[n] += sprayFilter.pass(noise.white()).band * spray
+                spray *= sprayFall
             }
         }
         bubbles.stream(rate: target.bubbles, radius: target.radius * 0.001, level: target.ring, count: count)

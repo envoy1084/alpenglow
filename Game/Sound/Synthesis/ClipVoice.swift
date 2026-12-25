@@ -1,5 +1,6 @@
 import EngineCore
 import Foundation
+import simd
 
 /// One playing of a clip somewhere in the world.
 struct Shot {
@@ -30,7 +31,13 @@ final class ClipVoice {
     deinit { ears.free() }
 
     var free: Bool { shot == nil }
-    var group: SoundGroup { shot?.group ?? .nature }
+    func group(listener: Listener) -> SoundGroup {
+        guard let shot else { return .nature }
+        if shot.group == .wildlife, let place = shot.place, simd_distance_squared(place, listener.place) > 900 {
+            return .farLife
+        }
+        return shot.group
+    }
 
     func start(_ shot: Shot) {
         self.shot = shot

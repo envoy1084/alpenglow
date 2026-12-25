@@ -1,6 +1,12 @@
 # Sound sources
 
-Everything here is CC0 or public domain, so credit is a courtesy. `sources.py` fetches each file. Anything not listed is modelled in `clips.py` or in `Game/Sound`: bubbles, splashes, wind, bells, whistle, knocks, scrape, breath, cloth and interface sounds. The music is original (`pieces.py`, `hours.py`).
+Everything here is CC0 or public domain, so credit is a courtesy. `sources.py` fetches each file. Anything not listed is modelled in `clips.py` or in `Game/Sound`: bubbles, splashes, wind, bells, whistle, knocks, scrape, breath, cloth and the boathouse sounds. The music is original (`pieces.py`, `hours.py`).
+
+Run `research/scratchpad/venv/bin/python Art/Sound/clips.py strokes boathouse` to rebuild the blade and room clips. The departure uses the first two attacks of the existing Discover clip.
+
+## Paddle
+
+The 16 blade contacts use the public preview of [Kayaking on the Chattahoochie after dark](https://freesound.org/s/155853/) by britelife, CC0.
 
 ## Places, Wikimedia Commons
 

@@ -18,13 +18,13 @@ struct Hearing {
     var submerged: Float = 0
     /// 1 inside a boathouse.
     var enclosed: Float = 0
+    var hush: Float = 0
 }
 
 /// Renders the soundscape. `render` runs on the audio thread and `post` on the game's thread.
 final class Mixer {
     private static let block = 128
-    /// Balance of the groups at full level, set so that calm paddling without music measures about -23 LUFS and a storm 8 above it.
-    private static let trim: [Float] = [0.54, 0.54, 0.54, 3.6, 3.6, 0.6, 1]
+    private var window = MixWindow()
     private struct Inbox {
         var hearing = Hearing()
         var textures: [Texture] = []
@@ -140,13 +140,13 @@ final class Mixer {
     private func renderBlock(_ left: Samples, _ right: Samples, _ count: Int) {
         for bus in buses { bus.update(repeating: 0, count: count) }
         for (emitter, texture) in zip(emitters, textures) {
-            let bus = emitter.group.rawValue * 2
+            let bus = emitter.group(at: texture.place, listener: hearing.listener).rawValue * 2
             emitter.render(
                 toward: texture, listener: hearing.listener, buses[bus], buses[bus + 1], scratch: scratch,
                 count: count)
         }
         for voice in voices where !voice.free {
-            let bus = voice.group.rawValue * 2
+            let bus = voice.group(listener: hearing.listener).rawValue * 2
             voice.render(
                 listener: hearing.listener, buses[bus], buses[bus + 1], scratch: scratch, count: count)
         }
@@ -160,22 +160,35 @@ final class Mixer {
         // Water closes over the ears: everything from the air is dull and far, the music only softens.
         let dull = Smooth.share(20000 * pow(0.018, submerged))
         let shed = Smooth.share(20000 * pow(0.07, enclosed))
+        near.0.update(repeating: 0, count: count)
+        near.1.update(repeating: 0, count: count)
+        far.0.update(repeating: 0, count: count)
+        far.1.update(repeating: 0, count: count)
         for group in SoundGroup.allCases {
             let l = buses[group.rawValue * 2]
             let r = buses[group.rawValue * 2 + 1]
-            var level = hearing.levels[group] * Self.trim[group.rawValue]
+            var level = hearing.levels[group] * group.trim * window[group.rank]
             if group.isOutdoors { level *= (1 - 0.75 * submerged) * (1 - 0.55 * enclosed) }
             if group == .music { level *= 1 - 0.4 * submerged }
             let step = (level - gains[group.rawValue]) * ease / Float(count)
+            var gain = gains[group.rawValue]
+            let sum = group.isNear ? near : far
             for n in 0..<count {
-                gains[group.rawValue] += step
-                l[n] *= gains[group.rawValue]
-                r[n] *= gains[group.rawValue]
+                gain += step
+                l[n] *= gain
+                r[n] *= gain
+            }
+            gains[group.rawValue] = gain
+            if group.isNear || group.isOutdoors {
+                for n in 0..<count {
+                    sum.0[n] += l[n]
+                    sum.1[n] += r[n]
+                }
             }
         }
-        gather(where: \.isNear, near.0, near.1, count)
+        let event = SoundGroup.event.rawValue * 2
+        window.follow(body: near, event: (buses[event], buses[event + 1]), hush: hearing.hush, count: count)
         room.render(near.0, near.1, amount: enclosed, count: count)
-        gather(where: \.isOutdoors, far.0, far.1, count)
         let tune = (buses[music], buses[music + 1])
         let touch = (
             buses[SoundGroup.interface.rawValue * 2], buses[SoundGroup.interface.rawValue * 2 + 1]
@@ -196,17 +209,6 @@ final class Mixer {
         }
         finish(left, right, count)
         limiter.render(left, right, count: count)
-    }
-    /// Adds up the buses of some groups.
-    private func gather(where wanted: (SoundGroup) -> Bool, _ left: Samples, _ right: Samples, _ count: Int) {
-        for n in 0..<count {
-            var (l, r): (Float, Float) = (0, 0)
-            for group in SoundGroup.allCases where wanted(group) {
-                l += buses[group.rawValue * 2][n]
-                r += buses[group.rawValue * 2 + 1][n]
-            }
-            (left[n], right[n]) = (l, r)
-        }
     }
 
     private func finish(_ left: Samples, _ right: Samples, _ count: Int) {

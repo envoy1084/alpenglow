@@ -40,6 +40,11 @@ struct Shelter {
     /// 0 in the open, rising to 1 a few steps in from the door.
     func cover(_ eye: V3) -> Float {
         guard eye.y < 3.2 else { return 0 }
+        // The playable house is built separately from the surveyed waterfront.
+        let home = Boathouse.local(eye)
+        if abs(home.x) < 3.7, home.y >= -8, home.y < 2.5 {
+            return 1 - simd_smoothstep(-1.2, 2.5, home.y)
+        }
         return rooms.map { room in
             let offset = SIMD2(eye.x, eye.z) - room.door
             let c = cos(room.heading)
