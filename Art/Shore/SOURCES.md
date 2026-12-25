@@ -1,5 +1,9 @@
 # Shore sources
 
+Run `research/scratchpad/venv/bin/python -I Art/Materials/ground.py` to rebuild the ground maps.
+It fetches 2K JPEGs and reads only the named JPEG maps in the ambientCG archives.
+The last relief layer stores the fine grain of Rock 051. The terrain samples it once within six metres.
+
 Scans are toned to one grey limestone and cut to three levels by the scripts in this folder. Sedge, reeds, pondweed, ivy,
 fallen leaves, alpenrose and wild flowers are painted and modelled in `herbs.py`.
 
@@ -39,11 +43,11 @@ of existing wood scans change. `Lakeside.bin` marks the basin cells within 37 m 
 | Leaves Forest Ground | Dario Barresi, Dimitrios Savva | CC0 | https://polyhaven.com/a/leaves_forest_ground |
 | Forest Ground 01 | Rob Tuytel | CC0 | https://polyhaven.com/a/forrest_ground_01 |
 | Ganges River Pebbles | Amal Kumar | CC0 | https://polyhaven.com/a/ganges_river_pebbles |
-| Rock Boulder Dry | Dimitrios Savva, Rico Cilliers | CC0 | https://polyhaven.com/a/rock_boulder_dry |
-| Rocks Ground 01 | Rob Tuytel | CC0 | https://polyhaven.com/a/rocks_ground_01 |
+| Rock Face 04 | Dimitrios Savva | CC0 | https://polyhaven.com/a/rock_face_04 |
+| Rock 051 | Lennart Demes | CC0 | https://ambientcg.com/view?id=Rock051 |
 | Forest Ground 04 | Rob Tuytel, Rico Cilliers | CC0 | https://polyhaven.com/a/forest_ground_04 |
 | Rocky Trail | Amal Kumar | CC0 | https://polyhaven.com/a/rocky_trail |
-| Rock Face 03 | Dario Barresi, Rico Cilliers | CC0 | https://polyhaven.com/a/rock_face_03 |
+| Rock 030 | Lennart Demes | CC0 | https://ambientcg.com/view?id=Rock030 |
 | Mossy Rock | Rob Tuytel | CC0 | https://polyhaven.com/a/mossy_rock |
 | Forest Leaves 03 | Rob Tuytel, Dimitrios Savva | CC0 | https://polyhaven.com/a/forest_leaves_03 |
 | Heights, lake bed, canopy, stream courses | swisstopo swissALTI3D, swissBATHY3D, swissSURFACE3D | Open data, © swisstopo | https://data.geo.admin.ch |
