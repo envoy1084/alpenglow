@@ -27,3 +27,12 @@ inline float4 onLastPicture(float3 offset, constant Frame &f) {
     float4 clip = f.previous * float4(offset, 1.);
     return f.lens.x == 0. ? clip : nearLens(clip, float2(length(f.right.xyz), length(f.up.xyz)), f.lens.x);
 }
+
+// The lens bends vertices, then the rasterizer draws straight lines between them. Projecting the interpolated
+// position again would bend those lines a second time and give the silhouette the wrong motion.
+inline float2 lensMotion(float2 pixel, float4 before, constant Frame &f) {
+    if (f.forward.w == 0.)
+        return 0.;
+    float2 previous = before.xy / before.w * float2(.5, -.5) + .5;
+    return previous - (pixel * f.size.zw - f.jitter.xy * float2(.5, -.5));
+}

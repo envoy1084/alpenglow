@@ -78,7 +78,13 @@ extension Finish {
         glare = graphics.glare
         vignette = graphics.vignette
         grain = graphics.filmGrain
-        blur = reading.reduceMotion ? 0 : graphics.motionBlur
+        blurSamples =
+            switch display.fewest {
+            case .low: 0
+            case .medium: 4
+            case .high, .ultra: 8
+            }
+        blur = reading.reduceMotion || blurSamples == 0 ? 0 : graphics.motionBlur
         drops = graphics.lensDrops
         filter = reading.colours.filter
         strength = reading.colourStrength

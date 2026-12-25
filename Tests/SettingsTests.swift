@@ -44,6 +44,15 @@ extension Trials {
         }
         if !idle.isEmpty { print("  nothing comes of \(idle.joined(separator: ", "))") }
         check("picture rows that change nothing", Float(idle.count), 0...0, "")
+        var lens = Settings()
+        check("a little blur at first", Finish(lens, headroom: 1).blur, 0.5...0.5, "")
+        lens.graphics.motionBlur = 1
+        lens.reading.reduceMotion = true
+        check("less movement keeps a fast stroke sharp", Finish(lens, headroom: 1).blur, 0...0, "")
+        lens.reading.reduceMotion = false
+        check("the chosen shutter comes back", Finish(lens, headroom: 1).blur, 1...1, "")
+        lens.choose(.low)
+        check("the smooth look skips blur", Finish(lens, headroom: 1).blur, 0...0, "")
         looks()
         drawnShare()
         try lakeSettings()

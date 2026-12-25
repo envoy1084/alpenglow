@@ -479,6 +479,6 @@ fragment Shaded paintPerson(PersonIn in [[stage_in]], constant Frame &f [[buffer
     c = onSlip(c, s, in.offset, toEye, room);
     Shaded out;
     out.color = float4(throughAir(c, in.offset, air), 1.);
-    out.motion = screenMotion(onPicture(in.offset, f), in.before, f);
+    out.motion = lensMotion(in.clip.xy, in.before, f);
     return out;
 }

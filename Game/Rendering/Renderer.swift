@@ -178,7 +178,7 @@ final class Renderer {
             frame.previous = last.matrix * translation(eye.position - last.eye)
             frame.forward.w = 1
             frame.lens = last.size
-            let shutter: Float = eye.naked ? 1.0 / 1400 : 1.0 / 640
+            let shutter = eye.naked ? finish.blur / 120 : min(1, 2 * finish.blur) / 640
             frame.jitter.z = scene.time > last.time ? min(1, shutter / (scene.time - last.time)) : 0
         }
         last = (matrix, eye.position, eye.shot, scene.time, V4(0, Float(width), Float(height), 0))
@@ -309,6 +309,7 @@ final class Renderer {
             seated: scene.kayak.crew == .aboard, moved: frame.forward.w > 0)
         let manned = !scene.kayak.unmanned
         frame.lens.x = person.inside ? 0.4 : 0
+        frame.lens.w = scene.eye.naked ? 1 : 0
         try farShore.prepare(scene.farShore, scene.weather, eye: scene.eye.position)
         let command = try frames.submit(presenting: drawable, noSoonerThan: framePause) { command, slot in
             try boathouse.relief(command)
@@ -423,14 +424,17 @@ final class Renderer {
             try mist.drawRain(command, frame, over: resolved, depth: depth, sky: sky, boathouse: boathouse)
             let focused = try bokeh.apply(
                 command, scene: resolved, depth: depth, lens: scene.optics, fov: scene.eye.fov)
-            try lens.measure(command, frame, scene: focused, skylight: sky.ambient, ridges: terrain.ridges)
+            try lens.measure(
+                command, frame, scene: focused, motion: motion, skylight: sky.ambient, ridges: terrain.ridges)
             try lens.develop(
-                command, frame, scene: focused, grade: scene.grade, finish: finish, motion: motion, output: output)
+                command, frame, scene: focused, grade: scene.grade, finish: finish, target: target,
+                restless: water.restless, output: output)
             if let between, let middle {
                 let seen = try bokeh.apply(
                     command, scene: between, depth: depth, lens: scene.optics, fov: scene.eye.fov)
                 try lens.develop(
-                    command, frame, scene: seen, grade: scene.grade, finish: finish, motion: motion, output: middle
+                    command, frame, scene: seen, grade: scene.grade, finish: finish, target: target,
+                    restless: water.restless, output: middle
                 )
             }
             copy?.encode(command, from: output)
