@@ -31,7 +31,7 @@ It has no ads, accounts, purchases or tracking. It never connects to the interne
 
 You need a Mac with Apple silicon, macOS 15 or later, 16 GB of memory and 5 GB of free disk space.
 
-The download link will appear here soon.
+The download will open soon at [alpenglow.envoy1084.xyz](https://alpenglow.envoy1084.xyz).
 
 Apple has not checked the app, so macOS stops it the first time:
 
@@ -65,7 +65,7 @@ A controller works too: the right trigger paddles, the left trigger backs up and
 You need Xcode with the Metal toolchain. The models, textures and sounds are 4.5 GB, so they are not in this repository. Take them from the downloaded game:
 
 ```sh
-git clone <this repository> && cd alpenglow
+git clone https://github.com/envoy1084/alpenglow.git && cd alpenglow
 cp -cR /Applications/Alpenglow.app/Contents/Resources/Assets .
 make run
 ```
