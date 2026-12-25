@@ -12,6 +12,7 @@ final class TerrainRenderer {
         var falls: V4
     }
 
+    let cliff: CliffRenderer
     let survey: Survey
     let basin, shore, falls: MTLTexture
     /// Shade of the mountains (height it reaches, openness) and of the clouds.
@@ -30,6 +31,7 @@ final class TerrainRenderer {
 
     init(_ device: MTLDevice, _ library: MTLLibrary, lake: LakeSurvey, assets: URL, queue: MTLCommandQueue) throws
     {
+        cliff = try CliffRenderer(device, library, assets: assets)
         let textures = TextureLibrary(device)
         survey = Survey(
             basin: V4(lake.basin.low, lake.basin.range, lake.basin.width, lake.basin.spacing),
@@ -76,6 +78,7 @@ final class TerrainRenderer {
         encoder.setRenderPipelineState(placeGround)
         encoder.setCullMode(.none)
         encoder.set(survey, at: 2)
+        cliff.bindGround(encoder)
         encoder.setVertexTextures([basin, shore, falls, reliefs, cover, fallsCover, woods])
         let eye = simd_make_float3(frame.eye)
         let sides = ViewSides(frame.clip)
@@ -90,6 +93,7 @@ final class TerrainRenderer {
                 low: V3(low.x - 4, ground.x - 4 - drop, low.y - 4) - eye,
                 high: V3(high.x + 4, ground.y + 4 + (length(far) > 900 ? 40 : 0), high.y + 4) - eye)
         }
+        cliff.draw(encoder, frame)
         encoder.setRenderPipelineState(placeMountains)
         // Ripples break up what the lake mirrors, so half as fine will do there.
         mountains.draw(encoder, frame, stray: mirror ? pixel : pixel / 2)
