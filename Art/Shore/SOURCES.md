@@ -34,7 +34,7 @@ Run `make cliffs` after the Falls survey. It caches the three Poly Haven glTF me
 maps in `research/scratchpad/cliffs`. The shell at Giessbach replaces the old wall scans in this patch.
 The bake writes `Assets/Shore/Giessbach.cliff` and `Assets/Shore/cliff.json`. Keep these files together.
 The first holds a closed grid, material values and tile bounds for four levels. The second holds slices
-of the same grid across the kayak's draught. The cliff uses the bank's existing ground maps.
+of the same grid at hull and paddler height. The cliff uses the bank's existing ground maps.
 
 | Asset | Author | Licence | From |
 | --- | --- | --- | --- |

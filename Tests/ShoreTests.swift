@@ -5,6 +5,15 @@ import simd
 /// What stands and floats along the shore, met by the kayak.
 extension Trials {
     static func shore() throws {
+        let under = try calm()
+        under.kayak.reset(at: [3704, -2298], heading: .pi)
+        under.controls.drive = 1
+        var strike: Float?
+        run(under, 8) { _ in
+            if strike == nil, let hit = under.moorings.knock, hit.rock { strike = hit.place.z }
+        }
+        check("bow clears the Giessbach roof and hits its toe", strike ?? 0, -2290.5 ... -2288.5, "m south")
+
         let scene = try calm()
         let boat = scene.kayak
         boat.reset(at: [-949, 611], heading: .pi / 2)

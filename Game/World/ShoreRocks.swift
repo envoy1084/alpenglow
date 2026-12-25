@@ -2,7 +2,7 @@ import EngineCore
 import Foundation
 import simd
 
-/// Waterline sections of rocks and dead wood, cut by Art/Shore/contacts.py.
+/// Waterline sections of stone and dead wood cut by the shore bakes.
 struct ShoreRocks {
     private struct Section: Decodable {
         let box: Obstacle
@@ -20,8 +20,10 @@ struct ShoreRocks {
     private var cells: [SIMD2<Int32>: [Obstacle]] = [:]
 
     static func load(_ assets: URL) throws -> [Obstacle] {
-        let file = assets.appendingPathComponent("Shore/rocks.json")
-        return try JSONDecoder().decode([Section].self, from: Data(contentsOf: file)).map(\.box)
+        try ["rocks", "cliff"].flatMap { name in
+            let file = assets.appendingPathComponent("Shore/\(name).json")
+            return try JSONDecoder().decode([Section].self, from: Data(contentsOf: file)).map(\.box)
+        }
     }
 
     init(assets: URL) throws {

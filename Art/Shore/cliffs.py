@@ -6,6 +6,7 @@ from pathlib import Path
 
 import numpy as np
 from scipy import ndimage
+from shapely.geometry import LineString
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from cliff_scans import ledges  # noqa: E402
@@ -115,22 +116,26 @@ def wall():
     return x, y, front, back, np.stack([open_, runoff, colour * .5, fade], -1), coverage
 
 
-def contacts(x, y, front, back):
-    """The foremost point in the hull band at the ends of each 6.25 cm slice also bounds its triangles."""
-    low = (y[:, 0] >= -.125) & (y[:, 0] <= .3125)
-    lake = np.min(front[low], axis=0)
-    inland = np.max(back[low], axis=0)
+def contacts(x, y, front):
+    """Fit short boxes along the exposed outline. Each box also costs a dispatch in the wake pass."""
     rows = []
-    for i, east in enumerate(x[0, :-1]):
-        a, b = min(lake[i:i + 2]), max(inland[i:i + 2])
-        if b > a:
-            rows.append([east + STEP / 2, .1, (a + b) / 2, STEP / 2, .35, (b - a) / 2, 0])
+    for low, high in ((-.125, .3125), (.3125, 1.)):
+        band = (y[:, 0] >= low) & (y[:, 0] <= high)
+        lake = np.min(front[band], axis=0)
+        outline = np.array(LineString(np.column_stack([x[0], lake])).simplify(.035).coords)
+        for a, b in zip(outline, outline[1:]):
+            dx, dz = b - a
+            width = np.hypot(dx, dz)
+            # Extend the ends into the next piece so a pointed bow cannot slip through the turn.
+            east, south = (a + b) * .5 + np.array([-dz, dx]) * (.12 / width)
+            rows.append([east, (low + high) * .5, south, width * .5 + .018, (high - low) * .5,
+                         .14, np.arctan2(dz, dx)])
     (OUT / "cliff.json").write_text(json.dumps(np.round(rows, 5).tolist(), separators=(",", ":")))
-    print(len(rows), "hull slices")
+    print(len(rows), "hull and paddler slices")
 
 
 if __name__ == "__main__":
     grid = wall()
     OUT.mkdir(exist_ok=True, parents=True)
     write(OUT / "Giessbach.cliff", ORIGIN, *grid)
-    contacts(*grid[:4])
+    contacts(*grid[:3])
