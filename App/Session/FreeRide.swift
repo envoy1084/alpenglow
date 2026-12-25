@@ -13,6 +13,8 @@ struct FreeRide {
     fileprivate var beside: Float = 0
     fileprivate var hasGreeted = false
     var feats = Feats()
+    /// Where the player wants to go.
+    var goal: ChosenPlace?
 }
 
 /// How long the key for the view is down, and which view to go back to.
@@ -26,7 +28,7 @@ extension Director {
     /// Seconds without a stroke until the lake has the picture for itself.
     private static let rest: Float = 6
     /// Seconds a key goes down until it means holding it.
-    private static let hold: Float = 0.35
+    static let hold: Float = 0.35
 
     private var isFree: Bool { journey?.guide?.isFree ?? true }
 

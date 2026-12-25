@@ -181,6 +181,14 @@ enum ScreenCapture {
             settle(director, seconds: Capture.value("paddle").flatMap(Float.init) ?? 60)
         }
         if screen == "pause" || screen == "question" { director.pause() }
+        // `--goal` picks a place on the map, and on the water it shows the way there.
+        if let name = Capture.value("goal"), let goal = director.goals.firstIndex(where: { $0.name == name }) {
+            director.choosePlace(goal)
+            if screen == "hud" {
+                director.pressMap()
+                director.mapHeldDown = true
+            }
+        }
         if screen == "map" { director.openMap() }
         if screen == "question" { director.press(8) }
         if screen == "photo" {

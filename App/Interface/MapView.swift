@@ -12,8 +12,8 @@ struct MapView: View {
         ZStack(alignment: .topLeading) {
             TableView(interface: interface, view: .map) { spots in
                 ZStack {
-                    names(spots)
                     if let journey = director.journey { way(journey, spots) }
+                    names(spots)
                 }
             }
             LinearGradient(colors: [Palette.ink.opacity(0.7), .clear], startPoint: .top, endPoint: .bottom)
@@ -34,6 +34,11 @@ struct MapView: View {
 
     private var note: String {
         let units = interface.settings.ride.units
+        if let goal = interface.goal, goal.way.count > 1 {
+            let far = units.distance(TripWay(goal.way).total)
+            let key = director.bindings.triggers(.map, .hands).first?.label
+            return "\(far) to \(goal.name)." + (key.map { " Hold \($0) on the water to see the way." } ?? "")
+        }
         return "\(units.distance(interface.readout.distance)) so far. \(MenuBook.clock(interface.readout.hour))"
     }
 
@@ -45,6 +50,7 @@ struct MapView: View {
         let boat = interface.readout.place
         return ZStack {
             Thread(path: spots.thread(journey.track + [boat]))
+            if let goal = interface.goal { Course(path: spots.thread(goal.way)) }
             if let next = journey.guide?.next { Bead(isOpen: true, isLit: true).position(spots(next.at)) }
             BoatMark().rotationEffect(bow(boat, spots)).position(spots(boat))
         }
@@ -60,12 +66,22 @@ struct MapView: View {
 
     private func names(_ spots: TableSpots) -> some View {
         ForEach(shown(spots), id: \.mark.name) { name in
-            Circle().fill(Palette.words).frame(width: 5 * scale, height: 5 * scale)
+            let isGoal = name.mark.name == interface.goal?.name
+            let goal = director.rows.isEmpty ? nil : director.goals.firstIndex { $0.name == name.mark.name }
+            Circle().fill(isGoal ? Palette.warm : Palette.words)
+                .frame(width: (isGoal ? 9 : 5) * scale, height: (isGoal ? 9 : 5) * scale)
                 .shadow(color: .black.opacity(0.7), radius: 1.5 * scale, y: scale)
+                .shadow(color: Palette.warm.opacity(isGoal ? 0.95 : 0), radius: 10 * scale)
+                .frame(width: 34 * scale, height: 34 * scale)
                 .overlay(alignment: .bottom) {
                     Text(name.mark.name).font(Typeface.words(size(name.mark), 580))
-                        .foregroundStyle(Palette.chosen).legible().fixedSize().offset(y: -7 * scale)
+                        .foregroundStyle(Palette.chosen).legible().fixedSize()
+                        .padding(.vertical, 4 * scale).contentShape(Rectangle()).offset(y: -18 * scale)
                 }
+                .contentShape(Rectangle())
+                .onTapGesture { if let goal { director.pick(goal) } }
+                .allowsHitTesting(goal != nil)
+                .accessibilityAddTraits(goal == nil ? [] : isGoal ? [.isButton, .isSelected] : .isButton)
                 .position(name.spot)
         }
     }
@@ -85,6 +101,21 @@ struct MapView: View {
             taken.append(room)
             return (mark, spot)
         }
+    }
+}
+
+/// The way that lies ahead, drawn on the water in chalk.
+private struct Course: View {
+    let path: Path
+    @Environment(\.textScale) private var scale
+
+    var body: some View {
+        path.stroke(
+            Palette.chosen.opacity(0.85),
+            style: StrokeStyle(lineWidth: 2.2 * scale, lineCap: .round, dash: [1 * scale, 7 * scale])
+        )
+        .shadow(color: .black.opacity(0.6), radius: 1.5 * scale, y: scale)
+        .allowsHitTesting(false)
     }
 }
 

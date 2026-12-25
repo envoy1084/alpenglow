@@ -8,8 +8,8 @@ extension Director {
             isAdvanced
             ? board.update(dt, direct, kayak: scene.kayak, assist: settings.ride.assist)
             : strokes.update(dt, wish, kayak: scene.kayak, assist: settings.ride.assist)
-        controls.assist = settings.ride.balance
         let guide = journey?.guide
+        controls.assist = guide?.balance(settings.ride.balance) ?? settings.ride.balance
         let steering = guide?.steering(settings.steering) ?? settings.steering
         if let wind = steering.skegWind, scene.weather.windSpeed > wind, guide?.dropsSkeg ?? true {
             controls.skeg = 1

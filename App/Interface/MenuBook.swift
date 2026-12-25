@@ -35,7 +35,8 @@ struct MenuBook {
         case .boat: boat
         case .keys(let page): keys(page)
         case .find: found
-        case .map, .credits: []
+        case .map: map
+        case .credits: []
         case .journal: director.days.map(print)
         case .day(let id): director.day(id).map(remember) ?? []
         case .pause: pause
@@ -50,6 +51,19 @@ struct MenuBook {
         -> MenuRow
     {
         .act(title, note, heading: heading, apart: apart, verb: "Open") { interface.open(page) }
+    }
+
+    /// The places to go to. With Lena one goes her way.
+    private var map: [MenuRow] {
+        guard director.journey?.guide?.isFree ?? true else { return [] }
+        let goals = director.goals
+        return [
+            MenuRow(
+                title: "Go to",
+                kind: .choice(goals.map(\.name), index: goals.firstIndex { $0.name == interface.goal?.name }) {
+                    director.choosePlace($0)
+                })
+        ]
     }
 
     /// The rows from the first one that stands apart lie small at the foot of the picture.

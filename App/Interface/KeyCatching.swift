@@ -55,7 +55,7 @@ extension Director {
             // On its way out of the boat the same button means that.
             case .photo where !(actions.contains(.exit) && (scene?.kayak.needsExit ?? false)): openPhoto()
             case .ahead: scene?.camera.recentre()
-            case .map: openMap()
+            case .map: pressMap()
             case .readouts: turnReadouts()
             case .skeg: toggleSkeg()
             // With one button for both, the last step leads back to the first.

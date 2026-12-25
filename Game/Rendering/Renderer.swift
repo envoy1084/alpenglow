@@ -258,7 +258,8 @@ final class Renderer {
             dt, scene.kayak, scene.swell, scene.body,
             animals: scene.wildlife.pushes,
             others: scene.crowd.pushes(near: scene.kayak.position)
-                + (scene.lead?.pushes ?? []), rain: isInside ? 0 : scene.weather.rain)
+                + (scene.lead?.pushes ?? []) + scene.beacons.compactMap { $0.push(at: scene.time) },
+            rain: isInside ? 0 : scene.weather.rain)
         film.update(
             dt, eye: scene.eye.position, naked: scene.eye.naked, scene.swell, contact,
             rain: opening == nil ? scene.weather.rain : 0)

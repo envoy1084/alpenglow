@@ -140,6 +140,9 @@ struct TripGuide {
         return hasSkegLesson && stage == .running ? .light : .firm
     }
 
+    /// Who has gone over twice sits steadier for the rest of the day, unless they want no help.
+    func balance(_ chosen: Float) -> Float { isFree || chosen == 0 || care.falls < 2 ? chosen : 1 }
+
     /// The skeg stays up until the player has heard of it.
     var dropsSkeg: Bool {
         isFree || chapter > (trip.chapters.firstIndex { $0.prompt == .skeg } ?? -1)

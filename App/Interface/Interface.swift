@@ -167,6 +167,8 @@ final class Interface {
     var eye: EyeFrame?
     var skyline: Skyline?
     var marks: [Mark] = []
+    /// The one the player wants to go to.
+    var goal: ChosenPlace?
     /// Frames a second, for those who want to see them.
     var frames: String?
     var progress = Progress()

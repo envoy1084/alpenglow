@@ -10,6 +10,21 @@ struct Beacon: Equatable {
     var reached: Float?
 }
 
+extension Beacon {
+    /// Seconds between two rings from the lantern that comes next.
+    private static let beat: Float = 4
+
+    /// The rings that run out from its float over the water, a strong one as the boat comes by.
+    func push(at time: Float) -> WakeField.Push? {
+        let (age, strength): (Float, Float) =
+            reached.map { ($0, 1.1) } ?? (time.truncatingRemainder(dividingBy: Self.beat), flame == 1 ? 0.65 : 0)
+        guard age < 0.26, strength > 0 else { return nil }
+        // Down first, so that a hump follows the hole.
+        return WakeField.Push(
+            place: V4(spot.x, spot.y, 0.36, 0), force: V4(strength * (age < 0.13 ? -2 : 0.8), 0, 0, 0))
+    }
+}
+
 /// A lane over the lake in which the ripples lie down, from the bow to the next lantern.
 struct CalmLane {
     static let count = 8

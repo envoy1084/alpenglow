@@ -43,6 +43,17 @@ extension Trials {
         check("who paddles away is left in peace", stray.guide.isAway ? 1 : 0, 1...1, "")
         stray.paddle(400) { $0.head(for: SIMD2(-560, 250)) }
         check("and picks the day up again by coming back", stray.guide.isAway ? 1 : 0, 0...0, "")
+
+        let lake = stray.scene.lake
+        let ends = (SIMD2<Float>(-840, 380), SIMD2<Float>(3394, -2023))
+        let way = TripWay(WaterWay(lake, from: [-1200, -2600], to: [3800, 900]).points(from: ends.0, to: ends.1))
+        let depths = stride(from: Float(0), to: way.total, by: 5).map { metres -> Float in
+            let place = way.point(metres)
+            return -lake.height(place.x, place.y)
+        }
+        check("the least depth on a way round the headlands", depths.min() ?? 0, 0.5...300, "m")
+        check("how far from the landing it ends", simd_distance(way.point(way.total), ends.1), 0...80, "m")
+        check("how much longer it is than a bird's", way.total / simd_distance(ends.0, ends.1), 1...1.25, "times")
     }
 
     /// The day's own weather. TRIP_WEATHERS=all tries it in every other as well, which takes minutes.

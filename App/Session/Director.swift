@@ -31,6 +31,8 @@ final class Director {
     var ride = FreeRide()
     var film: FilmHold?
     var cameraHeldDown = false
+    var mapHold: MapHold?
+    var mapHeldDown = false
     var shownHeading: Float = 0
     var messageLeft: Float = 0
     var nameLeft: Float = 0
@@ -301,7 +303,9 @@ final class Director {
         let day = bankJourney()
         waitingView = nil
         film = nil
+        mapHold = nil
         ride = FreeRide()
+        interface.goal = nil
         scene?.camera.aside = 0
         scene?.beacons = []
         scene?.lane = nil
@@ -506,6 +510,7 @@ final class Director {
         lookWait -= dt
         if playing {
             holdCamera(dt, isDown: cameraHeldDown, scene)
+            holdMap(dt, isDown: mapHeldDown, scene)
             travel(dt, scene, world)
             rideFreely(dt, scene, world)
             lookBack(dt, scene)

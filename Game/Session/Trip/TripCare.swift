@@ -22,6 +22,10 @@ struct TripCare {
     /// Seconds until the keys show.
     private(set) var promptAfter: Float = 10
 
+    /// Times the boat went over.
+    private(set) var falls = 0
+    private var isOver = false
+
     private var count: [Bark: Int] = [:]
     /// What was said since the thing it is about began.
     private var recent: Set<Bark> = []
@@ -42,6 +46,8 @@ struct TripCare {
         calm = min(1, calm + (blown > 0 ? 0 : dt / 60))
         blown = max(0, blown - dt)
         stones = facts.isAground ? stones + dt : 0
+        if facts.isOver, !isOver { falls += 1 }
+        isOver = facts.isOver
         if !facts.isOver { recent.remove(.over) }
         if !facts.isSwimming { recent.remove(.swimming) }
         if stones == 0 { recent.remove(.aground) }

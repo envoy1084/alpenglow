@@ -39,6 +39,7 @@ struct KeyLegend: View {
         let row = rows.indices.contains(interface.row) ? rows[interface.row] : nil
         if interface.pages.count > 1 || interface.stage != .menu { add(["Esc"], [.east], "Back", .back) }
         if page == .main { add(["↑", "↓"], [.padUp, .padDown], "Choose", nil) }
+        if page == .map, !rows.isEmpty { add(["←", "→"], [.padLeft, .padRight], "Choose where to go", nil) }
         if case .trip = page {
             add(["Return"], [.south], row?.verb == "Open" ? "Open" : "Go out", .choose)
         } else if let row, !row.verb.isEmpty, !row.isIdle {
