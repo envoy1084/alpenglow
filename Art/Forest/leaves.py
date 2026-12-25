@@ -248,6 +248,10 @@ def broad(kind, seed, close=False):
     return sheet.finish()
 
 
+# Pixels between the side shoots of a conifer's spray. Longer needles need wider gaps.
+COMB = {"spruce": 232, "fir": 285, "larch": 285, "yew": 300}
+
+
 def needles_on(kind, seed, close):
     """A spray of Norway spruce, about 0.6 m long, with every needle drawn. `close` paints one shoot of it, half as long."""
     rng = np.random.default_rng(seed)
@@ -264,23 +268,27 @@ def needles_on(kind, seed, close):
             spots.append(spots[-1] + np.array([np.cos(angle), np.sin(angle)]) * length / steps)
         shoots.append((spots, width, depth))
         if depth:
-            # Silver fir needles fan out sideways. Keep a gap between lateral
-            # shoots even when the whole bough is only 20 pixels wide.
-            open_fan = fir and not close
-            spacing = (276 if depth == 2 else 221) if open_fan else (205 if depth == 2 else 175)
+            # A bough is a comb. Keep the gaps between its side shoots as wide as the shoots, or the
+            # whole of it shrinks to one egg-shaped leaf when it is only 20 pixels wide.
+            open_fan = not close
+            spacing = (COMB[kind] if depth == 2 else 150) if open_fan else 205
             count = int(length / spacing / big)
             for i in range(1, count + 1):
                 t = i / (count + 0.8)
                 spot = spots[int(t * steps)]
                 for side in (1, -1):
-                    if rng.random() >= 0.93:
+                    if rng.random() >= (0.86 if open_fan and depth == 2 else 0.93):
                         continue
                     turn = rng.uniform(0.72, 0.98)
                     extent = rng.uniform(0.40, 0.58)
-                    if open_fan:
+                    if open_fan and depth == 2:
                         turn += 0.19 * (1 - t)
-                        extent *= rng.uniform(0.78, 1.06) if depth == 2 else 0.70
-                    shoot(spot, angle + side * turn, length * (1.02 - t) * extent + 60, width * 0.62, depth - 1)
+                        extent *= rng.uniform(0.62, 1.30)
+                    elif open_fan:
+                        # Second shoots stay short, so that a side shoot is a feather and not a fan.
+                        extent *= 0.34
+                    shoot(spot, angle + side * turn, length * (1.02 - t) * extent + (34 if open_fan and depth == 1 else 60),
+                          width * 0.62, depth - 1)
 
     shoot([DRAW / 2, DRAW - 6], -np.pi / 2, DRAW * 0.93, 8 * big, 1 if close else 2)
     needles = 0
@@ -340,7 +348,7 @@ def coverage(color):
 def layers():
     for variant in range(3):
         for kind, seed in SEEDS.items():
-            paint = needles_on if kind in ("spruce", "fir", "larch", "yew") else broad
+            paint = needles_on if kind in COMB else broad
             yield paint(kind, seed + variant, variant != 0)
     yield bark("pine_bark", (0.098, 0.086, 0.076))
     yield smooth_bark(6)

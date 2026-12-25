@@ -121,9 +121,9 @@ inline float3 sway(float3 p, float limb, Plant plant, constant Frame &f, thread 
 // In the order of the sprays and BLADE_ROWS in Art/Forest/foliage.py. The pictures bake this part
 // once, so a beech keeps its yellow tips and an alder its duller green at every distance.
 constant float3 sprayColors[firstTwig] = {
-    {.50, .42, .62}, {.88, .72, 1.02}, {.70, .64, .95}, {.68, .62, .92}, // spruce, beech, maple, hazel
-    {.63, .62, .98}, {.67, .63, .84},  {.58, .49, .80}, {.52, .45, .60}, // ash, willow, alder, fir
-    {.82, .68, .78}, {.86, .73, 1.10}, {.70, .63, .84}, {.48, .44, .60}  // larch, lime, whitebeam, yew
+    {1.0, .70, .80}, {.88, .72, 1.02}, {.70, .64, .95}, {.68, .62, .92}, // spruce, beech, maple, hazel
+    {.63, .62, .98}, {.67, .63, .84},  {.58, .49, .80}, {.98, .71, .62}, // ash, willow, alder, fir
+    {.82, .68, .78}, {.86, .73, 1.10}, {.70, .63, .84}, {.86, .69, .78}  // larch, lime, whitebeam, yew
 };
 constant uint bladeSpecies[] = {6, 1, 3, 4};
 
