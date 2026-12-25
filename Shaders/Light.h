@@ -47,9 +47,23 @@ inline float nearShadow(float3 offset, float3 normal, float2 pixel, constant Fra
             continue;
         float2 uv = p.xy * float2(.5, -.5) + .5;
         float z = max(0., p.z * f.sunRight.w + .5);
-        // The sun is half a degree wide, so shadows soften with distance from what casts them.
-        float spread = max(1.3 / float(map.get_width()), i == 0 ? .0022 : .0009);
-        float lit = 0.;
+        // The sun is half a degree wide, so shadows soften with distance from what casts them. By the boat that
+        // distance is looked up: a cord on the deck draws a line, a raised blade a soft patch.
+        float texel_ = 1. / float(map.get_width()), spread = max(1.3 * texel_, .0009), lit = 0.;
+        if (i == 0) {
+            constexpr sampler look(filter::nearest, address::clamp_to_edge);
+            float above = 0., found = 0.;
+            for (int k = 0; k < 6; ++k) {
+                float2 o = float2x2(c, s, -s, c) * disc[k * 2 + 1] * (k < 2 ? .0006 : .0022);
+                float there = map.sample(look, uv + o, uint(i));
+                above += there > z ? there - z : 0.;
+                found += there > z ? 1. : 0.;
+            }
+            if (found == 0.)
+                return 1.;
+            float metres = above / found * width / f.sunRight.w;
+            spread = clamp(metres * .0047 / (2. * width), .75 * texel_, .0022);
+        }
         for (int k = 0; k < 6; ++k) {
             float2 o = float2x2(c, s, -s, c) * disc[k * 2] * spread;
             lit += map.sample_compare(compare, uv + o, uint(i), z);

@@ -14,6 +14,11 @@ struct DeckWater {
     private(set) var film = [Float](repeating: 0, count: stations)
     private(set) var damp = [Float](repeating: 0, count: stations)
 
+    /// How wet the rain has made the boat, 0 to 1. Beads come first, a closed film in the hollows last.
+    private(set) var soak: Float?
+    /// Seconds a downpour takes to cover all, and dry air to take it back.
+    private static let soaking: Float = 150
+
     private static let deepest: Float = 0.025
     /// Seconds for half a sheet to leave over the rounded deck, and for a wet deck to dry in the sun.
     private static let shedding: Float = 0.30
@@ -22,6 +27,13 @@ struct DeckWater {
     static func place(_ station: Int) -> V3 {
         let z = first + (Float(station) + 0.5) * spacing
         return V3(0, Deck.top(0, z), z)
+    }
+
+    /// Water from above. A boat that is put into the rain has been in it for a while.
+    mutating func rain(_ amount: Float, dt: Float) {
+        guard let soak else { return self.soak = min(1, amount * 1.2) }
+        let goal: Float = amount > 0.02 ? min(1, 0.4 + amount) : 0
+        self.soak = soak + min(dt * max(0.2, amount) / Self.soaking, max(-dt / Self.drying, goal - soak))
     }
 
     mutating func update(_ dt: Float, _ kayak: Kayak, _ swell: Swell) {

@@ -205,6 +205,7 @@ final class Renderer {
             let boat = SIMD2(scene.kayak.position.x, scene.kayak.position.z)
             frame.squall = V4(dot(boat, wind) - squall.away, squall.strength, 0, 0)
         }
+        frame.squall.z = contact.deck.soak ?? 0
         frame.air = V4(weather.dust, weather.clouds, 0, weather.rain)
         frame.wake = V4(scene.kayak.position.x, scene.kayak.position.z, WakeField.width, dt)
         let wash = scene.steamer.wash
@@ -245,12 +246,13 @@ final class Renderer {
         guard let target = targets.last else { throw MetalFailure.allocation("scene targets") }
         let (color, motion, depth) = (target.color, target.motion, target.depth)
         if let reading = water.wake.reading() { scene.hear(reading, over: dt) }
+        let opening = BoathouseOpening(eye: scene.eye.position, doors: scene.boathouse.doors)
+        let isInside = opening != nil
         contact.update(
             dt, scene.kayak, scene.swell, scene.body,
             animals: scene.wildlife.pushes,
             others: scene.crowd.pushes(near: scene.kayak.position)
-                + (scene.lead?.pushes ?? []))
-        let opening = BoathouseOpening(eye: scene.eye.position, doors: scene.boathouse.doors)
+                + (scene.lead?.pushes ?? []), rain: isInside ? 0 : scene.weather.rain)
         film.update(
             dt, eye: scene.eye.position, scene.swell, contact, rain: opening == nil ? scene.weather.rain : 0)
         var frame = try compose(

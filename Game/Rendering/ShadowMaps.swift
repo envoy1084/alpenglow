@@ -5,7 +5,7 @@ import simd
 
 /// Four squares of sun shadow around the eye: the boat, the bank, the near forest and the slopes above it.
 final class ShadowMaps {
-    static let widths: [Float] = [4.5, 34, 210, 1700]
+    static let widths: [Float] = [3.2, 34, 210, 1700]
 
     /// Mirrors `ShadowView` in the shaders.
     struct View {

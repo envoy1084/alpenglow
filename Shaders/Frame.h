@@ -30,7 +30,8 @@ struct Frame {
     float4 wash;       // her speed, radians turned per metre, height and shift of the mirror's picture
     float4 veil;       // haze lying in the valley, second glow, share of a closed sky, base of the clouds in km
     float4x4 mirror;   // from metres relative to the eye, below the lake, to the mirror's last picture
-    float4 squall;     // how far down the wind the edge of a fresh wind has come, and how strong it shows
+    float4 squall;     // how far down the wind the edge of a fresh wind has come, how strong it shows,
+                       // how wet rain has made the boat
     float4 lens;       // near lens share, last frame's width and height, 1 in the seat
     float4 squareRight[4]; // axes of each square of shadow, from when it was drawn
     float4 squareUp[4];

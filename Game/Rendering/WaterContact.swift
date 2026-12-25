@@ -41,7 +41,7 @@ final class WaterContact {
 
     func update(
         _ dt: Float, _ kayak: Kayak, _ swell: Swell, _ body: Body, animals: [WakeField.Push],
-        others: [WakeField.Push]
+        others: [WakeField.Push], rain: Float
     ) {
         pushes = []
         spouts = []
@@ -53,6 +53,7 @@ final class WaterContact {
         for side in Side.allCases { blade(side, dt, kayak) }
         fling(dt, kayak, body)
         bow(dt, kayak, swell)
+        deck.rain(rain, dt: dt)
         deck.update(dt, kayak, swell)
         for station in 0..<DeckWater.stations { pour(station, dt, kayak) }
         pump(dt, kayak, swell)

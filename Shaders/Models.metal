@@ -84,6 +84,36 @@ inline float paddleWater(float3 offset, float3 n, constant Item &item, float wet
     return max(wet * .75, drop.z);
 }
 
+// Rain on the boat: beads at first, then a film in the hollows that the next drops ring. Cord and cloth drink
+// it.
+inline void rainOnDeck(float3 at, float3 n, float pixel, bool shell, constant Frame &f, thread Surface &s) {
+    float soak = f.squall.z, up = (f.boat * float4(n, 0.)).y, level = smoothstep(-.05, .45, up);
+    bool smooth = shell || s.coat > .1 || s.roughness < .42;
+    if (!smooth) {
+        s.albedo *= mix(1., .55, soak * (.4 + .6 * level));
+        s.roughness = mix(s.roughness, .34, soak * level * .8);
+        s.coat = max(s.coat, soak * level * .45);
+    }
+    float hollow = brokenNoise(at.xz * float2(13., 7.) + 3.);
+    float film =
+        level * smoothstep(1.05 - .62 * soak, 1.25 - .62 * soak, hollow + .25 * smoothstep(.8, 1., up));
+    float3 drop =
+        dropletsOn(at.xz, (smooth ? .95 : .4) * smoothstep(0., .4, soak) * level * (1. - film), pixel);
+    float2 lean = drop.xy * drop.z;
+    // Each drop that falls into the film leaves one ring, gone in a third of a second.
+    if (film > 0. && f.air.w > 0. && pixel < .003) {
+        float2 p = at.xz / .034, cell = floor(p);
+        float beat = f.eye.w * 1.9 + hash(cell) * 9., age = fract(beat), luck = hash(cell + floor(beat) * 1.7);
+        float2 d = p - cell - .5 - (hash2(cell + floor(beat)) - .5) * .5;
+        float r = length(d), front = age * 1.1, ring = exp(-pow((r - front) * 14., 2.)) * exp(-age * 5.);
+        lean += d / max(r, .05) * ring * step(luck, .15 + .5 * f.air.w) * film * 1.4;
+    }
+    s.normal = normalize(mix(s.normal, n, film * .9) + (float4(lean.x, 0., lean.y, 0.) * f.boat).xyz);
+    float water = max(film, drop.z);
+    s.roughness = mix(s.roughness, .05, water);
+    s.coat = max(s.coat, water);
+}
+
 fragment Shaded paintModel(ModelIn in [[stage_in]], constant Room &room [[buffer(14)]],
                            bool front [[front_facing]], constant Frame &f [[buffer(0)]],
                            constant Item &item [[buffer(2)]], device const float4 *sh [[buffer(3)]],
@@ -171,6 +201,8 @@ fragment Shaded paintModel(ModelIn in [[stage_in]], constant Room &room [[buffer
         // `f.boat` only turns and moves, so its transpose turns back.
         s.normal = normalize(mix(s.normal, n, sheet) + (float4(deck.lean, 0.) * f.boat).xyz * sheet);
     }
+    if (f.squall.z > 0. && abs(aboard.x) < .5 && abs(aboard.z) < 2.8 && aboard.y > -.1 && !held)
+        rainOnDeck(aboard, n, length(in.offset) * f.up.w, shell, f, s);
     float lit = farShadow(world, ridges).x * nearShadow(in.offset, n, in.clip.xy, f, shadow);
     float range = length(in.offset);
     Near nigh = nearTo(in.before, f, nearLight, nearPlace);
