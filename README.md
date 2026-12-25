@@ -65,6 +65,8 @@ Alpenglow.app/Contents/MacOS/Alpenglow --capture film.mp4 --view 0 --drive 1 --h
 Alpenglow.app/Contents/MacOS/Alpenglow --sound clip.wav --seconds 20
 ```
 
+`--playthrough beginner`, `expert` or `pad` plays the whole guided day from the menu to the boathouse without a window, through the real keys or buttons, and prints how it went. `--pictures folder` keeps a picture of every minute.
+
 `--eye x,y,z --look x,y,z --fov degrees` puts the camera anywhere. The weather is `clear`, `fair`, `breezy`, `mist`, `overcast` or `rain`. Each picture also prints its GPU time.
 
 ## Layout

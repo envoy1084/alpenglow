@@ -18,10 +18,9 @@ enum ScreenCapture {
         return try World.load(resources, device: device, scale: 0.5, settings: Capture.settings)
     }
 
-    /// The world serves one screen after another.
-    static func shoot(_ screen: String, to url: URL, _ world: World) throws {
+    /// A game without a window, with fresh settings that never touch the player's own, and the picture it draws into.
+    private static func stage(_ world: World, _ play: (Director, MTLTexture) throws -> Void) throws {
         let size = (Capture.value("size") ?? "3024x1964").split(separator: "x").compactMap { Int($0) }
-        // Captures start from fresh settings and never touch the player's own.
         let saves = SaveFolder(
             folder: FileManager.default.temporaryDirectory.appendingPathComponent("Alpenglow-\(UUID().uuidString)")
         )
@@ -45,6 +44,27 @@ enum ScreenCapture {
         guard let output = world.renderer.device.makeTexture(descriptor: spec) else {
             throw MetalFailure.allocation("capture")
         }
+        try play(director, output)
+    }
+
+    /// The same, waiting on its title.
+    static func open(_ resources: URL, _ play: (Director, MTLTexture) throws -> Void) throws {
+        let world = try load(resources)
+        try stage(world) { director, output in
+            director.enter(world)
+            settle(director, seconds: 5)
+            try play(director, output)
+        }
+    }
+
+    /// The world serves one screen after another.
+    static func shoot(_ screen: String, to url: URL, _ world: World) throws {
+        try stage(world) { director, output in try shoot(screen, to: url, world, director, output) }
+    }
+
+    private static func shoot(
+        _ screen: String, to url: URL, _ world: World, _ director: Director, _ output: MTLTexture
+    ) throws {
         if screen != "loading" {
             director.enter(world)
             settle(director, seconds: 5)
@@ -199,7 +219,7 @@ enum ScreenCapture {
         }
     }
 
-    private static func compose(_ director: Director, _ picture: MTLTexture, loading: Bool) throws -> CGImage {
+    static func compose(_ director: Director, _ picture: MTLTexture, loading: Bool) throws -> CGImage {
         let scale = 2.0
         let size = CGSize(width: Double(picture.width) / scale, height: Double(picture.height) / scale)
         let back = loading ? nil : try PictureFile.image(picture)
