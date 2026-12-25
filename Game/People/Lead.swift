@@ -14,6 +14,10 @@ final class Lead {
     private(set) var body: Body
     /// Where she should be. Without one she stays where she is.
     var post: SIMD2<Float>?
+    /// She says something to the player, and looks round for it.
+    var isTalking = false {
+        didSet { if isTalking, !oldValue { (isGlancing, untilGlance) = (true, 1.8) } }
+    }
     private var controls = Controls()
     private var isUnderWay = false
     private var isTurning = false
@@ -144,7 +148,9 @@ final class Lead {
                 isGlancing
                 ? (isUnderWay ? 1.3 : 3) * (1 + seed.next()) : (isUnderWay ? 8 : 2.5) * (1 + seed.next())
         }
-        guard isGlancing, away < 90, away > Self.shyness || !isUnderWay && away > Self.room else { return nil }
+        guard isGlancing, away < 90, isTalking || away > Self.shyness || !isUnderWay && away > Self.room else {
+            return nil
+        }
         let target = kayak.attitude.inverse.act(scene.eye.position - kayak.point([0, 0.8, 0]))
         // Who is right behind is looked for over the nearer shoulder, and only just seen.
         return SIMD2(atan2(-target.x, -target.z), atan2(target.y, length(SIMD2(target.x, target.z))))

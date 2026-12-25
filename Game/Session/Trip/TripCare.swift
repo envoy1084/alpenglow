@@ -10,6 +10,9 @@ struct TripCare {
         case astray = "astray:1"
         case farAstray = "astray:2"
         case far = "far:250"
+        case bend
+        /// Rolled back up.
+        case up
 
         var name: String { rawValue }
         var isRescue: Bool { self == .over || self == .swimming || self == .aground }
@@ -20,11 +23,12 @@ struct TripCare {
     /// Share of the wind that is left. It drops when it has pushed the boat off the way.
     private(set) var calm: Float = 1
     /// Seconds until the keys show.
-    private(set) var promptAfter: Float = 10
+    private(set) var promptAfter: Float = 6
 
     /// Times the boat went over.
     private(set) var falls = 0
     private var isOver = false
+    private var rolls = 0
 
     private var count: [Bark: Int] = [:]
     /// What was said since the thing it is about began.
@@ -52,6 +56,11 @@ struct TripCare {
         if !facts.isSwimming { recent.remove(.swimming) }
         if stones == 0 { recent.remove(.aground) }
         if facts.idle < 1 { recent.subtract([.late, .laterStill]) }
+        if facts.rolls > rolls {
+            rolls = facts.rolls
+            recent.remove(.up)
+            return fresh(.up)
+        }
         if facts.isSwimming { return fresh(.swimming) }
         if facts.isOver { return fresh(.over) }
         if stones > 3 { return fresh(.aground) }

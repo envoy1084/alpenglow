@@ -5,6 +5,8 @@ import simd
 struct Progress: Codable, Equatable {
     /// Furthest chapter of the guided day that has begun.
     var chapter: Int?
+    /// Went through the lesson with Lena to its end.
+    var canPaddle = false
     /// Metres paddled over all trips.
     var distance: Float = 0
     /// Controls already used, so their hints stay away.

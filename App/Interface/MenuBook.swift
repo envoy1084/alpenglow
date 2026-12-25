@@ -69,11 +69,18 @@ struct MenuBook {
     /// The rows from the first one that stands apart lie small at the foot of the picture.
     private var main: [MenuRow] {
         var rows: [MenuRow] = []
+        let lesson = MenuRow.act("Learn to paddle", "Lena shows you how, right outside the doors", verb: "Go out")
+        {
+            director.beginLesson()
+        }
+        let isNew = director.progress.trips == 0 && !director.progress.canPaddle
+        if isNew { rows.append(lesson) }
         if let rest = director.progress.rest {
             rows.append(.act("Continue", Self.told(rest), verb: "Go on") { director.goOn(rest) })
         }
+        rows.append(open("Choose a trip", .trip(.guided), "With Lena, or wherever you like"))
+        if !isNew { rows.append(lesson) }
         rows += [
-            open("Choose a trip", .trip(.guided), "With Lena, or wherever you like"),
             open("Your boat", .boat, "Everything on deck, and what stays ashore"),
             open("Journal", .journal, "Where you have been on the lake"),
             open("Settings", .settings(.picture), "Picture, sound, controls"),

@@ -6,6 +6,7 @@ import simd
 
 /// Plays the whole guided day without a window, from the main menu to the last word, and tells how it went:
 /// Alpenglow --playthrough beginner|expert|pad --size 1512x982 [--limit 2400] [--pictures folder] [--sound out.wav]
+/// `--lesson 1` learns to paddle first and then goes with her.
 /// The beginner reacts late, steers past the mark and rests a lot. The expert calls every stroke with the full
 /// controls. The third holds nothing but a controller. Each goes through the real keys and buttons.
 @MainActor
@@ -60,6 +61,7 @@ final class Playthrough {
         let began = director.world?.scene.kayak.position ?? .zero
         while time < limit, director.interface.stage == .playing || director.interface.stage == .reel {
             try step(began)
+            if director.interface.page == .question, director.interface.stage == .paused { try goWithHer() }
             guard let guide = director.journey?.guide, !guide.isFree else { break }
         }
         note(
@@ -87,11 +89,23 @@ final class Playthrough {
                 + "\(tracks?.rolls ?? 0) rolls, longest tick \(Int(slowest * 1000)) ms")
     }
 
+    /// The lesson is over, and she asks. Yes is the second answer.
+    private func goWithHer() throws {
+        note("asked: \(director.interface.question?.title ?? "")")
+        try picture()
+        director.step(.down)
+        director.step(.choose)
+        for _ in 0..<(60 * 60) where director.interface.stage != .playing { try advance() }
+        note("on her way: \(director.interface.stage)")
+    }
+
     /// The way in is the player's own: rows and buttons, not calls.
     private func openDay() throws {
         director.showMenu()
+        let isPupil = Capture.value("lesson") != nil
         for press in 0..<8 where director.interface.stage == .menu {
             for _ in 0..<60 { try advance() }
+            if director.interface.page == .main { choose(isPupil ? "Learn to paddle" : "Choose a trip") }
             note("press \(press) on \(director.interface.page.map { "\($0)" } ?? "nothing")")
             director.step(player == .pad ? PlayerHands.step(Trigger.Pad.south)! : PlayerHands.step(Key.enter)!)
         }
@@ -102,6 +116,11 @@ final class Playthrough {
             }
         }
         note("on the water: \(director.interface.stage)")
+    }
+
+    private func choose(_ title: String) {
+        guard let row = director.rows.firstIndex(where: { $0.title == title }) else { return }
+        for _ in 0..<director.rows.count where director.interface.row != row { director.step(.down) }
     }
 
     private func advance() throws {
@@ -176,7 +195,8 @@ final class Playthrough {
     }
 
     private func paddle(_ scene: Scene, _ guide: TripGuide, _ wants: inout [Action: Float]) {
-        let isLast = guide.chapter == guide.trip.chapters.count - 1
+        if guide.trip.isLesson, guide.isLearning, practise(guide, kayak: scene.kayak, &wants) { return }
+        let isLast = guide.chapter == guide.trip.chapters.count - 1 && !guide.trip.isLesson
         let ahead = isLast ? 1.5 * Float.pi : guide.course ?? guide.next.map { guide.facts.bearing(to: $0.at) }
         // A beginner sees late where the way goes, and not to the degree.
         let quickness: Float = player == .beginner ? 0.012 : 0.2
@@ -207,6 +227,30 @@ final class Playthrough {
         case .expert:
             pull(off, &wants)
         }
+    }
+
+    /// Does what a lesson asks, some seconds after the word. False for what paddling on does.
+    private func practise(_ guide: TripGuide, kayak: Kayak, _ wants: inout [Action: Float]) -> Bool {
+        let isExpert = player == .expert
+        let isLate = guide.voice.waits(for: .start) || guide.isTalking
+        switch guide.trip.chapters[guide.chapter].id {
+        case "look", "glide": return true
+        case _ where isLate: return true
+        case "back": wants[isExpert ? .pushRight : .back] = 1
+        case "left": turn(-1, &wants)
+        case "right": turn(1, &wants)
+        case "follow":
+            let off = angleDelta(guide.facts.bearing(to: guide.post) - guide.facts.heading)
+            if isExpert { pull(off, &wants) } else { wants[.forward] = 1 }
+            if abs(off) > 0.2, !isExpert { turn(off, &wants) }
+        case "lean": wants[isExpert ? .edgeRight : .leanRight] = 0.7
+        case "brace":
+            wants[isExpert ? .placeSupport : .brace] = 1
+            if isExpert { wants[.pullRight] = 1 }
+        case "roll": if player != .pad || falls == 0 { wants[.roll] = 1 }
+        default: return false
+        }
+        return true
     }
 
     /// Both held keep up a rhythm. To turn, one side is tapped again and again.

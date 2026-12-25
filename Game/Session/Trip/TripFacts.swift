@@ -27,6 +27,14 @@ struct TripFacts {
     var isSwimming = false
     var isAground = false
     var isTired = false
+    /// Times the paddler came back up.
+    var rolls = 0
+    var isBracing = false
+    var isLeaning = false
+    /// The player calls every stroke.
+    var isAdvanced = false
+    /// Where the guide's boat is, and not only where it should be.
+    var lead: SIMD2<Float>?
 
     static let farthestBank: Float = 40
 
@@ -54,7 +62,12 @@ struct TripWatcher {
         facts.lookedDown = -asin(min(1, max(-1, gaze.y))) * 180 / .pi
         count(dt, kayak)
         facts.idle = isActive ? 0 : facts.idle + dt
-        facts.skegDown = scene.controls.skeg > 0.5
+        let controls = scene.controls
+        facts.skegDown = controls.skeg > 0.5
+        facts.isBracing = controls.brace || controls.order?.choice.stroke.isBrace == true
+        facts.isLeaning = abs(controls.edge) > 0.4
+        facts.isAdvanced = controls.direct
+        facts.lead = scene.lead?.spot
         facts.wind = scene.weather.windSpeed
         untilBank -= dt
         if untilBank <= 0 {
@@ -62,7 +75,9 @@ struct TripWatcher {
             facts.bank = Self.bank(from: facts.place, scene.lake)
         }
         follow(scene.steamer.wash)
-        facts.isOver = kayak.capsized && kayak.crew == .aboard
+        let isOver = kayak.capsized && kayak.crew == .aboard
+        if facts.isOver, !isOver, kayak.crew == .aboard { facts.rolls += 1 }
+        facts.isOver = isOver
         facts.isSwimming = kayak.crew != .aboard
         facts.isAground = kayak.aground && abs(kayak.speed) < 0.15
         facts.isTired = kayak.paddler.endurance.reserve < 0.25
@@ -100,5 +115,14 @@ struct TripWatcher {
             }
         }
         return TripFacts.farthestBank
+    }
+}
+
+extension Paddler.Stroke {
+    fileprivate var isBrace: Bool {
+        switch self {
+        case .lowBrace, .highBrace, .lowBraceTurn, .scullingBrace: true
+        default: false
+        }
     }
 }

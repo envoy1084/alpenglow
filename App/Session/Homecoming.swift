@@ -47,7 +47,7 @@ extension Director {
             near: nearest(spot).map { "off \($0.name)" } ?? "far out on the lake", hour: scene.weather.hour,
             weather: journey.guide.map { $0.trip.chapters[$0.chapter].sky.kind } ?? day.weather,
             season: journey.guide == nil ? day.season : day.guidedSeason ?? .july, when: Date(),
-            chapter: guide?.chapter)
+            chapter: guide.flatMap { $0.trip.isLesson ? nil : $0.chapter })
     }
 
     /// Who paddles in through the doors is home.

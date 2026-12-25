@@ -13,6 +13,8 @@ struct World {
     private let written: Trip
     /// The guided day at the time of year the player wants.
     private(set) var trip: Trip
+    /// How to paddle, in a few minutes off the boathouse.
+    let lesson: Trip
     let events: [StagedEvent]
     let spots: [PhotoSpot]
     let credits: [CreditSection]
@@ -38,7 +40,8 @@ struct World {
         let trip = try Trip.load(resources)
         return World(
             scene: scene, renderer: renderer, sound: sound, places: try Place.load(resources),
-            written: trip, trip: trip, events: try StagedEvent.load(resources),
+            written: trip, trip: trip, lesson: try Trip.load(resources, "Lesson"),
+            events: try StagedEvent.load(resources),
             spots: try PhotoSpot.load(resources),
             credits: try CreditSection.load(resources))
     }

@@ -128,7 +128,7 @@ extension Director {
         case .main:
             let title = rows.indices.contains(interface.row) ? rows[interface.row].title : ""
             switch title {
-            case "Choose a trip": return [1, 0, 0, 0]
+            case "Choose a trip", "Learn to paddle": return [1, 0, 0, 0]
             case "Your boat": return [0.12, 1, 0, 0]
             case "Journal": return [0.12, 0, 1, 0]
             case "Settings": return [0.12, 0, 0, 1]

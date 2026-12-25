@@ -5,9 +5,16 @@ import simd
 /// The guided day, paddled by players of different kinds.
 extension Trials {
     @MainActor static func trip() throws {
-        let trip = try Trip.load(URL(fileURLWithPath: "App/Resources"))
-        let lines = (trip.chapters.flatMap(\.lines).map(\.text) + trip.barks.values.joined().map(\.text))
-            .map { $0.replacingOccurrences(of: "{far}", with: "right").split(separator: "\n") }
+        let resources = URL(fileURLWithPath: "App/Resources")
+        let trip = try Trip.load(resources)
+        let lesson = try Trip.load(resources, "Lesson")
+        let lines = [trip, lesson].flatMap {
+            $0.chapters.flatMap(\.lines).map(\.text) + $0.barks.values.joined().map(\.text)
+        }
+        .map {
+            $0.replacingOccurrences(of: "\\{(far|side|turn)\\}", with: "right", options: .regularExpression).split(
+                separator: "\n")
+        }
         let autumn = trip.on(.october)
         let offs = zip(trip.chapters, autumn.chapters).map { written, moved in
             let (a, b) = (written.sky.weather.sun.y, moved.sky.weather.sun.y)
@@ -26,9 +33,20 @@ extension Trials {
             check("chapters it began", Float(willing.began.count), 12...12, "")
             check("Lena came no nearer than", willing.nearest, 5...40, "m")
             check("and was never farther than", willing.farthest, 20...60, "m")
+            check("times she named a side or a bend", Float(willing.named), 2...9, "")
+            check("times it was the wrong one", Float(willing.wrong), 0...0, "")
             check("the steamer came by as near as", willing.steamer, 60...160, "m")
             check("the least depth under it", willing.shallowest, 1.5...300, "m")
         }
+
+        var pupil = try Walker(lesson, nil)
+        pupil.paddle(12 * 60) { $0.follow() }
+        check("the lesson takes", pupil.time / 60, 2.5...8, "minutes")
+        check(
+            "things it teaches", Float(pupil.began.count),
+            Float(lesson.chapters.count)...Float(lesson.chapters.count), "")
+        check("times she named the wrong side in it", Float(pupil.wrong), 0...0, "")
+        check("the least depth under it", pupil.shallowest, 1.5...300, "m")
 
         var idle = try Walker(trip, nil)
         idle.paddle(180) { _ in }
@@ -74,6 +92,11 @@ struct Walker {
     var farthest: Float = 0
     /// How near the steamer came in her chapter.
     var steamer: Float = 9999
+    /// How often she said left or right, and how often that was not so.
+    var named = 0
+    var wrong = 0
+    private var bends: [(isRight: Bool, heading: Float, due: Float)] = []
+    private var line: String?
     private var watcher = TripWatcher()
     private var strokes = StrokeInput()
     private var keeper = HeadingKeeper()
@@ -86,6 +109,27 @@ struct Walker {
         self.kind = kind
         guide = TripGuide(trip, from: 0, kind: kind)
         begin(trip.chapters[0])
+    }
+
+    /// Holds what she says against where her boat lies, and a bend she calls against where the way has led later.
+    private mutating func listen(_ facts: TripFacts) {
+        if let now = bends.first, time > now.due {
+            bends.removeFirst()
+            if (angleDelta(facts.heading - now.heading) > 0) != now.isRight {
+                wrong += 1; print(now, facts.heading, facts.place)
+            }
+        }
+        guard guide.line != line else { return }
+        line = guide.line
+        guard let line, let side = ["left", "right"].first(where: line.contains) else { return }
+        if line.contains("We turn") {
+            named += 1
+            bends.append((side == "right", facts.heading, time + 45))
+        } else if line.contains("on your \(side).") || line.contains("On your \(side)."), let lead = scene.lead {
+            named += 1
+            let isRight = angleDelta(facts.bearing(to: lead.spot) - facts.heading) > 0
+            if isRight != (side == "right") { wrong += 1 }
+        }
     }
 
     private func begin(_ chapter: Trip.Chapter) {
@@ -116,7 +160,9 @@ struct Walker {
             time += dt
             let facts = watcher.update(dt, scene, isActive: wish.drive != 0 || wish.turn != 0 || gaze != nil)
             shallowest = min(shallowest, -scene.lake.height(facts.place.x, facts.place.y))
-            for event in guide.update(dt, facts) {
+            let events = guide.update(dt, facts)
+            listen(facts)
+            for event in events {
                 switch event {
                 case .began(let chapter): began.append(chapter)
                 case .cut:
@@ -155,6 +201,14 @@ struct Walker {
         switch guide.trip.chapters[guide.chapter].id {
         case "settle" where guide.isLearning: return
         case "quiet" where guide.isLearning, "falls" where guide.isLearning: return
+        case "look" where guide.isLearning, "glide" where guide.isLearning: return
+        case "back" where guide.isLearning: return wish.drive = -1
+        case "left" where guide.isLearning: return wish.turn = -1
+        case "right" where guide.isLearning: return wish.turn = 1
+        case "lean" where guide.isLearning: return wish.lean = 1
+        case "brace" where guide.isLearning: return wish.brace = true
+        case "roll" where guide.isLearning: return wish.roll = true
+        case "follow" where guide.isLearning: return head(for: guide.post)
         case "turn" where guide.isLearning: return steer(to: guide.facts.bearing(to: guide.post))
         case "glow": return steer(to: 1.5 * .pi)
         case "colour" where guide.isLearning: gaze = normalize([1, -1, 0])

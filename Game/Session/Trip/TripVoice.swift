@@ -34,12 +34,17 @@ struct TripVoice {
     private var queue: [Speech] = []
     private var left: Float = 0
     private var pause: Float = 1
+    /// Seconds since the last word.
+    private(set) var silence: Float = 0
 
     var isIdle: Bool { now == nil && queue.isEmpty }
     /// Idle, and the quiet after the last line is over as well.
     var isResting: Bool { isIdle && pause <= 0 }
     func waits(for cue: Trip.Cue) -> Bool { queue.contains { $0.cue == cue } }
     func isSaying(_ cue: Trip.Cue) -> Bool { now?.cue == cue }
+
+    /// Says nothing for a while, so that the listener can see what it is about.
+    mutating func wait(_ seconds: Float) { pause = max(pause, seconds) }
 
     mutating func say(_ speech: Speech) {
         if let now, speech.rank > now.rank, speech.rank == .rescue {
@@ -62,6 +67,7 @@ struct TripVoice {
 
     /// `patience` stretches the time to read. `words` stand in for names in braces.
     mutating func update(_ dt: Float, patience: Float = 1, words: [String: String]) {
+        silence = now == nil ? silence + dt : 0
         if let now {
             left -= dt / max(0.1, patience)
             if left <= 0 { stop(gap: now.gap) }

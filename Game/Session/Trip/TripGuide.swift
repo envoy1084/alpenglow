@@ -22,7 +22,7 @@ struct TripGuide {
     private enum Stage { case running, done, cutting, free }
 
     /// Metres the guide's boat stays ahead.
-    static let ahead: Float = 22
+    static let ahead: Float = 17
     /// How far beside the way still counts as on it.
     private static let reach: Float = 80
 
@@ -51,6 +51,8 @@ struct TripGuide {
     private var off: Float = 0
     private var needsBegin = true
     private var care = TripCare()
+    /// Metres along the way of the last bend that was called.
+    private var bend: Float = -1000
 
     init(_ trip: Trip, from chapter: Int, at place: SIMD2<Float>? = nil, kind: Weather.Kind? = nil) {
         self.trip = trip
@@ -95,18 +97,24 @@ struct TripGuide {
     // MARK: What others want to know
 
     var isFree: Bool { stage == .free }
+    /// The player should turn to where she waits.
+    var isCalling: Bool { stage == .running && watch.turnsAway }
     var isAway: Bool { care.isAway }
     /// The chapter still waits for something.
     var isLearning: Bool { stage == .running }
     var line: String? { voice.line }
+    var isTalking: Bool { voice.line != nil }
     /// Share of the whole day that lies behind, 0 to 1.
     var progress: Float { isFree ? 1 : (Float(leg.index) + leg.share) / Float(trip.chapters.count) }
     /// The chapter whose lantern comes next. Nil at the end of a part.
-    var goal: Int? { isFree ? nil : marks.keys.filter { $0 > first && passed[$0] == nil }.min() }
+    var goal: Int? {
+        isFree || trip.isLesson ? nil : marks.keys.filter { $0 > first && passed[$0] == nil }.min()
+    }
     var next: Trip.Chapter? { goal.map { trip.chapters[$0] } }
     /// The keys to show. The words come first, and only who takes long sees the keys.
     var prompt: Trip.Prompt? {
-        guard stage == .running, !isAway, !voice.waits(for: .start), time > care.promptAfter else { return nil }
+        guard stage == .running, !isAway, !voice.waits(for: .start), trip.isLesson || time > care.promptAfter
+        else { return nil }
         return trip.chapters[chapter].prompt
     }
     /// No music, no hints and no numbers now.
@@ -118,7 +126,9 @@ struct TripGuide {
 
     /// Compass bearing along the way. Nil while the player should look elsewhere, or may.
     var course: Float? {
-        guard !isFree, !isAway, stage != .running || !watch.turnsAway, along < way.total - 15 else { return nil }
+        guard !isFree, !isAway, stage != .running || !watch.leavesCourse, along < way.total - 15 else {
+            return nil
+        }
         return facts.bearing(to: way.point(along + 40))
     }
 
@@ -173,7 +183,7 @@ struct TripGuide {
         let (now, off) = way.locate(facts.place)
         self.off = off
         if off < Self.reach { along = max(along, now) }
-        for (index, mark) in marks where index > first {
+        for (index, mark) in marks where index > first && !trip.isLesson {
             if let since = passed[index] {
                 passed[index] = since + dt
             } else if along > mark - 1 || simd_distance(facts.place, trip.chapters[index].at) < 12 {
@@ -181,6 +191,7 @@ struct TripGuide {
                 events.append(.reached(index))
             }
         }
+        if isCalling, isComing { voice.wait(0.3) }
         if stage == .running || stage == .done { follow(dt, &events) }
         let wasAway = isAway
         if stage != .free,
@@ -195,11 +206,42 @@ struct TripGuide {
         if stage == .free { care.isAway = false }
         place(dt)
         if stage != .free { light(dt) }
-        let isRight = angleDelta(facts.bearing(to: post) - facts.heading) > 0
-        voice.update(
-            dt, patience: patience,
-            words: ["side": isRight ? "right" : "left", "far": isRight ? "left" : "right"])
+        callBend()
+        voice.update(dt, patience: patience, words: words)
         return events
+    }
+
+    /// She is still on her way to where she waits. A word about her place would come too early.
+    private var isComing: Bool {
+        guard let lead = facts.lead, time < 14, voice.waits(for: .start) else { return false }
+        return simd_distance(lead, post) > 9 || abs(angleDelta(facts.bearing(to: lead) - facts.heading)) < 0.3
+    }
+
+    /// Left and right as the player sees them at this moment. Said when she is there, and never where she only means to go.
+    private var words: [String: String] {
+        let isRight = angleDelta(facts.bearing(to: facts.lead ?? post) - facts.heading) > 0
+        return [
+            "side": isRight ? "right" : "left", "far": isRight ? "left" : "right",
+            "turn": turnAhead > 0 ? "right" : "left",
+        ]
+    }
+
+    /// How far the way swings round between here and a little beyond the guide's boat, in radians, to the right.
+    private var turnAhead: Float {
+        func course(_ from: Float, _ to: Float) -> Float {
+            let step = way.point(min(way.total, to)) - way.point(min(way.total - 1, from))
+            return atan2(step.x, -step.y)
+        }
+        return angleDelta(course(along + 40, along + 60) - course(along, along + 15))
+    }
+
+    /// Where the way bends, she says so before she turns.
+    private mutating func callBend() {
+        guard course != nil, stage != .free, voice.isIdle, along > bend + 90, along < way.total - 70,
+            abs(turnAhead) > 24 * .pi / 180, let line = trip.barks[TripCare.Bark.bend.name]?.first
+        else { return }
+        bend = along
+        voice.say(TripVoice.Speech(line, .chat))
     }
 
     private mutating func light(_ dt: Float) {
@@ -227,25 +269,30 @@ struct TripGuide {
         for line in trip.chapters[index].lines where line.on == .start { say(line) }
         if watch.turnsAway {
             // The guide's boat waits to one side, so that there is something to turn to.
-            let turn = facts.bearing(to: way.point(along + 60)) - facts.heading
-            let bearing = facts.heading + (angleDelta(turn) < 0 ? -1 : 1) * 35 * .pi / 180
-            post = facts.place + SIMD2(sin(bearing), -cos(bearing)) * 30
+            // She stays on the side she is on, so that nobody sees her cross while she says where she is.
+            let now = facts.lead.map { angleDelta(facts.bearing(to: $0) - facts.heading) } ?? 0
+            let turn = abs(now) > 0.06 ? now : angleDelta(facts.bearing(to: way.point(along + 60)) - facts.heading)
+            let bearing = facts.heading + (turn < 0 ? -1 : 1) * 34 * .pi / 180
+            post = facts.place + SIMD2(sin(bearing), -cos(bearing)) * 26
         }
     }
 
     private mutating func say(_ line: Trip.Line) {
+        guard line.isAdvanced ?? facts.isAdvanced == facts.isAdvanced else { return }
         voice.say(TripVoice.Speech(line, trip.chapters[chapter].prompt == nil ? .story : .teaching))
     }
 
     private mutating func follow(_ dt: Float, _ events: inout [Event]) {
         let now = trip.chapters[chapter]
         if !isAway { time += dt }
+        for (index, line) in now.lines.enumerated() where !asked.contains(index) && isDue(line.on, of: now) {
+            // Two of a kind come one after the other.
+            asked.insert(index)
+            say(line)
+            break
+        }
         if stage == .running {
-            watch.update(dt, facts, since: begun, time: time, past: past, lead: post)
-            for (index, line) in now.lines.enumerated() where !asked.contains(index) && isDue(line.on, of: now) {
-                asked.insert(index)
-                say(line)
-            }
+            watch.update(dt, facts, since: begun, time: time, past: past, lead: facts.lead ?? post)
             if watch.isMet {
                 complete(now, isMet: true)
                 events.append(.met(chapter))
@@ -264,7 +311,9 @@ struct TripGuide {
         let next = trip.chapters[chapter + 1]
         let isAtIt = along > to - next.radius && off < Self.reach
         let isNear = along > to - (next.from ?? next.radius) && off < Self.reach
-        if isAtIt || stage == .done && isNear && voice.isIdle {
+        let isNext =
+            trip.isLesson ? stage == .done && voice.isResting : isAtIt || stage == .done && isNear && voice.isIdle
+        if isNext {
             begin(chapter + 1)
             events.append(.began(chapter))
         }
@@ -273,10 +322,14 @@ struct TripGuide {
     private func isDue(_ cue: Trip.Cue, of now: Trip.Chapter) -> Bool {
         switch cue {
         case .start, .done, .known: false
-        case .facing: watch.isFacing && !voice.waits(for: .start)
-        case .strokes(let count): facts.strokes - begun.strokes >= count && !voice.waits(for: .start)
+        case .facing: stage == .running && watch.isFacing && !voice.waits(for: .start)
+        case .strokes(let count):
+            stage == .running && facts.strokes - begun.strokes >= count && !voice.waits(for: .start)
         case .near(let metres): simd_distance(facts.place, now.at) < metres
         case .wake(let metres): facts.wake.map { $0 < metres && $0 > -20 } ?? false
+        case .slow(let seconds):
+            stage == .running && time > seconds && voice.isIdle && !facts.isOver && !facts.isSwimming
+        case .quiet(let seconds): voice.silence > seconds && voice.isIdle && !isAway && facts.idleStrokes < 4
         }
     }
 
@@ -305,7 +358,7 @@ struct TripGuide {
     }
 
     /// Nobody has to pass. A lesson that does not work out ends without a word.
-    private var hasLapsed: Bool { !watch.isPatient && time > 100 }
+    private var hasLapsed: Bool { !trip.isLesson && !watch.isPatient && time > 100 }
 
     /// The guide's boat keeps ahead on the way.
     private mutating func place(_ dt: Float) {
@@ -313,7 +366,7 @@ struct TripGuide {
         if stage == .running, watch.turnsAway {
             let away = post - facts.place
             let gap = length(away)
-            if gap < 18, gap > 0.1 { post = facts.place + away / gap * 18 }
+            if !watch.wantsClose, gap < 14, gap > 0.1 { post = facts.place + away / gap * 14 }
             return
         }
         post += (berth(along) - post) * (1 - exp(-dt / 2))

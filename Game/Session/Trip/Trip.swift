@@ -9,12 +9,16 @@ struct Trip: Decodable {
     }
 
     struct Line: Decodable {
-        /// What brings it: start, done, known, facing, strokes:1, near:90 or wake:40.
+        /// What brings it: start, done, known, facing, strokes:1, near:90, wake:40, slow:12 or quiet:25.
         let on: Cue
         let text: String
         let seconds: Float
         /// Seconds of quiet after it.
         let gap: Float
+        /// Only for those who call every stroke, or only for those who do not.
+        var isAdvanced: Bool?
+
+        private enum CodingKeys: String, CodingKey { case on, text, seconds, gap, isAdvanced = "advanced" }
     }
 
     /// Said when something goes differently.
@@ -72,16 +76,21 @@ struct Trip: Decodable {
         var start: Start { Start(name: title, note: "", place: at, heading: heading * .pi / 180) }
     }
 
-    enum Prompt: String, Decodable { case forward, turn, look, turnMoving, skeg }
+    enum Prompt: String, Decodable {
+        case forward, turn, left, right, back, look, gaze, turnMoving, lean, brace, roll, skeg
+    }
     enum Ending: String, Decodable { case cut, free }
 
     let name: String
     let lead: Lead
+    /// Each thing is learned by itself: the keys show at once, nothing runs off, and the next begins when one is done.
+    var isLesson = false
     private(set) var chapters: [Chapter]
     let barks: [String: [Bark]]
 
-    static func load(_ resources: URL) throws -> Trip {
-        try JSONDecoder().decode(Trip.self, from: Data(contentsOf: resources.appendingPathComponent("Trip.json")))
+    static func load(_ resources: URL, _ name: String = "Trip") throws -> Trip {
+        try JSONDecoder().decode(
+            Trip.self, from: Data(contentsOf: resources.appendingPathComponent("\(name).json")))
     }
 
     /// The same day at another time of year: every chapter keeps its light, so its hour moves with the sun.
@@ -110,6 +119,10 @@ extension Trip {
         case strokes(Int)
         case near(Float)
         case wake(Float)
+        /// The chapter has lasted so many seconds and still waits.
+        case slow(Float)
+        /// Nobody has said a word for so many seconds, and the player paddles on.
+        case quiet(Float)
 
         init(from decoder: Decoder) throws {
             let text = try decoder.singleValueContainer().decode(String.self)
@@ -123,11 +136,26 @@ extension Trip {
             case ("strokes", let count?): self = .strokes(Int(count))
             case ("near", let metres?): self = .near(metres)
             case ("wake", let metres?): self = .wake(metres)
+            case ("slow", let seconds?): self = .slow(seconds)
+            case ("quiet", let seconds?): self = .quiet(seconds)
             default:
                 throw DecodingError.dataCorrupted(
                     .init(codingPath: decoder.codingPath, debugDescription: "No line comes on \"\(text)\"."))
             }
         }
+    }
+}
+
+extension Trip {
+    private enum Key: String, CodingKey { case name, lead, chapters, barks, lesson }
+
+    init(from decoder: Decoder) throws {
+        let box = try decoder.container(keyedBy: Key.self)
+        name = try box.decode(String.self, forKey: .name)
+        lead = try box.decode(Lead.self, forKey: .lead)
+        chapters = try box.decode([Chapter].self, forKey: .chapters)
+        barks = try box.decode([String: [Bark]].self, forKey: .barks)
+        isLesson = try box.decodeIfPresent(Bool.self, forKey: .lesson) ?? false
     }
 }
 

@@ -1,0 +1,265 @@
+{
+  "name": "Learn to paddle",
+  "lead": {"name": "Lena"},
+  "lesson": true,
+  "chapters": [
+    {
+      "id": "look",
+      "title": "Look around",
+      "at": [-862, 494],
+      "radius": 10,
+      "heading": 254,
+      "sky": {"hour": 9.4, "kind": "clear", "wind": 0.8, "windFrom": 35},
+      "music": "FirstLight",
+      "prompt": "gaze",
+      "goal": {"any": [{"looked": 35}, {"seconds": 16}]},
+      "lines": [
+        {"on": "start", "text": "Hi. I’m Lena.", "seconds": 1.5, "gap": 0.8},
+        {"on": "start", "text": "Give me a few minutes,\nand you can paddle.", "seconds": 3.7, "gap": 0.8},
+        {
+          "on": "start",
+          "text": "First, just look around.\nThe boat stays where it is.",
+          "seconds": 4.4,
+          "gap": 0.8
+        },
+        {"on": "done", "text": "Good. Nothing here is in a hurry.", "seconds": 3.0, "gap": 0.8}
+      ]
+    },
+    {
+      "id": "forward",
+      "title": "Paddle",
+      "at": [-910, 508],
+      "radius": 10,
+      "heading": 254,
+      "sky": {"hour": 9.4, "kind": "clear", "wind": 0.8, "windFrom": 35},
+      "music": "FirstLight",
+      "prompt": "forward",
+      "goal": {"all": [{"strokes": 8}]},
+      "lines": [
+        {
+          "on": "start",
+          "text": "Now paddle. A blade in by your feet,\nand back to your hip.",
+          "seconds": 4.8,
+          "gap": 0.8
+        },
+        {"on": "strokes:1", "text": "Yes. Left and right take turns.", "seconds": 2.9, "gap": 0.8},
+        {"on": "strokes:4", "text": "Slowly. There’s no hurry at all.", "seconds": 2.9, "gap": 0.8},
+        {
+          "on": "slow:14",
+          "text": "Keep it held.\nThe strokes come one after the other.",
+          "seconds": 4.3,
+          "gap": 0.8,
+          "advanced": false
+        },
+        {
+          "on": "slow:14",
+          "text": "One hand for each side. Take turns.",
+          "seconds": 3.2,
+          "gap": 0.8,
+          "advanced": true
+        },
+        {"on": "done", "text": "That’s it. You’re paddling.", "seconds": 2.6, "gap": 0.8}
+      ]
+    },
+    {
+      "id": "glide",
+      "title": "Let it glide",
+      "at": [-949, 519],
+      "radius": 10,
+      "heading": 254,
+      "sky": {"hour": 9.4, "kind": "clear", "wind": 0.8, "windFrom": 35},
+      "music": "FirstLight",
+      "goal": {"all": [{"still": 4}]},
+      "lines": [
+        {"on": "start", "text": "Now stop, and let it glide.", "seconds": 2.6, "gap": 0.8},
+        {"on": "done", "text": "See how far one stroke takes you?", "seconds": 3.0, "gap": 0.8}
+      ]
+    },
+    {
+      "id": "back",
+      "title": "Stop",
+      "at": [-977, 527],
+      "radius": 10,
+      "heading": 254,
+      "sky": {"hour": 9.4, "kind": "clear", "wind": 0.8, "windFrom": 35},
+      "prompt": "back",
+      "goal": {"all": [{"backward": true}]},
+      "lines": [
+        {
+          "on": "start",
+          "text": "Now paddle backwards.\nThat’s also how you stop.",
+          "seconds": 4.0,
+          "gap": 0.8
+        },
+        {"on": "slow:10", "text": "A little longer. First it has to stop.", "seconds": 3.4, "gap": 0.8},
+        {"on": "done", "text": "Good. That’s your brake.", "seconds": 2.4, "gap": 0.8}
+      ]
+    },
+    {
+      "id": "left",
+      "title": "Turn left",
+      "at": [-997, 533],
+      "radius": 10,
+      "heading": 254,
+      "sky": {"hour": 9.4, "kind": "clear", "wind": 0.8, "windFrom": 35},
+      "prompt": "left",
+      "goal": {"all": [{"turned": -45}]},
+      "lines": [
+        {"on": "start", "text": "Now turn left.", "seconds": 1.6, "gap": 0.8},
+        {
+          "on": "start",
+          "text": "You paddle on the right side,\nand the bow goes left.",
+          "seconds": 4.4,
+          "gap": 0.8
+        },
+        {"on": "slow:12", "text": "Keep going. The boat turns late.", "seconds": 2.9, "gap": 0.8},
+        {"on": "done", "text": "There it goes.", "seconds": 1.6, "gap": 0.8}
+      ]
+    },
+    {
+      "id": "right",
+      "title": "Turn right",
+      "at": [-1016, 538],
+      "radius": 10,
+      "heading": 254,
+      "sky": {"hour": 9.4, "kind": "clear", "wind": 0.8, "windFrom": 35},
+      "prompt": "right",
+      "goal": {"all": [{"turned": 45}]},
+      "lines": [
+        {"on": "start", "text": "And now back to the right.", "seconds": 2.5, "gap": 0.8},
+        {"on": "start", "text": "So the blade goes in on the left.", "seconds": 3.0, "gap": 0.8},
+        {"on": "slow:12", "text": "Keep going, until you see me again.", "seconds": 3.2, "gap": 0.8},
+        {"on": "done", "text": "You’ve got it.", "seconds": 1.6, "gap": 0.8}
+      ]
+    },
+    {
+      "id": "follow",
+      "title": "Come to me",
+      "at": [-1045, 546],
+      "radius": 10,
+      "heading": 254,
+      "sky": {"hour": 9.4, "kind": "clear", "wind": 0.8, "windFrom": 35},
+      "prompt": "turnMoving",
+      "goal": {"all": [{"facing": "lead", "within": 25, "for": 0.5}, {"close": 16}]},
+      "lines": [
+        {"on": "start", "text": "Now find my boat.\nI’m on your {side}.", "seconds": 3.2, "gap": 0.8},
+        {"on": "start", "text": "Turn {side}, and paddle over to me.", "seconds": 3.1, "gap": 0.8},
+        {"on": "slow:14", "text": "You can paddle and turn at once.", "seconds": 2.9, "gap": 0.8},
+        {"on": "done", "text": "There you are.", "seconds": 1.6, "gap": 0.8}
+      ]
+    },
+    {
+      "id": "together",
+      "title": "Paddle with me",
+      "at": [-1064, 552],
+      "radius": 10,
+      "heading": 254,
+      "sky": {"hour": 9.4, "kind": "clear", "wind": 0.8, "windFrom": 35},
+      "goal": {"all": [{"seconds": 42}]},
+      "lines": [
+        {"on": "start", "text": "Now come along with me for a bit.", "seconds": 3.0, "gap": 0.8},
+        {"on": "start", "text": "Look far ahead, and not at the bow.", "seconds": 3.2, "gap": 0.8},
+        {
+          "on": "start",
+          "text": "Long arms, and turn from the chest.\nThat’s where the strength is.",
+          "seconds": 5.3,
+          "gap": 0.8
+        },
+        {
+          "on": "quiet:9",
+          "text": "Hear that? Hardly any splash.\nThat’s how it should sound.",
+          "seconds": 4.8,
+          "gap": 0.8
+        }
+      ]
+    },
+    {
+      "id": "lean",
+      "title": "Lean",
+      "at": [-1083, 557],
+      "radius": 10,
+      "heading": 254,
+      "sky": {"hour": 9.4, "kind": "clear", "wind": 0.8, "windFrom": 35},
+      "prompt": "lean",
+      "goal": {"all": [{"lean": 1.2}]},
+      "lines": [
+        {
+          "on": "start",
+          "text": "Now tip the boat a little.\nLoose hips, and keep your head up.",
+          "seconds": 5.1,
+          "gap": 0.8
+        },
+        {"on": "done", "text": "Feel that? It wants to come back up.", "seconds": 3.2, "gap": 0.8}
+      ]
+    },
+    {
+      "id": "brace",
+      "title": "Brace",
+      "at": [-1102, 563],
+      "radius": 10,
+      "heading": 254,
+      "sky": {"hour": 9.4, "kind": "clear", "wind": 0.8, "windFrom": 35},
+      "prompt": "brace",
+      "goal": {"all": [{"brace": 1.5}]},
+      "lines": [
+        {"on": "start", "text": "And if it tips too far?", "seconds": 2.3, "gap": 0.8},
+        {
+          "on": "start",
+          "text": "Lay the blade flat on the water,\nand lean on it.",
+          "seconds": 4.1,
+          "gap": 0.8
+        },
+        {"on": "done", "text": "That’s a brace. It holds you up.", "seconds": 2.9, "gap": 0.8}
+      ]
+    },
+    {
+      "id": "roll",
+      "title": "Get wet",
+      "at": [-1131, 571],
+      "radius": 10,
+      "heading": 254,
+      "sky": {"hour": 9.4, "kind": "clear", "wind": 0.8, "windFrom": 35},
+      "prompt": "roll",
+      "goal": {"any": [{"rolled": true}, {"seconds": 45}]},
+      "lines": [
+        {"on": "start", "text": "One last thing, and it’s a wet one.", "seconds": 3.2, "gap": 0.8},
+        {
+          "on": "start",
+          "text": "Tip right over, and keep holding.\nYou’ll come up on the other side.",
+          "seconds": 5.5,
+          "gap": 0.8
+        },
+        {"on": "slow:20", "text": "Not today? That’s fine, too.", "seconds": 2.6, "gap": 0.8}
+      ]
+    },
+    {
+      "id": "end",
+      "title": "Off you go",
+      "at": [-1247, 604],
+      "radius": 10,
+      "heading": 254,
+      "sky": {"hour": 9.4, "kind": "clear", "wind": 0.8, "windFrom": 35},
+      "music": "FirstLight",
+      "goal": {"all": [{"seconds": 3}]},
+      "lines": [
+        {"on": "start", "text": "That’s all you need.", "seconds": 2.1, "gap": 0.8},
+        {"on": "start", "text": "The rest you learn on the way.", "seconds": 2.8, "gap": 0.8}
+      ],
+      "then": "free"
+    }
+  ],
+  "barks": {
+    "up": [{"text": "There you are. Nicely done.", "seconds": 2.6}],
+    "late:25": [{"text": "No hurry. I’m here.", "seconds": 2.0}],
+    "late:70": [{"text": "We can just float a while.", "seconds": 2.5}],
+    "astray:1": [{"text": "Over here. On your {side}.", "seconds": 2.5}],
+    "astray:2": [{"text": "I’ll come to you.", "seconds": 2.0}],
+    "wander": [{"text": "That way is good, too. Lead on.", "seconds": 2.9}],
+    "blown": [{"text": "That gust took us both.\nCome back in slowly.", "seconds": 3.9}],
+    "far:250": [{"text": "Shall we go back to where we were?", "seconds": 3.1}],
+    "aground": [{"text": "Stones. Push off backwards.", "seconds": 2.6}],
+    "over": [{"text": "You’re fine. Hold roll, and come up.", "seconds": 3.3}],
+    "swimming": [{"text": "Hold on to the boat.\nClimb in from the side.", "seconds": 3.9}],
+    "tired": [{"text": "Rest a bit. The boat still moves.", "seconds": 3.0}]
+  }
+}

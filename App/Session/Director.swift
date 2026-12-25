@@ -226,7 +226,7 @@ final class Director {
             from: SIMD2(kayak.position.x, kayak.position.z),
             begun: Journey.Start(
                 hour: scene.weather.hour, heading: atan2(kayak.forward.x, -kayak.forward.z),
-                chapter: guide?.chapter), guide: guide)
+                chapter: guide.flatMap { $0.trip.isLesson ? nil : $0.chapter }), guide: guide)
         world.map { scene.forgetEvents($0.events, seed: .random(in: 1...9999)) }
         strokes = StrokeInput()
         board = StrokeBoard()
@@ -248,15 +248,17 @@ final class Director {
     }
 
     /// `weather` is nil for the day the player picked. A chapter of the guided day brings its own.
-    func begin(at start: Start, chapter: Int? = nil, weather: Weather? = nil) {
-        if opens(chapter, weather) { return showOpening() }
+    /// `tour` is the guided day, unless it is the lesson.
+    func begin(at start: Start, chapter: Int? = nil, weather: Weather? = nil, tour: Trip? = nil) {
+        if tour == nil, opens(chapter, weather) { return showOpening() }
         // For a start close by, the water outside is the place itself, and nothing has to be put anywhere.
         let isHere =
             simd_distance(start.place, Boathouse.start.place) < 250 && settings.cameras.view == .seated
-        let sky = chapter.flatMap { world?.trip.chapters[$0].sky.weather } ?? weather ?? settings.outing.opening
+        let tour = tour ?? world?.trip
+        let sky = chapter.flatMap { tour?.chapters[$0].sky.weather } ?? weather ?? settings.outing.opening
         // She waits on the water when the doors open.
-        if isHere, let world, let chapter {
-            meetLead(TripGuide(world.trip, from: chapter, at: Boathouse.start.place), world.scene)
+        if isHere, let world, let tour, let chapter {
+            meetLead(TripGuide(tour, from: chapter, at: Boathouse.start.place), world.scene)
         }
         depart(isHere: isHere, in: sky) { [self] in
             guard let world else { return }
@@ -266,8 +268,8 @@ final class Director {
             departure = nil
             scene.weather = sky
             settings.outing.apply(to: &scene.days)
-            let from = isOut ? Boathouse.start.place : start.place
-            let guide = chapter.map { TripGuide(world.trip, from: $0, at: from) }
+            let place = isOut ? Boathouse.start.place : start.place
+            let guide = chapter.flatMap { from in tour.map { TripGuide($0, from: from, at: place) } }
             if guide != nil { prepare(scene) }
             if isOut {
                 scene.adopt(start)
@@ -282,6 +284,11 @@ final class Director {
     func beginTrip(from chapter: Int) {
         guard let chapters = world?.trip.chapters, chapters.indices.contains(chapter) else { return }
         begin(at: chapters[chapter].start, chapter: chapter)
+    }
+
+    func beginLesson() {
+        guard let lesson = world?.lesson else { return }
+        begin(at: lesson.chapters[0].start, chapter: 0, tour: lesson)
     }
 
     /// What the page of a trip is for.
@@ -380,10 +387,10 @@ final class Director {
             scene.frozen = false
             var again: TripGuide?
             if let guide = journey?.guide {
-                let start = world.trip.chapters[guide.chapter].start
-                scene.begin(at: start)
-                again = TripGuide(world.trip, from: guide.chapter)
-                scene.weather = world.trip.chapters[guide.chapter].sky.weather
+                let chapter = guide.trip.chapters[guide.chapter]
+                scene.begin(at: chapter.start)
+                again = TripGuide(guide.trip, from: guide.chapter)
+                scene.weather = chapter.sky.weather
                 prepare(scene)
                 again.map { meetLead($0, scene) }
             } else {
@@ -393,7 +400,7 @@ final class Director {
                 from: scene.start.place,
                 begun: Journey.Start(
                     hour: scene.weather.hour, heading: scene.start.heading,
-                    chapter: again?.chapter), guide: again)
+                    chapter: again.flatMap { $0.trip.isLesson ? nil : $0.chapter }), guide: again)
             scene.forgetEvents(world.events, seed: .random(in: 1...9999))
             readout.speed = 0
             interface.stage = .playing

@@ -10,6 +10,19 @@ enum Goal: Decodable {
     case strokes(Int)
     /// The bow within some degrees of the guide's boat, or of a compass bearing, for some seconds.
     case facing(Target, within: Float, hold: Float)
+    /// The bow has come round by so many degrees, to the left below zero.
+    case turned(Float)
+    /// The boat moves backwards.
+    case backward
+    /// The boat runs at so many metres a second.
+    case pace(Float)
+    /// Metres to the guide's boat.
+    case close(Float)
+    /// The blade lies flat on the water, or the boat on its side, for some seconds.
+    case brace(Float)
+    case lean(Float)
+    /// Went over and came back up.
+    case rolled
     /// Metres past the place along the way.
     case passed(Float)
     /// Seconds without a stroke.
@@ -41,7 +54,9 @@ enum Goal: Decodable {
     }
 
     private enum Key: String, CodingKey {
-        case looked, lookedDown, strokes, facing, passed, still, skeg, bank, wake, seconds, within, hold = "for"
+        case turned, rolled, backward, pace, close, brace, lean, looked, lookedDown, strokes, facing, passed,
+            still, skeg,
+            bank, wake, seconds, within, hold = "for"
     }
 
     init(from decoder: Decoder) throws {
@@ -58,6 +73,20 @@ enum Goal: Decodable {
             self = .facing(
                 bearing.map(Target.bearing) ?? .lead, within: try number(.within) ?? 15,
                 hold: try number(.hold) ?? 1)
+        } else if let degrees = try number(.turned) {
+            self = .turned(degrees)
+        } else if box.contains(.rolled) {
+            self = .rolled
+        } else if box.contains(.backward) {
+            self = .backward
+        } else if let speed = try number(.pace) {
+            self = .pace(speed)
+        } else if let metres = try number(.close) {
+            self = .close(metres)
+        } else if let seconds = try number(.brace) {
+            self = .brace(seconds)
+        } else if let seconds = try number(.lean) {
+            self = .lean(seconds)
         } else if let metres = try number(.passed) {
             self = .passed(metres)
         } else if let seconds = try number(.still) {
@@ -93,6 +122,14 @@ enum Goal: Decodable {
     }
 
     fileprivate var isFacing: Bool { if case .facing = self { true } else { false } }
+
+    /// Whether the boat does something else for it than follow the way.
+    fileprivate var leavesCourse: Bool {
+        switch self {
+        case .facing, .turned, .backward, .close: true
+        default: false
+        }
+    }
 }
 
 /// Watches the goals of one chapter. What was met once stays met.
@@ -115,6 +152,9 @@ struct GoalWatch {
     var isPatient: Bool { group.goals.contains(where: \.isPatient) }
     /// Whether the player has to turn away from the course for it.
     var turnsAway: Bool { group.goals.contains(where: \.isFacing) }
+    /// The player comes up to the guide's boat.
+    var wantsClose: Bool { group.goals.contains { if case .close = $0 { true } else { false } } }
+    var leavesCourse: Bool { group.goals.contains(where: \.leavesCourse) }
 
     /// `lead` is where the guide's boat lies, and `past` is how far the boat is past the place of the chapter.
     mutating func update(
@@ -138,6 +178,16 @@ struct GoalWatch {
                 }
                 isFacing = abs(angleDelta(bearing - facts.heading)) * 180 / .pi <= within
                 met[index] = hold(isFacing, for: seconds)
+            case .turned(let degrees):
+                let turned = angleDelta(facts.heading - begun.heading) * 180 / .pi
+                met[index] = degrees < 0 ? turned <= degrees : turned >= degrees
+            case .backward: met[index] = hold(facts.speed < -0.25, for: 0.6)
+            case .pace(let speed): met[index] = hold(facts.speed >= speed, for: 1)
+            case .close(let metres):
+                met[index] = facts.lead.map { simd_distance($0, facts.place) < metres } ?? true
+            case .brace(let seconds): met[index] = hold(facts.isBracing, for: seconds)
+            case .lean(let seconds): met[index] = hold(facts.isLeaning, for: seconds)
+            case .rolled: met[index] = facts.rolls > begun.rolls
             case .passed(let metres): met[index] = past >= metres
             case .still(let seconds): met[index] = hold(facts.idleStrokes > 1.5, for: seconds)
             case .skeg: met[index] = facts.skegDown

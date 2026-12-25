@@ -97,9 +97,10 @@ private struct MenuTrial {
 
     /// Presses every control of every page, once by key and once by mouse, while the light stands somewhere else.
     func press(_ pages: [Interface.Page]) {
-        // No lake is loaded here, so the guided trip has nowhere to go. Return goes out from every row but the doors.
+        // No lake is loaded here, so neither the guided trip nor the lesson has anywhere to go. Return goes out from every row but the doors.
         func leaves(_ spot: Spot, _ row: MenuRow, _ step: Director.Step) -> Bool {
-            spot.page == .trip(.guided) && step == .choose && row.verb != "Open"
+            row.title == "Learn to paddle"
+                || spot.page == .trip(.guided) && step == .choose && row.verb != "Open"
         }
         var (dead, wrong, count) = ([String](), [String](), 0)
         let spots = pages.flatMap { page in
@@ -124,7 +125,9 @@ private struct MenuTrial {
                     show(spot)
                     director.focus(on: index)
                 }
-                if !leaves(spot, row, .choose) || row.title != "Go out" { click(spot, index, &dead, &wrong) }
+                if !leaves(spot, row, .choose) || !["Go out", "Learn to paddle"].contains(row.title) {
+                    click(spot, index, &dead, &wrong)
+                }
             }
         }
         for line in dead + wrong { print("  \(line)") }

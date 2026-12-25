@@ -38,7 +38,11 @@ extension Director {
     private func gesture(_ event: TripGuide.Event, _ guide: TripGuide, _ lead: Lead) {
         switch event {
         case .began(let chapter) where chapter > guide.first:
-            if let next = guide.next { lead.ask(.point, towards: next.at) }
+            if guide.isCalling {
+                lead.ask(.greet)
+            } else if let next = guide.next {
+                lead.ask(.point, towards: next.at)
+            }
         case .met(0), .finished: lead.ask(.greet)
         case .strayed: lead.ask(.knock)
         default: break
@@ -49,6 +53,7 @@ extension Director {
         if let guide = trip.guide, let lead = scene.lead { gesture(event, guide, lead) }
         switch event {
         case .began(let chapter):
+            guard trip.guide?.trip.isLesson != true else { return }
             progress.chapter = max(chapter, progress.chapter ?? 0)
             trip.keepsakes.note(trip.time)
             if trip.guide?.trip.chapters[chapter].meetsSteamer == true { scene.steamer.whistle() }
@@ -63,6 +68,7 @@ extension Director {
         case .finished:
             scene.steamer.castOff()
             settings.outing.apply(to: &scene.days)
+            if trip.guide?.trip.isLesson == true { return offerDay() }
             (untilLookBack, stillness) = (Self.offer, 0)
         }
     }
@@ -74,6 +80,7 @@ extension Director {
         scene.beacons = signs == .none ? [] : guide.beacons
         scene.lane = signs == .all ? guide.lane : nil
         scene.lead?.post = guide.post
+        scene.lead?.isTalking = guide.isTalking && !guide.isFree
         guard !guide.isFree else {
             if let lead = scene.lead, !lead.body.habits.isSaying { sendHome(lead, scene) }
             return
@@ -99,6 +106,22 @@ extension Director {
         return guide.prompt.map { [$0.keys(settings.controlMode)] } ?? []
     }
 
+    /// Who can paddle now may go on with her at once.
+    private func offerDay() {
+        progress.canPaddle = true
+        halt(on: .pause)
+        ask(
+            Interface.Question(
+                title: "Come with Lena?",
+                note:
+                    "She paddles to Giessbach today. It takes about twenty minutes. Or stay here, and paddle where you like.",
+                no: "Stay here", yes: "Go with her", cancel: { [self] in resume() }
+            ) { [self] in
+                interface.show(nil)
+                beginTrip(from: 0)
+            })
+    }
+
     /// She lives at Giessbach. Once the day is over she paddles off round the corner.
     private func sendHome(_ lead: Lead, _ scene: Scene) {
         lead.post = Self.leadsHome
@@ -117,11 +140,20 @@ extension Trip.Prompt {
             return isAdvanced
                 ? ([.placeWide, .pullLeft, .pullRight], "Wide strokes turn")
                 : ([.left, .right], "One tap, one turn")
+        case .left: return isAdvanced ? ([.placeWide, .pullRight], "Turns left") : ([.left], "Turns left")
+        case .right: return isAdvanced ? ([.placeWide, .pullLeft], "Turns right") : ([.right], "Turns right")
+        case .back: return isAdvanced ? ([.pushLeft, .pushRight], "Backwards") : ([.back], "Backwards")
+        case .gaze: return ([.lookLeft, .lookRight], "Look around")
         case .look: return ([.lookDown], "Look down")
+        case .lean: return isAdvanced ? ([.edgeLeft, .edgeRight], "Lean") : ([.leanLeft, .leanRight], "Lean")
+        case .brace:
+            return isAdvanced
+                ? ([.placeSupport, .pullLeft, .pullRight], "Lay the blade flat") : ([.brace], "Hold")
         case .turnMoving:
             return isAdvanced
                 ? ([.placeWide, .pullLeft, .pullRight], "Wide strokes on one side")
                 : ([.forward, .left, .right], "Together")
+        case .roll: return ([.roll], "Hold")
         case .skeg: return ([.skeg], "Skeg down")
         }
     }
