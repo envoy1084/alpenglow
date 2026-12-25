@@ -73,9 +73,11 @@ inline Sample bank(float3 world, float footprint, float3 n, float3 fine, Spot sp
     if (on.cliff > 0.) {
         float2 side = at;
         // Walls under trees or beside a fall stay damp, dark and mossy.
-        Sample crag = matter(rock, spot, 3.7, side, colors, reliefs);
-        Sample split = matter(face, spot, 5.1, side * 1.7, colors, reliefs);
-        crag = blend(crag, split, smoothstep(.4, .6, brokenNoise(side * .21)));
+        float broken = smoothstep(.4, .6, brokenNoise(side * .21));
+        Sample crag = broken < 1. ? matter(rock, spot, 3.7, side, colors, reliefs)
+                                  : matter(face, spot, 5.1, side * 1.7, colors, reliefs);
+        if (broken > 0. && broken < 1.)
+            crag = blend(crag, matter(face, spot, 5.1, side * 1.7, colors, reliefs), broken);
         // A finer read of the same stone keeps it crisp when the eye is close.
         Sample chip = matter(rock, spot, .97, side * 3., colors, reliefs);
         crag.color *= clamp(luminance(chip.color) / .2, .45, 1.7);

@@ -114,8 +114,16 @@ inline Sample matter(int layer, Spot spot, float size, float2 seed, texture2d_ar
     gradient2d step(across, down), turned(turn * across, turn * down);
     float pick = smoothstep(.46, .54, brokenNoise(seed * .13 + float(layer) * 5.1));
     float2 q = turn * p + 3.7;
-    float4 a = colors.sample(tiled, p, layer, step), b = colors.sample(tiled, q, layer, turned);
-    float4 ra = reliefs.sample(tiled, p, layer, step), rb = reliefs.sample(tiled, q, layer, turned);
+    // Most ground shows only one of the two looks, and four samples of the scans are what it costs.
+    float4 a = 0., b = 0., ra = 0., rb = 0.;
+    if (pick < 1.) {
+        a = colors.sample(tiled, p, layer, step);
+        ra = reliefs.sample(tiled, p, layer, step);
+    }
+    if (pick > 0.) {
+        b = colors.sample(tiled, q, layer, turned);
+        rb = reliefs.sample(tiled, q, layer, turned);
+    }
     float w = saturate(pick + (rb.b - ra.b) * .8 * (1. - abs(pick * 2. - 1.)));
     Sample s;
     s.color = mix(a.rgb, b.rgb, w);
