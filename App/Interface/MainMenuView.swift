@@ -76,33 +76,40 @@ struct WordList: View {
     private var interface: Interface { director.interface }
 
     var body: some View {
-        let foot = rows.firstIndex(where: \.apart) ?? rows.count
-        VStack(alignment: .leading, spacing: 0) {
-            ForEach(0..<foot, id: \.self) { index in line(index) }
-            Spacer(minLength: 12 * scale)
-            HStack(spacing: 34 * scale) { ForEach(foot..<rows.count, id: \.self) { index in small(index) } }
+        ViewThatFits(in: .vertical) {
+            list(row: 80)
+            list(row: 66)
         }
         .animation(isCalm ? nil : .easeOut(duration: 0.16), value: interface.row)
     }
 
+    private func list(row height: Double) -> some View {
+        let foot = rows.firstIndex(where: \.apart) ?? rows.count
+        return VStack(alignment: .leading, spacing: 0) {
+            ForEach(0..<foot, id: \.self) { index in line(index, height) }
+            Spacer(minLength: 12 * scale)
+            HStack(spacing: 34 * scale) { ForEach(foot..<rows.count, id: \.self) { index in small(index) } }
+        }
+    }
+
     private var isCalm: Bool { interface.settings.reading.reduceMotion || interface.isStill }
 
-    private func line(_ index: Int) -> some View {
+    /// Every word has room for its note, so nothing moves under a pointer that goes down the list.
+    private func line(_ index: Int, _ height: Double) -> some View {
         let isLit = interface.row == index
         return VStack(alignment: .leading, spacing: 0) {
             Text(rows[index].title).font(Typeface.words(42 * scale, isLit ? 610 : 440)).fixedSize()
                 .foregroundStyle(isLit ? Palette.chosen : Palette.words.opacity(0.64))
                 .shadow(color: isLit ? Color(hex: 0xFFAA5A).opacity(0.45) : .clear, radius: 17 * scale)
                 .scaleEffect(isLit ? 1 : 0.77, anchor: .leading)
-                .frame(height: 53 * scale)
+                .frame(height: 49 * scale)
             if isLit, !rows[index].note.isEmpty {
                 Text(rows[index].note).font(Typeface.words(20 * scale, 490))
-                    .foregroundStyle(Palette.words.opacity(0.84))
-                    .padding(.top, 1 * scale).padding(.bottom, 15 * scale).transition(.opacity)
+                    .foregroundStyle(Palette.words.opacity(0.84)).lineLimit(1).fixedSize()
+                    .frame(height: 22 * scale, alignment: .top).transition(.opacity)
             }
         }
-        // The note belongs to its word, so the pointer that chose the word still rests on it.
-        .frame(width: 470 * scale, alignment: .leading)
+        .frame(width: 470 * scale, height: height * scale, alignment: .topLeading)
         .contentShape(Rectangle())
         .onHover { if $0 { director.hover(index) } }
         .onTapGesture { director.press(index) }

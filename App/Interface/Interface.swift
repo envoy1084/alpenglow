@@ -154,6 +154,9 @@ final class Interface {
     var bindingSets = BindingSets()
     var outfits = OutfitBook()
     var bindings: Bindings { bindingSets[settings.controlMode] }
+    /// Rows are read from the director, which no view can watch. Who reads them watches these instead, or a legend
+    /// goes on offering to undo what has been undone.
+    func watchChoices() { _ = (settings, bindingSets, outfits, progress, machine) }
     var machine = SettingRow.Machine()
     /// The controller in use, if there is one.
     var pad: GCExtendedGamepad?

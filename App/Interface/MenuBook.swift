@@ -28,7 +28,8 @@ struct MenuBook {
     }
 
     func rows(_ page: Interface.Page) -> [MenuRow] {
-        switch page {
+        interface.watchChoices()
+        return switch page {
         case .main: main
         case .trip(let kind): trip(kind)
         case .settings(let page): settings(page)

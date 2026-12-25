@@ -64,6 +64,7 @@ struct TripTable: View {
     let kind: Interface.Trip
     @Environment(\.textScale) private var scale
     @State private var over: Int?
+    @State private var pinOver: Int?
     private var interface: Interface { director.interface }
 
     var body: some View {
@@ -76,7 +77,7 @@ struct TripTable: View {
     }
 
     private func pins(_ spots: TableSpots) -> some View {
-        let heads = Start.all.map { spots($0.place, lift: Boathouse.pin) }
+        let heads = heads(spots)
         return ForEach(Array(Start.all.enumerated()), id: \.offset) { index, start in
             if start.way.isEmpty {
                 pin(index, start, heads)
@@ -84,6 +85,10 @@ struct TripTable: View {
                 Thread(path: spots.thread(start.way)).transition(.opacity)
             }
         }
+    }
+
+    private func heads(_ spots: TableSpots) -> [CGPoint] {
+        Start.all.map { spots($0.place, lift: Boathouse.pin) }
     }
 
     private func pin(_ index: Int, _ start: Start, _ heads: [CGPoint]) -> some View {
@@ -104,7 +109,19 @@ struct TripTable: View {
         let stops = trip?.chapters ?? []
         let reached = director.progress.chapter ?? 0
         let evening = trip.map { $0.end(of: 0) + 1 } ?? 0
+        let heads = heads(spots)
         return ZStack {
+            // The pins stand in the wood on this page too.
+            ForEach(Array(Start.all.enumerated()), id: \.offset) { index, start in
+                if start.way.isEmpty {
+                    let isOver = pinOver == index
+                    PinName(name: isOver ? start.name : "", isChosen: false, isOver: isOver, isLeft: false)
+                        .onHover { pinOver = $0 ? index : nil }
+                        .onTapGesture { director.pick(start) }
+                        .accessibilityLabel(start.name)
+                        .position(heads[index])
+                }
+            }
             Thread(path: spots.thread(stops.prefix(evening).map(\.at)))
             Thread(path: spots.thread(stops.dropFirst(evening).map(\.at)))
             ForEach(Array(stops.enumerated()), id: \.offset) { index, stop in
@@ -112,12 +129,20 @@ struct TripTable: View {
                 Bead(isOpen: index <= reached, isLit: index == interface.chapter || over == index)
                     .overlay(alignment: .top) {
                         if isNamed {
-                            Text(stop.title).font(Typeface.words(19 * scale, 560)).legible().fixedSize()
-                                .offset(y: -16 * scale)
+                            VStack(spacing: 0) {
+                                Text(stop.title).font(Typeface.words(19 * scale, 560))
+                                if index > reached {
+                                    Text("Still to come").font(Typeface.words(15 * scale, 480)).opacity(0.8)
+                                }
+                            }
+                            .legible().fixedSize().frame(height: 0, alignment: .bottom)
+                            .offset(y: 6 * scale)
                         }
                     }
                     .onHover { over = $0 ? index : nil }
                     .onTapGesture { if index <= reached { director.press(0, choice: index) } }
+                    .accessibilityElement(children: .ignore).accessibilityLabel(stop.title)
+                    .accessibilityAddTraits(index <= reached ? .isButton : [])
                     .position(spots(stop.at))
             }
         }

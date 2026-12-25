@@ -22,7 +22,13 @@ struct RowView: View {
         .contentShape(Rectangle())
         .onTapGesture { director.press(index) }
         .onHover { if $0 { director.hover(index) } }
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(row.title).accessibilityValue(row.spoken(interface))
+        .accessibilityAction { director.press(index) }
+        .accessibilityAdjustableAction { way in
+            director.focus(on: index)
+            director.step(way == .increment ? .right : .left)
+        }
         .accessibilityAddTraits(lit ? [.isButton, .isSelected] : .isButton)
     }
 
@@ -54,12 +60,12 @@ struct RowView: View {
                 word(
                     22, lit ? 660 : 520,
                     lit ? Palette.chosen : row.isChosen || row.verb == "Open" ? Palette.warm : Palette.words)
-                if row.isChosen { mark.accessibilityLabel("Chosen") }
+                if row.isChosen { mark }
             }
         default:
             HStack(spacing: 10 * scale) {
                 word(22, lit ? 660 : 500, lit ? Palette.chosen : Palette.words)
-                if row.isChanged { mark.accessibilityLabel("Changed") }
+                if row.isChanged { mark }
             }
         }
     }

@@ -15,8 +15,9 @@ struct KeyLegend: View {
     }
 
     var body: some View {
+        let entries = entries
         // With large words the last ones give way, never the way back.
-        ViewThatFits(in: .horizontal) {
+        return ViewThatFits(in: .horizontal) {
             ForEach(Array(stride(from: entries.count, through: 1, by: -1)), id: \.self) { count in
                 HStack(spacing: 26 * scale) { ForEach(entries.prefix(count)) { line($0) } }
             }
@@ -25,7 +26,9 @@ struct KeyLegend: View {
     }
 
     private func line(_ entry: Entry) -> some View {
-        LegendButton(glyphs: entry.glyphs, label: entry.label) { if let step = entry.step { director.step(step) } }
+        LegendButton(
+            glyphs: entry.glyphs, label: entry.label,
+            run: entry.step.map { step in { director.step(step) } })
     }
 
     private var entries: [Entry] {
@@ -45,7 +48,7 @@ struct KeyLegend: View {
         } else if let row, !row.verb.isEmpty, !row.isIdle {
             add(["Return"], [.south], row.verb, .choose)
         }
-        if case .trip = page { add(["S"], [.west], "Surprise me", .surprise) }
+        if page == .trip(.free) { add(["S"], [.west], "Surprise me", .surprise) }
         if row?.isChanged == true || row?.key.hasPrefix("own") == true {
             add(["⌫"], [.north], row?.isChanged == true ? "Undo this one" : "Throw away", .usual)
         }
@@ -74,7 +77,7 @@ struct LegendButton: View {
                 .foregroundStyle(isOver ? Palette.warm : Palette.words.opacity(0.82))
         }
         .frame(minHeight: 40 * scale)
-        .contentShape(Rectangle()).onHover { isOver = $0 }.onTapGesture { run?() }
-        .accessibilityElement(children: .combine).accessibilityAddTraits(.isButton)
+        .contentShape(Rectangle()).onHover { isOver = $0 && run != nil }.onTapGesture { run?() }
+        .accessibilityElement(children: .combine).accessibilityAddTraits(run == nil ? [] : .isButton)
     }
 }

@@ -55,6 +55,23 @@ struct MenuRow: Identifiable {
         }
     }
 
+    /// What the row says beside its name, for those who listen to the page.
+    @MainActor func spoken(_ interface: Interface) -> String {
+        let value: String =
+            switch kind {
+            case .action, .go: isChosen ? "Chosen" : ""
+            case .drawer(let isOpen, _): isOpen ? "Open" : ""
+            case .piece(let isOn, _): isOn ? "On the boat" : "Ashore"
+            case .choice(let names, let now, _): now.map { names[$0] } ?? "Your own"
+            case .amount(_, let label, _, _, _): label
+            case .swatches(let paints, let now, _): paints[now].title
+            case .hour(let hour, _, _): String(format: "%d:%02d", Int(hour), Int(hour * 60) % 60)
+            case .key(let action, let device):
+                interface.bindings[action, device].compactMap { $0?.label }.joined(separator: ", ")
+            }
+        return isChanged ? [value, "Changed"].filter { !$0.isEmpty }.joined(separator: ", ") : value
+    }
+
     static func act(
         _ title: String, _ note: String = "", heading: String = "", apart: Bool = false, verb: String = "",
         _ run: @escaping () -> Void

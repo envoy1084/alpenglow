@@ -70,7 +70,9 @@ extension Director {
         focus(on: index)
         switch rows[index].kind {
         case .choice(_, let now, let set):
-            guard let choice, choice != now, !rows[index].isIdle else { return }
+            // On the name of a thing a click goes to the next it can be, as Return does.
+            guard let choice else { return choose() }
+            guard choice != now, !rows[index].isIdle else { return }
             sound?.touch(.move)
             set(choice)
         case .swatches(_, let now, let set):
@@ -156,6 +158,12 @@ extension Director {
         press(row)
     }
 
+    /// A click on a pin that stands in the table while the guided day is open: that shore is for paddling freely.
+    func pick(_ start: Start) {
+        interface.start = start
+        show(.trip(.free))
+    }
+
     func ask(_ question: Interface.Question) {
         interface.question = question
         interface.open(.question)
@@ -169,9 +177,9 @@ extension Director {
 
     /// Any place, hour and sky, but one worth going out for.
     private func surprise() {
-        guard case .trip(let kind) = interface.page else { return }
+        guard interface.page == .trip(.free) else { return }
         sound?.touch(.choose)
-        if kind == .free { interface.start = Start.all.filter { $0 != interface.start }.randomElement()! }
+        interface.start = Start.all.filter { $0 != interface.start }.randomElement()!
         settings.outing.hour = (Float.random(in: 5.5...21.5) * 4).rounded() / 4
         settings.outing.weather = Weather.Kind.allCases.randomElement()!
         settings.outing.season = Outing.Season.allCases.randomElement()!
