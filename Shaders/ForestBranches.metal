@@ -134,8 +134,9 @@ void spreadLeaves(LeafMesh mesh, const object_data Boughs &boughs [[payload]],
         bendTwig(mesh, lane, run, boughs.plant, p, kinds[p.kind], points, f);
         return;
     }
-    // The third point of a folded twig lies on its stem.
-    bool folded = points[run.first].tag.y >= firstTwig && points[run.first + 2].uv.x == .5h;
+    // A blade has the same fold as a twig, but its stem sits in one of four atlas columns.
+    uint layer = points[run.first].tag.y;
+    bool folded = layer == bladeLayer || (layer >= firstTwig && points[run.first + 2].uv.x == .5h);
     uint count = uint(run.count);
     uint quads = folded ? count / 3 : count / 4;
     if (lane == 0)

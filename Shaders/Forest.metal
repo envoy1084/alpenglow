@@ -28,7 +28,7 @@ kernel void findPlants(uint id [[thread_position_in_grid]], constant Frame &f [[
                        device FlatArguments *pictures [[buffer(5)]], device Seen *seen [[buffer(6)]],
                        device atomic_uint &trees [[buffer(7)]], device const float4 *groups [[buffer(8)]],
                        texture2d<float> pyramid [[texture(0)]], texture2d<float> ridges [[texture(1)]]) {
-    if (sight.share < 1. && hash(float2(id % 4099, id / 4099)) >= sight.share)
+    if (sight.share < 1. && hash(float2(id % 4099, id / 4099)) >= sight.share && plants[id].spare == 0)
         return;
     float4 patch = groups[id / 32];
     float3 where = patch.xyz - f.eye.xyz;

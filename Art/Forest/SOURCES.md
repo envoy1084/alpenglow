@@ -19,7 +19,7 @@ Run `make forest` from the repository root to fetch and cache the 2K Poly Haven 
 
 The height in each mesh header runs from the trunk foot to the highest tip. The separate lower bound includes branches hanging below the foot. The renderer frames the pictures with the finest mesh and tests visibility against the bounds of all four meshes. Rebuild the whole set together when the header changes.
 
-After the lake and buildings are in place, run `Art/Forest/plant.py`, `Art/Forest/shade.py`, then `Art/Shore/scatter.py`. Start with the cover maps written by the lake bake. Shading adds to the red channel.
+After the lake and buildings are in place, run `make woodland`. It plants, shades, scatters and runs `make bank` in order. Start with the cover maps written by the lake bake. Shading adds to the red channel.
 
 Run `make bank` after `Art/Shore/scatter.py`. It checks low stems against the posed rock and wall meshes and looks for a clear site within five metres. It fills any gaps in the bark cache with `Art/Forest/scans.py`. It reads the half-metre shore and tree surveys. It replaces the previous close records in `Plants.bin` and writes four levels each for BankAlder, BankBeech, BankAsh and BankHazel. Each has four individuals. The unsuffixed one leans over the water. B has shed a low fork, C grows sideways into a gap and D has lost its leader. These original forms reuse the bark and twig maps above.
 
@@ -39,3 +39,7 @@ changing the crown or root shapes. A meshlet group covers 32 tufts and must fit 
 The fourth tag byte on wood stores the root's weight on the ground survey, from zero at the socket to 125 at
 the tip. A value of 255 marks the metre of litter under each tree. It uses the bank's litter map. The survey
 sets the height of this patch and the 25 cm band of earth on the bark.
+
+`make bank` finishes with eight overhanging forks. Each has four levels, a fixed foot and a low lateral
+measured along its centre line. The last byte of its plant is one. The twelve tips per tree in `Drips.bin`
+are float4 records in tree coordinates, with the plant index in w. Copy the meshes, tips and planting together.
