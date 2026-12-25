@@ -68,7 +68,8 @@ struct FilmCamera {
         _ shot: FilmShot, _ dt: Float, _ subject: CameraSubject, _ boat: Mark, _ sway: Float
     ) -> Eye {
         let framing = shot.framing(age, boat)
-        let place = footing.move(dt, to: framing.place, subject)
+        // A tripod stands where it was put. Leaves around it would only push it to and fro.
+        let place = shot.grip == .tripod ? framing.place : footing.move(dt, to: framing.place, subject)
         // The operator follows a moment late, more so with a heavy long lens.
         var aim = self.aim ?? Glide(framing.aim)
         aim.pull(to: framing.aim, speed: shot.grip == .gimbal ? 9 : 5, dt)
