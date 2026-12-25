@@ -44,10 +44,14 @@ final class CloudLayer {
             paintings.append(paintings.removeFirst())
             times.append(times.removeFirst())
         }
-        if whole || !seeded { times = [frame.wind.w, frame.wind.w, frame.wind.w] }
+        if whole || !seeded {
+            times = [frame.wind.w, frame.wind.w, frame.wind.w]
+            // The first look at the new light must see nothing of the newer painting, which is still from before.
+            slice = 0
+        }
         frame.cloud = V4(
             frame.wind.w - times[0], frame.wind.w - times[1], Float(slice) / Float(Self.slices), cirrus)
-        if whole || !seeded || slice == 0 {
+        if slice == 0 {
             brush = frame
             times[2] = frame.wind.w
         }
