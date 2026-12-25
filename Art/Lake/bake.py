@@ -82,14 +82,20 @@ def built(size, spacing):
     return np.asarray(mask)
 
 
+def in_shade(red, green, blue):
+    """Where the photograph is dark and blue: the shade of trees, which is not green although they are. 0 to 255."""
+    luma = ndimage.uniform_filter(0.21 * red + 0.72 * green + 0.07 * blue, 3)
+    return (luma < 64) & (ndimage.uniform_filter(blue - red, 3) > -4)
+
+
 def woods(ground, spacing):
     """Metres that far woods add to the ground, as the lidar saw them. Woods.png holds them, 40 m at white."""
     size = len(ground)
     surface = survey.tiles("surface-4m", size, spacing)[0] - survey.LEVEL
     canopy = np.clip(np.where(np.isnan(surface), 0, surface - ground), 0, 40)
-    red, green, blue = survey.tiles("photo", size, spacing)
+    red, green, blue = (holes(band) for band in survey.tiles("photo", size, spacing))
     # Roofs are not green. On a rock face the surface strays from the ground by its own height, for lack of trees.
-    leafy = ndimage.uniform_filter(green - 0.5 * (red + blue), 3) > 1.0
+    leafy = (ndimage.uniform_filter(green - 0.5 * (red + blue), 3) > 1.0) | in_shade(red, green, blue)
     steep = np.hypot(*np.gradient(ground, spacing))
     canopy *= leafy & (canopy > 3)
     canopy *= np.clip((2.8 - steep) / 0.6, 0, 1)

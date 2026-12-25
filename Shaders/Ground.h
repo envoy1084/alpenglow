@@ -217,8 +217,13 @@ inline float beds(float3 p) {
     float layer = floor(bed), t = fract(bed);
     float step_ = mix(hash(float2(layer, 3.7)), hash(float2(layer + 1., 3.7)), smoothstep(.72, .97, t));
     float kept = smoothstep(.35, .7, brokenNoise(float2(along * .06, p.y * .11) + 5.));
-    float joint = abs(valueNoise(float2(along * .19 + .037 * p.y, p.y * .105)) - .5) * 2.;
-    return (step_ - .5) * .75 * kept - .55 * smoothstep(.16, .0, joint);
+    // Joints stand nearly upright. Each ends at a bed, and the next one starts a little to the side. The level
+    // line of a noise would close into loops.
+    float storey = floor(p.y / 4.3 + 2. * valueNoise(p.xz * .03)), line = along * .13 + .012 * p.y,
+          crack = floor(line);
+    float where = .5 + .62 * (hash(float2(crack, storey)) - .5) + .05 * (valueNoise(p.xy * 1.1) - .5);
+    float joint = smoothstep(.030, .0, abs(fract(line) - where)) * step(.62, hash(float2(storey, crack + 9.7)));
+    return (step_ - .5) * .75 * kept - .55 * joint;
 }
 
 // The survey smooths the ground over half a metre. Near the eye, rock stands out from it and soil lies in

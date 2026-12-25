@@ -137,7 +137,7 @@ inline float3 leafTint(Plant p) {
     float3 tint = float3(1. + hue, 1., 1. - hue);
     // The first four kinds are Norway spruce. The same three percent brown in the mirror and on the bank.
     if (p.kind < 4 && (17u * p.heading + p.hue) % 100u < 3)
-        tint *= float3(3.8, 1.25, .66);
+        tint *= float3(2.1, .95, .70);
     return tint * mix(.75, 1.25, float(p.light) / 255.);
 }
 

@@ -34,6 +34,9 @@ REACH = 4600.0
 FALLS, FALLS_WOOD, FALLS_FINE = (3650.0, -2050.0), 900.0, 480.0
 # So are the woods above Bönigen, where one of the outings starts.
 TOWN, TOWN_WOOD = (-5650.0, 3300.0), 1300.0
+# The south shore from Bönigen to the Giessbach, and the line down the middle of the lake: x, z.
+WEST, EAST = -6300.0, 4160.0
+MIDDLE = np.array([(-6300, 2300), (-3000, 900), (0, -900), (2000, -2300), (4200, -3900)], float)
 SPACING = 0.5
 SIZE = int(2 * bake.GROVE / SPACING) + 200
 RECORD = np.dtype([("place", "<f4", 3), ("height", "<f4"), ("kind", "u1"), ("heading", "u1"), ("hue", "u1"),
@@ -42,6 +45,10 @@ RECORD = np.dtype([("place", "<f4", 3), ("height", "<f4"), ("kind", "u1"), ("hea
 
 def cell(x, spacing, size):
     return np.clip((x / spacing + size / 2).astype(int), 0, size - 1)
+
+
+def south_of(x):
+    return np.interp(x, *MIDDLE.T)
 
 
 def noise(shape, sigma, rng):
@@ -221,6 +228,27 @@ def bank(rng, g):
     return np.concatenate(parts)
 
 
+def lakeside(rng, basin):
+    """What grows under the trees along the rest of the south shore, where only the coarse survey reaches."""
+    x, z = bake.axes(basin.size, basin.spacing)
+    wood = ndimage.uniform_filter((basin.canopy > 5).astype(np.float32), 3) > 0.3
+    mask = wood & (np.hypot(x, z) > bake.GROVE - 20) & (x > WEST) & (x < EAST) & (z > south_of(x)) & (basin.ground > 0.4)
+    parts = []
+    for near, far, area, low, high, mix in [
+        (0, 34, 7, 0.9, 5.5, {"HazelA": 3, "HazelB": 4, "Thicket": 6, "BeechYoung": 3}),
+        (34, 150, 19, 1.2, 6.5, {"BeechYoung": 4, "HazelA": 2, "HazelB": 2, "Thicket": 4, "SpruceYoung": 1.6}),
+    ]:
+        j, i = np.nonzero(mask & (basin.shore > near) & (basin.shore <= far))
+        take = rng.integers(0, len(j), int(len(j) * basin.spacing**2 / area))
+        px, pz = [(v[take] + rng.random(len(take)) - basin.size / 2) * basin.spacing for v in (i, j)]
+        kind = pick(rng, len(px), mix)
+        height = rng.beta(1.6, 3, len(px)) * (high - low) + low
+        height = np.where(kind == KIND["Thicket"], np.minimum(height, rng.uniform(0.9, 2.2, len(px))), height)
+        parts.append(record(rng, px, basin.ground[j[take], i[take]], pz, height, kind, np.full(len(px), 0.6)))
+        print("lakeside", len(px), flush=True)
+    return np.concatenate(parts)
+
+
 def falls_bank(ground):
     """On the half-metre survey, follow woody cover down to the lip in broken patches."""
     rng = np.random.default_rng(3650)
@@ -253,7 +281,8 @@ class Basin:
         self.luma = ndimage.uniform_filter(photo @ np.array([0.21, 0.72, 0.07], np.float32), 3)
         green = photo[..., 1] - 0.5 * (photo[..., 0] + photo[..., 2])
         # Roofs stand as high as trees but are not green.
-        self.canopy *= ndimage.uniform_filter(green, 3) > 0.0
+        self.canopy *= (ndimage.uniform_filter(green, 3) > 0.0) | bake.in_shade(*np.moveaxis(photo * 255, -1, 0))
+        self.shore = ndimage.distance_transform_edt(self.ground > 0.3) * spacing
 
     def infill(self, rng, stand, odds):
         """Trees at random spots of the closed canopy, with where each stands: x, z, height, kind and grid cell."""
@@ -354,6 +383,7 @@ def main():
     stand = noise((SIZE, SIZE), 70, rng)
     basin = Basin()
     wood = [crowns(rng, grove, stand), understorey(rng, grove), bank(rng, grove), beyond(rng, stand, basin), town(rng, stand, basin)]
+    wood.append(lakeside(np.random.default_rng(2330), basin))
     del grove, basin
     ground = Bank()
     wood.append(falls_bank(ground))
