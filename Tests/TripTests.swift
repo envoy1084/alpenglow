@@ -8,6 +8,13 @@ extension Trials {
         let trip = try Trip.load(URL(fileURLWithPath: "App/Resources"))
         let lines = (trip.chapters.flatMap(\.lines).map(\.text) + trip.barks.values.joined().map(\.text))
             .map { $0.replacingOccurrences(of: "{far}", with: "right").split(separator: "\n") }
+        let autumn = trip.on(.october)
+        let offs = zip(trip.chapters, autumn.chapters).map { written, moved in
+            let (a, b) = (written.sky.weather.sun.y, moved.sky.weather.sun.y)
+            // In October the sun climbs less, so only the light near the horizon has to be the same.
+            return a < 0.25 ? abs(a - b) : max(0, 0.1 - b)
+        }
+        check("how far October moves the sun of a dawn or dusk chapter", offs.max() ?? 9, 0...0.09, "")
         check("lines in the longest thing said", Float(lines.map(\.count).max() ?? 0), 1...2, "")
         check("letters in its longest line", Float(lines.joined().map(\.count).max() ?? 0), 20...40, "")
 

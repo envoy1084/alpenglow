@@ -25,6 +25,9 @@ extension Director {
         sound?.volumes = settings.volumes
         machine.canSmooth = world?.renderer.canSmooth ?? false
         if before?.display != settings.display { windowChanged() }
+        if before?.outing.guidedSeason != settings.outing.guidedSeason || before == nil {
+            world?.hold(tripIn: settings.outing.guidedSeason ?? .july)
+        }
         adoptPicture()
         scene?.kayak.outfit = outfits.worn
         if let before { changeDay(from: before.outing) }

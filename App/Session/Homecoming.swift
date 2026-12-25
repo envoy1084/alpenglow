@@ -22,7 +22,8 @@ extension Director {
             when: Date(), from: nearest(journey.track[0])?.name ?? "the open lake", distance: journey.distance,
             time: journey.time, begun: journey.begun.hour, ended: scene.weather.hour,
             weather: journey.guide?.trip.chapters[journey.begun.chapter ?? 0].sky.kind ?? settings.outing.weather,
-            season: journey.guide == nil ? settings.outing.season : .july, track: journey.track,
+            season: journey.guide == nil ? settings.outing.season : settings.outing.guidedSeason ?? .july,
+            track: journey.track,
             heading: journey.begun.heading, places: journey.met, pictures: pictures, chapter: journey.begun.chapter
         )
         album.remove(progress.add(journey, as: day))
@@ -45,7 +46,8 @@ extension Director {
             place: spot, heading: atan2(kayak.forward.x, -kayak.forward.z),
             near: nearest(spot).map { "off \($0.name)" } ?? "far out on the lake", hour: scene.weather.hour,
             weather: journey.guide.map { $0.trip.chapters[$0.chapter].sky.kind } ?? day.weather,
-            season: journey.guide == nil ? day.season : .july, when: Date(), chapter: guide?.chapter)
+            season: journey.guide == nil ? day.season : day.guidedSeason ?? .july, when: Date(),
+            chapter: guide?.chapter)
     }
 
     /// Who paddles in through the doors is home.

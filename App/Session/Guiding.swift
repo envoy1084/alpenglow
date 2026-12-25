@@ -81,9 +81,7 @@ extension Director {
         if guide.isHushed { (readoutsLeft, compassLeft) = (0, 0) }
         scene.squall = guide.sky.squall
         scene.steamer.keep(guide.steamer)
-        let season = scene.weather.dayOfYear
         scene.weather = guide.sky.weather
-        scene.weather.dayOfYear = season
     }
 
     /// The keys to show now. A guided day says it in words first and shows the keys to who takes long.

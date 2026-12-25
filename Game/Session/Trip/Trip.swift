@@ -24,7 +24,7 @@ struct Trip: Decodable {
     }
 
     struct Sky: Decodable {
-        let hour: Float
+        fileprivate(set) var hour: Float
         let kind: Weather.Kind
         let wind: Float
         var mist: Float?
@@ -33,12 +33,15 @@ struct Trip: Decodable {
         /// The clock runs to this hour while the chapter lasts, over so many seconds.
         var runTo: Float?
         var over: Float?
+        /// Set when the trip is paddled at another time of year than the one it was written for.
+        fileprivate(set) var dayOfYear: Float?
 
         var weather: Weather {
             var weather = Weather(kind, hour: hour)
             weather.windSpeed = wind
             if let mist { weather.mist = mist }
             if let windFrom { weather.windFrom = windFrom }
+            if let dayOfYear { weather.dayOfYear = dayOfYear }
             return weather
         }
     }
@@ -51,7 +54,7 @@ struct Trip: Decodable {
         var from: Float?
         /// Compass degrees the boat faces when a trip starts here.
         let heading: Float
-        let sky: Sky
+        fileprivate(set) var sky: Sky
         let goal: Goal.Group
         let lines: [Line]
         /// The piece of music that belongs to it.
@@ -74,11 +77,26 @@ struct Trip: Decodable {
 
     let name: String
     let lead: Lead
-    let chapters: [Chapter]
+    private(set) var chapters: [Chapter]
     let barks: [String: [Bark]]
 
     static func load(_ resources: URL) throws -> Trip {
         try JSONDecoder().decode(Trip.self, from: Data(contentsOf: resources.appendingPathComponent("Trip.json")))
+    }
+
+    /// The same day at another time of year: every chapter keeps its light, so its hour moves with the sun.
+    func on(_ season: Outing.Season) -> Trip {
+        var other = self
+        for index in chapters.indices {
+            let written = chapters[index].sky.weather
+            var day = written
+            day.dayOfYear = season.dayOfYear
+            func moved(_ hour: Float) -> Float { day.hour(like: hour, on: written.dayOfYear) }
+            other.chapters[index].sky.hour = moved(written.hour)
+            other.chapters[index].sky.runTo = chapters[index].sky.runTo.map(moved)
+            other.chapters[index].sky.dayOfYear = season.dayOfYear
+        }
+        return other
     }
 
     /// The last chapter one can reach from this one on the water, before the next cut.

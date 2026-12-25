@@ -18,7 +18,11 @@ struct TripView: View {
                 .padding(.leading, edge).padding(.top, 44 * layout.fit)
             if rows.count > 1 {
                 HStack(alignment: .top, spacing: 0) {
-                    place(rows).frame(width: 400 * scale, alignment: .leading)
+                    VStack(alignment: .leading, spacing: 14 * scale) {
+                        place(rows)
+                        if rows.count == 3 { choice(rows, 1, room: 380 * scale) }
+                    }
+                    .frame(width: 400 * scale, alignment: .leading)
                     Spacer(minLength: 24 * scale)
                     if rows.count > 5 {
                         day(rows).frame(width: 640 * scale, alignment: .leading)
@@ -71,19 +75,21 @@ struct TripView: View {
                 .frame(width: 500 * scale, height: 172 * scale)
                 .onHover { if $0 { director.hover(1) } }
             }
-            ForEach([2, 3], id: \.self) { index in
-                if case .choice(let names, let now, _) = rows[index].kind {
-                    ChoiceView(names: names, now: now, room: 620 * scale) { director.press(index, choice: $0) }
-                        .frame(height: 40 * scale)
-                        .modifier(LampLine(isLit: interface.row == index))
-                        .contentShape(Rectangle()).onHover { if $0 { director.hover(index) } }
-                }
-            }
+            ForEach([2, 3], id: \.self) { choice(rows, $0, room: 620 * scale) }
             Text(rows[4].title).font(Typeface.words(19 * scale, interface.row == 4 ? 640 : 500))
                 .foregroundStyle(interface.row == 4 ? Palette.warm : Palette.quiet)
                 .frame(height: 40 * scale).modifier(LampLine(isLit: interface.row == 4))
                 .contentShape(Rectangle()).onHover { if $0 { director.hover(4) } }
                 .onTapGesture { director.press(4) }.accessibilityAddTraits(.isButton)
+        }
+    }
+
+    @ViewBuilder private func choice(_ rows: [MenuRow], _ index: Int, room: Double) -> some View {
+        if case .choice(let names, let now, _) = rows[index].kind {
+            ChoiceView(names: names, now: now, room: room) { director.press(index, choice: $0) }
+                .frame(height: 40 * scale)
+                .modifier(LampLine(isLit: interface.row == index))
+                .contentShape(Rectangle()).onHover { if $0 { director.hover(index) } }
         }
     }
 

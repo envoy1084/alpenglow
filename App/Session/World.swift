@@ -9,7 +9,10 @@ struct World {
     let renderer: Renderer
     let sound: SoundStage
     let places: [Place]
-    let trip: Trip
+    /// The guided day as it is written, in July.
+    private let written: Trip
+    /// The guided day at the time of year the player wants.
+    private(set) var trip: Trip
     let events: [StagedEvent]
     let spots: [PhotoSpot]
     let credits: [CreditSection]
@@ -31,12 +34,15 @@ struct World {
         passed(0.9)
         let sound = try SoundStage(lake, assets: assets)
         passed(1)
+        let trip = try Trip.load(resources)
         return World(
             scene: scene, renderer: renderer, sound: sound, places: try Place.load(resources),
-            trip: try Trip.load(resources), events: try StagedEvent.load(resources),
+            written: trip, trip: trip, events: try StagedEvent.load(resources),
             spots: try PhotoSpot.load(resources),
             credits: try CreditSection.load(resources))
     }
+
+    mutating func hold(tripIn season: Outing.Season) { trip = written.on(season) }
 
     /// Puts everything the player set for picture, view and lake in place. `limit` is the most frames a second.
     func adopt(_ settings: Settings, limit: Int, headroom: Float) throws {

@@ -20,7 +20,7 @@ inline void detailFarGround(thread Surface &s, float3 world, float3 seen, float 
     float steep = 1. - n.y;
 
     if (trees > 0.) {
-        Canopy c = canopyAt(world, n, seen, footprint);
+        Canopy c = canopyAt(world, n, seen, footprint, f);
         s.normal = normalize(n + c.lean * far * trees);
         s.open *= mix(1., c.open, far * trees);
         s.albedo = mix(s.albedo, c.leaf, far * trees);

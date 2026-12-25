@@ -30,6 +30,7 @@ struct Frame {
     var mirror = identity
     var squall = V4.zero
     var lens = V4.zero
+    var year = V4.zero
     var squareRight = (V4.zero, V4.zero, V4.zero, V4.zero)
     var squareUp = (V4.zero, V4.zero, V4.zero, V4.zero)
     var squareSun = (V4.zero, V4.zero, V4.zero, V4.zero)

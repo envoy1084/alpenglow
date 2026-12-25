@@ -33,6 +33,7 @@ struct Frame {
     float4 squall;     // how far down the wind the edge of a fresh wind has come, how strong it shows,
                        // how wet rain has made the boat, how much the paddle has dripped on its deck
     float4 lens;       // near lens share, last frame's width and height, 1 in the seat
+    float4 year; // how far autumn is, how fresh the leaves of spring, melt of the glaciers, flour of past rain
     float4 squareRight[4]; // axes of each square of shadow, from when it was drawn
     float4 squareUp[4];
     float4 squareSun[4];

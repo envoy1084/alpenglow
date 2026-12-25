@@ -64,7 +64,7 @@ vertex DistantPoint placeDistant(uint id [[vertex_id]], uint instance [[instance
     out.clip = f.clip * float4(out.offset, 1.);
     out.before = f.previous * float4(out.offset, 1.);
     out.above[0] = f.air.z > 0. ? out.offset.y + f.eye.y + .01 : 1.;
-    out.tint = half4(half3(leafTint(plant)), half(k.conifer));
+    out.tint = half4(half3(leafTint(plant, f)), half(k.conifer));
     out.turn = half2(t.s, t.c);
     float3 world = out.offset + f.eye.xyz;
     float2 far = farShadow(world, ridges);

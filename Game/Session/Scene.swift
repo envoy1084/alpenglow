@@ -59,6 +59,8 @@ final class Scene {
     private(set) var start = Start.all[0]
     /// How far the gusts have drifted.
     private(set) var airPath = SIMD2<Float>.zero
+    /// How much the streams bring down after rain. It rises in minutes and settles in a quarter of an hour.
+    private(set) var runoff: Float = 0
     /// Set to hold the view still for a capture.
     var fixedEye: Eye?
     private(set) var eye = Eye(position: [0, 1, 0], forward: [0, 0, -1])
@@ -139,11 +141,13 @@ final class Scene {
                 lead?.post = [far.x, far.z]
             }
             if let sky = shot.sky {
+                let day = weather.dayOfYear
                 weather = Weather(sky, hour: weather.hour)
+                weather.dayOfYear = day
                 weather.windSpeed = shot.wind
             }
         }
-        if let hour = reel.hour { weather.hour = hour }
+        if let hour = reel.hour { weather.hour = weather.hour(like: hour) }
         controls = Controls(drive: shot.isPaddling ? 0.7 : 0, skeg: 1)
     }
 
@@ -171,7 +175,7 @@ final class Scene {
         if !frozen {
             if camera.view == .title {
                 controls = camera.opening.helm(kayak)
-                (weather.hour, weather.mist) = (camera.opening.hour, camera.opening.mist)
+                (weather.hour, weather.mist) = (weather.hour(like: camera.opening.hour), camera.opening.mist)
             }
             if camera.view == .reel { stageReel(dt) }
             for _ in 0..<clock.advance(dt) {
@@ -196,6 +200,7 @@ final class Scene {
             wildlife.update(dt, scene: self)
             airPath += weather.windDirection * weather.windSpeed * 0.6 * dt
             days.advance(dt, &weather)
+            runoff += (weather.rain - runoff) * (1 - exp(-dt / (weather.rain > runoff ? 240 : 900)))
             farShore.update(dt, weather)
             body.update(dt, kayak, weather)
             lead?.update(dt, scene: self)

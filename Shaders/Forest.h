@@ -132,13 +132,47 @@ inline float3 sprayTint(TreeVertex v) {
     return sprayColors[species] * mix(float3(.86, .95, 1.10), float3(1.14, 1.05, .90), float(v.tag.w) / 255.);
 }
 
-inline float3 leafTint(Plant p) {
+// What a kind of tree turns into: the colour it takes, against its summer green, and how late it does.
+// Norway spruce, fir and yew keep their needles green. Alders drop their leaves nearly green.
+inline float4 autumnOf(uint kind) {
+    if (kind < 4 || (kind >= 16 && kind < 20))
+        return float4(1., 1., 1., 2.);
+    if (kind >= 20 && kind < 24)
+        return float4(3.6, 1.75, .85, .62); // larch
+    if ((kind >= 4 && kind < 8) || kind == 14)
+        return float4(3.1, 1.12, .75, .38); // beech
+    if (kind == 8 || kind == 9 || kind == 24 || kind == 25)
+        return float4(4.3, 1.95, .60, .16); // maple
+    if (kind >= 39 && kind < 43)
+        return float4(3.9, 1.90, .65, .22); // lime
+    if (kind == 10 || kind == 11 || kind == 26 || kind == 27 || (kind >= 29 && kind < 33))
+        return float4(2.4, 1.45, .75, .46); // ash, willow
+    if (kind >= 33 && kind < 37)
+        return float4(1.5, 1.05, .8, .60); // alder
+    if (kind < 47)
+        return float4(3.3, 1.70, .65, .30); // hazel, whitebeam
+    return float4(1., 1., 1., 2.);
+}
+
+// Neighbours of one kind turn weeks apart, so a wood in October is every colour from green to copper.
+inline float3 seasonTint(Plant p, constant Frame &f) {
+    float4 late = autumnOf(p.kind);
+    if (late.w > 1.)
+        return 1.;
+    float own = fract(float(p.heading) * .381966 + float(p.hue) * .0137);
+    float turned = smoothstep(0., .30, f.year.x - late.w - .45 * own);
+    // Green leaves yellow first and go deep later.
+    float3 deep = late.xyz * mix(float3(.80, 1.12, 1.2), float3(1.05, .80, .9), own);
+    return mix(mix(float3(1.), float3(1.30, 1.20, .85), f.year.y), deep, turned);
+}
+
+inline float3 leafTint(Plant p, constant Frame &f) {
     float hue = mix(-.08, .08, float(p.hue) / 255.);
     float3 tint = float3(1. + hue, 1., 1. - hue);
     // The first four kinds are Norway spruce. The same three percent brown in the mirror and on the bank.
     if (p.kind < 4 && (17u * p.heading + p.hue) % 100u < 3)
         tint *= float3(2.1, .95, .70);
-    return tint * mix(.75, 1.25, float(p.light) / 255.);
+    return tint * seasonTint(p, f) * mix(.75, 1.25, float(p.light) / 255.);
 }
 
 // Twigs are clothed in shade and needles. Only stout wood shows its bark's own colour.

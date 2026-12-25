@@ -24,10 +24,10 @@ inline float flour(float2 at, constant Frame &f) {
     float milk = .75 + .5 * (.7 * valueNoise(bank + 3.) + .3 * valueNoise(bank * 2.3 + 17.));
     float2 west = alongValley(at - luetschine) / float2(1400., 550.),
            east = alongValley(at - aare) / float2(1400., 550.);
-    milk += .4 * (exp(-dot(west, west)) + exp(-dot(east, east)));
-    // Glaciers melt while the sun climbs high at noon. That is its height over the equator of the sky.
-    float melt = smoothstep(.28, .36, dot(f.day.xyz, float3(0., .7280, -.6856)));
-    return milk * mix(.72, 1., melt) * (1. + .18 * f.air.w);
+    float mouths = exp(-dot(west, west)) + exp(-dot(east, east));
+    milk += .4 * mouths;
+    // Glaciers melt in high summer. Rain brings the streams up, and their mouths stay cloudy after it.
+    return milk * mix(.62, 1., f.year.z) * (1. + f.year.w * (.22 + .9 * mouths));
 }
 
 // Strength of the wind's ripples by their length: half a metre in x, a hand in y, a finger in z.

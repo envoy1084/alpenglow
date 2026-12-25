@@ -202,7 +202,7 @@ fragment Shaded paintCard(CardIn in [[stage_in]], constant Frame &f [[buffer(0)]
     float4 light = views.sample(smooth, a.at, p.kind, gradient2d(a.dx, a.dy));
     float2 slope = (light.xy * 4. - 2.) / a.color.a;
     leaf.leafy = saturate(light.a / a.color.a);
-    leaf.albedo = cardAlbedo(a.color, leafTint(p), leaf.leafy);
+    leaf.albedo = cardAlbedo(a.color, leafTint(p, f), leaf.leafy);
     leaf.normal = t.out(a.normal);
     leaf.open = saturate(light.b / a.color.a);
     leaf.sunny = saturate(leaf.open + dot(slope, t.in(f.sun.xyz).xz));

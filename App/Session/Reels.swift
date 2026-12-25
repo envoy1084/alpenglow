@@ -99,7 +99,7 @@ extension Director {
             scene.part()
             scene.begin(at: start)
             // It has grown late on the way.
-            scene.weather.hour = max(scene.weather.hour, 21.55)
+            scene.weather.hour = max(scene.weather.hour, scene.weather.hour(like: 21.55))
             scene.steamer.rest(at: .iseltwald)
             scene.boathouse.doors = 1
             scene.boathouse.lamps = [1, 1, 0.8, 0.8]

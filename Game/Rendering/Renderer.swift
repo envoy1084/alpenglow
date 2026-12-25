@@ -188,6 +188,7 @@ final class Renderer {
         }
         last = (matrix, eye.position, eye.shot, scene.time, V4(0, Float(width), Float(height), 0))
         frame.eye = V4(eye.position, scene.time)
+        frame.year = V4(scene.weather.autumn, scene.weather.spring, scene.weather.melt, scene.runoff)
         frame.right = V4(simd_make_float3(axes.columns.0) * half * aspect, scene.weather.exposure)
         frame.up = V4(simd_make_float3(axes.columns.1) * half, 2 * half / Float(height))
         frame.forward = V4(-simd_make_float3(axes.columns.2), frame.forward.w)

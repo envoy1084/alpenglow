@@ -13,7 +13,7 @@ final class Director {
     let rumble = Rumble()
     private(set) var sound: Soundscape?
 
-    private(set) var world: World?
+    var world: World?
     var journey: Journey?
     var strokes = StrokeInput()
     var board = StrokeBoard()

@@ -31,7 +31,7 @@ struct Outing: Codable, Equatable {
         }
     }
 
-    /// Light of the year: how high the sun climbs and how long the day lasts. The woods stay in summer leaf.
+    /// How high the sun climbs, how long the day lasts and what colour the woods have.
     enum Season: String, Codable, CaseIterable {
         case may, july, september, october
 
@@ -50,6 +50,8 @@ struct Outing: Codable, Equatable {
     /// An hour set by hand. Nil goes by the moment.
     var clock: Float?
     var season = Season.july
+    /// The time of year of the day with Lena. Nil is the summer it was written for.
+    var guidedSeason: Season?
     var weather = Weather.Kind.fair
     var passing = Passing.slow
     /// The weather turns by itself while time passes.

@@ -39,7 +39,11 @@ struct TripSky {
     }
 
     private static func read(_ sky: Trip.Sky, _ kind: Weather.Kind?) -> Weather {
-        kind.map { Weather($0, hour: sky.hour) } ?? sky.weather
+        let written = sky.weather
+        guard let kind else { return written }
+        var weather = Weather(kind, hour: sky.hour)
+        weather.dayOfYear = written.dayOfYear
+        return weather
     }
 
     /// `share` is how much of the way from one chapter to the next is done, and `left` the metres that remain of it.

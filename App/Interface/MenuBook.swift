@@ -129,7 +129,7 @@ struct MenuBook {
     /// Where, when, in what weather, and off.
     private func trip(_ kind: Interface.Trip) -> [MenuRow] {
         let go = MenuRow(title: "Go out", kind: .go { director.goOut(kind) }, verb: "Go out")
-        if kind == .guided { return [chapter, go] }
+        if kind == .guided { return [chapter, guidedSeason, go] }
         let outing = director.settings.outing
         let weathers = Weather.Kind.allCases
         return [
@@ -154,6 +154,16 @@ struct MenuBook {
             open("More about the day", .settings(.world)),
             go,
         ]
+    }
+
+    private var guidedSeason: MenuRow {
+        let seasons = [Outing.Season.july, .october]
+        let now = director.settings.outing.guidedSeason ?? .july
+        return MenuRow(
+            title: "Time of year",
+            kind: .choice(["Summer", "Autumn"], index: seasons.firstIndex(of: now)) {
+                director.settings.outing.guidedSeason = seasons[$0]
+            })
     }
 
     /// Where the guided day begins. Its hour and its weather belong to it.

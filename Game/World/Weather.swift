@@ -6,7 +6,7 @@ import simd
 struct Weather: Equatable {
     /// Hours of local summer time.
     var hour: Float = 17.4
-    var dayOfYear: Float = 196
+    var dayOfYear: Float = written
     /// What the weather blows at ten metres, in metres per second.
     private var fullWind: Float = 2.6
     /// How much of it the player lets through.

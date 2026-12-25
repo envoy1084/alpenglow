@@ -18,7 +18,8 @@ final class Evening {
     }
 
     func update(_ scene: Scene, listener: V3, _ dt: Float) {
-        guard dt > 0, (18.5...22).contains(scene.weather.hour), scene.weather.rain < 0.5 else { return }
+        let dusk = scene.weather.hour(like: 18.5)...scene.weather.hour(like: 22)
+        guard dt > 0, dusk.contains(scene.weather.hour), scene.weather.rain < 0.5 else { return }
         wait -= dt
         guard wait <= 0 else { return }
         wait = noise.between(32, 66)

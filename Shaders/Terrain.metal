@@ -198,6 +198,10 @@ paintGround(Screen screen [[stage_in]], GroundPlace in, constant Frame &f [[buff
     }
     if (!bareWall)
         seen = fields(seen, world, broad, range, footprint);
+    // High grass bleaches to straw weeks before the woods turn.
+    float straw =
+        smoothstep(.1, .7, f.year.x) * smoothstep(850., 1500., world.y) * smoothstep(0., .02, seen.g - seen.r);
+    seen = mix(seen, float3(1.35, .98, .55) * luminance(seen) * 1.1, straw * .8);
     float3 here = bareWall ? float3(0.) : standing(spot, survey, cover, fallsCover);
     // Woods too far for single trees: the lidar's canopy, dark where the photograph shows conifers.
     if (!bareWall)
@@ -206,6 +210,10 @@ paintGround(Screen screen [[stage_in]], GroundPlace in, constant Frame &f [[buff
     here.x = max(here.x, darkWoods(seen, world.y, broad) * beyond);
     float3 leaves =
         mix(float3(.012, .026, .009), float3(.034, .060, .012), smoothstep(.03, .13, luminance(seen)));
+    // The photograph is of summer. What is bright in it is broadleaf wood, and that turns.
+    leaves = mix(leaves, float3(.092, .052, .010),
+                 smoothstep(.3, .9, f.year.x) * smoothstep(.035, .10, luminance(seen)) *
+                     mix(.45, 1., valueNoise(at / 19.)));
     // A metre in plan can cover twenty metres of cliff. The canopy map projects the
     // trees above and below across that whole face. Use the slope the camera actually sees.
     // On the fine grid the displaced facets are smaller than the paint. Keep
