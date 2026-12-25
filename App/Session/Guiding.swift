@@ -89,10 +89,12 @@ extension Director {
         guard settings.ride.hints, !interface.isQuiet else { return [] }
         if ride.cue > 0 { return [([.photo], "Worth a picture")] }
         let needsHelp = kayak.capsized || kayak.crew != .aboard || kayak.bilge.litres > 0
-        guard !needsHelp, let guide = journey?.guide, !guide.isFree else {
+        guard !needsHelp, let guide = journey?.guide else {
             return isAtRest && !needsHelp
                 ? [] : hints.current(kayak, known: progress.learned, mode: settings.controlMode)
         }
+        // Who has come to the end of the day needs no more lessons on the way home.
+        guard !guide.isFree else { return [] }
         if guide.isAway { return [([.restart], "Hold to go back to Lena")] }
         return guide.prompt.map { [$0.keys(settings.controlMode)] } ?? []
     }
