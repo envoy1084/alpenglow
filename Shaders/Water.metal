@@ -207,7 +207,8 @@ fragment Shaded paintWater(float4 pixel [[position]], WaterPlace in, constant Fr
                            texture2d<float> shape [[texture(14)]], depth2d<float> mirrorDepth [[texture(15)]],
                            texture2d<float> falls [[texture(16)]], texture3d<float> field [[texture(17)]],
                            texture2d<float> caustics [[texture(20)]], texture3d<float> noise [[texture(21)]],
-                           constant Room &room [[buffer(14)]], constant HullField &hull [[buffer(8)]]) {
+                           constant Room &room [[buffer(14)]], constant HullField &hull [[buffer(8)]],
+                           constant Lane &lane [[buffer(9)]]) {
     if (in.offset.w == 0.)
         discard_fragment();
     float3 offset = in.offset.xyz;
@@ -223,8 +224,8 @@ fragment Shaded paintWater(float4 pixel [[position]], WaterPlace in, constant Fr
     float4 w = wakeAt(at, f, wake), drift = wakeAt(at, f, trail);
     // The temporal upscaler rebuilds detail finer than one pixel of this picture, so let some of it through.
     const float keen = .6;
-    Facets s =
-        waterFacets(at, in.footprint.xy * keen, in.footprint.zw * keen, range, drift.y, f, swell, chop, ripple);
+    Facets s = waterFacets(at, in.footprint.xy * keen, in.footprint.zw * keen, range, drift.y, laneAt(at, lane),
+                           f, swell, chop, ripple);
     Wash wash = washAt(at, f);
     float foam = saturate(drift.x + wash.foam);
     float2 slope = s.slope + w.yz + wash.slope;

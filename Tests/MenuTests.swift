@@ -48,7 +48,7 @@ private struct MenuTrial {
         }
         return [
             text(director.settings), text(director.bindingSets), text(director.outfits), "\(interface.pages)",
-            "\(interface.start) \(interface.stop) \(interface.side) \(interface.place)",
+            "\(interface.start) \(interface.chapter) \(interface.side) \(interface.place)",
             "\(interface.binding as Any) \(interface.drawer as Any) \(interface.question?.title ?? "")",
         ].joined(separator: "\n")
     }

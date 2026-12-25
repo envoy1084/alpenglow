@@ -11,10 +11,10 @@ kernel void bendSunlight(constant Frame &f [[buffer(0)]], device atomic_uint *li
     int n = int(size.x);
     float cell = causticSpan / float(n);
     float2 p = causticCentre(f, size.x) + (float2(at) + .5 - float(n / 2)) * cell;
-    float2 slope =
-        waterFacets(p, float2(cell, 0.), float2(0., cell), 0., wakeAt(p, f, trail).y, f, swell, chop, ripple)
-            .slope +
-        wakeAt(p, f, wake).yz;
+    float2 slope = waterFacets(p, float2(cell, 0.), float2(0., cell), 0., wakeAt(p, f, trail).y, 0., f, swell,
+                               chop, ripple)
+                       .slope +
+                   wakeAt(p, f, wake).yz;
     for (int k = 0; k < 3; ++k) {
         float2 land = float2(at) + slope * .25 * causticDepth[k] / cell, corner = floor(land),
                t = land - corner;

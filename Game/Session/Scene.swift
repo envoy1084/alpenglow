@@ -9,7 +9,7 @@ final class Scene {
     let moorings: Moorings
     var boathouse: Boathouse { moorings.boathouse }
     let around: FreeSpace
-    private(set) var steamer = Steamer()
+    var steamer = Steamer()
     let wildlife: Fauna
     private(set) var body: Body
     let crowd: Crowd
@@ -44,8 +44,9 @@ final class Scene {
     var grade = Grade()
     /// The film camera may let the distance go soft.
     var filmBlur = true
-    /// Where the tour's lantern floats.
-    var lantern: SIMD2<Float>?
+    /// The lanterns afloat, and the lane that leads to the next of them.
+    var beacons: [Beacon] = []
+    var lane: CalmLane?
     /// Stops the boat and the water while the cameras keep working.
     var frozen = false
     private(set) var start = Start.all[0]

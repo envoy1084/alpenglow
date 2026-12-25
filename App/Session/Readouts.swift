@@ -24,22 +24,18 @@ extension Director {
         guard var trip = journey else { return }
         let before = Int(trip.distance / 500)
         for event in trip.update(
-            dt, kayak: scene.kayak, places: world.places, patience: settings.reading.patience)
+            dt, scene, places: world.places, isActive: isActive, patience: settings.reading.patience)
         {
             switch event {
             case .near(let place):
                 progress.places.insert(place.name)
                 trip.keepsakes.note(trip.time)
                 announce(place.name, place.kind)
-            case .arrived(let stop):
-                progress.tourStop = max(stop, progress.tourStop ?? 0)
-                sound?.discover(world.tour.stops[stop].name)
-                announce(world.tour.stops[stop].name, "Stop \(stop + 1) of \(world.tour.stops.count)")
-                scene.lantern = trip.guide?.next?.spot
-                trip.keepsakes.note(trip.time)
+            case .trip(let event): follow(event, &trip, scene)
             }
         }
         journey = trip
+        shine(scene)
         keepMoments(scene)
         comeHome(trip, scene.kayak)
         if Int(trip.distance / 500) > before { showReadouts() }
@@ -71,10 +67,7 @@ extension Director {
         chart(readout.place, scene.lake)
         hints.update(dt, settings.controlMode == .advanced ? direct.actions : wish.actions)
         for action in hints.learned where !progress.learned.contains(action) { progress.learned.insert(action) }
-        let shown =
-            settings.ride.hints && !interface.isQuiet
-            ? hints.current(kayak, known: progress.learned, mode: settings.controlMode) : []
-        interface.setHints(shown.map { interface.hint($0.0, $0.1) })
+        interface.setHints(hintsNow(kayak).map { interface.hint($0.0, $0.1) })
     }
 
     private func blade(_ kayak: Kayak) -> Interface.Blade {

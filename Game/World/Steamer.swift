@@ -45,6 +45,26 @@ struct Steamer {
         [-1390, 800], [-1180, 740], [-1020, 640], [-971, 591.7],
     ]
     private static let landings = [0, 13]
+    enum Landing: Int { case iseltwald, giessbach }
+
+    /// Seconds her timetable is ahead of the game's clock. She has just cast off from Iseltwald when it begins.
+    private var lead: Float = stay + 25
+    /// Where she lies for as long as nobody calls her.
+    private var berth: Landing?
+    private var time: Float = 0
+
+    /// Lies at a landing until she is sent off.
+    mutating func rest(at landing: Landing) {
+        berth = landing
+        advance(to: time)
+    }
+
+    /// Goes by her timetable again, from where she lies.
+    mutating func castOff() {
+        guard let berth else { return }
+        lead = stops[berth.rawValue].leaves - 4 - time
+        self.berth = nil
+    }
 
     init() {
         let points = Self.course
@@ -89,9 +109,12 @@ struct Steamer {
 
     private static func passage(_ length: Float) -> Float { length / cruise + cruise / pull }
 
-    /// Seconds since the game began. She has just cast off from Iseltwald then.
+    /// Seconds since the game began.
     mutating func advance(to time: Float) {
-        let clock = (time + Self.stay + 25).truncatingRemainder(dividingBy: round)
+        self.time = time
+        var clock = (time + lead).truncatingRemainder(dividingBy: round)
+        if clock < 0 { clock += round }
+        if let berth { clock = stops[berth.rawValue].arrives + 10 }
         let index = stops.lastIndex { $0.arrives <= clock } ?? 0
         let stop = stops[index]
         let end = index + 1 < stops.count ? stops[index + 1].distance : distances[distances.count - 1]

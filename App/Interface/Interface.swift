@@ -129,7 +129,9 @@ final class Interface {
     var query = ""
     /// Where a trip from the menu starts, and the stop of the guided one.
     var start = Start.all[1]
-    var stop = 0
+    var chapter = 0
+    /// A few words on black between two parts of a day.
+    var card: String?
     /// Side that the stroke school shows.
     var side = Side.right
     /// One of the places for keys that an action has.

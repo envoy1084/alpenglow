@@ -3,8 +3,8 @@ import simd
 
 /// What the player has done so far.
 struct Progress: Codable, Equatable {
-    /// Furthest stop reached on the tour.
-    var tourStop: Int?
+    /// Furthest chapter of the guided day that has begun.
+    var chapter: Int?
     /// Metres paddled over all trips.
     var distance: Float = 0
     /// Controls already used, so their hints stay away.
@@ -32,9 +32,9 @@ struct Progress: Codable, Equatable {
         let hour: Float
         let weather: Weather.Kind
         let season: Outing.Season
-        /// The lantern last reached, on a guided day.
-        let stop: Int?
         let when: Date
+        /// The chapter it ended in, on a guided day.
+        var chapter: Int?
     }
 
     static let shortest: Float = 60

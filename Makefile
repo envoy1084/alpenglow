@@ -17,7 +17,7 @@ TESTS := $(wildcard Tests/*.swift)
 # The menus are tried without a window. Startup.swift has the program's own way in.
 TRIED := $(GAME) $(filter-out App/Startup.swift,$(APP))
 SWIFT_DIRS := App Game Tests Engine/Sources Engine/Package.swift
-# Fonts, place names, the tour and the credits.
+# Fonts, place names, the guided day and the credits.
 RESOURCES := $(shell find App/Resources -type f ! -name '.DS_Store')
 # Bakes the game loads. The rest of Assets is source material for them.
 BAKES := $(shell find Assets -type f ! -name 'Basin.png' ! -name '.DS_Store' 2>/dev/null)
@@ -98,7 +98,7 @@ lint: $(ENGINE)/libEngine.a
 	$(SWIFT) -typecheck $(MODULES) $(GAME) $(APP)
 
 # All trials side by side, or a few: make test ONLY="kayak shore"
-TRIALS := menu settings input strokes keys tour journal cameras kayak outfit world handling capsizes shore wildlife steering
+TRIALS := menu settings input strokes keys trip journal cameras kayak outfit world handling capsizes shore wildlife steering
 test: $(addprefix trial-,$(or $(ONLY),$(TRIALS)))
 trial-%: $(OUT)/Tests
 	@$(OUT)/Tests $*

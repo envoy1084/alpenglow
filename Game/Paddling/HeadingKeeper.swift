@@ -11,11 +11,18 @@ struct HeadingKeeper {
     private static let onset: Float = 0.6
     private static let least: Float = 0.02
 
+    /// Radians a second the course bends towards the way, the seconds it waits after a turn, and how far off the bow
+    /// the way may lie.
+    private static let bend = (rate: Float(2 * Float.pi / 180), wait: Float(3), most: Float(35 * Float.pi / 180))
+
     private var target: Float?
     private var free: Float = 0
 
     /// `level` is the usual limit of the help in newton metres. `sweeps` lets the paddler correct with wider strokes as well.
-    mutating func update(_ dt: Float, _ kayak: Kayak, level: Float, sweeps: Bool, _ controls: inout Controls) {
+    /// `way` is a compass bearing the course may bend to while the player paddles ahead.
+    mutating func update(
+        _ dt: Float, _ kayak: Kayak, level: Float, sweeps: Bool, way: Float? = nil, _ controls: inout Controls
+    ) {
         guard level > 0, !kayak.needsExit, !Self.isSteered(controls), !Self.isTurning(kayak.paddler, controls)
         else {
             target = nil
@@ -26,7 +33,11 @@ struct HeadingKeeper {
         let heading = atan2(kayak.forward.x, -kayak.forward.z)
         let rate = -kayak.spin.y
         // The swing the player asked for goes on for a moment. Then the bow stays.
-        let target = self.target ?? heading + rate * 0.3
+        var target = self.target ?? heading + rate * 0.3
+        if let way, controls.drive > 0, free > Self.bend.wait, abs(angleDelta(way - heading)) < Self.bend.most {
+            let most = Self.bend.rate * dt
+            target += min(most, max(-most, angleDelta(way - target)))
+        }
         self.target = target
         let share = min(1, free / Self.onset)
         let off = angleDelta(target - heading)

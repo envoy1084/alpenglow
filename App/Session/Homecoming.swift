@@ -21,8 +21,10 @@ extension Director {
         let day = Day(
             when: Date(), from: nearest(journey.track[0])?.name ?? "the open lake", distance: journey.distance,
             time: journey.time, begun: journey.begun.hour, ended: scene.weather.hour,
-            weather: settings.outing.weather, season: settings.outing.season, track: journey.track,
-            heading: journey.begun.heading, places: journey.met, pictures: pictures, stop: journey.begun.stop)
+            weather: journey.guide?.trip.chapters[journey.begun.chapter ?? 0].sky.kind ?? settings.outing.weather,
+            season: journey.guide == nil ? settings.outing.season : .july, track: journey.track,
+            heading: journey.begun.heading, places: journey.met, pictures: pictures, chapter: journey.begun.chapter
+        )
         album.remove(progress.add(journey, as: day))
         return day
     }
@@ -38,10 +40,12 @@ extension Director {
         let kayak = scene.kayak
         let spot = SIMD2(kayak.position.x, kayak.position.z)
         let day = settings.outing
+        let guide = journey.guide.flatMap { $0.isFree ? nil : $0 }
         return Progress.Rest(
             place: spot, heading: atan2(kayak.forward.x, -kayak.forward.z),
             near: nearest(spot).map { "off \($0.name)" } ?? "far out on the lake", hour: scene.weather.hour,
-            weather: day.weather, season: day.season, stop: journey.guide.map { $0.reached - 1 }, when: Date())
+            weather: journey.guide.map { $0.trip.chapters[$0.chapter].sky.kind } ?? day.weather,
+            season: journey.guide == nil ? day.season : .july, when: Date(), chapter: guide?.chapter)
     }
 
     /// Who paddles in through the doors is home.
@@ -99,7 +103,7 @@ extension Director {
         var weather = Weather(day.weather, hour: day.begun)
         weather.dayOfYear = day.season.dayOfYear
         begin(
-            at: Start(name: day.from, note: "", place: day.track[0], heading: day.heading), tourStop: day.stop,
+            at: Start(name: day.from, note: "", place: day.track[0], heading: day.heading), chapter: day.chapter,
             weather: weather)
     }
 

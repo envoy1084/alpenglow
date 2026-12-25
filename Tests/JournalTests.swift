@@ -26,7 +26,7 @@ extension Trials {
 
         var progress = Progress()
         for index in 0..<201 {
-            let trip = Trials.trip()
+            let trip = Trials.journey()
             let day = Day(
                 when: Date(timeIntervalSince1970: Double(index)), from: "Iseltwald", distance: 90, time: 60,
                 begun: 9, ended: 9.1, weather: .fair, season: .july, track: trip.track, heading: 1, places: [],
@@ -51,7 +51,7 @@ extension Trials {
     }
 
     /// It only has to have begun somewhere.
-    private static func trip() -> Journey {
+    private static func journey() -> Journey {
         Journey(from: .zero, begun: Journey.Start(hour: 9, heading: 1))
     }
 }

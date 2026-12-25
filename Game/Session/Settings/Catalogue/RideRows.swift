@@ -77,6 +77,12 @@ extension SettingRow {
                 ["Off", "Light", "Steady", "Firm"],
                 get: { Settings.Steering.allCases.firstIndex(of: $0.steering) ?? -1 },
                 set: { $0.steering = Settings.Steering.allCases[$1] })),
+        flag(
+            "Follow the way", "On the day with Lena the bow bends gently along the shore while you paddle ahead.",
+            "Paddling", \.ride.followsWay),
+        pick(
+            "Signs on the water", "What leads you to the next place on the day with Lena.", "Paddling",
+            \.ride.signs, ["Lanterns and a calm lane", "Lanterns", "Nothing"]),
         percent(
             "Help with balance", "How well the paddler's hips keep the boat upright.", "Paddling",
             \.ride.balance),

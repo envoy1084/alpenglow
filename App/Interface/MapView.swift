@@ -45,7 +45,7 @@ struct MapView: View {
         let boat = interface.readout.place
         return ZStack {
             Thread(path: spots.thread(journey.track + [boat]))
-            if let next = journey.guide?.next { Bead(isOpen: true, isLit: true).position(spots(next.spot)) }
+            if let next = journey.guide?.next { Bead(isOpen: true, isLit: true).position(spots(next.at)) }
             BoatMark().rotationEffect(bow(boat, spots)).position(spots(boat))
         }
     }

@@ -1,0 +1,135 @@
+import EngineCore
+import Foundation
+import simd
+
+/// The guided day, paddled by players of different kinds.
+extension Trials {
+    @MainActor static func trip() throws {
+        let trip = try Trip.load(URL(fileURLWithPath: "App/Resources"))
+        let lines = (trip.chapters.flatMap(\.lines).map(\.text) + trip.barks.values.joined().map(\.text))
+            .map { $0.replacingOccurrences(of: "{far}", with: "right").split(separator: "\n") }
+        check("lines in the longest thing said", Float(lines.map(\.count).max() ?? 0), 1...2, "")
+        check("letters in its longest line", Float(lines.joined().map(\.count).max() ?? 0), 20...40, "")
+
+        for kind in try weathers() {
+            var willing = try Walker(trip, kind)
+            willing.paddle(26 * 60) { $0.follow() }
+            let name = kind.map { "\($0)" } ?? "its own weather"
+            check("the day in \(name) takes", willing.time / 60, 13...24, "minutes")
+            check("chapters it began", Float(willing.began.count), 12...12, "")
+            check("the least depth under it", willing.shallowest, 1.5...300, "m")
+        }
+
+        var idle = try Walker(trip, nil)
+        idle.paddle(180) { _ in }
+        check("lines for who does nothing for three minutes", Float(idle.guide.voice.spoken), 5...8, "")
+        let before = idle.guide.voice.spoken
+        idle.paddle(120) { _ in }
+        check("lines after that", Float(idle.guide.voice.spoken - before), 0...0, "")
+
+        var stray = try Walker(trip, nil)
+        stray.paddle(40) { $0.follow() }
+        stray.paddle(150) { $0.head(for: SIMD2(0, -1400)) }
+        check("who paddles away is left in peace", stray.guide.isAway ? 1 : 0, 1...1, "")
+        stray.paddle(400) { $0.head(for: SIMD2(-560, 250)) }
+        check("and picks the day up again by coming back", stray.guide.isAway ? 1 : 0, 0...0, "")
+    }
+
+    /// The day's own weather. TRIP_WEATHERS=all tries it in every other as well, which takes minutes.
+    private static func weathers() throws -> [Weather.Kind?] {
+        ProcessInfo.processInfo.environment["TRIP_WEATHERS"] == nil ? [nil] : [nil] + Weather.Kind.allCases
+    }
+}
+
+/// A player with a plan, at the keys of the simple controls.
+struct Walker {
+    let scene: Scene
+    let kind: Weather.Kind?
+    var guide: TripGuide
+    var began: [Int] = []
+    var time: Float = 0
+    var shallowest: Float = 300
+    private var watcher = TripWatcher()
+    private var strokes = StrokeInput()
+    private var keeper = HeadingKeeper()
+    private var wish = Wish()
+    private var gaze: V3?
+    private var isTurning = false
+
+    init(_ trip: Trip, _ kind: Weather.Kind?) throws {
+        scene = try Trials.calm()
+        self.kind = kind
+        guide = TripGuide(trip, from: 0, kind: kind)
+        begin(trip.chapters[0])
+    }
+
+    private func begin(_ chapter: Trip.Chapter) {
+        scene.weather = guide.sky.weather
+        scene.begin(at: chapter.start)
+        scene.days.pace = 0
+        scene.steamer.rest(at: .iseltwald)
+    }
+
+    /// `play` sets what the hands do, sixty times a second.
+    mutating func paddle(_ seconds: Float, _ play: (inout Walker) -> Void) {
+        let dt: Float = 1.0 / 60
+        for _ in 0..<Int(seconds * 60) where !guide.isFree {
+            (wish, gaze) = (Wish(), nil)
+            play(&self)
+            var controls = strokes.update(dt, wish, kayak: scene.kayak, assist: .natural)
+            controls.assist = 0.85
+            let steering = guide.steering(.steady)
+            if let wind = steering.skegWind, scene.weather.windSpeed > wind, guide.dropsSkeg { controls.skeg = 1 }
+            keeper.update(dt, scene.kayak, level: steering.level, sweeps: true, way: guide.course, &controls)
+            scene.controls = controls
+            scene.fixedEye = Eye(
+                position: scene.kayak.position + [0, 0.8, 0], forward: gaze ?? scene.kayak.forward)
+            scene.update(dt)
+            time += dt
+            let facts = watcher.update(dt, scene, isActive: wish.drive != 0 || wish.turn != 0 || gaze != nil)
+            shallowest = min(shallowest, -scene.lake.height(facts.place.x, facts.place.y))
+            for event in guide.update(dt, facts) {
+                switch event {
+                case .began(let chapter): began.append(chapter)
+                case .cut:
+                    guide = TripGuide(guide.trip, from: guide.chapter + 1, kind: kind)
+                    begin(guide.trip.chapters[guide.chapter])
+                case .finished, .reached: break
+                }
+            }
+            scene.weather = guide.sky.weather
+        }
+    }
+
+    /// Holds the key ahead and turns when the spot is well off the bow.
+    mutating func head(for spot: SIMD2<Float>) {
+        steer(to: guide.facts.bearing(to: spot))
+        wish.drive = 1
+    }
+
+    private mutating func steer(to bearing: Float) {
+        let off = angleDelta(bearing - guide.facts.heading) * 180 / .pi
+        isTurning = abs(off) > (isTurning ? 5 : 15)
+        if isTurning { wish.turn = off > 0 ? 1 : -1 }
+    }
+
+    /// Does what the guide asks, once it has been said.
+    mutating func follow() {
+        guard !guide.voice.waits(for: .start) else { return }
+        switch guide.trip.chapters[guide.chapter].id {
+        case "settle" where guide.isLearning: return
+        case "quiet" where guide.isLearning, "falls" where guide.isLearning: return
+        case "turn" where guide.isLearning: return steer(to: guide.facts.bearing(to: guide.post))
+        case "glow": return steer(to: 1.5 * .pi)
+        case "colour" where guide.isLearning: gaze = normalize([1, -1, 0])
+        case "wind" where guide.isLearning: strokes.skeg = true
+        default: break
+        }
+        if let course = guide.course {
+            steer(to: course)
+            wish.drive = 1
+        } else if let next = guide.next {
+            head(for: next.at)
+        }
+    }
+}

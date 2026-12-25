@@ -290,7 +290,7 @@ final class Renderer {
             + crowd.boats(scene.crowd, eye: scene.eye.position, moved: frame.forward.w > 0)
         crowd.pose(scene.crowd, eye: scene.eye, moved: frame.forward.w > 0)
         lantern.prepare(
-            scene.lantern, swell: scene.swell, eye: scene.eye.position, time: scene.time,
+            scene.beacons, swell: scene.swell, eye: scene.eye.position, time: scene.time,
             weather: scene.weather, moved: frame.forward.w > 0)
         person.pose(
             scene.body, boat: craftObjects[0], time: scene.time, fov: scene.eye.fov,
@@ -367,6 +367,7 @@ final class Renderer {
                 encoder.setDepthStencilState(solid)
                 encoder.set(frame, at: 0)
                 boathouse.bind(encoder)
+                water.lane = Lane(scene.lane, wind: scene.weather.windSpeed)
                 water.draw(
                     encoder, frame, sky: sky, shadows: shadows, terrain: terrain, mirror: mirror.color,
                     mirrorDepth: mirror.depth)

@@ -1,5 +1,6 @@
 #pragma once
 #include "Ground.h"
+#include "Lane.h"
 
 constant float swellSpan = 64.;
 constant float2 rippleSpan = float2(13.1, 2.9);
@@ -100,8 +101,9 @@ inline float2 rainRings(float2 at, float time, float rain) {
 }
 
 // Slope of the lake at a place, and how much of it hides inside the footprint `dx`, `dy`.
-inline Facets waterFacets(float2 at, float2 dx, float2 dy, float range, float calm, constant Frame &f,
-                          texture2d<float> swell, texture2d<float> chop, texture2d<float> ripple) {
+inline Facets waterFacets(float2 at, float2 dx, float2 dy, float range, float calm, float quiet,
+                          constant Frame &f, texture2d<float> swell, texture2d<float> chop,
+                          texture2d<float> ripple) {
     Facets s;
     gradient2d footprint = gradient2d(dx / swellSpan, dy / swellSpan);
     float4 near = swell.sample(tiled, at / swellSpan, footprint);
@@ -116,7 +118,8 @@ inline Facets waterFacets(float2 at, float2 dx, float2 dy, float range, float ca
         max(0., near.zw - near.xy * near.xy) * (1. - far) + max(0., other.zw - other.xy * other.xy) * far;
     // A light air raises few of the short ripples. What is left bends the mirror into long joined pieces.
     float brisk = smoothstep(2.5, 5., f.wind.z);
-    float3 gust = gustiness(at, f) * (1. - .4 * saturate(calm)) * mix(float3(1., .62, .6), float3(1.), brisk);
+    float3 gust = gustiness(at, f) * (1. - .4 * saturate(calm)) * (1. - quiet) *
+                  mix(float3(1., .62, .6), float3(1.), brisk);
     // Two copies of each tile, traded by noise, never line up twice.
     float pick = smoothstep(.40, .54, brokenNoise(at * .11 + 31.));
     float2 a = sqrt(pick) * gust.xy, b = sqrt(1. - pick) * gust.xy;

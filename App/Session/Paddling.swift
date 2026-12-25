@@ -9,9 +9,15 @@ extension Director {
             ? board.update(dt, direct, kayak: scene.kayak, assist: settings.ride.assist)
             : strokes.update(dt, wish, kayak: scene.kayak, assist: settings.ride.assist)
         controls.assist = settings.ride.balance
-        if let wind = settings.steering.skegWind, scene.weather.windSpeed > wind { controls.skeg = 1 }
+        let guide = journey?.guide
+        let steering = guide?.steering(settings.steering) ?? settings.steering
+        if let wind = steering.skegWind, scene.weather.windSpeed > wind, guide?.dropsSkeg ?? true {
+            controls.skeg = 1
+        }
         // Who calls every stroke makes the correcting ones too.
-        keeper.update(dt, scene.kayak, level: settings.steering.level, sweeps: !isAdvanced, &controls)
+        keeper.update(
+            dt, scene.kayak, level: steering.level, sweeps: !isAdvanced,
+            way: settings.ride.followsWay ? guide?.course : nil, &controls)
         return controls
     }
 }

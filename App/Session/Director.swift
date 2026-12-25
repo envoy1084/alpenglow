@@ -20,7 +20,7 @@ final class Director {
     var keeper = HeadingKeeper()
     var hints = HintCoach()
     var sounds = SoundWords()
-    private(set) var fade = Fade()
+    var fade = Fade()
     /// What the instruments say now. The interface only gets it while someone can see it.
     var readout = Interface.Readout()
     var readoutsLeft: Float = 0
@@ -54,6 +54,8 @@ final class Director {
     /// The same for a player who calls every stroke.
     var direct = DirectWish()
     var restartHeldDown = false
+    /// Seconds for which the last turn of the head still counts as doing something.
+    var lookWait: Float = 0
     /// Right, up and ahead in metres a second for the photo camera.
     var carry = V3.zero
     /// The next frame is also saved as a picture.
@@ -201,13 +203,13 @@ final class Director {
     func glare(_ change: @escaping () -> Void) { fade.through(bright: true, change) }
 
     /// Hands over the paddle.
-    private func start(_ scene: Scene, guide: TourGuide? = nil) {
+    func start(_ scene: Scene, guide: TripGuide? = nil) {
         let kayak = scene.kayak
         journey = Journey(
             from: SIMD2(kayak.position.x, kayak.position.z),
             begun: Journey.Start(
                 hour: scene.weather.hour, heading: atan2(kayak.forward.x, -kayak.forward.z),
-                stop: guide.map { $0.reached - 1 }), guide: guide)
+                chapter: guide?.chapter), guide: guide)
         strokes = StrokeInput()
         board = StrokeBoard()
         keeper = HeadingKeeper()
@@ -220,16 +222,18 @@ final class Director {
 
     func showMenu() {
         interface.stage = .menu
-        interface.stop = max(0, min(progress.tourStop ?? 0, (world?.tour.stops.count ?? 2) - 2))
+        // Who has seen the whole day begins it anew.
+        let last = (world?.trip.chapters.count ?? 1) - 1
+        interface.chapter = progress.chapter.map { $0 < last ? $0 : 0 } ?? 0
         interface.show(.main)
     }
 
-    /// `weather` is nil for the day the player picked.
-    func begin(at start: Start, tourStop: Int? = nil, weather: Weather? = nil) {
+    /// `weather` is nil for the day the player picked. A chapter of the guided day brings its own.
+    func begin(at start: Start, chapter: Int? = nil, weather: Weather? = nil) {
         // For a start close by, the water outside is the place itself, and nothing has to be put anywhere.
         let isHere =
             simd_distance(start.place, Boathouse.start.place) < 250 && settings.cameras.view == .seated
-        let sky = weather ?? settings.outing.opening
+        let sky = chapter.flatMap { world?.trip.chapters[$0].sky.weather } ?? weather ?? settings.outing.opening
         depart(isHere: isHere, in: sky) { [self] in
             guard let world else { return }
             let scene = world.scene
@@ -238,28 +242,28 @@ final class Director {
             departure = nil
             scene.weather = sky
             settings.outing.apply(to: &scene.days)
-            let guide = tourStop.map { TourGuide(world.tour, from: $0) }
+            let from = isOut ? Boathouse.start.place : start.place
+            let guide = chapter.map { TripGuide(world.trip, from: $0, at: from) }
+            if guide != nil { prepare(scene) }
             if isOut {
                 scene.adopt(start)
             } else {
                 scene.begin(at: start)
                 scene.camera.select(settings.cameras.view)
             }
-            scene.lantern = guide?.next?.spot
             self.start(scene, guide: guide)
         }
     }
 
-    func beginTour(from stop: Int) {
-        guard let stops = world?.tour.stops, stops.indices.contains(stop) else { return }
-        progress.tourStop = max(stop, progress.tourStop ?? 0)
-        begin(at: stops[stop].start, tourStop: stop)
+    func beginTrip(from chapter: Int) {
+        guard let chapters = world?.trip.chapters, chapters.indices.contains(chapter) else { return }
+        begin(at: chapters[chapter].start, chapter: chapter)
     }
 
     /// What the page of a trip is for.
     func goOut(_ kind: Interface.Trip) {
         switch kind {
-        case .guided: beginTour(from: interface.stop)
+        case .guided: beginTrip(from: interface.chapter)
         case .free: begin(at: interface.start)
         }
     }
@@ -269,7 +273,7 @@ final class Director {
         var weather = Weather(rest.weather, hour: rest.hour)
         weather.dayOfYear = rest.season.dayOfYear
         begin(
-            at: Start(name: rest.near, note: "", place: rest.place, heading: rest.heading), tourStop: rest.stop,
+            at: Start(name: rest.near, note: "", place: rest.place, heading: rest.heading), chapter: rest.chapter,
             weather: weather)
     }
 
@@ -277,8 +281,10 @@ final class Director {
         let day = bankJourney()
         waitingView = nil
         scene?.camera.aside = 0
-        scene?.lantern = nil
+        scene?.beacons = []
+        scene?.lane = nil
         scene?.frozen = false
+        scene?.steamer.castOff()
         scene?.boathouse.tied = false
         scene?.boathouse.lamps = .zero
         scene?.boathouse.sunLamp = nil
@@ -331,7 +337,7 @@ final class Director {
         }
     }
 
-    /// Back to where this trip or the last lantern was.
+    /// Back to where this trip or its chapter began.
     func restart() {
         interface.show(nil)
         fade.through { [self] in
@@ -339,8 +345,13 @@ final class Director {
             leaveMenu(scene)
             if let journey { album.remove(progress.add(journey, as: nil) + journey.keepsakes.taken.map(\.name)) }
             scene.frozen = false
+            var again: TripGuide?
             if let guide = journey?.guide {
-                scene.begin(at: world.tour.stops[min(guide.reached, world.tour.stops.count) - 1].start)
+                let start = world.trip.chapters[guide.chapter].start
+                scene.begin(at: start)
+                again = TripGuide(world.trip, from: guide.chapter)
+                scene.weather = world.trip.chapters[guide.chapter].sky.weather
+                prepare(scene)
             } else {
                 scene.restart()
             }
@@ -348,7 +359,7 @@ final class Director {
                 from: scene.start.place,
                 begun: Journey.Start(
                     hour: scene.weather.hour, heading: scene.start.heading,
-                    stop: journey?.guide.map { $0.reached - 1 }), guide: journey?.guide)
+                    chapter: again?.chapter), guide: again)
             readout.speed = 0
             interface.stage = .playing
             showReadouts()
@@ -361,7 +372,8 @@ final class Director {
         guard interface.stage == .paused else { return }
         ask(
             Interface.Question(
-                title: "Start again?", note: "You go back to where this trip began, or to the last lantern.",
+                title: "Start again?",
+                note: "You go back to where this trip began, or to where Lena waited for you.",
                 no: "Paddle on", yes: "Start again", cancel: { [self] in resume() }
             ) { [self] in restart() })
     }
@@ -402,6 +414,7 @@ final class Director {
         if taste.invertX { turn.x = -turn.x }
         if taste.invertY { turn.y = -turn.y }
         scene?.camera.turn(turn)
+        lookWait = 0.5
         if length(change) > 0.02 { hints.used(.lookLeft) }
     }
 
@@ -455,7 +468,9 @@ final class Director {
                 ? EyeFrame(scene.eye, aspect: interface.aspect) : nil)
         count(dt)
         focusLens(dt, scene)
-        if playing {
+        lookWait -= dt
+        if !fade.isHeld, interface.card != nil { interface.card = nil }
+        if playing, !fade.isHeld {
             travel(dt, scene, world)
             rumble.update(dt, scene.kayak)
         }

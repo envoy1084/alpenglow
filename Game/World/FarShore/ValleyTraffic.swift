@@ -23,7 +23,7 @@ struct ValleyTraffic {
     }
 
     private let valley, rack, road: Track
-    private let eastward, uphill: Trip
+    private let eastward, uphill: Haul
     private var shuttles: [Shuttle]
     /// Seconds since each steam train left Brienz.
     private var climbs: [Float]
@@ -41,8 +41,8 @@ struct ValleyTraffic {
         // The survey ends at the last station, so the train must fit in front of it.
         var stops = valley.stops
         stops[0] = 80
-        eastward = Trip(stops: stops, speed: 20, pull: 0.5, wait: 40)
-        uphill = Trip(stops: [30] + rack.stops.dropFirst().map { $0 - 20 }, speed: 2.6, pull: 0.2, wait: 200)
+        eastward = Haul(stops: stops, speed: 20, pull: 0.5, wait: 40)
+        uphill = Haul(stops: [30] + rack.stops.dropFirst().map { $0 - 20 }, speed: 2.6, pull: 0.2, wait: 200)
         let round = 2 * (eastward.duration + Self.turnround)
         // Half a round apart, the two trains always meet at the same station.
         shuttles = [Shuttle(clock: 620), Shuttle(clock: 620 + round / 2)]

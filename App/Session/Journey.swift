@@ -2,12 +2,13 @@ import EngineCore
 import Foundation
 import simd
 
-/// One trip on the water: how far, past which places, and how far along the tour.
+/// One trip on the water: how far, past which places, and how far along the guided day.
 struct Journey {
     /// How it began, to go there again.
     struct Start {
         let hour, heading: Float
-        var stop: Int?
+        /// Of the guided day.
+        var chapter: Int?
     }
 
     let begun: Start
@@ -17,7 +18,8 @@ struct Journey {
     private(set) var rolls = 0
     /// The way so far, with a point every few boat lengths.
     private(set) var track: [SIMD2<Float>]
-    var guide: TourGuide?
+    var guide: TripGuide?
+    private var watcher = TripWatcher()
     var keepsakes = Keepsakes()
     /// Names of the places met, in their order.
     private(set) var met: [String] = []
@@ -30,17 +32,21 @@ struct Journey {
 
     enum Event {
         case near(Place)
-        case arrived(Int)
+        case trip(TripGuide.Event)
     }
 
-    init(from place: SIMD2<Float>, begun: Start, guide: TourGuide? = nil) {
+    init(from place: SIMD2<Float>, begun: Start, guide: TripGuide? = nil) {
         self.begun = begun
         last = place
         track = [place]
         self.guide = guide
     }
 
-    mutating func update(_ dt: Float, kayak: Kayak, places: [Place], patience: Float = 1) -> [Event] {
+    /// `isActive` tells that the player did something.
+    mutating func update(
+        _ dt: Float, _ scene: Scene, places: [Place], isActive: Bool, patience: Float = 1
+    ) -> [Event] {
+        let kayak = scene.kayak
         let now = SIMD2(kayak.position.x, kayak.position.z)
         distance += simd_distance(now, last)
         last = now
@@ -56,15 +62,22 @@ struct Journey {
                 events.append(.near(place))
             }
         }
-        if guide?.update(dt, at: now, patience: patience) == true, let stop = guide?.reached {
-            events.append(.arrived(stop - 1))
+        if guide != nil {
+            let facts = watcher.update(dt, scene, isActive: isActive)
+            events += (guide?.update(dt, facts, patience: patience) ?? []).map(Event.trip)
         }
         return events
     }
 
-    /// Compass bearing and distance to the next lantern.
+    /// The day goes on somewhere else. The way between does not count.
+    mutating func leap(to place: SIMD2<Float>) {
+        last = place
+        track.append(place)
+    }
+
+    /// Compass bearing and distance to the next chapter.
     func next(from kayak: Kayak) -> SIMD2<Float>? {
-        guard let spot = guide?.next?.spot else { return nil }
+        guard let spot = guide?.next?.at else { return nil }
         let way = spot - SIMD2(kayak.position.x, kayak.position.z)
         return SIMD2(atan2(way.x, -way.y), length(way))
     }

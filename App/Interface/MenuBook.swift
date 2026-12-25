@@ -73,12 +73,16 @@ struct MenuBook {
     }
 
     private var pause: [MenuRow] {
-        let isGuided = director.journey?.guide != nil
+        let isGuided = director.journey?.guide.map { !$0.isFree } ?? false
+        // The guided day has a sky of its own.
+        let sky =
+            isGuided
+            ? [] : [open("Weather and hour", .settings(.world), "\(Self.clock(hour)), \(sky.lowercased())")]
         return [
             .act("Back to the water", verb: "Go on") { director.resume() },
             .act("Photo", "Stop the moment and walk round it", verb: "Open") { director.openPhoto() },
             .act("Map", "The lake on the table, and the way so far", verb: "Open") { director.openMap() },
-            open("Weather and hour", .settings(.world), "\(Self.clock(hour)), \(sky.lowercased())"),
+        ] + sky + [
             open("Your boat", .boat, "Everything on deck, and what stays ashore"),
             open("Journal", .journal, "Where you have been on the lake"),
             open("Settings", .settings(.picture), "Picture, sound, controls"),
@@ -87,7 +91,8 @@ struct MenuBook {
                     Interface.Question(
                         title: "Start again?",
                         note: isGuided
-                            ? "You go back to the last lantern." : "You go back to where this trip began.",
+                            ? "You go back to where Lena waited for you."
+                            : "You go back to where this trip began.",
                         no: "Paddle on", yes: "Start again"
                     ) { director.restart() })
             },
@@ -123,30 +128,16 @@ struct MenuBook {
 
     /// Where, when, in what weather, and off.
     private func trip(_ kind: Interface.Trip) -> [MenuRow] {
+        let go = MenuRow(title: "Go out", kind: .go { director.goOut(kind) }, verb: "Go out")
+        if kind == .guided { return [chapter, go] }
         let outing = director.settings.outing
-        let place: MenuRow
-        switch kind {
-        case .free:
-            place = MenuRow(
+        let weathers = Weather.Kind.allCases
+        return [
+            MenuRow(
                 title: "Where", note: interface.start.note,
                 kind: .choice(Start.all.map(\.name), index: Start.all.firstIndex(of: interface.start)) {
                     interface.start = Start.all[$0]
-                })
-        case .guided:
-            let stops = director.world?.tour.stops ?? []
-            let reached = min(director.progress.tourStop ?? 0, max(0, stops.count - 2))
-            place = MenuRow(
-                title: "From",
-                note: interface.stop == 0
-                    ? "Five kilometres along the wild south shore. Follow the lanterns, and take all the time you want."
-                    : "Go on from the lantern you reached.",
-                kind: .choice(stops.prefix(reached + 1).map(\.name), index: min(interface.stop, reached)) {
-                    interface.stop = $0
-                })
-        }
-        let weathers = Weather.Kind.allCases
-        return [
-            place,
+                }),
             MenuRow(
                 title: "Hour",
                 kind: .hour(outing.hour, dayOfYear: outing.season.dayOfYear) {
@@ -161,8 +152,21 @@ struct MenuBook {
                 director.settings.outing.season = $0
             },
             open("More about the day", .settings(.world)),
-            MenuRow(title: "Go out", kind: .go { director.goOut(kind) }, verb: "Go out"),
+            go,
         ]
+    }
+
+    /// Where the guided day begins. Its hour and its weather belong to it.
+    private var chapter: MenuRow {
+        let chapters = director.world?.trip.chapters ?? []
+        let reached = director.progress.chapter ?? 0
+        let now = min(interface.chapter, reached)
+        return MenuRow(
+            title: "From",
+            note: now == 0
+                ? "Twenty minutes with Lena, from the first light at Iseltwald to the last at Giessbach. She shows the way, and you take your time."
+                : "Go on from here, at \(Self.clock(chapters[now].sky.hour)).",
+            kind: .choice(chapters.prefix(reached + 1).map(\.title), index: now) { interface.chapter = $0 })
     }
 
     // MARK: The journal

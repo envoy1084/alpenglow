@@ -39,6 +39,10 @@ struct WaterView: View {
                 NameView(name: name).frame(maxHeight: .infinity, alignment: .top).padding(.top, 150 * window)
                     .transition(.opacity)
             }
+            if let card = interface.card {
+                Text(card).font(Typeface.words(46 * window, 420)).foregroundStyle(Palette.words)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity).transition(.opacity)
+            }
             if let caption = interface.caption {
                 CaptionView(text: caption).frame(maxHeight: .infinity, alignment: .bottom)
                     .padding(.bottom, 44 * window).transition(.opacity)
@@ -47,6 +51,7 @@ struct WaterView: View {
         .animation(.easeInOut(duration: 0.9), value: interface.readoutsShown)
         .animation(.easeInOut(duration: 0.9), value: interface.compassShown)
         .animation(.easeInOut(duration: 1.1), value: interface.name)
+        .animation(.easeInOut(duration: 0.8), value: interface.card)
         .animation(.easeOut(duration: 0.18), value: interface.caption)
         .animation(.easeInOut(duration: 0.4), value: interface.hints)
         .allowsHitTesting(false)

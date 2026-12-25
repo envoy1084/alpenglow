@@ -14,6 +14,16 @@ struct Wash {
 
     static let reach: Float = 700
 
+    /// Metres until the first high wave comes by. Below zero it has passed. Nil when she makes none.
+    func gap(_ place: SIMD2<Float>) -> Float? {
+        let away = place - stem
+        let astern = -dot(away, ahead)
+        guard speed > 1.5, astern < Self.reach else { return nil }
+        let side = dot(away, SIMD2(-ahead.y, ahead.x)) - (astern > 0 ? bend * astern * astern / 2 : 0)
+        // The edge of the wedge, 19.5 degrees off her track.
+        return (abs(side) - 0.3536 * astern - 2) * 0.943
+    }
+
     func add(to surface: inout Swell.Surface, _ x: Float, _ z: Float) {
         let away = SIMD2(x, z) - stem
         let astern = -dot(away, ahead)

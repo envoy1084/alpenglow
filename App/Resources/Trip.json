@@ -1,0 +1,233 @@
+{
+  "name": "A day on the lake",
+  "lead": {"name": "Lena"},
+  "cut": {"card": "That evening", "seconds": 4},
+  "chapters": [
+    {
+      "id": "settle",
+      "title": "First light",
+      "at": [-790, 345],
+      "radius": 30,
+      "heading": 70,
+      "sky": {"hour": 6.5, "kind": "clear", "wind": 0.8, "mist": 0.25},
+      "music": "Daybreak",
+      "goal": {"any": [{"looked": 40}, {"seconds": 10}]},
+      "lines": [
+        {"on": "start", "text": "Morning. Nothing to do yet.", "seconds": 2.6, "gap": 0.8},
+        {"on": "start", "text": "Just sit, and look around.", "seconds": 2.5, "gap": 0.8},
+        {"on": "start", "text": "That's Iseltwald behind you.\nStill asleep.", "seconds": 3.7, "gap": 0.8},
+        {"on": "done", "text": "I'm Lena. I'll stay just ahead of you.", "seconds": 3.4, "gap": 0.8}
+      ]
+    },
+    {
+      "id": "stroke",
+      "title": "One stroke",
+      "at": [-690, 308],
+      "radius": 18,
+      "from": 400,
+      "heading": 67,
+      "sky": {"hour": 6.7, "kind": "clear", "wind": 0.8},
+      "music": "Daybreak",
+      "prompt": "forward",
+      "goal": {"all": [{"strokes": 3}]},
+      "lines": [
+        {"on": "start", "text": "Put a blade in, down by your feet.", "seconds": 3.1, "gap": 0.8},
+        {"on": "start", "text": "One stroke. Then let the boat run.", "seconds": 3.1, "gap": 0},
+        {"on": "strokes:1", "text": "There. It glides on without you.", "seconds": 3.0, "gap": 0.8},
+        {"on": "strokes:1", "text": "Now a few in a row. Slow ones.", "seconds": 2.8, "gap": 0.8},
+        {"on": "known", "text": "You've done this before. Good.", "seconds": 2.8, "gap": 0.8}
+      ]
+    },
+    {
+      "id": "turn",
+      "title": "Point at me",
+      "at": [-600, 270],
+      "radius": 18,
+      "from": 60,
+      "heading": 61,
+      "sky": {"hour": 7.0, "kind": "clear", "wind": 1.0},
+      "music": "Daybreak",
+      "prompt": "turn",
+      "goal": {"all": [{"facing": "lead", "within": 10, "for": 1.5}]},
+      "lines": [
+        {"on": "start", "text": "See my boat? Point yours at me.", "seconds": 2.9, "gap": 0.8},
+        {"on": "start", "text": "One wide sweep on the {far} side.", "seconds": 3.0, "gap": 0.8},
+        {"on": "strokes:1", "text": "Wait for it. The boat turns late.", "seconds": 3.0, "gap": 0.8},
+        {"on": "done", "text": "That's it. It stays where you point it.", "seconds": 3.5, "gap": 0.8}
+      ]
+    },
+    {
+      "id": "colour",
+      "title": "Rock dust",
+      "at": [-420, 170],
+      "radius": 20,
+      "heading": 46,
+      "sky": {"hour": 7.5, "kind": "clear", "wind": 1.4},
+      "music": "FirstLight",
+      "prompt": "look",
+      "goal": {"any": [{"lookedDown": 25, "for": 1}, {"passed": 60}]},
+      "lines": [
+        {"on": "start", "text": "Look straight down beside you.", "seconds": 2.8, "gap": 0.8},
+        {"on": "done", "text": "That colour is mountain.", "seconds": 2.3, "gap": 0.8},
+        {"on": "done", "text": "Glaciers grind the rock to dust.", "seconds": 3.0, "gap": 0.8},
+        {"on": "done", "text": "Rivers bring it here, and it floats\nin the light.", "seconds": 4.3, "gap": 0.8},
+        {"on": "done", "text": "At its deepest, the lake goes down\n260 metres.", "seconds": 4.0, "gap": 2}
+      ]
+    },
+    {
+      "id": "island",
+      "title": "Snail Island",
+      "at": [-200, -45],
+      "radius": 22,
+      "from": 170,
+      "heading": 96,
+      "sky": {"hour": 7.9, "kind": "fair", "wind": 1.8},
+      "music": "FirstLight",
+      "prompt": "turnMoving",
+      "goal": {"all": [{"passed": 0}]},
+      "lines": [
+        {"on": "start", "text": "That's Schnäggeninseli. Snail Island.", "seconds": 3.3, "gap": 0.8},
+        {"on": "start", "text": "Some say monks bred snails out there.", "seconds": 3.3, "gap": 0.8},
+        {"on": "start", "text": "Nobody knows. Maybe it's just small.", "seconds": 3.3, "gap": 0.8},
+        {"on": "near:90", "text": "It's private, so we go around it.", "seconds": 3.0, "gap": 0.8},
+        {"on": "near:70", "text": "Paddle and turn at once.\nLong, wide strokes.", "seconds": 3.9, "gap": 0.8}
+      ]
+    },
+    {
+      "id": "quiet",
+      "title": "Let it run",
+      "at": [-60, -30],
+      "radius": 22,
+      "heading": 93,
+      "sky": {"hour": 8.2, "kind": "fair", "wind": 0.8},
+      "hush": true,
+      "goal": {"all": [{"still": 18}]},
+      "lines": [
+        {"on": "start", "text": "Now stop paddling. Let it run.", "seconds": 2.8, "gap": 0.8},
+        {"on": "done", "text": "This is the part I come for.", "seconds": 2.7, "gap": 0.8}
+      ]
+    },
+    {
+      "id": "wind",
+      "title": "The lake wakes up",
+      "at": [120, -20],
+      "radius": 20,
+      "heading": 77,
+      "sky": {"hour": 8.6, "kind": "fair", "wind": 4.5},
+      "prompt": "skeg",
+      "goal": {"any": [{"skeg": true}, {"passed": 60}]},
+      "lines": [
+        {"on": "start", "text": "Feel that? The lake is waking up.", "seconds": 3.0, "gap": 0.8},
+        {
+          "on": "start",
+          "text": "Wind pushes the stern away,\nand the bow swings into it.",
+          "seconds": 4.7,
+          "gap": 0.8
+        },
+        {"on": "start", "text": "Drop the skeg. It's a small fin\nunder the stern.", "seconds": 4.2, "gap": 0.8},
+        {"on": "done", "text": "Better? Small fin, big difference.", "seconds": 3.1, "gap": 0.8}
+      ]
+    },
+    {
+      "id": "wall",
+      "title": "Chüebalm",
+      "at": [300, -60],
+      "radius": 22,
+      "heading": 77,
+      "sky": {"hour": 9.2, "kind": "fair", "wind": 1.6},
+      "music": "OpenWater",
+      "goal": {"any": [{"bank": 15}, {"passed": 0}]},
+      "lines": [
+        {"on": "start", "text": "Come in close. Closer than feels right.", "seconds": 3.5, "gap": 0.8},
+        {"on": "start", "text": "There's a footpath up there.", "seconds": 2.7, "gap": 0.8},
+        {"on": "start", "text": "The road runs inside the mountain.", "seconds": 3.1, "gap": 0.8},
+        {"on": "done", "text": "It's a long way to Giessbach.\nWe have all day.", "seconds": 4.0, "gap": 0.8}
+      ],
+      "then": "cut"
+    },
+    {
+      "id": "bay",
+      "title": "That evening",
+      "at": [2960, -1865],
+      "radius": 30,
+      "heading": 57,
+      "sky": {"hour": 18.9, "kind": "clear", "wind": 1.4},
+      "music": "Alpenglow",
+      "goal": {"all": [{"passed": 0}]},
+      "lines": [
+        {"on": "start", "text": "There. Giessbach.", "seconds": 2.0, "gap": 0.8},
+        {"on": "start", "text": "The hotel up there opened in 1875.", "seconds": 3.1, "gap": 0.8},
+        {
+          "on": "start",
+          "text": "But people came by boat long before.\nThe first steamer ran in 1839.",
+          "seconds": 5.7,
+          "gap": 0.8
+        }
+      ]
+    },
+    {
+      "id": "steamer",
+      "title": "The Lötschberg",
+      "at": [3090, -1950],
+      "radius": 25,
+      "heading": 62,
+      "sky": {"hour": 19.2, "kind": "clear", "wind": 1.4},
+      "prompt": "turn",
+      "goal": {"any": [{"wake": true}, {"seconds": 75}]},
+      "lines": [
+        {"on": "start", "text": "Hear that? That's the Lötschberg.", "seconds": 3.0, "gap": 0.8},
+        {"on": "start", "text": "Built in 1914. Still a paddle steamer.", "seconds": 3.4, "gap": 0.8},
+        {"on": "wake:40", "text": "Point your bow at the waves.", "seconds": 2.7, "gap": 0.8},
+        {"on": "wake:15", "text": "Loose hips. Let the boat move,\nnot you.", "seconds": 3.5, "gap": 0.8},
+        {"on": "done", "text": "Nice. You can stop smiling now.", "seconds": 2.9, "gap": 0.8}
+      ]
+    },
+    {
+      "id": "falls",
+      "title": "Giessbach",
+      "at": [3300, -2060],
+      "radius": 25,
+      "heading": 31,
+      "sky": {"hour": 19.6, "kind": "clear", "wind": 1.0},
+      "music": "WhiteFalls",
+      "goal": {"all": [{"still": 8}]},
+      "lines": [
+        {"on": "start", "text": "Listen first. Then look.", "seconds": 2.3, "gap": 0.8},
+        {"on": "start", "text": "Fourteen falls, one below the other.", "seconds": 3.3, "gap": 0.8},
+        {"on": "start", "text": "Five hundred metres of them.", "seconds": 2.7, "gap": 0.8},
+        {"on": "start", "text": "And that railway has climbed up\nsince 1879.", "seconds": 3.8, "gap": 0.8}
+      ]
+    },
+    {
+      "id": "glow",
+      "title": "Alpenglow",
+      "at": [3330, -2110],
+      "radius": 25,
+      "heading": 31,
+      "sky": {"hour": 19.8, "kind": "clear", "wind": 0.6, "runTo": 21.1, "over": 75},
+      "music": "Afterglow",
+      "hush": true,
+      "goal": {"all": [{"facing": 270, "within": 45, "for": 4}, {"seconds": 60}]},
+      "lines": [
+        {"on": "start", "text": "Now turn round.\nLook where you came from.", "seconds": 3.7, "gap": 0.8},
+        {"on": "facing", "text": "I won't talk for this one.", "seconds": 2.5, "gap": 40},
+        {"on": "done", "text": "That was the trip.", "seconds": 2.0, "gap": 1.5},
+        {"on": "done", "text": "The lake is yours now.\nStay as long as you like.", "seconds": 4.2, "gap": 0.8}
+      ],
+      "then": "free"
+    }
+  ],
+  "barks": {
+    "late:25": [{"text": "No hurry. I'm here.", "seconds": 2.0}],
+    "late:70": [{"text": "We can just float a while.", "seconds": 2.5}],
+    "astray:1": [{"text": "Over here. On your {side}.", "seconds": 2.5}],
+    "astray:2": [{"text": "I'll come to you.", "seconds": 2.0}],
+    "wander": [{"text": "That way is good, too. Lead on.", "seconds": 2.9}],
+    "blown": [{"text": "That gust took us both.\nCome back in slowly.", "seconds": 3.9}],
+    "far:250": [{"text": "Shall we go back to where we were?", "seconds": 3.1}],
+    "aground": [{"text": "Stones. Push off backwards.", "seconds": 2.6}],
+    "over": [{"text": "You're fine. Hold brace, and roll up.", "seconds": 3.3}],
+    "swimming": [{"text": "Hold on to the boat.\nClimb in from the side.", "seconds": 3.9}],
+    "tired": [{"text": "Rest a bit. The boat still moves.", "seconds": 3.0}]
+  }
+}

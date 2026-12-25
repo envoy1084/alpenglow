@@ -22,8 +22,8 @@ struct Day: Codable, Equatable, Identifiable {
     let places: [String]
     /// Files in the folder of the days, the best one first.
     var pictures: [String]
-    /// The lantern it began at, on a guided day.
-    var stop: Int?
+    /// The chapter it began with, on a guided day.
+    var chapter: Int?
 
     var id: Date { when }
 

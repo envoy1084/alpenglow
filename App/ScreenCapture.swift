@@ -34,7 +34,7 @@ enum ScreenCapture {
         if Capture.value("rest") != nil {
             director.progress.rest = Progress.Rest(
                 place: Start.all[1].place, heading: Start.all[1].heading, near: "off Iseltwald", hour: 20,
-                weather: .fair, season: .july, stop: nil, when: Date().addingTimeInterval(-7300))
+                weather: .fair, season: .july, when: Date().addingTimeInterval(-7300))
         }
         // The same share every time makes two pictures comparable.
         world.renderer.governor.fixed = director.settings.display.resolution.share ?? 0.5
@@ -123,7 +123,7 @@ enum ScreenCapture {
         }
         guard ["hud", "tour", "pause", "question", "photo", "map"].contains(screen) else { return }
         if screen == "tour" {
-            director.beginTour(from: Capture.value("stop").flatMap(Int.init) ?? 0)
+            director.beginTrip(from: Capture.value("chapter").flatMap(Int.init) ?? 0)
         } else {
             director.begin(at: Start.all.first { $0.name == Capture.value("start") } ?? Start.all[0])
         }

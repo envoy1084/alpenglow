@@ -102,7 +102,14 @@ enum Capture {
         if let aperture = value("aperture").flatMap(Float.init) { scene.lens.aperture = aperture }
         if let focus = value("focus").flatMap(Float.init) { scene.lens.focus = focus }
         if let veil = value("veil").flatMap(Float.init) { scene.lens.veil = veil }
-        if let spot = vector("lantern") { scene.lantern = SIMD2(spot.x, spot.z) }
+        if let spot = vector("lantern") {
+            let goal = SIMD2(spot.x, spot.z)
+            let place = SIMD2(scene.kayak.position.x, scene.kayak.position.z)
+            let way = TripWay([place, goal])
+            let bow = scene.kayak.forward
+            scene.beacons = [Beacon(spot: goal)]
+            scene.lane = CalmLane(way, from: place, heading: atan2(bow.x, -bow.z), along: 0, to: way.total)
+        }
         scene.adopt(settings)
         if let name = value("room") {
             guard let view = Boathouse.View(rawValue: name) else {

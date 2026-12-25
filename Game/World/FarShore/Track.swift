@@ -38,7 +38,7 @@ struct Track: Decodable {
 }
 
 /// How far a train has come after some seconds of a trip that calls at every station.
-struct Trip {
+struct Haul {
     private let stops: [Float]
     private let speed, pull, wait: Float
 

@@ -9,7 +9,7 @@ struct World {
     let renderer: Renderer
     let sound: SoundStage
     let places: [Place]
-    let tour: Tour
+    let trip: Trip
     let credits: [CreditSection]
 
     /// Blocks for some seconds, so call it off the main thread. `passed` gets the share that is done, after each part.
@@ -31,7 +31,7 @@ struct World {
         passed(1)
         return World(
             scene: scene, renderer: renderer, sound: sound, places: try Place.load(resources),
-            tour: try Tour.load(resources),
+            trip: try Trip.load(resources),
             credits: try CreditSection.load(resources))
     }
 

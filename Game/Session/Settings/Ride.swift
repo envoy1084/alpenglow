@@ -16,6 +16,10 @@ extension Settings {
         /// Who keeps the course, with the simple and with the advanced strokes.
         var steering = Steering.steady
         var steeringAdvanced = Steering.light
+        /// On the guided day the course bends gently along the way.
+        var followsWay = true
+        /// What shows the way on the guided day.
+        var signs = Signs.all
         /// Share of the wind that the weather brings.
         var wind: Float = 1
         /// Height of the waves for that wind.
@@ -63,6 +67,8 @@ extension Settings {
         /// What the strokes ask of `StrokeInput`.
         var assist: Assist { strokeHelp ? balance > 0.93 ? .steady : .natural : .full }
     }
+
+    enum Signs: String, Codable, CaseIterable { case all, lanterns, none }
 
     /// How firmly the bow stays where the player pointed it.
     enum Steering: String, Codable, CaseIterable {

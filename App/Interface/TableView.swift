@@ -58,7 +58,7 @@ struct TableView<Content: View>: View {
     }
 }
 
-/// Where a trip can begin: a brass pin for each shore, or a thread with the lanterns of the guided day.
+/// Where a trip can begin: a brass pin for each shore, or a thread with the chapters of the guided day.
 struct TripTable: View {
     let director: Director
     let kind: Interface.Trip
@@ -90,22 +90,25 @@ struct TripTable: View {
     }
 
     private func day(_ spots: TableSpots) -> some View {
-        let stops = director.world?.tour.stops ?? []
-        let reached = min(director.progress.tourStop ?? 0, max(0, stops.count - 2))
+        let trip = director.world?.trip
+        let stops = trip?.chapters ?? []
+        let reached = director.progress.chapter ?? 0
+        let evening = trip.map { $0.end(of: 0) + 1 } ?? 0
         return ZStack {
-            Thread(path: spots.thread(stops.map(\.spot)))
+            Thread(path: spots.thread(stops.prefix(evening).map(\.at)))
+            Thread(path: spots.thread(stops.dropFirst(evening).map(\.at)))
             ForEach(Array(stops.enumerated()), id: \.offset) { index, stop in
-                let isNamed = over.map { $0 == index } ?? (index == interface.stop || index == stops.count - 1)
-                Bead(isOpen: index <= reached, isLit: index == interface.stop || over == index)
+                let isNamed = over.map { $0 == index } ?? (index == interface.chapter)
+                Bead(isOpen: index <= reached, isLit: index == interface.chapter || over == index)
                     .overlay(alignment: .top) {
                         if isNamed {
-                            Text(stop.name).font(Typeface.words(19 * scale, 560)).legible().fixedSize()
+                            Text(stop.title).font(Typeface.words(19 * scale, 560)).legible().fixedSize()
                                 .offset(y: -16 * scale)
                         }
                     }
                     .onHover { over = $0 ? index : nil }
                     .onTapGesture { if index <= reached { director.press(0, choice: index) } }
-                    .position(spots(stop.spot))
+                    .position(spots(stop.at))
             }
         }
     }

@@ -35,6 +35,8 @@ final class WaterRenderer {
     /// Where the nearest water of each pixel is, while the lake is drawn.
     var places: [MTLTexture] { targets.last?.places ?? [] }
     private var swirls: [WakeField.Swirl] = []
+    /// Shows the way on the guided day.
+    var lane = Lane(nil, wind: 0)
     private let mark: MTLComputePipelineState
 
     /// Every pipeline of the lake pass names all its targets: motion, then `WaterPlace` in Shaders/Water.metal.
@@ -171,6 +173,7 @@ final class WaterRenderer {
         ])
         encoder.setFragmentTexture(hull.grid, index: HullField.slot)
         encoder.set(hull.look, at: 8)
+        encoder.set(lane, at: 9)
         encoder.setFragmentTexture(caustics.map, index: CausticMap.slot)
         encoder.setFragmentTexture(sky.clouds.volume, index: 21)
         let eye = simd_make_float3(frame.eye)

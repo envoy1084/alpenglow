@@ -16,12 +16,14 @@ struct TripView: View {
             if case .trip(let kind) = page { TripTable(director: director, kind: kind) }
             TabRow(director: director, page: page, size: 28)
                 .padding(.leading, edge).padding(.top, 44 * layout.fit)
-            if rows.count > 5 {
+            if rows.count > 1 {
                 HStack(alignment: .top, spacing: 0) {
                     place(rows).frame(width: 400 * scale, alignment: .leading)
                     Spacer(minLength: 24 * scale)
-                    day(rows).frame(width: 640 * scale, alignment: .leading)
-                    Spacer(minLength: 24 * scale)
+                    if rows.count > 5 {
+                        day(rows).frame(width: 640 * scale, alignment: .leading)
+                        Spacer(minLength: 24 * scale)
+                    }
                     goOut(rows)
                 }
                 .padding(.leading, edge).padding(.trailing, 84 * layout.fit)
@@ -35,11 +37,11 @@ struct TripView: View {
         if case .choice(let names, let now, _) = rows[0].kind {
             VStack(alignment: .leading, spacing: 10 * scale) {
                 HStack(spacing: 2 * scale) {
-                    arrow("chevron.left", names, now, -1).padding(.leading, -14 * scale)
+                    if names.count > 1 { arrow("chevron.left", names, now, -1).padding(.leading, -14 * scale) }
                     Text(now.map { names[$0] } ?? "").font(Typeface.words(54 * scale, 500))
                         .foregroundStyle(interface.row == 0 ? Palette.chosen : Palette.words).lineLimit(1)
                         .minimumScaleFactor(0.5)
-                    arrow("chevron.right", names, now, 1)
+                    if names.count > 1 { arrow("chevron.right", names, now, 1) }
                 }
                 .frame(height: 64 * scale)
                 Text(rows[0].note).font(Typeface.words(20 * scale, 480)).lineSpacing(4 * scale)
@@ -56,7 +58,6 @@ struct TripView: View {
             .foregroundStyle(interface.row == 0 ? Palette.warm : Palette.quiet)
             .frame(width: 38 * scale, height: 56 * scale).contentShape(Rectangle())
             .onTapGesture { director.press(0, choice: ((now ?? 0) + by + names.count) % names.count) }
-            .opacity(names.count > 1 ? 1 : 0)
             .accessibilityLabel(by < 0 ? "Place before" : "Next place").accessibilityAddTraits(.isButton)
     }
 
@@ -87,13 +88,14 @@ struct TripView: View {
     }
 
     private func goOut(_ rows: [MenuRow]) -> some View {
-        let isLit = interface.row == 5
-        return Text(rows[5].title).font(Typeface.words(46 * scale, 620)).fixedSize()
+        let last = rows.count - 1
+        let isLit = interface.row == last
+        return Text(rows[last].title).font(Typeface.words(46 * scale, 620)).fixedSize()
             .foregroundStyle(isLit ? Palette.chosen : Color(hex: 0xFFD3A0))
             .shadow(color: Color(hex: 0xFFAA5A).opacity(isLit ? 0.8 : 0.45), radius: 17 * scale)
             .padding(.vertical, 12 * scale).contentShape(Rectangle())
-            .onHover { if $0 { director.hover(5) } }
-            .onTapGesture { director.press(5) }.accessibilityAddTraits(.isButton)
+            .onHover { if $0 { director.hover(last) } }
+            .onTapGesture { director.press(last) }.accessibilityAddTraits(.isButton)
             .padding(.top, 34 * scale)
     }
 }
