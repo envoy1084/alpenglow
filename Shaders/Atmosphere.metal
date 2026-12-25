@@ -254,6 +254,10 @@ fragment Backdrop drawSky(Screen in [[stage_in]], constant Frame &f [[buffer(0)]
         c += moonFace(d, f) * cloud.a * f.night.x * .22;
         disk = 0.;
     }
+    // The lake has its own image of the sun, the glitter. This one would shine through mountains in blurred
+    // copies.
+    if (mirrored)
+        disk = 0.;
     c += disk * limb * cloud.a * cloud.a * min(f.sunlight.rgb / solid, 60000.);
     Backdrop out;
     out.color = float4(c, 1.);

@@ -97,7 +97,11 @@ inline float3 mirrored(float3 offset, float3 ray, float reach, float blur, const
     float2 uv = screenPlace(f.mirror * float4(hit, 1.), f);
     // The picture ends somewhere. Open sky goes on above it, and so do the trees of a bank.
     float2 rim = max(-uv, uv - 1.), held = clamp(uv, .001, .999);
-    float3 c = mirror.sample(smooth_, held, level(blur)).rgb;
+    // Above its horizon the picture holds open sky that no shore hides. A blurred copy would mix the low sun
+    // into far water, so it is read below that line by all that a blurred pixel covers.
+    float line = screenPlace(f.mirror * float4(ray.x, 0., ray.z, 0.), f).y;
+    float below = line + 1.5 * exp2(ceil(blur)) / float(mirror.get_height());
+    float3 c = mirror.sample(smooth_, float2(held.x, clamp(below, held.y, .999)), level(blur)).rgb;
     if (rim.y <= 0. || depths.sample(smooth_, held) > 0.)
         return c;
     return mix(c, sky.sample(around, skySpot(ray), level(1.)).rgb, smoothstep(0., .12, rim.y));
