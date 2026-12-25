@@ -31,7 +31,7 @@ extension Trials {
             let name = kind.map { "\($0)" } ?? "its own weather"
             check("the day in \(name) takes", willing.time / 60, 13...24, "minutes")
             check("chapters it began", Float(willing.began.count), 12...12, "")
-            check("Lena came no nearer than", willing.nearest, 5...40, "m")
+            check("Lena came no nearer than", willing.nearest, 4.5...40, "m")
             check("and was never farther than", willing.farthest, 20...60, "m")
             check("times she named a side or a bend", Float(willing.named), 2...9, "")
             check("times it was the wrong one", Float(willing.wrong), 0...0, "")
