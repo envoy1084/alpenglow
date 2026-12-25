@@ -111,13 +111,14 @@ inline float3 crowns(float2 at) {
 
 // The photograph shows mown meadows far greener than grass is. They keep its brightness and take the turf's
 // hue.
-inline float3 turfed(float3 seen, float2 at) {
+inline float3 turfed(float3 seen, float2 at, float footprint) {
     float green = smoothstep(.02, .08, seen.g - max(seen.r, seen.b)) * smoothstep(.05, .11, luminance(seen));
     if (green <= 0.)
         return seen;
     float3 turf = float3(.060, .088, .024) * clamp(luminance(seen) / .11, .7, 1.25);
     // Swaths and tufts, which the photograph is too coarse to hold.
-    turf *= .62 + .42 * brokenNoise(at * .11) + .36 * brokenNoise(at * .9 + 7.);
+    turf *=
+        .62 + .42 * brokenNoise(at * .11, footprint * .11) + .36 * brokenNoise(at * .9 + 7., footprint * .9);
     return mix(seen, turf, green * .85);
 }
 
@@ -193,7 +194,8 @@ paintGround(Screen screen [[stage_in]], GroundPlace in, constant Frame &f [[buff
     gradient2d wide(dx.xz / farSpan, dy.xz / farSpan);
     // By a cut wall all of it is stone. The photograph and what grows on the ground are only asked from afar.
     bool bareWall = cliff && range < 140.;
-    float3 seen = bareWall ? float3(.2) : turfed(photo.sample(smooth_, at / farSpan + .5, wide).rgb, at);
+    float3 seen =
+        bareWall ? float3(.2) : turfed(photo.sample(smooth_, at / farSpan + .5, wide).rgb, at, footprint);
     float beyond = outsideBasin(at);
     if (!bareWall)
         n = woodsNormal(n, at, footprint, range, woods);
@@ -247,7 +249,7 @@ paintGround(Screen screen [[stage_in]], GroundPlace in, constant Frame &f [[buff
         facing = mix(safe, facing, smoothstep(3., 6., range));
     }
     float upright = smoothstep(.64, .32, min(facing.y, broad.y)) * smoothstep(1100., 800., range);
-    float grain = brokenNoise(at * .31);
+    float grain = brokenNoise(at * .31, footprint * .31);
     Covering on;
     // The walls stand out from the survey and draw a narrow ledge between them upright, so it is rock like
     // them.
