@@ -31,7 +31,7 @@ It has no ads, accounts, purchases or tracking. It never connects to the interne
 
 You need a Mac with Apple silicon, macOS 15 or later, 16 GB of memory and 5 GB of free disk space.
 
-The download will open soon at [alpenglow.envoy1084.xyz](https://alpenglow.envoy1084.xyz).
+**[Download Alpenglow 1.0.0](https://cdn.envoy1084.xyz/alpenglow/Alpenglow-1.0.0.dmg)** (3.2 GB), or get it from [alpenglow.envoy1084.xyz](https://alpenglow.envoy1084.xyz).
 
 Apple has not checked the app, so macOS stops it the first time:
 
