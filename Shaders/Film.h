@@ -24,6 +24,13 @@ inline float3 filmColor(float3 light) {
     c = powr(max(c * 1.09, 0.), float3(1.52));
     // Film holds less colour in its shadows.
     float l = luminance(c);
-    c = l + (c - l) * mix(.92, 1.16, smoothstep(.02, .30, l));
+    float rich = mix(.92, 1.16, smoothstep(.02, .30, l));
+    // The curve turns bright gelcoat to salmon. A pure dye keeps its colour longer than a pale one.
+    // Red is the one that shows it, even where a white sky lies on the paint.
+    float most = max(max3(light.r, light.g, light.b), 1e-5), least = min3(light.r, light.g, light.b);
+    float pure = smoothstep(.72, .97, 1. - least / most),
+          red = smoothstep(.46, .72, (light.r - max(light.g, light.b)) / most);
+    rich += max(.40 * pure, .72 * red) * smoothstep(.22, .55, l);
+    c = l + (c - l) * rich;
     return toDisplay * c;
 }
