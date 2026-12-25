@@ -196,8 +196,11 @@ fragment Shaded paintBoathouse(RoomIn in [[stage_in]], constant Frame &f [[buffe
             float stain = brokenNoise(float2(p.x + p.y, p.z * .22) * 7.);
             base *= mix(.64, 1.13, stain);
             if (timber) {
-                float ash = smoothstep(.14, .78, p.z) * (.48 + .22 * stain);
-                base = mix(base, float3(dot(base, float3(.25, .62, .13))), ash);
+                // Sun and rain turn the boards grey. Where waves keep them wet, a dark film of algae grows.
+                float grey = dot(base, float3(.25, .62, .13)),
+                      low = smoothstep(.62, .08, p.z - .3 * stain + .12);
+                base = mix(base, float3(grey), mix(.48 + .22 * stain, .88, smoothstep(1.3, .5, p.z)));
+                base *= mix(float3(1.), float3(.42, .47, .33), low);
                 if (!mapped) {
                     float grain = brokenNoise(float2(p.x + p.y, p.z * .1) * 19.);
                     base *= kind == 2 ? float3(.74, .86, .99) : float3(.64, .78, .91);

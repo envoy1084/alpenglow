@@ -139,7 +139,12 @@ inline float3 shade(Surface s, float3 toEye, float3 sunShare, constant Frame &f,
     c += skylight(n, sh) * s.open * (base + s.leaf * .5) / pi;
     float3 r = reflect(-toEye, n);
     float2 split = splitSum(s.roughness, nv);
-    float3 mirror = roughSky(sky, r, s.roughness, s.roughness * 6.);
+    // The panorama is stretched along the horizon, so even its small levels hold a narrow band of dusk. A matt
+    // surface mirrors half the sky at once.
+    float matt = smoothstep(.3, .6, s.roughness);
+    float3 mirror = matt < 1. ? roughSky(sky, r, s.roughness, s.roughness * 6.) : float3(0.);
+    if (matt > 0.)
+        mirror = mix(mirror, skylight(r, sh) / pi, matt);
     float hidden = saturate(pow(nv + s.open, exp2(-16. * s.roughness - 1.)) - 1. + s.open);
     // Under a film of water the surface below hardly reflects: the film does it instead.
     c += mirror * (f0 * split.x + split.y * saturate(sheen * 25.)) * hidden *
