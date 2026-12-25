@@ -142,6 +142,7 @@ boathouse:
 
 cliffs:
 	$(PYTHON) -I Art/Shore/cliffs.py
+	$(PYTHON) Art/Shore/nooks.py
 
 bank:
 	$(PYTHON) Art/Forest/scans.py

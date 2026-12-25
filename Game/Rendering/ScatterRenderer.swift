@@ -106,9 +106,15 @@ final class ScatterRenderer {
             throw BuildError.resource("kinds.json is missing. Run make assets.")
         }
         let entries = try JSONDecoder().decode([Entry].self, from: text)
-        let records = try Data(contentsOf: folder.appendingPathComponent("Scatter.bin"))
+        // What lies on the ground, and what grows on the rock walls.
+        let records = try ["Scatter.bin", "Nooks.bin"].reduce(into: Data()) { all, name in
+            guard let file = try? Data(contentsOf: folder.appendingPathComponent(name)) else {
+                throw BuildError.resource("\(name) is missing. Run make assets.")
+            }
+            all.append(file.dropFirst(8))
+        }
         let band = try Data(contentsOf: folder.appendingPathComponent("Lakeside.bin"))
-        count = Int(records.withUnsafeBytes { $0.loadUnaligned(fromByteOffset: 4, as: UInt32.self) })
+        count = records.count / 32
         let models = try entries.map {
             try Model(device, folder.appendingPathComponent("\($0.name).model"))
         }
@@ -162,7 +168,7 @@ final class ScatterRenderer {
         blank = try buffer(draws, "Shore draws, empty")
         guard
             let planted = records.withUnsafeBytes({
-                device.makeBuffer(bytes: $0.baseAddress! + 8, length: records.count - 8)
+                device.makeBuffer(bytes: $0.baseAddress!, length: records.count)
             }),
             let lakeside = band.withUnsafeBytes({
                 device.makeBuffer(bytes: $0.baseAddress!, length: band.count)
