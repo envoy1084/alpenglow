@@ -388,7 +388,8 @@ final class Director {
         let weather = world.scene.weather
         // Someone who drags the sun across the sky wants to see it now, not over the next second.
         let jumped = lastWeather.map {
-            abs($0.hour - weather.hour) > 0.02 || abs($0.clouds - weather.clouds) > 0.05
+            // At midnight the clock starts again, the sun does not.
+            abs(remainder($0.hour - weather.hour, 24)) > 0.02 || abs($0.clouds - weather.clouds) > 0.05
         }
         lastWeather = weather
         return try world.renderer.draw(
