@@ -25,6 +25,7 @@ final class Kayak {
     private(set) var grounding = Grounding()
     private(set) var bilge = Bilge()
     private(set) var card = CompassCard()
+    private(set) var cord = SlackCord()
     private(set) var wetted: Float = 0
     /// What it carries, how it is painted, and the paddle.
     var outfit = Outfit() {
@@ -91,6 +92,7 @@ final class Kayak {
         grounding = Grounding()
         bilge = Bilge()
         card = CompassCard()
+        cord = SlackCord()
         crew = .aboard
         hipLoad = 0
     }
@@ -125,6 +127,7 @@ final class Kayak {
         controls.tires = tires
         skeg += (controls.skeg - skeg) * min(1, dt * 3)
         card.update(dt, turning: spin.y)
+        cord.update(dt, heel: heel, spin: spin)
         let water = WaterPatch(scene.swell, around: self)
         let senses = senses(scene.swell)
         paddler.update(dt, controls, senses, cadence: cadence, aboard: crew == .aboard)

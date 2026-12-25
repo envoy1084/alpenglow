@@ -8,15 +8,24 @@
 #include "Wear.h"
 #include "Woodlight.h"
 
+// The deck lines have no paint, so `accent` tells how far out and down the slack one hangs, now and a frame
+// ago. It runs along the left edge between its fittings at 1.42 and 1.08 m before the seat.
+inline float3 slack(float3 at, float2 hang, constant Item &item) {
+    if (item.paint.w > 0. || at.x > -.125 || at.z < -1.42 || at.z > -1.08)
+        return 0.;
+    float middle = sin(pi * (at.z + 1.42) / .34);
+    return float3(-hang.x, -hang.y, 0.) * middle * middle;
+}
+
 vertex ModelPoint placeModel(uint id [[vertex_id]], constant Frame &f [[buffer(0)]],
                              const device ModelVertex *points [[buffer(1)]],
                              constant Item &item [[buffer(2)]]) {
     ModelVertex v = points[id];
-    float4 p = float4(float3(v.place), 1.);
+    float3 p = float3(v.place);
     ModelPoint out;
-    out.offset = (item.now * p).xyz;
+    out.offset = (item.now * float4(p + slack(p, item.accent.xy, item), 1.)).xyz;
     out.clip = onPicture(out.offset, f);
-    out.before = onLastPicture((item.before * p).xyz, f);
+    out.before = onLastPicture((item.before * float4(p + slack(p, item.accent.zw, item), 1.)).xyz, f);
     out.normal = (item.now * float4(unfold(short2(v.normal)), 0.)).xyz;
     out.uv = v.uv;
     out.above[0] = f.air.z > 0. ? out.offset.y + f.eye.y + .01 : 1.;
@@ -265,6 +274,7 @@ fragment Shaded paintModel(
 
 vertex float4 castModel(uint id [[vertex_id]], const device ModelVertex *points [[buffer(1)]],
                         constant Item &item [[buffer(2)]], constant ShadowView &view [[buffer(4)]]) {
-    float3 q = (item.now * float4(float3(points[id].place), 1.)).xyz - view.centre.xyz;
+    float3 p = float3(points[id].place);
+    float3 q = (item.now * float4(p + slack(p, item.accent.xy, item), 1.)).xyz - view.centre.xyz;
     return onShadow(q, view);
 }

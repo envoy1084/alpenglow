@@ -35,6 +35,8 @@ final class ModelRenderer {
         var wetLine: Float = -10
         /// Water on the kayak's fore deck.
         var deck: DeckWater?
+        /// Metres its slack cord hangs out and down, now and a frame ago.
+        var slack = V4.zero
         /// Names of the gear on board, for models whose parts depend on it.
         var gear: Set<String>?
         /// New colours by skin.
@@ -125,6 +127,8 @@ final class ModelRenderer {
         return (0, 0.03)
     }
 
+    private static let cord = "Kayak_Cord"
+
     private static func lanes(_ stations: [Float]?) -> simd_float2x4 {
         stations.map { simd_float2x4(V4($0[0..<4]), V4($0[4..<8])) } ?? simd_float2x4()
     }
@@ -145,7 +149,8 @@ final class ModelRenderer {
             glow: V4(V3(repeating: part.name == "Lamp" ? placed.lamp * 14 : 0), placed.coverage),
             film: Self.lanes(placed.deck?.film), damp: Self.lanes(placed.deck?.damp),
             paint: coat.map { V4($0.paint.linear, 1 / $0.base) } ?? .zero,
-            accent: coat.map { V4($0.accent.linear, Float($0.pattern.number)) } ?? .zero)
+            accent: part.skin == Self.cord && part.name.isEmpty
+                ? placed.slack : coat.map { V4($0.accent.linear, Float($0.pattern.number)) } ?? .zero)
     }
 
     func draw(

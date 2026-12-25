@@ -18,7 +18,7 @@ struct Item {
     float2x4 film;   // metres of water on the kayak's fore deck, bow first
     float2x4 damp;   // how wet the deck there still is
     float4 paint;    // w: what makes the skin's brightest channel 1, 0 without paint
-    float4 accent;   // w: pattern, as in Outfit.Pattern
+    float4 accent; // w: pattern, as in Outfit.Pattern. For the deck lines, how the slack one hangs, see `slack`
 };
 
 struct ModelPoint {

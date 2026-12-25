@@ -13,7 +13,7 @@ final class CraftView {
     private let kayak, tow: Pair
     private let gear: [Pair]
     private let paddles: [PaddleKind: Pair]
-    private var last: (hull: Matrix, paddle: Matrix)?
+    private var last: (hull: Matrix, paddle: Matrix, cord: SIMD2<Float>)?
 
     init(_ models: ModelRenderer) throws {
         func pair(_ name: String) throws -> Pair {
@@ -43,13 +43,14 @@ final class CraftView {
         let aboard = Set(outfit.gear.map(\.part))
         let boat = translation(kayak.position) * Matrix(kayak.attitude)
         let shaft = boat * grip * translation(held.centre) * Matrix(held.rotation)
-        let present = (hull: boat, paddle: shaft)
+        let present = (hull: boat, paddle: shaft, cord: kayak.cord.hang)
         let before = moved ? last ?? present : present
         last = present
         let shift = translation(-eye)
         func onBoat(_ pair: Pair) -> ModelRenderer.Placed {
             ModelRenderer.Placed(
-                model: pair.near, far: pair.far, now: shift * boat, before: shift * before.hull, gear: aboard)
+                model: pair.near, far: pair.far, now: shift * boat, before: shift * before.hull,
+                slack: V4(present.cord.x, present.cord.y, before.cord.x, before.cord.y), gear: aboard)
         }
         var hull = onBoat(self.kayak)
         hull.moves["SM_Kayak_Skeg"] = rotation(-kayak.skeg * 1.0 + 1.0, [1, 0, 0])
