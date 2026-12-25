@@ -7,6 +7,7 @@ final class Scene {
     let lake: LakeSurvey
     let kayak: Kayak
     let moorings: Moorings
+    var boathouse: Boathouse { moorings.boathouse }
     let around: FreeSpace
     private(set) var steamer = Steamer()
     let wildlife: Fauna
@@ -118,6 +119,10 @@ final class Scene {
                     kayak: kayak.position)
                 kayak.update(clock.seconds, controls, scene: self)
                 crowd.sail(clock.seconds, scene: self)
+            }
+            if boathouse.tied {
+                let p = Boathouse.berth
+                kayak.hold(at: [p.x, p.z], heading: Boathouse.bearing, dt)
             }
             time += dt
             wildlife.update(dt, scene: self)

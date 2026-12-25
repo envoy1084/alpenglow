@@ -22,6 +22,7 @@ final class Renderer {
     private let person: PersonRenderer
     private let crowd: CrowdRenderer
     private let settlement: Settlement
+    let boathouse: BoathouseRenderer
     private let wildlife: WildlifeRenderer
     private let motes: MoteRenderer
     private let lantern: LanternRenderer
@@ -87,6 +88,8 @@ final class Renderer {
         crowd = try CrowdRenderer(
             device, library, models,
             file: CrowdFile(lake.folder.deletingLastPathComponent().appendingPathComponent("Models/People.crowd")))
+        boathouse = try BoathouseRenderer(
+            device, library, models: models, assets: lake.folder.deletingLastPathComponent())
         settlement = try Settlement(models, assets: lake.folder.deletingLastPathComponent())
         motes = try MoteRenderer(library)
         wildlife = try WildlifeRenderer(
@@ -170,7 +173,8 @@ final class Renderer {
         let aspect = Float(width) / Float(height)
         let jitter = temporal.jitter(width: width, height: height)
         let turned = view(.zero, eye.forward, eye.up)
-        let matrix = Lens.projection(fov: eye.fov, aspect: aspect) * turned
+        let offset = translation([-2 * eye.shift.x / aspect, -2 * eye.shift.y, 0])
+        let matrix = offset * Lens.projection(fov: eye.fov, aspect: aspect) * turned
         let half = tan(eye.fov * .pi / 360)
         let axes = turned.transpose
         count += 1
@@ -187,6 +191,7 @@ final class Renderer {
         frame.right = V4(simd_make_float3(axes.columns.0) * half * aspect, scene.weather.exposure)
         frame.up = V4(simd_make_float3(axes.columns.1) * half, 2 * half / Float(height))
         frame.forward = V4(-simd_make_float3(axes.columns.2), frame.forward.w)
+        frame.forward += (frame.right * (2 * eye.shift.x / aspect) + frame.up * (2 * eye.shift.y)) * V4(1, 1, 1, 0)
         frame.size = V4(Float(width), Float(height), 1 / Float(width), 1 / Float(height))
         frame.jitter = V4(jitter.x, jitter.y, frame.jitter.z, count)
         let weather = scene.weather
@@ -242,13 +247,20 @@ final class Renderer {
         contact.update(
             dt, scene.kayak, scene.swell, scene.body,
             others: scene.wildlife.pushes + scene.crowd.pushes(near: scene.kayak.position))
-        film.update(dt, eye: scene.eye.position, scene.swell, contact, rain: scene.weather.rain)
+        let opening = BoathouseOpening(eye: scene.eye.position, doors: scene.boathouse.doors)
+        film.update(
+            dt, eye: scene.eye.position, scene.swell, contact, rain: opening == nil ? scene.weather.rain : 0)
         var frame = try compose(
             scene, dt: dt, elapsed: elapsed ?? dt, width: width, height: height, output: output)
         schedule.begin(
             frame, number: Int(count), anew: frame.forward.w == 0 || pictured == nil, whole: whole,
             quality: quality)
         let mirrors = schedule.mirrors
+        try boathouse.prepare(scene, frame: frame)
+        opening?.expose(&frame)
+        forest.opening = opening
+        streams.opening = opening
+        wildlife.opening = opening
         sky.clouds.prepare(&frame, cirrus: scene.weather.cirrus, whole: schedule.whole)
         let views = shadows.prepare(
             &frame, eye: scene.eye.position, forward: scene.eye.forward, focus: scene.kayak.position, &schedule)
@@ -289,6 +301,7 @@ final class Renderer {
         frame.lens.x = person.inside ? 0.4 : 0
         try farShore.prepare(scene.farShore, scene.weather, eye: scene.eye.position)
         let command = try frames.submit(presenting: drawable, noSoonerThan: framePause) { command, slot in
+            try boathouse.relief(command)
             try wildlife.prepare(scene.wildlife.creatures, frame: frame, index: slot)
             var below = frame
             let turn = Matrix([1, 0, 0, 0], [0, -1, 0, 0], [0, 0, 1, 0], [0, -2 * scene.eye.position.y, 0, 1])
@@ -310,10 +323,11 @@ final class Renderer {
                 sprayShare: quality.sprayShare, outfit: scene.kayak.outfit)
 
             try shadows.draw(command, frame, views: views) { encoder, index in
+                boathouse.castShadows(encoder, view: views[index])
                 models.castShadows(encoder, objects, view: views[index])
                 if index < 2 {
                     wildlife.castShadows(encoder)
-                    person.castShadows(encoder)
+                    if !boathouse.tied { person.castShadows(encoder) }
                 }
                 crowd.castShadows(encoder)
                 forest.castShadows(encoder, index)
@@ -347,6 +361,7 @@ final class Renderer {
             ) { encoder in
                 encoder.setDepthStencilState(solid)
                 encoder.set(frame, at: 0)
+                boathouse.bind(encoder)
                 water.draw(
                     encoder, frame, sky: sky, shadows: shadows, terrain: terrain, mirror: mirror,
                     mirrorDepth: mirrorDepth)
@@ -367,10 +382,14 @@ final class Renderer {
                 command, color: color, depth: depth, motion: motion, restless: water.restless,
                 fresh: frame.forward.w == 0)
             guard let resolved = temporal.resolved else { throw MetalFailure.encoding("temporal upscaler") }
-            try water.spray.draw(
-                command, frame, over: resolved, depth: depth, sky: sky, shadows: shadows, ridges: terrain.ridges)
+            if !boathouse.tied {
+                try water.spray.draw(
+                    command, frame, over: resolved, depth: depth, sky: sky, shadows: shadows,
+                    ridges: terrain.ridges)
+            }
             try motes.draw(
-                command, frame, swarms: scene.wildlife.swarms, over: resolved, depth: depth, sky: sky,
+                command, frame, swarms: opening?.swarms(scene.wildlife.swarms) ?? scene.wildlife.swarms,
+                over: resolved, depth: depth, sky: sky,
                 shadows: shadows, ridges: terrain.ridges)
             var between: MTLTexture?
             if quality.isMotionSmoothed, middle != nil, let smoother, let scaler = temporal.scaler {
@@ -379,10 +398,10 @@ final class Renderer {
                 // Rain is too fast to follow from one frame to the next, so it falls anew at its own moment.
                 var moment = frame
                 moment.eye.w -= dt / 2
-                try mist.drawRain(command, moment, over: halfway, depth: depth, sky: sky)
+                try mist.drawRain(command, moment, over: halfway, depth: depth, sky: sky, boathouse: boathouse)
                 between = halfway
             }
-            try mist.drawRain(command, frame, over: resolved, depth: depth, sky: sky)
+            try mist.drawRain(command, frame, over: resolved, depth: depth, sky: sky, boathouse: boathouse)
             let focused = try bokeh.apply(
                 command, scene: resolved, depth: depth, lens: scene.optics, fov: scene.eye.fov)
             try lens.measure(command, frame, scene: focused, skylight: sky.ambient, ridges: terrain.ridges)
@@ -410,10 +429,13 @@ final class Renderer {
         // Whole surfaces first: the GPU shades only the nearest of them. Leaves have holes, so each layer of them
         // costs its shading, unless something in front is there already. The ground takes long to shade, so it only
         // marks where it is, and what stays in sight is painted last.
+        boathouse.draw(encoder, sky: sky, shadows: shadows, ridges: terrain.ridges, mirror: mirror)
         models.draw(
             encoder, objects, sky: sky, shadows: shadows, ridges: terrain.ridges, view: frame.clip,
             far: mirror)
-        person.draw(encoder, sky: sky, shadows: shadows, ridges: terrain.ridges, mirror: mirror)
+        if !boathouse.tied {
+            person.draw(encoder, sky: sky, shadows: shadows, ridges: terrain.ridges, mirror: mirror)
+        }
         terrain.place(
             encoder, frame, mirror: mirror, pixel: mirror ? frame.up.w / quality.mirrorShare : frame.up.w)
         forest.draw(encoder, frame, sky: sky, shadows: shadows, ridges: terrain.ridges, mirror: mirror)

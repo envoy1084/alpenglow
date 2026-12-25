@@ -77,6 +77,9 @@ final class FreeSpace {
     /// Notes where the boats are now.
     func update(_ moorings: Moorings, _ steamer: Steamer, near place: V3) {
         boats.removeAll(keepingCapacity: true)
+        if distance(place, Boathouse.origin) < 90 {
+            boats += Boathouse.structure + moorings.boathouse.leaves
+        }
         for body in moorings.bodies where simd_distance(body.position, place) < 90 {
             let way = body.attitude.act([0, 0, -1])
             boats.append(

@@ -6,6 +6,7 @@ import simd
 
 /// The woods: meshes nearby, pictures of trees far away. The GPU picks what each view needs.
 final class ForestRenderer {
+    var opening: BoathouseOpening?
     /// Mirrors `Sight` in Shaders/Forest.metal.
     private struct Sight {
         var planes = (V4.zero, V4.zero, V4.zero, V4.zero)
@@ -192,11 +193,12 @@ final class ForestRenderer {
         let share = quality.treeShare
         var sights = [
             Sight(
-                planes: Self.sides(frame.clip), near: Self.swaps,
+                planes: opening?.forest() ?? Self.sides(frame.clip), near: Self.swaps,
                 far: V4(0.0009, 0, Self.pictureLevel, 0.06), lens: lens, share: share),
             // The lake breaks up what it reflects, so it can do with less.
             Sight(
-                planes: Self.sides(mirror?.clip ?? frame.clip), near: Self.swaps * V4(repeating: 0.21),
+                planes: opening?.forest() ?? Self.sides(mirror?.clip ?? frame.clip),
+                near: Self.swaps * V4(repeating: 0.21),
                 far: V4(0.003, 3, Self.pictureLevel, 0.06), lens: lens, share: share),
         ]
         for (index, view) in shadows.enumerated() {
@@ -278,7 +280,7 @@ final class ForestRenderer {
         drawMeshes(encoder, finding, levels: (mirror ? 3 : 0)..<Forest.levels)
         if !mirror {
             encoder.setRenderPipelineState(branches)
-            var sight = Sight(planes: Self.sides(frame.clip), near: Self.swaps, far: .zero)
+            var sight = Sight(planes: opening?.forest() ?? Self.sides(frame.clip), near: Self.swaps, far: .zero)
             encoder.setObjectBytes(&sight, length: MemoryLayout<Sight>.stride, index: 5)
             withUnsafeBytes(of: frame) {
                 encoder.setObjectBytes($0.baseAddress!, length: $0.count, index: 0)

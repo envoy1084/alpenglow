@@ -1,3 +1,4 @@
+#include "Boathouse.h"
 #include "HullField.h"
 #include "Foam.h"
 #include "Flotsam.h"
@@ -206,7 +207,7 @@ fragment Shaded paintWater(float4 pixel [[position]], WaterPlace in, constant Fr
                            texture2d<float> shape [[texture(14)]], depth2d<float> mirrorDepth [[texture(15)]],
                            texture2d<float> falls [[texture(16)]], texture3d<float> field [[texture(17)]],
                            texture2d<float> caustics [[texture(20)]], texture3d<float> noise [[texture(21)]],
-                           constant HullField &hull [[buffer(8)]]) {
+                           constant Room &room [[buffer(14)]], constant HullField &hull [[buffer(8)]]) {
     if (in.offset.w == 0.)
         discard_fragment();
     float3 offset = in.offset.xyz;
@@ -375,7 +376,7 @@ fragment Shaded paintWater(float4 pixel [[position]], WaterPlace in, constant Fr
     body *= .94 + .12 * sideways + .4 * through * sideways;
     // Air beaten into the water makes it milky before it turns white.
     body += day / pi * float3(.05, .12, .12) * smoothstep(0., .7, max(foam, broken * .42));
-    float3 below = body + sunken * pass;
+    float3 below = (body + sunken * pass) * slipDaylight(offset, room);
 
     float3 c = mix(below, image, fresnel) + min(glitter, 4000.);
     // Foam is matt, so the side of a wave that faces the sun is the brighter one.

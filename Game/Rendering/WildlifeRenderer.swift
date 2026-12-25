@@ -6,6 +6,7 @@ import simd
 
 /// Draws every animal near enough to see, many of a kind at once.
 final class WildlifeRenderer {
+    var opening: BoathouseOpening?
     /// Mirrors `Creature` in Shaders/Wildlife.metal.
     private struct Instance {
         var now: UInt32
@@ -136,6 +137,7 @@ final class WildlifeRenderer {
         batches = [:]
         var remembered: [Int: Memory] = [:]
         for creature in creatures {
+            if let opening, !opening.sees(creature.position, radius: 4) { continue }
             let offset = creature.position - eye
             let distance = length(offset)
             // The contrast of a fish through six metres of summer water is below the lake's own scatter.

@@ -25,7 +25,7 @@ BAKES := $(shell find Assets -type f ! -name 'Basin.png' ! -name '.DS_Store' 2>/
 # A fast build for daily work: only what changed is compiled, and the assets are linked instead of copied.
 DEV := $(OUT)/Dev.app/Contents
 
-.PHONY: dev app run engine format lint test check assets forest bank waterfront pack-models paddler people wildlife
+.PHONY: dev app run engine format lint test check assets forest bank waterfront boathouse pack-models paddler people wildlife
 dev: $(DEV)/MacOS/Alpenglow $(OUT)/Alpenglow.metallib
 	@mkdir -p $(DEV)/Resources
 	@cp App/Info.plist $(DEV)/
@@ -126,6 +126,20 @@ export KAYAK_ASSETS ICT_FACE MAKEHUMAN
 BLENDER := blender -b --disable-autoexec --python-exit-code 1
 EXPORT := --python Art/Models/export_model.py --
 
+BOATHOUSE := research/scratchpad/boathouse
+BOATHOUSE_OUTPUT ?= Assets
+BOATHOUSE_CYCLES ?= $(BLENDER)
+
+boathouse:
+	$(PYTHON) Art/Boathouse/sources.py
+	$(PYTHON) Art/Boathouse/relief.py
+	$(PYTHON) Art/Boathouse/skins.py
+	$(BLENDER) --python Art/Boathouse/build.py -- "$(KAYAK_SOURCES)"
+	$(BOATHOUSE_CYCLES) $(BOATHOUSE)/room.blend --python Art/Boathouse/bake.py -- 48
+	$(PYTHON) Art/Boathouse/light.py
+	mkdir -p "$(BOATHOUSE_OUTPUT)"
+	cp $(BOATHOUSE)/Boathouse* "$(BOATHOUSE_OUTPUT)/"
+
 bank:
 	$(PYTHON) Art/Forest/scans.py
 	$(PYTHON) Art/Forest/bank.py
@@ -175,7 +189,7 @@ assets:
 	$(BLENDER) $(KAYAK_SOURCES)/assets/paddle/blender/Paddle.blend $(EXPORT) paddle 1 Assets/Models/PaddleFar.model
 	$(BLENDER) $(KAYAK_SOURCES)/assets/kayak/blender/Kayak.blend --python Art/Models/export_proxy.py -- \
 		Assets/Models/Kayak.hull
-	$(MAKE) waterfront paddler people
+	$(MAKE) waterfront boathouse paddler people
 
 wildlife:
 	$(PYTHON) Art/Wildlife/build_birds.py

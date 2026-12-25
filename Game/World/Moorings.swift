@@ -73,6 +73,7 @@ final class Moorings {
 
     private(set) var bodies: [Body] = []
     private(set) var lines: [Line] = []
+    let boathouse = Boathouse()
     private let standing: [Obstacle]
     private let rocks: ShoreRocks
     /// Whatever the kayak could reach before the next step.
@@ -102,7 +103,7 @@ final class Moorings {
     }
 
     init(_ assets: URL) throws {
-        standing = try Obstacle.standing(assets)
+        standing = try Obstacle.standing(assets) + Boathouse.structure
         rocks = try ShoreRocks(assets: assets)
         let file = assets.appendingPathComponent("Moorings/afloat.json")
         guard FileManager.default.fileExists(atPath: file.path) else { return }
@@ -160,7 +161,7 @@ final class Moorings {
         for index in bodies.indices { bodies[index].move(step) }
         let here = SIMD2(kayak.x, kayak.z)
         let others = crowd.afloat.flatMap { crowd.boats[$0].obstacles(body: bodies.count + $0) }
-        near = (standing + steamer.obstacles + bodies.indices.flatMap(boxes) + others).filter {
+        near = (standing + boathouse.leaves + steamer.obstacles + bodies.indices.flatMap(boxes) + others).filter {
             distance(SIMD2($0.position.x, $0.position.z), here) < $0.reach + 3.2
         }
         near += rocks.obstacles(near: kayak, within: 3.2)

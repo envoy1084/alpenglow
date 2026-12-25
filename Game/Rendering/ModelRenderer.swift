@@ -94,12 +94,16 @@ final class ModelRenderer {
             let reduced =
                 distant && (skin.hasPrefix("Built_") || skin.hasPrefix("Shore_") || skin.hasPrefix("Boats_"))
             let key = reduced ? skin + ".far" : skin
-            return try lock.withLock {
-                if let known = skins.object(forKey: key as NSString) { return known }
-                let maps = try ModelSkin(textures, folder.appendingPathComponent("Skins/\(key)"))
-                skins.setObject(maps, forKey: key as NSString)
-                return maps
-            }
+            return try self.skin(key)
+        }
+    }
+
+    func skin(_ key: String) throws -> ModelSkin {
+        try lock.withLock {
+            if let known = skins.object(forKey: key as NSString) { return known }
+            let maps = try ModelSkin(textures, folder.appendingPathComponent("Skins/\(key)"))
+            skins.setObject(maps, forKey: key as NSString)
+            return maps
         }
     }
 
