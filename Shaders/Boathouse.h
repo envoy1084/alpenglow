@@ -1,0 +1,61 @@
+#pragma once
+#include "Light.h"
+
+// The Blender room uses X right, Y out over the slip and Z up.
+struct Room {
+    float4x4 axes;
+    float4 lamps, sun, settings;
+    float4 ends[2], before[2];
+};
+
+constant float3 amber = float3(1., .56, .24);
+constant float3 pendants[4] = {{-2.52, -1.85, 2.28}, {.15, -1.75, 2.75}, {-2.55, .75, 2.65}, {2.6, .72, 2.53}};
+constant float4 bulbs = float4(330., 950., 260., 330.);
+
+inline float3 roomPoint(float3 offset, constant Room &room) {
+    return (float4(offset - room.axes[3].xyz, 0.) * room.axes).xyz;
+}
+
+inline float3 roomDirection(float3 v, constant Room &room) {
+    return (float4(v, 0.) * room.axes).xyz;
+}
+
+// Strength near the centre of the downward spot. The measured light maps supply visibility on wood.
+inline float spotAt(float3 d) {
+    float r2 = max(dot(d, d), .025);
+    float cosine = d.z * rsqrt(r2);
+    return smoothstep(.34, .70, cosine) / r2;
+}
+
+inline float3 lampGlint(float3 d, float3 n, float3 v, float rough, float3 f0) {
+    float3 l = normalize(d), h = normalize(l + v);
+    return saturate(dot(n, l)) *
+           glint(max(.18, rough), saturate(dot(n, l)), max(.04, dot(n, v)), saturate(dot(n, h))) *
+           mix(f0, float3(1.), pow(1. - saturate(dot(v, h)), 5.));
+}
+
+inline float3 onSlip(float3 c, Surface s, float3 offset, float3 toEye, constant Room &room) {
+    if (room.settings.z > 110.)
+        return c;
+    float3 p = roomPoint(offset, room);
+    float edge = max(abs(p.x) - 1.55, abs(p.y + 1.55) - 3.15);
+    if (edge >= .3 || p.z > 2.8)
+        return c;
+    float3 n = roomDirection(s.normal, room), v = roomDirection(toEye, room);
+    float3 d = pendants[1] - p;
+    float3 wash = s.albedo * saturate(dot(n, normalize(d))) / pi + lampGlint(d, n, v, s.roughness, float3(.04));
+    float daylight = .006 + .18 * room.settings.x * smoothstep(-3.7, 1.9, p.y);
+    float beam = smoothstep(-2.8, -.45, p.y);
+    float3 lit = c * daylight + wash * amber * room.lamps.y * spotAt(d) * (.006 + .168 * beam);
+    return mix(lit, c, smoothstep(-.15, .30, edge));
+}
+
+// Under the boards the water sees the doorway and the gaps. The live mirror still carries the room.
+inline float slipDaylight(float3 offset, constant Room &room) {
+    if (room.settings.z > 110.)
+        return 1.;
+    float3 p = roomPoint(offset, room);
+    float cover = smoothstep(3.85, 3.60, abs(p.x)) * smoothstep(-8.25, -7.8, p.y) * smoothstep(1.94, 1.42, p.y);
+    float entrance = room.settings.x * smoothstep(-4.5, 2.1, p.y) * smoothstep(2.2, 1.35, abs(p.x));
+    return mix(1., .008 + .21 * entrance * entrance, cover);
+}

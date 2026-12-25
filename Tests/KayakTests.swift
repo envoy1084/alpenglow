@@ -160,6 +160,25 @@ enum Trials {
         scene.kayak.reset(at: [bow.x, bow.z], heading: Boathouse.heading + .pi)
         let touches = Contact.touches(scene.kayak, scene.boathouse.leaves)
         check("the bow meets a swinging leaf", Float(touches.count), 1...3, "contacts")
+
+        // Even from beside the table, a bird passing the far jamb must stay in the picture.
+        let eye = Boathouse.View.table.camera.eye.position
+        let jamb = Boathouse.world([1.5, 1.63, 1])
+        let bird = eye + (jamb - eye) * 4
+        let open = BoathouseOpening(eye: eye, doors: 1)
+        let closed = BoathouseOpening(eye: eye, doors: 0)
+        let seen = open?.sees(bird, radius: 0.2) == true
+        let behind = open?.sees(bird + Boathouse.right * 4, radius: 0.2) == false
+        let hidden = closed?.sees(bird, radius: 0.2) == false
+        check("only the open doorway shows the bird", seen && behind && hidden ? 1 : 0, 1...1, "")
+
+        // Photo mode can hide the paddler anywhere on the lake.
+        scene.controls.drive = 0
+        scene.kayak.unmanned = true
+        scene.kayak.reset(at: [235, 72], heading: 0)
+        let start = scene.kayak.position
+        run(scene, 1)
+        check("an empty kayak stays at its photo location", distance(scene.kayak.position, start), 0...0.2, "m")
     }
 
     static func world() throws {

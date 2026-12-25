@@ -120,7 +120,7 @@ final class Scene {
                 kayak.update(clock.seconds, controls, scene: self)
                 crowd.sail(clock.seconds, scene: self)
             }
-            if kayak.unmanned {
+            if boathouse.tied {
                 let p = Boathouse.berth
                 kayak.hold(at: [p.x, p.z], heading: Boathouse.bearing, dt)
             }

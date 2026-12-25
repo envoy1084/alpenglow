@@ -6,6 +6,7 @@ import simd
 
 /// The Giessbach and the small streams beside the lake, from Art/Shore/water.py: water, mist, drops, and foam at the mouth.
 final class StreamRenderer {
+    var opening: BoathouseOpening?
     /// Mirrors `Splash` in Shaders/Streams.h.
     private struct Splash {
         var place: SIMD4<Float>
@@ -20,7 +21,7 @@ final class StreamRenderer {
     private let water: MTLRenderPipelineState
     private let spray, foam: MTLRenderPipelineState
     private let rows, triangles: MTLBuffer
-    private let triangleCount: Int
+    private let streams: [(centre: V3, radius: Float, span: Range<Int>)]
     private let splashes, mouths: [Splash]
 
     init(_ device: MTLDevice, _ library: MTLLibrary, assets: URL) throws {
@@ -33,8 +34,19 @@ final class StreamRenderer {
         }
         let sizes = (0..<number(4)).map { (rows: number(8 + $0 * 8), splashes: number(12 + $0 * 8)) }
         var indices: [UInt32] = []
+        let start = 8 + sizes.count * 8
         var first = 0
+        var courses: [(V3, Float, Range<Int>)] = []
         for size in sizes {
+            let lower = indices.count
+            var low = V3(repeating: Float.infinity), high = -low
+            for row in first..<first + size.rows {
+                let point = data.withUnsafeBytes {
+                    $0.loadUnaligned(fromByteOffset: start + row * Self.rowBytes, as: V4.self)
+                }
+                low = simd_min(low, simd_make_float3(point))
+                high = simd_max(high, simd_make_float3(point))
+            }
             for row in first..<first + size.rows - 1 {
                 for k in 0..<Self.across - 1 {
                     let a = UInt32(row * Self.across + k)
@@ -42,10 +54,10 @@ final class StreamRenderer {
                     indices += [a, b, a + 1, a + 1, b, b + 1]
                 }
             }
+            courses.append(((low + high) * 0.5, distance(low, high) * 0.5 + 15, lower..<indices.count))
             first += size.rows
         }
-        triangleCount = indices.count
-        let start = 8 + sizes.count * 8
+        streams = courses
         var next = start + first * Self.rowBytes
         var splashes: [Splash] = []
         var mouths: [Splash] = []
@@ -106,9 +118,16 @@ final class StreamRenderer {
         encoder.setFragmentTextures([
             sky.sky, sky.air, terrain.ridges, shadows.map, terrain.cover, terrain.fallsCover,
         ])
-        encoder.drawIndexedPrimitives(
-            type: .triangle, indexCount: triangleCount, indexType: .uint32, indexBuffer: triangles,
-            indexBufferOffset: 0, instanceCount: 3)
+        func draw(_ span: Range<Int>) {
+            encoder.drawIndexedPrimitives(
+                type: .triangle, indexCount: span.count, indexType: .uint32, indexBuffer: triangles,
+                indexBufferOffset: span.lowerBound * 4, instanceCount: 3)
+        }
+        if let opening {
+            for course in streams where opening.sees(course.centre, radius: course.radius) { draw(course.span) }
+        } else {
+            draw(0..<(triangles.length / 4))
+        }
     }
 
     /// After the lake. `bed` is the depth of the picture before the lake was drawn.
@@ -117,11 +136,15 @@ final class StreamRenderer {
         sky: SkyLight, shadows: ShadowMaps, ridges: MTLTexture
     ) throws {
         func near(_ all: [Splash], _ reach: Float) -> [Splash] {
-            all.filter { distance(simd_make_float3($0.place), simd_make_float3(frame.eye)) < reach }
-                .sorted {
-                    distance_squared(simd_make_float3($0.place), simd_make_float3(frame.eye))
-                        > distance_squared(simd_make_float3($1.place), simd_make_float3(frame.eye))
-                }
+            all.filter {
+                let spot = simd_make_float3($0.place)
+                return distance(spot, simd_make_float3(frame.eye)) < reach
+                    && (opening?.sees(spot, radius: 20) ?? true)
+            }
+            .sorted {
+                distance_squared(simd_make_float3($0.place), simd_make_float3(frame.eye))
+                    > distance_squared(simd_make_float3($1.place), simd_make_float3(frame.eye))
+            }
         }
         let falls = near(splashes, 900)
         let foams = near(mouths, 250)

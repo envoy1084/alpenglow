@@ -100,17 +100,14 @@ enum Capture {
             let p = Boathouse.berth
             scene.kayak.reset(at: [p.x, p.z], heading: Boathouse.bearing)
             scene.kayak.unmanned = true
+            scene.boathouse.tied = true
             if vector("eye") == nil { scene.fixedEye = view.camera.eye }
             switch view {
             case .main: scene.boathouse.lamps.x = 1
             case .boat: scene.boathouse.lamps.y = 1
             case .wall: scene.boathouse.lamps.z = 1
             case .bench: scene.boathouse.lamps.w = 1
-            case .table:
-                let sun = scene.weather.sun
-                scene.boathouse.sunLamp = (
-                    atan2(dot(sun, Boathouse.forward), dot(sun, Boathouse.right)), max(0.36, sun.y * 1.6)
-                )
+            case .table: scene.boathouse.lightRelief(hour: scene.weather.hour)
             default: break
             }
         }
@@ -193,6 +190,7 @@ enum Capture {
         quality.isMotionSmoothed = Capture.isSmooth
         try renderer.adopt(quality)
         scene.kayak.outfit = Capture.outfit
+        if value("room") != nil, value("wear") == nil { scene.kayak.outfit.gear = [.compass, .deckLines] }
         renderer.finish = Finish(settings, headroom: value("headroom").flatMap(Float.init) ?? 1)
         renderer.governor.fixed = value("scale").flatMap(Float.init) ?? 0.5
         let spec = MTLTextureDescriptor.texture2DDescriptor(
@@ -267,6 +265,9 @@ enum Capture {
         for (name, span) in timer?.medians() ?? [] where span.work + span.fragments > 0.1 {
             let label = name.padding(toLength: 24, withPad: " ", startingAt: 0)
             print(label, String(format: "%6.2f %6.2f", span.work, span.fragments))
+        }
+        if value("room") != nil || Capture.isTimed {
+            print("Boathouse GPU bytes \(renderer.boathouse.bytes)")
         }
         if let movie {
             try movie.finish()

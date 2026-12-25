@@ -1,3 +1,4 @@
+#include "Boathouse.h"
 #include "Mist.h"
 
 // Light added in rgb, share of the picture that gets through in alpha.
@@ -33,8 +34,9 @@ fragment float4 layMist(Screen in [[stage_in]], constant Frame &f [[buffer(0)]],
 }
 
 // Falling drops, drawn as the streaks a 1/120 s shutter leaves, on shells around the eye.
-fragment float4 drawRain(Screen in [[stage_in]], constant Frame &f [[buffer(0)]],
-                         device const float4 *sh [[buffer(3)]], depth2d<float> depth [[texture(0)]]) {
+fragment float4 drawRain(Screen in [[stage_in]], constant Room &room [[buffer(14)]],
+                         constant Frame &f [[buffer(0)]], device const float4 *sh [[buffer(3)]],
+                         depth2d<float> depth [[texture(0)]]) {
     float3 ray = cameraRay(in.uv, f), d = normalize(ray);
     float reach = .05 / max(depth.sample(smooth_, in.uv), 1e-6) * length(ray);
     float flat = max(length(d.xz), .12), turn = atan2(d.x, -d.z);
@@ -43,6 +45,11 @@ fragment float4 drawRain(Screen in [[stage_in]], constant Frame &f [[buffer(0)]]
         float r = 1.3 * pow(1.48, float(k)), far = r / flat;
         if (far > reach)
             break;
+        if (room.settings.z < 65.) {
+            float3 p = roomPoint(d * far, room);
+            if (abs(p.x) < 4.2 && abs(p.y + 3.16) < 5.35 && p.z < 5.04 - abs(p.x) * .51)
+                continue;
+        }
         // Wind leans the streaks one way across the view.
         float across = dot(f.wind.xy, float2(cos(turn), sin(turn))) * f.wind.z / 7.;
         float high = d.y / flat * r + f.eye.y, wide = turn * r - across * high;

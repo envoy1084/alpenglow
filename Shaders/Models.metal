@@ -1,3 +1,4 @@
+#include "Boathouse.h"
 #include "Caustics.h"
 #include "Droplets.h"
 #include "Near.h"
@@ -82,12 +83,12 @@ inline float paddleWater(float3 offset, float3 n, constant Item &item, float wet
     return max(wet * .75, drop.z);
 }
 
-fragment Shaded paintModel(ModelIn in [[stage_in]], bool front [[front_facing]],
-                           constant Frame &f [[buffer(0)]], constant Item &item [[buffer(2)]],
-                           device const float4 *sh [[buffer(3)]], texture2d<float> color [[texture(0)]],
-                           texture2d<float> surface [[texture(1)]], texture2d<float> sky [[texture(2)]],
-                           texture3d<float> air [[texture(3)]], texture2d<float> ridges [[texture(4)]],
-                           depth2d_array<float> shadow [[texture(5)]],
+fragment Shaded paintModel(ModelIn in [[stage_in]], constant Room &room [[buffer(14)]],
+                           bool front [[front_facing]], constant Frame &f [[buffer(0)]],
+                           constant Item &item [[buffer(2)]], device const float4 *sh [[buffer(3)]],
+                           texture2d<float> color [[texture(0)]], texture2d<float> surface [[texture(1)]],
+                           texture2d<float> sky [[texture(2)]], texture3d<float> air [[texture(3)]],
+                           texture2d<float> ridges [[texture(4)]], depth2d_array<float> shadow [[texture(5)]],
                            texture2d<float> caustics [[texture(20)]],
                            texture2d<float> nearLight [[texture(21)]],
                            texture2d<float> nearPlace [[texture(22)]]) {
@@ -191,6 +192,7 @@ fragment Shaded paintModel(ModelIn in [[stage_in]], bool front [[front_facing]],
          farShadow(world, ridges).x;
     if (world.y < 0.)
         c *= exp(float3(.30, .115, .105) * world.y);
+    c = onSlip(c, s, in.offset, toEye, room);
     c += s.albedo * item.glow.rgb;
     Shaded out;
     out.color = float4(throughAir(c, in.offset, air), 1.);

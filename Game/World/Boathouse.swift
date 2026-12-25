@@ -20,9 +20,24 @@ final class Boathouse {
     }
 
     enum Lamp: Int, CaseIterable { case table, boat, wall, bench }
+    var tied = false
     var lamps = V4.zero
     /// Angle around the table in radians from its right edge, height in metres above its centre.
     var sunLamp: (angle: Float, height: Float)?
+
+    /// The four positions of the trial lamp, following its arc continuously through the west.
+    func lightRelief(hour: Float) {
+        let stops: [(hour: Float, angle: Float, height: Float)] = [
+            (6 + 40 / 60, 0.095, 0.55), (12, -1.249, 1.55), (18 + 40 / 60, -3.022, 0.62),
+            (21 + 20 / 60, -3.382, 0.36),
+        ]
+        for (a, b) in zip(stops, stops.dropFirst()) {
+            let t = min(1, max(0, (hour - a.hour) / (b.hour - a.hour)))
+            sunLamp = (a.angle + t * (b.angle - a.angle), a.height + t * (b.height - a.height))
+            if hour <= b.hour { break }
+        }
+    }
+
     var doors: Float = 1 {
         didSet {
             doors = min(1, max(0, doors))
