@@ -352,9 +352,13 @@ fragment Shaded paintWater(float4 pixel [[position]], WaterPlace in, constant Fr
     else {
         float3 land = refracted(offset, toEye, n, uv, world.y - ground, f, bed);
         path = land.z;
-        // The picture shows the boat where the bent ray passes under it.
-        float3 shown = cameraRay(land.xy, f) * .05 / max(bed.sample(smooth_, land.xy), 1e-6);
-        if (beside && hullDistance((f.boat * float4(shown, 1.)).xyz, hull, field) < .015)
+        // A filtered depth between the kayak and the lake bed is a false hit. Check the nearest of the
+        // four texels whose colour would come through, or a little orange paint leaks into open water.
+        float4 z = bed.gather(smooth_, land.xy);
+        float nearest = max(max(z.x, z.y), max(z.z, z.w));
+        float3 shown = cameraRay(land.xy, f) * .05 / max(nearest, 1e-6);
+        if (beside &&
+            (shown.y > offset.y || hullDistance((f.boat * float4(shown, 1.)).xyz, hull, field) < .015))
             path = max(.02, world.y - ground) / -dive.y;
         else
             sunken = behind.sample(smooth_, land.xy, level(0)).rgb;
