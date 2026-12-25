@@ -117,10 +117,9 @@ struct CliffIn {
 
 fragment GroundPlace placeCliff(CliffIn in [[stage_in]]) {
     float3 plane = normalize(cross(dfdx(in.offset), dfdy(in.offset)));
-    float3 smooth = normalize(in.normal);
-    if (dot(plane, smooth) < 0.)
+    float3 n = normalize(in.normal);
+    if (dot(plane, n) < 0.)
         plane = -plane;
-    float3 n = normalize(mix(plane, smooth, .75));
     // The scan value stays below 255, leaving room for the tag in the 24-bit mantissa.
     float4 marks = round(in.marks * float4(127., 31., 255., 15.));
     float packed = cliffTag + dot(marks, float4(1., 128., 65536., 4096.));

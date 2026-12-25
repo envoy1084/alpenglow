@@ -198,9 +198,14 @@ fragment Shaded paintGround(Screen screen [[stage_in]], GroundPlace in, constant
     // On the fine grid the displaced facets are smaller than the paint. Keep
     // its projection stable across them and follow the survey's larger breaks.
     float closeWall = smoothstep(42., 22., range);
-    if (cliff)
-        n = broad = unfolded(in.stray.yz);
-    float3 facing = normalize(mix(abs(plane), abs(broad), cliff ? .38 : closeWall * .87));
+    float projected = closeWall * .87;
+    if (cliff) {
+        // At arm's length a single triangle can cover a hand. Keep the grain continuous across it.
+        float far = smoothstep(3., 10., range);
+        n = broad = normalize(mix(unfolded(in.stray.yz), plane, .25 * far));
+        projected = mix(1., .38, far);
+    }
+    float3 facing = normalize(mix(abs(plane), abs(broad), projected));
     float upright = smoothstep(.64, .32, min(facing.y, broad.y)) * smoothstep(1100., 800., range);
     float grain = brokenNoise(at * .31);
     Covering on;
