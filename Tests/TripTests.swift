@@ -122,7 +122,7 @@ struct Walker {
         guard guide.line != line else { return }
         line = guide.line
         guard let line, let side = ["left", "right"].first(where: line.contains) else { return }
-        if line.contains("We turn") {
+        if line.contains("We’re going") {
             named += 1
             bends.append((side == "right", facts.heading, time + 45))
         } else if line.contains("on your \(side).") || line.contains("On your \(side)."), let lead = scene.lead {

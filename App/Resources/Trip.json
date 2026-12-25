@@ -12,10 +12,15 @@
       "music": "Daybreak",
       "goal": {"any": [{"looked": 40}, {"seconds": 10}]},
       "lines": [
-        {"on": "start", "text": "Good morning. I’m Lena.", "seconds": 2.3, "gap": 0.8},
-        {"on": "start", "text": "Nothing to do yet. Just look around.", "seconds": 3.2, "gap": 0.8},
-        {"on": "done", "text": "That’s Iseltwald behind you.\nStill asleep.", "seconds": 3.7, "gap": 0.8},
-        {"on": "done", "text": "I’ll paddle just ahead. Follow me.", "seconds": 3.1, "gap": 0.8}
+        {"on": "start", "text": "Morning! I’m Lena.", "seconds": 1.9, "gap": 0.8},
+        {"on": "start", "text": "No rush. Have a look around first.", "seconds": 3.1, "gap": 0.8},
+        {
+          "on": "done",
+          "text": "That’s Iseltwald, behind you.\nEverybody’s still asleep.",
+          "seconds": 4.6,
+          "gap": 0.8
+        },
+        {"on": "done", "text": "Okay. I’ll go just ahead. Come on.", "seconds": 3.1, "gap": 0.8}
       ]
     },
     {
@@ -32,14 +37,14 @@
       "lines": [
         {
           "on": "start",
-          "text": "Put a blade in by your feet,\nand pull it back to your hip.",
-          "seconds": 4.8,
+          "text": "So. Blade in, down by your feet,\nand pull it back to your hip.",
+          "seconds": 5.1,
           "gap": 0
         },
-        {"on": "strokes:1", "text": "There. Feel how it glides?", "seconds": 2.5, "gap": 0.8},
-        {"on": "known", "text": "You’ve done this before. Good.", "seconds": 2.8, "gap": 0.8},
-        {"on": "done", "text": "Nice. That’s all it takes.", "seconds": 2.5, "gap": 0.8},
-        {"on": "quiet:25", "text": "Long strokes. Let the boat do the work.", "seconds": 3.4, "gap": 0.8}
+        {"on": "strokes:1", "text": "There you go. Feel it glide?", "seconds": 2.6, "gap": 0.8},
+        {"on": "known", "text": "Oh, you’ve done this before.", "seconds": 2.6, "gap": 0.8},
+        {"on": "done", "text": "Yeah. That’s really all it is.", "seconds": 2.8, "gap": 0.8},
+        {"on": "quiet:25", "text": "Nice and long. Let the boat do the work.", "seconds": 3.5, "gap": 0.8}
       ]
     },
     {
@@ -54,16 +59,21 @@
       "prompt": "turn",
       "goal": {"all": [{"facing": "lead", "within": 12, "for": 1.2}]},
       "lines": [
-        {"on": "start", "text": "Now look for my boat.\nI’m on your {side}.", "seconds": 3.5, "gap": 0.8},
-        {"on": "start", "text": "Turn {side}, and point your bow at me.", "seconds": 3.3, "gap": 0.8},
+        {
+          "on": "start",
+          "text": "Okay, find my boat.\nI’m over here, on your {side}.",
+          "seconds": 4.2,
+          "gap": 0.8
+        },
+        {"on": "start", "text": "Turn {side}. Point your nose at me.", "seconds": 3.1, "gap": 0.8},
         {
           "on": "slow:9",
-          "text": "Paddle on your {far} side.\nThat turns you {side}.",
+          "text": "Paddle on your {far} side.\nThen she turns {side}.",
           "seconds": 4.1,
           "gap": 0.8
         },
-        {"on": "strokes:1", "text": "Wait for it. The boat turns late.", "seconds": 3.0, "gap": 0.8},
-        {"on": "done", "text": "Good. Now follow me, along the shore.", "seconds": 3.3, "gap": 0.8}
+        {"on": "strokes:1", "text": "Give it a second. She turns a bit late.", "seconds": 3.4, "gap": 0.8},
+        {"on": "done", "text": "There we go. Come on, along the shore.", "seconds": 3.4, "gap": 0.8}
       ]
     },
     {
@@ -77,18 +87,18 @@
       "prompt": "look",
       "goal": {"any": [{"lookedDown": 25, "for": 1}, {"passed": 60}]},
       "lines": [
-        {"on": "start", "text": "Look straight down beside you.", "seconds": 2.8, "gap": 0.8},
-        {"on": "done", "text": "That colour is mountain.", "seconds": 2.4, "gap": 0.8},
+        {"on": "start", "text": "Hey, look straight down for a second.", "seconds": 3.3, "gap": 0.8},
+        {"on": "done", "text": "That colour? That’s mountain.", "seconds": 2.7, "gap": 0.8},
         {
           "on": "done",
-          "text": "Glaciers grind the rock to dust,\nand the rivers bring it here.",
-          "seconds": 5.1,
+          "text": "The glaciers grind it to dust,\nand the rivers carry it all down here.",
+          "seconds": 5.6,
           "gap": 0.8
         },
         {
           "on": "quiet:25",
-          "text": "The lake is 260 metres deep out there.\nBest not to think about it.",
-          "seconds": 5.4,
+          "text": "It’s 260 metres deep out there.\nI try not to think about it.",
+          "seconds": 5.0,
           "gap": 0.8
         }
       ]
@@ -107,12 +117,17 @@
       "lines": [
         {
           "on": "start",
-          "text": "That’s Snail Island. It’s private,\nso we go round it. Follow me.",
+          "text": "That’s Snail Island. It’s private,\nso we go round. Stay with me.",
           "seconds": 5.3,
           "gap": 0.8
         },
-        {"on": "near:90", "text": "Paddle and turn at once.\nLong, wide strokes.", "seconds": 3.8, "gap": 0.8},
-        {"on": "quiet:25", "text": "You’re doing well.\nLook up now and then.", "seconds": 3.5, "gap": 0.8}
+        {
+          "on": "near:90",
+          "text": "Paddle and turn, both at once.\nBig, wide strokes.",
+          "seconds": 4.2,
+          "gap": 0.8
+        },
+        {"on": "quiet:25", "text": "You’re doing great, by the way.", "seconds": 2.9, "gap": 0.8}
       ]
     },
     {
@@ -125,8 +140,8 @@
       "hush": true,
       "goal": {"all": [{"still": 18}]},
       "lines": [
-        {"on": "start", "text": "Now stop paddling. Let it run.", "seconds": 2.8, "gap": 0.8},
-        {"on": "done", "text": "This is the part I come for.", "seconds": 2.7, "gap": 0.8}
+        {"on": "start", "text": "Okay, stop paddling. Just let it run.", "seconds": 3.3, "gap": 0.8},
+        {"on": "done", "text": "This bit. This is why I come out here.", "seconds": 3.4, "gap": 0.8}
       ]
     },
     {
@@ -139,15 +154,15 @@
       "prompt": "skeg",
       "goal": {"any": [{"skeg": true}, {"passed": 60}]},
       "lines": [
-        {"on": "start", "text": "Feel that? The lake is waking up.", "seconds": 3.0, "gap": 0.8},
-        {"on": "start", "text": "The wind pushes your stern away.", "seconds": 2.9, "gap": 0.8},
+        {"on": "start", "text": "Ooh. Feel that? The lake’s waking up.", "seconds": 3.3, "gap": 0.8},
+        {"on": "start", "text": "The wind keeps pushing your tail round.", "seconds": 3.4, "gap": 0.8},
         {
           "on": "start",
-          "text": "Drop the skeg. It’s a small fin\nunder the stern.",
-          "seconds": 4.1,
+          "text": "So drop the skeg. It’s a little fin\nat the back, under the boat.",
+          "seconds": 5.3,
           "gap": 0.8
         },
-        {"on": "done", "text": "Better? Small fin, big difference.", "seconds": 3.1, "gap": 0.8}
+        {"on": "done", "text": "Better, right? Tiny little fin.", "seconds": 2.9, "gap": 0.8}
       ]
     },
     {
@@ -160,14 +175,19 @@
       "music": "OpenWater",
       "goal": {"any": [{"bank": 15}, {"passed": 0}]},
       "lines": [
-        {"on": "start", "text": "Come in close. Closer than feels right.", "seconds": 3.4, "gap": 0.8},
+        {"on": "start", "text": "Come in close. No, closer than that.", "seconds": 3.2, "gap": 0.8},
         {
           "on": "start",
-          "text": "There’s a footpath up there,\nand the road runs inside the mountain.",
-          "seconds": 5.5,
+          "text": "There’s a path up there. And the road?\nThat’s inside the mountain.",
+          "seconds": 5.4,
           "gap": 0.8
         },
-        {"on": "done", "text": "It’s a long way to Giessbach.\nWe have all day.", "seconds": 4.0, "gap": 0.8}
+        {
+          "on": "done",
+          "text": "Giessbach’s a long way off.\nBut hey, we’ve got all day.",
+          "seconds": 4.6,
+          "gap": 0.8
+        }
       ],
       "then": "cut"
     },
@@ -181,11 +201,11 @@
       "music": "Alpenglow",
       "goal": {"all": [{"passed": 0}]},
       "lines": [
-        {"on": "start", "text": "There. Giessbach.", "seconds": 1.8, "gap": 0.8},
+        {"on": "start", "text": "And there it is. Giessbach.", "seconds": 2.6, "gap": 0.8},
         {
           "on": "start",
-          "text": "People came here by boat\nlong before that hotel stood.",
-          "seconds": 4.5,
+          "text": "People came out here by boat\nlong before there was a hotel.",
+          "seconds": 4.9,
           "gap": 0.8
         },
         {"on": "quiet:25", "text": "I live just round that corner.", "seconds": 2.8, "gap": 0.8}
@@ -202,10 +222,10 @@
       "goal": {"any": [{"wake": true}, {"seconds": 75}]},
       "lines": [
         {"on": "start", "text": "Hear that? That’s the Lötschberg.", "seconds": 3.0, "gap": 0.8},
-        {"on": "start", "text": "She has run here since 1914.", "seconds": 2.6, "gap": 0.8},
-        {"on": "wake:40", "text": "Point your bow at the waves.", "seconds": 2.6, "gap": 0.8},
-        {"on": "wake:15", "text": "Loose hips. Let the boat move,\nnot you.", "seconds": 3.4, "gap": 0.8},
-        {"on": "done", "text": "Nice. You can stop smiling now.", "seconds": 2.9, "gap": 0.8}
+        {"on": "start", "text": "She’s been doing this since 1914.", "seconds": 3.0, "gap": 0.8},
+        {"on": "wake:40", "text": "Okay, nose into the waves.", "seconds": 2.5, "gap": 0.8},
+        {"on": "wake:15", "text": "Stay loose. Let the boat wobble,\nnot you.", "seconds": 3.6, "gap": 0.8},
+        {"on": "done", "text": "Ha! You can stop grinning now.", "seconds": 2.8, "gap": 0.8}
       ]
     },
     {
@@ -218,8 +238,8 @@
       "music": "WhiteFalls",
       "goal": {"all": [{"still": 8}]},
       "lines": [
-        {"on": "start", "text": "Listen first. Then look.", "seconds": 2.4, "gap": 0.8},
-        {"on": "start", "text": "Fourteen falls, one below the other.", "seconds": 3.2, "gap": 0.8}
+        {"on": "start", "text": "Shh. Listen first. Then look.", "seconds": 2.7, "gap": 0.8},
+        {"on": "start", "text": "Fourteen falls, one after the other.", "seconds": 3.2, "gap": 0.8}
       ]
     },
     {
@@ -233,27 +253,32 @@
       "hush": true,
       "goal": {"all": [{"facing": 270, "within": 45, "for": 4}, {"seconds": 60}]},
       "lines": [
-        {"on": "start", "text": "Now turn round.\nLook where you came from.", "seconds": 3.7, "gap": 0.8},
-        {"on": "facing", "text": "I won’t talk for this one.", "seconds": 2.5, "gap": 40},
-        {"on": "done", "text": "That was the trip.", "seconds": 2.0, "gap": 1.5},
-        {"on": "done", "text": "The lake is yours now.\nStay as long as you like.", "seconds": 4.2, "gap": 0.8}
+        {"on": "start", "text": "Okay, turn around.\nLook where we came from.", "seconds": 3.7, "gap": 0.8},
+        {"on": "facing", "text": "I’m not going to talk over this one.", "seconds": 3.2, "gap": 40},
+        {"on": "done", "text": "So. That was the day.", "seconds": 2.1, "gap": 1.5},
+        {
+          "on": "done",
+          "text": "The lake’s all yours now.\nStay as long as you like.",
+          "seconds": 4.3,
+          "gap": 0.8
+        }
       ],
       "then": "free"
     }
   ],
   "barks": {
-    "bend": [{"text": "We turn {turn} here. Stay with me.", "seconds": 3.0}],
-    "up": [{"text": "There you are. Nicely done.", "seconds": 2.6}],
-    "late:25": [{"text": "No hurry. I’m here.", "seconds": 2.0}],
-    "late:70": [{"text": "We can just float a while.", "seconds": 2.5}],
-    "astray:1": [{"text": "Over here. On your {side}.", "seconds": 2.5}],
-    "astray:2": [{"text": "I’ll come to you.", "seconds": 2.0}],
-    "wander": [{"text": "That way is good, too. Lead on.", "seconds": 2.9}],
-    "blown": [{"text": "That gust took us both.\nCome back in slowly.", "seconds": 3.9}],
-    "far:250": [{"text": "Shall we go back to where we were?", "seconds": 3.1}],
-    "aground": [{"text": "Stones. Push off backwards.", "seconds": 2.6}],
-    "over": [{"text": "You’re fine. Hold roll, and come up.", "seconds": 3.3}],
-    "swimming": [{"text": "Hold on to the boat.\nClimb in from the side.", "seconds": 3.9}],
-    "tired": [{"text": "Rest a bit. The boat still moves.", "seconds": 3.0}]
+    "bend": [{"text": "We’re going {turn} here. Stay with me.", "seconds": 3.3}],
+    "up": [{"text": "There you are! Nicely done.", "seconds": 2.6}],
+    "late:25": [{"text": "Take your time. I’m right here.", "seconds": 2.9}],
+    "late:70": [{"text": "We can just float for a bit, too.", "seconds": 3.0}],
+    "astray:1": [{"text": "Hey, over here. On your {side}.", "seconds": 2.8}],
+    "astray:2": [{"text": "Hang on, I’m coming to you.", "seconds": 2.6}],
+    "wander": [{"text": "That way? Sure. You lead.", "seconds": 2.4}],
+    "blown": [{"text": "Whoa, that gust got us both.\nCome back in, nice and slow.", "seconds": 4.8}],
+    "far:250": [{"text": "Want to go back to where we were?", "seconds": 3.0}],
+    "aground": [{"text": "Stones. Just push off backwards.", "seconds": 2.9}],
+    "over": [{"text": "You’re fine! Hold roll, come on up.", "seconds": 3.2}],
+    "swimming": [{"text": "Grab the boat. I’ve got you.\nClimb back in from the side.", "seconds": 4.8}],
+    "tired": [{"text": "Have a breather. She’ll keep gliding.", "seconds": 3.3}]
   }
 }

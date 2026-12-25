@@ -31,6 +31,8 @@ struct TripFacts {
     var rolls = 0
     var isBracing = false
     var isLeaning = false
+    /// The boat never goes over.
+    var staysUpright = false
     /// The player calls every stroke.
     var isAdvanced = false
     /// Where the guide's boat is, and not only where it should be.
@@ -66,6 +68,7 @@ struct TripWatcher {
         facts.skegDown = controls.skeg > 0.5
         facts.isBracing = controls.brace || controls.order?.choice.stroke.isBrace == true
         facts.isLeaning = abs(controls.edge) > 0.4
+        facts.staysUpright = kayak.staysUpright
         facts.isAdvanced = controls.direct
         facts.lead = scene.lead?.spot
         facts.wind = scene.weather.windSpeed

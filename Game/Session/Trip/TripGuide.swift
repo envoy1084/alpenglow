@@ -23,6 +23,8 @@ struct TripGuide {
 
     /// Metres the guide's boat stays ahead.
     static let ahead: Float = 17
+    /// From the doors of the boathouse round to the middle of the open lake, in radians.
+    private static let openWater: Float = 1.2
     /// How far beside the way still counts as on it.
     private static let reach: Float = 80
 
@@ -40,7 +42,7 @@ struct TripGuide {
     private var time: Float = 0
     private var asked: Set<Int> = []
     private var ending: Float = 0
-    let way: TripWay
+    private(set) var way: TripWay
     /// The chapter this part began with.
     let first: Int
     /// Metres along the way at which each chapter lies, from the first of this part.
@@ -267,6 +269,7 @@ struct TripGuide {
         watch = GoalWatch(trip.chapters[index].goal)
         care.newLesson()
         for line in trip.chapters[index].lines where line.on == .start { say(line) }
+        if trip.isLesson, index != first { goOnAhead() }
         if watch.turnsAway {
             // The guide's boat waits to one side, so that there is something to turn to.
             // She stays on the side she is on, so that nobody sees her cross while she says where she is.
@@ -275,6 +278,14 @@ struct TripGuide {
             let bearing = facts.heading + (turn < 0 ? -1 : 1) * 34 * .pi / 180
             post = facts.place + SIMD2(sin(bearing), -cos(bearing)) * 26
         }
+    }
+
+    /// The way of a lesson leads from the bow over deep water, so that the player always has her in sight.
+    private mutating func goOnAhead() {
+        let open = trip.chapters[0].start.heading + Self.openWater
+        let course = open + min(1.2, max(-1.2, angleDelta(facts.heading - open)))
+        way = TripWay([facts.place, facts.place + SIMD2(sin(course), -cos(course)) * 400])
+        along = 0
     }
 
     private mutating func say(_ line: Trip.Line) {
@@ -307,12 +318,18 @@ struct TripGuide {
             }
             return
         }
+        if trip.isLesson {
+            guard stage == .done, voice.isResting, chapter + 1 < trip.chapters.count else { return }
+            // Where the boat cannot go over there is nothing to roll.
+            let isDry = facts.staysUpright && trip.chapters[chapter + 1].prompt == .roll
+            begin(chapter + (isDry ? 2 : 1))
+            return events.append(.began(chapter))
+        }
         guard let to = marks[chapter + 1] else { return }
         let next = trip.chapters[chapter + 1]
         let isAtIt = along > to - next.radius && off < Self.reach
         let isNear = along > to - (next.from ?? next.radius) && off < Self.reach
-        let isNext =
-            trip.isLesson ? stage == .done && voice.isResting : isAtIt || stage == .done && isNear && voice.isIdle
+        let isNext = isAtIt || stage == .done && isNear && voice.isIdle
         if isNext {
             begin(chapter + 1)
             events.append(.began(chapter))
