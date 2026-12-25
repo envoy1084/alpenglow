@@ -8,7 +8,7 @@
 struct LeafPlace {
     float4 coat [[color(0)]]; // the leaf's own colour and how rough it is
     float2 motion [[color(1)]];
-    float4 mark [[color(2)]]; // two shares in x and y, 1 in z on the shore, and in w minus the metres ahead
+    float4 mark [[color(2)]]; // z holds the shore and conifer flags. w is minus the metres ahead.
     float2 facing [[color(3)]];
 };
 
@@ -23,12 +23,13 @@ inline float2 parted(float pair) {
 }
 
 inline LeafPlace placed(Foliage a, float shut, bool shore, float2 motion, float ahead) {
+    float flags = float(shore) + 2. * float(a.needles);
     return {float4(a.albedo, a.rough), motion,
-            float4(paired(a.open, a.sunny), paired(a.leafy, shut), shore ? 1. : 0., -ahead), folded(a.normal)};
+            float4(paired(a.open, a.sunny), paired(a.leafy, shut), flags, -ahead), folded(a.normal)};
 }
 
 inline Foliage foliage(LeafPlace in, thread float &shut) {
     float2 light = parted(in.mark.x), body = parted(in.mark.y);
     shut = body.y;
-    return {in.coat.rgb, unfolded(in.facing), light.x, light.y, body.x, in.coat.a, 1.};
+    return {in.coat.rgb, unfolded(in.facing), light.x, light.y, body.x, in.coat.a, 1., in.mark.z >= 2.};
 }
