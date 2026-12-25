@@ -131,17 +131,22 @@ extension Director {
         guard points.count > 1 else { return nil }
         let share = min(1, max(0, (time - 1.5) / 7.5))
         let met = trip.met.compactMap { name in places.first { $0.name == name } }
+        var names: [ReelView.Thread.Name] = []
+        for name in met.compactMap({ place -> ReelView.Thread.Name? in
+            guard let spot = frame.spot(V3(place.x, 0, place.z)) else { return nil }
+            // A name comes when the light gets there.
+            let nearest =
+                trip.track.indices.min {
+                    simd_distance(trip.track[$0], place.spot) < simd_distance(trip.track[$1], place.spot)
+                } ?? 0
+            guard Float(nearest) / Float(trip.track.count) < share else { return nil }
+            return .init(text: place.name, at: CGPoint(x: Double(spot.x), y: Double(spot.y)))
+        })
+        // Far away the names would lie on top of each other. The one met first stays.
+        where !names.contains(where: { abs($0.at.y - name.at.y) < 0.035 && abs($0.at.x - name.at.x) < 0.14 }) {
+            names.append(name)
+        }
         return ReelView.Thread(
-            points: points.map { CGPoint(x: Double($0.x), y: Double($0.y)) }, share: Double(share),
-            names: met.compactMap { place in
-                guard let spot = frame.spot(V3(place.x, 0, place.z)) else { return nil }
-                // A name comes when the light gets there.
-                let nearest =
-                    trip.track.indices.min {
-                        simd_distance(trip.track[$0], place.spot) < simd_distance(trip.track[$1], place.spot)
-                    } ?? 0
-                guard Float(nearest) / Float(trip.track.count) < share else { return nil }
-                return .init(text: place.name, at: CGPoint(x: Double(spot.x), y: Double(spot.y)))
-            })
+            points: points.map { CGPoint(x: Double($0.x), y: Double($0.y)) }, share: Double(share), names: names)
     }
 }

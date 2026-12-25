@@ -12,6 +12,7 @@ struct DayView: View {
 
     var body: some View {
         let layout = interface.layout
+        let prints = printScale(layout)
         ZStack(alignment: .topLeading) {
             TableView(interface: interface, view: .table) { spots in
                 ZStack {
@@ -27,20 +28,28 @@ struct DayView: View {
             HStack(alignment: .top, spacing: 0) {
                 story.frame(width: 400 * scale, alignment: .leading)
                 Spacer(minLength: 20 * scale)
-                HStack(spacing: 20 * scale) {
+                HStack(spacing: 20 * prints) {
                     ForEach(Array(day.pictures.enumerated()), id: \.element) { index, name in
                         PrintView(url: director.album.url(name), isStill: interface.isStill)
-                            .frame(width: (index == 0 ? 330 : 210) * scale)
+                            .frame(width: (index == 0 ? 330 : 210) * prints)
                             .rotationEffect(.degrees([-1.4, 1.1, -0.7][index % 3]))
                     }
                 }
                 Spacer(minLength: 20 * scale)
-                WordList(director: director, rows: director.rows).frame(width: 300 * scale, height: 250 * scale)
+                WordList(director: director, rows: director.rows).frame(
+                    width: 300 * scale, height: 250 * scale, alignment: .leading)
             }
             .padding(.horizontal, layout.margin)
             .padding(.bottom, (PageLayout.foot + 40) * layout.fit)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
         }
+    }
+
+    /// The prints take what the words and the list leave them.
+    private func printScale(_ layout: PageLayout) -> Double {
+        let room = layout.size.width - 2 * layout.margin - (400 + 300 + 40) * scale
+        let wide = 330 + 230 * Double(max(0, day.pictures.count - 1))
+        return max(0.35 * scale, min(scale, room / wide))
     }
 
     private var story: some View {

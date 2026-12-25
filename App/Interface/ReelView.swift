@@ -104,9 +104,9 @@ private struct ThreadView: View {
                     Color(hex: 0xFFE3B8), style: .init(lineWidth: 2 * window, lineCap: .round, lineJoin: .round))
                 ForEach(thread.names) { name in
                     Text(name.text).font(Typeface.words(19 * window, 540)).foregroundStyle(Palette.words).legible()
-                        .fixedSize()
+                        .fixedSize().frame(width: 0, alignment: .leading)
                         .position(
-                            x: name.at.x * size.width + 70 * window, y: name.at.y * size.height - 16 * window
+                            x: name.at.x * size.width + 14 * window, y: name.at.y * size.height - 16 * window
                         )
                         .transition(.opacity)
                 }
