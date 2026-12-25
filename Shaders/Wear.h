@@ -54,3 +54,31 @@ inline void season(float3 at, float3 n, float pixel, constant Frame &f, thread S
     s.albedo = mix(s.albedo, float3(.62, .61, .57), chalk * .15);
     s.roughness = mix(s.roughness, .55, chalk * .6);
 }
+
+// A riveted hull of 1914. The plates have sunk a little between the frames, so what they mirror wavers. Rain
+// has drawn streaks down from the deck edge, and the lake has left its line. `uv` is metres along and up.
+inline void plated(float2 uv, float height, float3 offset, float pixel, thread Surface &s) {
+    float2 cell = uv / float2(.55, .72);
+    // Each strake begins its plates half a frame farther on.
+    cell.x += .5 * fmod(abs(floor(cell.y)), 2.);
+    float2 at = floor(cell), p = 2. * (cell - at) - 1., rest = 1. - p * p;
+    float deep = .0012 + .0046 * hash(at + 5.7);
+    float near = smoothstep(.12, .03, pixel);
+    float2 lean = 4. * deep * float2(p.x * rest.y / .55, p.y * rest.x / .72);
+    // The whole side is no truer than its builders' eyes.
+    lean.x += .012 * (valueNoise(uv * float2(.42, .3)) - .5);
+    s.normal = mapNormal(s.normal, offset, uv, lean * near);
+    float lap = exp2(-pow((1. - abs(p.y)) * .36 / max(.006, pixel), 2.)) * min(1., .010 / max(.006, pixel));
+    s.albedo *= 1. - .34 * lap;
+    float run = brokenNoise(float2(uv.x * 5.1, uv.y * .23)) * brokenNoise(float2(uv.x * 23., uv.y * .4 + 7.));
+    float streak = smoothstep(.27, .46, run) * smoothstep(.1, 1.3, height);
+    s.albedo *= mix(float3(1.), float3(.80, .74, .64), streak * .55);
+    float rust =
+        smoothstep(.42, .54, run) * smoothstep(.56, .70, valueNoise(float2(uv.x * 1.7, floor(cell.y))));
+    s.albedo = mix(s.albedo, s.albedo * float3(.62, .36, .19), rust * .5);
+    // Chalk and weed at the water, thinning upward in tongues.
+    float foul = smoothstep(.34, .02, height - .22 * brokenNoise(float2(uv.x * 2.6, 3.))) * step(0., height);
+    s.albedo = mix(s.albedo, float3(.21, .215, .13), foul * .52);
+    s.roughness = min(1., s.roughness + .20 * streak + .34 * foul);
+    s.coat *= 1. - .6 * foul;
+}

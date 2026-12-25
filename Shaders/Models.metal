@@ -170,6 +170,8 @@ fragment Shaded paintModel(
     bool shell = item.paint.w > 0.;
     if (shell && length_squared(in.offset) < 100.)
         season(aboard, n, length(in.offset) * f.up.w, f, s);
+    if (enamel)
+        plated(in.uv, world.y, in.offset, length(in.offset) * f.up.w, s);
     dry -= ((shell ? brokenNoise(float2(aboard.z * 7., aboard.y * 3. + f.eye.w * .35))
                    : brokenNoise(in.uv * 37.)) -
             .5) *
@@ -224,6 +226,9 @@ fragment Shaded paintModel(
         rainOnDeck(aboard, n, length(in.offset) * f.up.w, shell, f, s);
     if (f.squall.w > 0. && shell && aboard.y > -.1)
         dripsOnDeck(aboard, n, length(in.offset) * f.up.w, f, s);
+    // The sky's light from below is the lake's green. Under an awning or a balcony lie boards instead.
+    s.albedo *=
+        mix(float3(1.), float3(1.32, .80, .86), smoothstep(-.1, -.7, n.y) * smoothstep(1.4, 3.2, world.y));
     float lit = farShadow(world, ridges).x * nearShadow(in.offset, n, in.clip.xy, f, shadow);
     float range = length(in.offset);
     Near nigh = nearTo(in.before, f, nearLight, nearPlace);
