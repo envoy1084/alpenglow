@@ -272,12 +272,15 @@ struct TripGuide {
         return ways[(care.times(bark) + heard.count) % ways.count]
     }
 
+    /// The waves of the steamer are here or soon will be.
+    private var isRocking: Bool { facts.wake.map { $0 < 60 && $0 > -45 } ?? false }
+
     /// While both just paddle along there is time for more than the lake. Nobody who stops to listen to the water is
     /// talked at.
     private mutating func tell(_ dt: Float) -> Trip.Tale? {
         let now = trip.chapters[chapter]
         let isOpen = stage == .done && !isEnding || stage == .running && watch.isOnTheWay
-        guard isOpen, !now.hush, !isAway, voice.isIdle, facts.idleStrokes < 4, facts.wake == nil else {
+        guard isOpen, !now.hush, !isAway, voice.isIdle, facts.idleStrokes < 4, !isRocking else {
             return nil
         }
         // What happens at the next place cuts her short, so a tale has to end before it.
