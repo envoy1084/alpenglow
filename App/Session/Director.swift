@@ -188,6 +188,8 @@ final class Director {
         enterRoom(scene)
         // The doors stand as far open as they do in the last picture of the loading screen, and go on from there.
         scene.boathouse.doors = LoadingView.ajar
+        room.lamps = LoadingView.lamps
+        scene.boathouse.lamps = LoadingView.lamps
         titleLeft = 3.6
     }
 

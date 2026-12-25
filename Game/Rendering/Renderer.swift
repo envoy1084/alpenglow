@@ -58,54 +58,67 @@ final class Renderer {
     private var last: (matrix: Matrix, eye: V3, shot: Int, time: Float, size: V4)?
     private var count: Float = 0
 
+    /// `passed` gets the share that is done, after each part.
     init(
         _ device: MTLDevice, resources: URL, lake: LakeSurvey, farShore farShoreLife: FarShoreLife,
-        output: MTLPixelFormat, scale: Float? = nil, quality: GraphicsQuality = GraphicsQuality()
+        output: MTLPixelFormat, scale: Float? = nil, quality: GraphicsQuality = GraphicsQuality(),
+        passed: (Double) -> Void = { _ in }
     ) throws {
         self.device = device
         self.quality = quality
-        library = try device.makeLibrary(URL: resources.appendingPathComponent("Alpenglow.metallib"))
+        let library = try device.makeLibrary(URL: resources.appendingPathComponent("Alpenglow.metallib"))
+        self.library = library
+        let assets = lake.folder.deletingLastPathComponent()
         guard let setup = device.makeCommandQueue() else { throw MetalFailure.allocation("setup queue") }
-        frames = try FrameQueue(device: device)
+        let frames = try FrameQueue(device: device)
+        self.frames = frames
+        // These need nothing but the device, so they load side by side.
+        let plants = LoadingPart { try ScatterRenderer(device, library, assets: assets) }
+        let animals = LoadingPart {
+            try WildlifeRenderer(device, library, assets: assets, copies: frames.capacity)
+        }
+        let bank = LoadingPart { try FarShore(device, library, life: farShoreLife, lake: lake, assets: assets) }
+        let people = LoadingPart {
+            let skins = try PersonSkins(device, library, assets: assets)
+            return try ["Paddler", "Lena"].map {
+                try PersonRenderer(device, skins, model: assets.appendingPathComponent("Models/\($0).person"))
+            }
+        }
         sky = try SkyLight(device, library, cloudWidth: quality.cloudWidth)
-        terrain = try TerrainRenderer(
-            device, library, lake: lake, assets: lake.folder.deletingLastPathComponent(), queue: setup)
+        terrain = try TerrainRenderer(device, library, lake: lake, assets: assets, queue: setup)
+        passed(0.2)
         water = try WaterRenderer(
-            device, library,
-            hull: HullField(
-                device, lake.folder.deletingLastPathComponent().appendingPathComponent("Models/Kayak.field")),
+            device, library, hull: HullField(device, assets.appendingPathComponent("Models/Kayak.field")),
             cells: quality.waterCells, grids: quality.waterGrids)
         shadows = try ShadowMaps(device, library, texels: quality.shadowTexels)
         lens = try LensStage(device, library, output: output)
         temporal = TemporalImage(device)
-        models = try ModelRenderer(device, library, assets: lake.folder.deletingLastPathComponent())
+        passed(0.3)
+        models = try ModelRenderer(device, library, assets: assets)
         craft = try CraftView(models)
+        passed(0.45)
         forest = try ForestRenderer(
-            device, library, forest: Forest(assets: lake.folder.deletingLastPathComponent()), terrain: terrain,
-            queue: setup)
-        farShore = try FarShore(
-            device, library, life: farShoreLife, lake: lake, assets: lake.folder.deletingLastPathComponent())
+            device, library, forest: Forest(assets: assets), terrain: terrain, queue: setup)
+        passed(0.7)
         mist = try MistRenderer(library)
         litAir = try LitAir(library)
-        woodLight = try WoodLight(device, assets: lake.folder.deletingLastPathComponent())
+        woodLight = try WoodLight(device, assets: assets)
         near = try NearLight(device, library)
-        scatter = try ScatterRenderer(device, library, assets: lake.folder.deletingLastPathComponent())
-        streams = try StreamRenderer(device, library, assets: lake.folder.deletingLastPathComponent())
-        let assets = lake.folder.deletingLastPathComponent()
-        let skins = try PersonSkins(device, library, assets: assets)
-        person = try PersonRenderer(device, skins, model: assets.appendingPathComponent("Models/Paddler.person"))
-        lead = LeadView(
-            CraftView(like: craft),
-            try PersonRenderer(device, skins, model: assets.appendingPathComponent("Models/Lena.person")))
+        streams = try StreamRenderer(device, library, assets: assets)
         crowd = try CrowdRenderer(
-            device, library, models,
-            file: CrowdFile(lake.folder.deletingLastPathComponent().appendingPathComponent("Models/People.crowd")))
-        boathouse = try BoathouseRenderer(
-            device, library, models: models, assets: lake.folder.deletingLastPathComponent())
-        settlement = try Settlement(models, assets: lake.folder.deletingLastPathComponent())
+            device, library, models, file: CrowdFile(assets.appendingPathComponent("Models/People.crowd")))
+        boathouse = try BoathouseRenderer(device, library, models: models, assets: assets)
+        settlement = try Settlement(models, assets: assets)
+        fleet = try Fleet(models)
+        passed(0.85)
+        scatter = try plants.value()
+        wildlife = try animals.value()
+        farShore = try bank.value()
+        let persons = try people.value()
+        person = persons[0]
+        lead = LeadView(CraftView(like: craft), persons[1])
+        passed(0.95)
         motes = try MoteRenderer(library)
-        wildlife = try WildlifeRenderer(
-            device, library, assets: lake.folder.deletingLastPathComponent(), copies: frames.capacity)
         lantern = try LanternRenderer(device, library)
         bokeh = try Bokeh(library)
         if #available(macOS 26, *), MotionSmoother.isSupported(device) {
@@ -114,7 +127,6 @@ final class Renderer {
             smoother = nil
         }
         depths = try DepthsRenderer(device, library)
-        fleet = try Fleet(models)
         backdrop = try library.pipeline("fullscreen", "drawSky") {
             $0.colorAttachments.addSceneTargets()
         }

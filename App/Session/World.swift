@@ -25,14 +25,15 @@ struct World {
         TextureLibrary.halvings = settings.graphics.texturesHalved
         let assets = resources.appendingPathComponent("Assets")
         let lake = try LakeSurvey(assets: assets)
-        passed(0.1)
+        passed(0.08)
+        let hearing = LoadingPart { try SoundStage(lake, assets: assets) }
         let scene = try Scene(lake, assets: assets)
-        passed(0.3)
+        passed(0.25)
         let renderer = try Renderer(
             device, resources: resources, lake: lake, farShore: scene.farShore, output: .bgra8Unorm,
-            scale: scale, quality: GraphicsQuality(settings.graphics, settings.display))
-        passed(0.9)
-        let sound = try SoundStage(lake, assets: assets)
+            scale: scale, quality: GraphicsQuality(settings.graphics, settings.display)
+        ) { passed(0.25 + 0.65 * $0) }
+        let sound = try hearing.value()
         passed(1)
         let trip = try Trip.load(resources)
         return World(

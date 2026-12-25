@@ -7,7 +7,7 @@ import simd
 struct RoomStage {
     /// The hour and sky outside the doors. They come from the last trip, or from the day being planned.
     var weather: Weather
-    private var lamps = V4.zero
+    var lamps = V4.zero
     /// Who has come home draws the doors half shut behind the boat.
     var isHome = false
     private static let halfShut: Float = 0.42
