@@ -61,6 +61,8 @@ struct Finish: Equatable, BitwiseCopyable {
     var strength: Float = 1
     /// Brightest light against paper white. Above 1 the output is linear light.
     var peak: Float = 1
+    /// -1 is cool, 1 is warm.
+    var warmth: Float = 0
 }
 
 enum FilmLook: Int, CaseIterable {

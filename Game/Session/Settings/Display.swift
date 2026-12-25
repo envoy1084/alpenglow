@@ -60,6 +60,7 @@ extension Settings {
         var brightness: Float = 0
         var contrast: Float = 1
         var saturation: Float = 1
+        var warmth: Float = 0
         var highRange = false
         /// How far above paper white the brightest light may go, where the display can.
         var highlights: Float = 0.6

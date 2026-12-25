@@ -4,7 +4,7 @@
 // Mirrors `Finish` in Game/Session/Picture.swift.
 struct Finish {
     float brightness, contrast, saturation, sharpening, glare, vignette, grain, blur, drops, filter, strength,
-        peak;
+        peak, warmth;
 };
 
 inline float3 toLinear(float3 c) {
@@ -46,6 +46,7 @@ inline float3 helped(float3 c, float filter, float strength) {
 }
 
 inline float3 finished(float3 c, constant Finish &p) {
+    c *= 1. + p.warmth * float3(.09, .01, -.12);
     float l = luminance(c);
     c = max(l + (c - l) * p.saturation, 0.);
     c = saturate((c - .42) * p.contrast + .42);

@@ -65,6 +65,7 @@ extension Finish {
         brightness = display.brightness
         contrast = display.contrast
         saturation = display.saturation
+        warmth = display.warmth
         sharpening = display.sharpening
         glare = graphics.glare
         vignette = graphics.vignette

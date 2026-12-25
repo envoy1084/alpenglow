@@ -28,6 +28,9 @@ extension SettingRow {
             label: signed),
         percent("Contrast", "Between light and dark.", "", \.display.contrast, in: 0.7...1.3),
         percent("Colour", "The strength of all colours.", "", \.display.saturation, in: 0...1.5),
+        amount(
+            "Warmth", "Towards candlelight or towards snow.", "", \.display.warmth, in: -1...1, step: 0.1,
+            label: signed),
         SettingRow(
             title: "Blur when moving", note: "What moves fast goes soft, as it does for a camera.", heading: "",
             kind: .choice(
