@@ -36,6 +36,7 @@ final class ForestRenderer {
     private static let mirror = 1
     private static let shadow = 2
 
+    private let terrain: TerrainRenderer
     private let meshes: TreeMeshes
     private let pictures: TreePictures
     private let leaves, reliefs: MTLTexture
@@ -52,7 +53,11 @@ final class ForestRenderer {
     private var closeAt: Int { picturesAt + MemoryLayout<MTLDrawPrimitivesIndirectArguments>.stride }
     private var branchesAt: Int { closeAt + MemoryLayout<MTLDrawPrimitivesIndirectArguments>.stride }
 
-    init(_ device: MTLDevice, _ library: MTLLibrary, forest: Forest, queue: MTLCommandQueue) throws {
+    init(
+        _ device: MTLDevice, _ library: MTLLibrary, forest: Forest, terrain: TerrainRenderer,
+        queue: MTLCommandQueue
+    ) throws {
+        self.terrain = terrain
         let textures = TextureLibrary(device)
         leaves = try textures.layers(
             forest.folder.appendingPathComponent("Leaves"), color: true, queue: queue)
@@ -261,9 +266,10 @@ final class ForestRenderer {
     }
 
     func draw(
-        _ encoder: MTLRenderCommandEncoder, _ frame: Frame, sky: SkyLight, shadows: ShadowMaps, ridges: MTLTexture,
+        _ encoder: MTLRenderCommandEncoder, _ frame: Frame, sky: SkyLight, shadows: ShadowMaps,
         mirror: Bool
     ) {
+        let ridges = terrain.ridges
         let finding = findings[mirror ? Self.mirror : Self.scene]
         encoder.setCullMode(.none)
         encoder.setVertexBuffer(plants, offset: 0, index: 2)

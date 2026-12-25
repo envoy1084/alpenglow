@@ -79,7 +79,8 @@ final class Renderer {
         models = try ModelRenderer(device, library, assets: lake.folder.deletingLastPathComponent())
         craft = try CraftView(models)
         forest = try ForestRenderer(
-            device, library, forest: Forest(assets: lake.folder.deletingLastPathComponent()), queue: setup)
+            device, library, forest: Forest(assets: lake.folder.deletingLastPathComponent()), terrain: terrain,
+            queue: setup)
         farShore = try FarShore(
             device, library, life: farShoreLife, lake: lake, assets: lake.folder.deletingLastPathComponent())
         mist = try MistRenderer(library)
@@ -457,7 +458,7 @@ final class Renderer {
         lead.draw(encoder, sky: sky, shadows: shadows, ridges: terrain.ridges, mirror: mirror)
         terrain.place(
             encoder, frame, mirror: mirror, pixel: mirror ? frame.up.w / quality.mirrorShare : frame.up.w)
-        forest.draw(encoder, frame, sky: sky, shadows: shadows, ridges: terrain.ridges, mirror: mirror)
+        forest.draw(encoder, frame, sky: sky, shadows: shadows, mirror: mirror)
         scatter.draw(encoder, mirror ? .mirror : .seen, terrain: terrain, sky: sky, shadows: shadows)
         wildlife.draw(encoder, sky: sky, shadows: shadows, ridges: terrain.ridges, mirror: mirror)
         lantern.draw(encoder, sky: sky, shadows: shadows, ridges: terrain.ridges)
