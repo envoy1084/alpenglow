@@ -17,6 +17,8 @@ struct HeadingKeeper {
 
     private var target: Float?
     private var free: Float = 0
+    /// Where the bow pointed a step ago. A jump means that the boat was put somewhere else.
+    private var last: Float?
 
     /// `level` is the usual limit of the help in newton metres. `sweeps` lets the paddler correct with wider strokes as well.
     /// `way` is a compass bearing the course may bend to while the player paddles ahead.
@@ -31,6 +33,8 @@ struct HeadingKeeper {
         }
         free += dt
         let heading = atan2(kayak.forward.x, -kayak.forward.z)
+        if let last, abs(angleDelta(heading - last)) > 0.3 { (target, free) = (nil, 0) }
+        last = heading
         let rate = -kayak.spin.y
         // The swing the player asked for goes on for a moment. Then the bow stays.
         var target = self.target ?? heading + rate * 0.3
