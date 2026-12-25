@@ -149,7 +149,9 @@ final class Director {
 
     // MARK: Moving between screens
 
-    func enter(_ world: World) {
+    /// `opening` is how many milliseconds a frame of it takes, if the player has never chosen anything.
+    func enter(_ world: World, opening: Double? = nil) {
+        if let opening { settings.suit(opening, refresh: machine.refresh) }
         self.world = world
         interface.credits = world.credits
         interface.marks = world.places.map { place in

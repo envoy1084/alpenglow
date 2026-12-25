@@ -37,7 +37,6 @@ struct World {
 
     /// Puts everything the player set for picture, view and lake in place. `limit` is the most frames a second.
     func adopt(_ settings: Settings, limit: Int, headroom: Float) throws {
-        renderer.governor.fixed = settings.display.resolution.share
         renderer.governor.interval = 1 / Double(limit)
         renderer.finish = Finish(settings, headroom: headroom)
         scene.adopt(settings)

@@ -1,11 +1,28 @@
 extension Settings {
-    /// What the picture is made of. Each part can be set by itself, and a preset sets them together.
+    /// What the picture is made of. Each part can be set by itself, and a look sets them together. See Look.swift.
     struct Graphics: Codable, Equatable {
         enum Level: String, Codable, CaseIterable, Comparable {
             case low, medium, high, ultra
 
             static func < (a: Level, b: Level) -> Bool {
                 Level.allCases.firstIndex(of: a)! < Level.allCases.firstIndex(of: b)!
+            }
+        }
+
+        /// Whether things close together shade and light each other, and how closely it is looked at.
+        enum NearLight: String, Codable, CaseIterable {
+            case off, on, fine
+
+            /// Files of earlier versions say true or false.
+            init(from decoder: Decoder) throws {
+                let value = try decoder.singleValueContainer()
+                if let isOn = try? value.decode(Bool.self) {
+                    self = isOn ? .on : .off
+                } else if let known = Self(rawValue: try value.decode(String.self)) {
+                    self = known
+                } else {
+                    throw DecodingError.dataCorruptedError(in: value, debugDescription: "No such light.")
+                }
             }
         }
 
@@ -20,8 +37,7 @@ extension Settings {
         var spray = Level.high
         var clouds = Level.high
         var buildings = Level.high
-        /// Things close together shade and light each other.
-        var nearLight = true
+        var nearLight = NearLight.on
         /// Read when the game starts.
         var textures = Level.ultra
 
@@ -31,35 +47,5 @@ extension Settings {
         var vignette: Float = 1
         var filmGrain: Float = 0
         var lensDrops: Float = 1
-
-        enum Preset: String, CaseIterable { case low, medium, high, ultra, custom }
-
-        /// Nothing the preset changes: the look of the lens is taste, not cost.
-        var preset: Preset {
-            for level in Level.allCases where matches(level) { return Preset(rawValue: level.rawValue)! }
-            return .custom
-        }
-
-        mutating func choose(_ level: Level) {
-            (treeDistance, ground, shadows, reflections, water) = (level, level, level, level, level)
-            (waterSimulation, spray, clouds, buildings) = (level, level, level, level)
-            textures = level == .high ? .ultra : level
-            nearLight = level != .low
-            treeDensity = Self.density(level)
-        }
-
-        private static func density(_ level: Level) -> Float {
-            switch level {
-            case .low: 0.7
-            case .medium: 0.85
-            case .high, .ultra: 1
-            }
-        }
-
-        private func matches(_ level: Level) -> Bool {
-            var other = self
-            other.choose(level)
-            return other == self
-        }
     }
 }

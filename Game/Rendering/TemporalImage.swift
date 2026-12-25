@@ -29,13 +29,14 @@ final class TemporalImage {
         return value
     }
 
-    /// True when the size changed and the history is gone.
-    func prepare(width: Int, height: Int, output: MTLTexture, rebuiltWidth: Int) throws -> Bool {
-        let share = min(1, Float(max(rebuiltWidth, width)) / Float(output.width))
+    /// `largest` is the most that will be drawn for `output`. One scaler takes every size up to it, so its history
+    /// lives on while the drawn share moves. True when a new one was needed and the history is gone.
+    func prepare(largest: SIMD2<Int>, output: MTLTexture, rebuiltWidth: Int) throws -> Bool {
+        let share = min(1, Float(max(rebuiltWidth, largest.x)) / Float(output.width))
         let full = SIMD2(
-            max(width, Int(Float(output.width) * share)), max(height, Int(Float(output.height) * share)))
-        if let scaler, scaler.inputWidth == width, scaler.inputHeight == height, scaler.outputWidth == full.x,
-            scaler.outputHeight == full.y
+            max(largest.x, Int(Float(output.width) * share)), max(largest.y, Int(Float(output.height) * share)))
+        if let scaler, scaler.inputWidth == largest.x, scaler.inputHeight == largest.y,
+            scaler.outputWidth == full.x, scaler.outputHeight == full.y
         {
             return false
         }
@@ -44,18 +45,19 @@ final class TemporalImage {
         spec.depthTextureFormat = .depth32Float
         spec.motionTextureFormat = .rg16Float
         spec.outputTextureFormat = .rgba16Float
-        spec.inputWidth = width
-        spec.inputHeight = height
+        spec.inputWidth = largest.x
+        spec.inputHeight = largest.y
         spec.outputWidth = full.x
         spec.outputHeight = full.y
+        spec.isInputContentPropertiesEnabled = true
+        spec.inputContentMinScale = MTLFXTemporalScalerDescriptor.supportedInputContentMinScale(device: device)
+        spec.inputContentMaxScale = MTLFXTemporalScalerDescriptor.supportedInputContentMaxScale(device: device)
         spec.isAutoExposureEnabled = true
         spec.isReactiveMaskTextureEnabled = true
         spec.reactiveMaskTextureFormat = .r8Unorm
         guard let made = spec.makeTemporalScaler(device: device) else {
-            throw MetalFailure.allocation("temporal upscaler \(width)x\(height)")
+            throw MetalFailure.allocation("temporal upscaler \(largest.x)x\(largest.y)")
         }
-        made.motionVectorScaleX = Float(width)
-        made.motionVectorScaleY = Float(height)
         made.isDepthReversed = true
         scaler = made
         let target = MTLTextureDescriptor.texture2DDescriptor(
@@ -92,6 +94,8 @@ final class TemporalImage {
         scaler.outputTexture = resolved
         scaler.inputContentWidth = color.width
         scaler.inputContentHeight = color.height
+        scaler.motionVectorScaleX = Float(color.width)
+        scaler.motionVectorScaleY = Float(color.height)
         scaler.jitterOffsetX = offset.x
         scaler.jitterOffsetY = offset.y
         scaler.reset = fresh

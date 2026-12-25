@@ -35,7 +35,7 @@ extension Director {
         guard let world else { return }
         world.renderer.framePause = framePause
         do {
-            let limit = min(machine.refresh, settings.display.frameLimit.frames ?? machine.refresh)
+            let limit = settings.display.frameLimit.rate(on: machine.refresh)
             // Of two pictures a frame only one is drawn.
             let isSmoothed = settings.display.smoothMotion && machine.canSmooth
             try world.adopt(settings, limit: isSmoothed ? limit / 2 : limit, headroom: headroom)

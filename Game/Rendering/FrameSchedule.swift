@@ -29,8 +29,11 @@ struct FrameSchedule {
     /// How many steps of slow work the sun's pace asks for.
     private var haste: Int { isQuick ? 2 : 1 }
 
-    /// `anew` says that no earlier picture can be kept, `whole` that no earlier light can.
-    mutating func begin(_ frame: Frame, number: Int, anew: Bool, whole: Bool, quality: GraphicsQuality) {
+    /// `anew` says that no earlier picture can be kept, `whole` that no earlier light can. `relief` frames more go
+    /// by from one mirror and one shade of the bank to the next.
+    mutating func begin(
+        _ frame: Frame, number: Int, anew: Bool, whole: Bool, quality: GraphicsQuality, relief: Int
+    ) {
         let now = simd_make_float3(frame.sun)
         let step = sun.map { distance($0, now) } ?? 0
         sun = now
@@ -38,7 +41,7 @@ struct FrameSchedule {
         self.whole = whole || (step > Self.jump && frame.sunlight.w > 0.01)
         sunStep = step
         if step < Self.jump { pace += (step - pace) * 0.1 }
-        let (mirror, shade) = (quality.mirrorInterval, quality.bankShadowInterval)
+        let (mirror, shade) = (quality.mirrorInterval + relief, quality.bankShadowInterval + relief)
         mirrors = anew || self.whole || number % mirror == mirror - 1
         bank = anew || self.whole || number % shade == 0
         isLight = !(mirrors && mirror > 1) && !(bank && shade > 2)

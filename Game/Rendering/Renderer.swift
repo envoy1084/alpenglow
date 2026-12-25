@@ -50,10 +50,9 @@ final class Renderer {
     private var schedule = FrameSchedule()
     /// Nil where macOS or the GPU cannot make pictures between frames.
     let smoother: PictureInterpolating?
-    private var color, motion, depth, mirror, mirrorMotion, mirrorDepth: MTLTexture?
-    private var sceneGround: [MTLTexture] = []
-    private var mirrorGround: [MTLTexture] = []
-    private var last: (matrix: Matrix, eye: V3, shot: Int, time: Float)?
+    private var targets = SizedPictures<SceneTargets>()
+    private var pictured: MirrorPicture?
+    private var last: (matrix: Matrix, eye: V3, shot: Int, time: Float, size: V4)?
     private var count: Float = 0
 
     init(
@@ -119,7 +118,10 @@ final class Renderer {
         if quality.shadowTexels != self.quality.shadowTexels {
             shadows = try ShadowMaps(device, library, texels: quality.shadowTexels)
         }
-        if quality.mirrorShare != self.quality.mirrorShare { color = nil }
+        if quality.mirrorShare != self.quality.mirrorShare {
+            targets.forget()
+            pictured = nil
+        }
         if quality.waterCells != self.quality.waterCells { try water.remesh(device, cells: quality.waterCells) }
         if quality.cloudWidth != self.quality.cloudWidth {
             try sky.clouds.resize(device, width: quality.cloudWidth)
@@ -143,36 +145,20 @@ final class Renderer {
             device, library, hull: water.hull, cells: quality.waterCells, grids: quality.waterGrids)
     }
 
-    /// From where the mirror was last drawn.
-    private var pictured: (clip: Matrix, eye: V3, jitter: V4)?
-
-    private func allocate(_ width: Int, _ height: Int) throws {
-        guard color?.width != width || color?.height != height else { return }
-        color = try device.renderTarget(.rgba16Float, width, height, label: "Scene")
-        motion = try device.renderTarget(.rg16Float, width, height, label: "Motion")
-        depth = try device.renderTarget(.depth32Float, width, height, label: "Depth")
-        let (wide, high) = (Int(Float(width) * quality.mirrorShare), Int(Float(height) * quality.mirrorShare))
-        mirror = try device.renderTarget(.rgba16Float, wide, high, label: "Mirror", mipmaps: true)
-        mirrorMotion = try device.renderTarget(
-            .rg16Float, wide, high, label: "Mirror motion", transient: true)
-        mirrorDepth = try device.renderTarget(.depth32Float, wide, high, label: "Mirror depth")
-        func ground(_ width: Int, _ height: Int) throws -> [MTLTexture] {
-            try MTLRenderPipelineColorAttachmentDescriptorArray.groundFormats.map {
-                try device.renderTarget($0, width, height, label: "Ground place", transient: true)
-            }
-        }
-        (sceneGround, mirrorGround) = (try ground(width, height), try ground(wide, high))
-        try near.prepare(device, width: width, height: height)
-        pictured = nil
+    /// Pixels of a share of the picture. Even, since some work is done at half the size.
+    private static func size(_ share: Float, of output: MTLTexture) -> SIMD2<Int> {
+        SIMD2(Int(Float(output.width) * share / 2) * 2, Int(Float(output.height) * share / 2) * 2)
     }
 
     private func compose(_ scene: Scene, dt: Float, elapsed: Float, width: Int, height: Int, output: MTLTexture)
         throws -> Frame
     {
-        let resized = try temporal.prepare(
-            width: width, height: height, output: output, rebuiltWidth: quality.rebuiltWidth)
+        let isNew = try temporal.prepare(
+            largest: Self.size(max(governor.fixed ?? 0, quality.drawn.upperBound), of: output), output: output,
+            rebuiltWidth: quality.rebuiltWidth)
         let eye = scene.eye
-        let aspect = Float(width) / Float(height)
+        // The display's shape. The drawn size is rounded, and a view that followed it would jump with the share.
+        let aspect = Float(output.width) / Float(output.height)
         let jitter = temporal.jitter(width: width, height: height)
         let turned = view(.zero, eye.forward, eye.up)
         let offset = translation([-2 * eye.shift.x / aspect, -2 * eye.shift.y, 0])
@@ -182,13 +168,14 @@ final class Renderer {
         count += 1
         var frame = Frame()
         frame.clip = translation([jitter.x, jitter.y, 0]) * matrix
-        if let last, !resized, last.shot == eye.shot, scene.time - last.time < 0.2 {
+        if let last, !isNew, last.shot == eye.shot, scene.time - last.time < 0.2 {
             frame.previous = last.matrix * translation(eye.position - last.eye)
             frame.forward.w = 1
+            frame.lens = last.size
             let shutter: Float = eye.naked ? 1.0 / 1400 : 1.0 / 640
             frame.jitter.z = scene.time > last.time ? min(1, shutter / (scene.time - last.time)) : 0
         }
-        last = (matrix, eye.position, eye.shot, scene.time)
+        last = (matrix, eye.position, eye.shot, scene.time, V4(0, Float(width), Float(height), 0))
         frame.eye = V4(eye.position, scene.time)
         frame.right = V4(simd_make_float3(axes.columns.0) * half * aspect, scene.weather.exposure)
         frame.up = V4(simd_make_float3(axes.columns.1) * half, 2 * half / Float(height))
@@ -238,13 +225,14 @@ final class Renderer {
     ) throws -> MTLCommandBuffer {
         let whole = whole || repaints
         repaints = false
-        governor.update(within: quality.leastScale...quality.mostScale)
-        let width = Int(Float(output.width) * governor.fraction / 2) * 2
-        let height = Int(Float(output.height) * governor.fraction / 2) * 2
-        try allocate(width, height)
-        guard let color, let motion, let depth, let mirror, let mirrorMotion, let mirrorDepth else {
-            throw MetalFailure.allocation("scene targets")
+        governor.update(within: quality.drawn)
+        let size = Self.size(governor.fraction, of: output)
+        let (width, height) = (size.x, size.y)
+        try targets.select(width, height) {
+            try SceneTargets(device, width, height, mirrorShare: quality.mirrorShare)
         }
+        guard let target = targets.last else { throw MetalFailure.allocation("scene targets") }
+        let (color, motion, depth) = (target.color, target.motion, target.depth)
         if let reading = water.wake.reading() { scene.hear(reading, over: dt) }
         contact.update(
             dt, scene.kayak, scene.swell, scene.body,
@@ -256,7 +244,7 @@ final class Renderer {
             scene, dt: dt, elapsed: elapsed ?? dt, width: width, height: height, output: output)
         schedule.begin(
             frame, number: Int(count), anew: frame.forward.w == 0 || pictured == nil, whole: whole,
-            quality: quality)
+            quality: quality, relief: governor.relief)
         let mirrors = schedule.mirrors
         try boathouse.prepare(scene, frame: frame)
         opening?.expose(&frame)
@@ -271,17 +259,20 @@ final class Renderer {
             shift
             * Matrix([1, 0, 0, 0], [0, frame.wash.z, 0, 0], [0, 0, 1, 0], [0, frame.wash.w, 0, 1])
             * shift.inverse
-        if mirrors { pictured = (fit * frame.clip, scene.eye.position, frame.jitter) }
-        if let pictured {
-            let late = frame.jitter - pictured.jitter
-            frame.mirror =
-                translation([late.x, late.y, 0]) * pictured.clip * translation(scene.eye.position - pictured.eye)
-        }
+        let mirror =
+            mirrors || pictured == nil
+            ? MirrorPicture(
+                clip: fit * frame.clip, eye: scene.eye.position, jitter: frame.jitter, color: target.mirror,
+                depth: target.mirrorDepth) : pictured!
+        pictured = mirror
+        let late = frame.jitter - mirror.jitter
+        frame.mirror =
+            translation([late.x, late.y, 0]) * mirror.clip * translation(scene.eye.position - mirror.eye)
         // Lamps on board come on while the sun goes down.
         let dusk = min(1, max(0, (0.06 - scene.weather.sun.y) / 0.10))
         person.clothes = scene.kayak.outfit
         person.hour = scene.weather.hour
-        near.isOn = quality.nearLight
+        near.rays = quality.nearLight
         let craftObjects = craft.objects(
             scene.kayak, held: scene.body.paddle, deck: contact.deck, eye: scene.eye.position, dusk: dusk,
             moved: frame.forward.w > 0)
@@ -343,7 +334,7 @@ final class Renderer {
                 scatter.castShadows(encoder, index)
             }
 
-            try command.render("Scene", color: color, depth: depth, secondary: motion, notes: sceneGround) {
+            try command.render("Scene", color: color, depth: depth, secondary: motion, notes: target.ground) {
                 encoder in
                 try solids(encoder, frame, objects, mirror: false, paddler: manned)
                 backdrop(encoder, frame: frame)
@@ -354,7 +345,8 @@ final class Renderer {
             // Only the lake needs it, so its vertices can be raised while the GPU paints the scene.
             if mirrors {
                 try command.render(
-                    "Mirror", color: mirror, depth: mirrorDepth, secondary: mirrorMotion, notes: mirrorGround
+                    "Mirror", color: mirror.color, depth: mirror.depth, secondary: target.mirrorMotion,
+                    notes: target.mirrorGround
                 ) { encoder in
                     let shown =
                         manned
@@ -367,7 +359,7 @@ final class Renderer {
                     encoder.set(below, at: 0)
                     farShore.drawAir(encoder, below, sky: sky, terrain: terrain, shadows: shadows, mirror: true)
                 }
-                try command.mipmaps(mirror)
+                try command.mipmaps(mirror.color)
             }
             try command.render(
                 "Lake", color: color, depth: depth, secondary: motion, notes: water.places, keeping: true
@@ -376,8 +368,8 @@ final class Renderer {
                 encoder.set(frame, at: 0)
                 boathouse.bind(encoder)
                 water.draw(
-                    encoder, frame, sky: sky, shadows: shadows, terrain: terrain, mirror: mirror,
-                    mirrorDepth: mirrorDepth)
+                    encoder, frame, sky: sky, shadows: shadows, terrain: terrain, mirror: mirror.color,
+                    mirrorDepth: mirror.depth)
                 lantern.drawHalo(encoder)
             }
             try streams.drawSpray(

@@ -35,16 +35,23 @@ final class GameView: GameSurface {
 
     private func load(_ gpu: MTLDevice, _ resources: URL) {
         let settings = director.settings
+        // Someone who has played before has their own look, even if it is the usual one.
+        let isFirst = !director.saves.holds(SaveFile.settings.rawValue)
+        let screen = NSScreen.main.map { $0.convertRectToBacking($0.frame).size } ?? bounds.size
         DispatchQueue.global(qos: .userInitiated).async { [self, director] in
             let result = Result {
-                try World.load(resources, device: gpu, settings: settings) { share in
+                let world = try World.load(resources, device: gpu, settings: settings) { share in
                     DispatchQueue.main.async { director.interface.loaded = share }
                 }
+                let opening =
+                    isFirst
+                    ? try FirstLook.measure(world, width: Int(screen.width), height: Int(screen.height)) : nil
+                return (world, opening)
             }
             DispatchQueue.main.async {
                 switch result {
-                case .success(let world):
-                    director.enter(world)
+                case .success(let (world, opening)):
+                    director.enter(world, opening: opening)
                     director.sound?.muted = Rehearsal.saves != nil
                     // Without speakers the game still plays.
                     do {
@@ -92,7 +99,7 @@ final class GameView: GameSurface {
         let screen = window?.screen ?? NSScreen.main
         director.machine.refresh = screen?.maximumFramesPerSecond ?? 60
         director.machine.highRange = (screen?.maximumPotentialExtendedDynamicRangeColorComponentValue ?? 1) > 1.05
-        let limit = display.frameLimit.frames ?? director.machine.refresh
+        let limit = display.frameLimit.rate(on: director.machine.refresh)
         let steady = director.machine.refresh % limit == 0
         let isSmoothed = display.smoothMotion && director.machine.canSmooth && director.world != nil
         // Ninety does not divide 120. The display is asked for its own rate and each frame then waits its time.

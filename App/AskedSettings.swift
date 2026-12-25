@@ -1,12 +1,12 @@
 import Foundation
 
 extension Capture {
-    /// Settings for one picture or one run, over the usual ones: --set "graphics.glare=2,reading.colours=deutan"
-    /// `--preset low` chooses all of the graphics at once.
+    /// Settings for one picture or one run. `--preset low` chooses a look, and --set
+    /// "graphics.glare=2,reading.colours=deutan" changes single things of it.
     static var settings: Settings {
-        var asked = settings(value("set") ?? "")
-        if let level = value("preset").flatMap(Settings.Graphics.Level.init) { asked.graphics.choose(level) }
-        return asked
+        var usual = Settings()
+        if let level = value("preset").flatMap(Settings.Graphics.Level.init) { usual.choose(level) }
+        return settings(value("set") ?? "", over: usual)
     }
 
     /// An outfit by the name of a preset, then changes to it:
@@ -30,7 +30,7 @@ extension Capture {
         return SavedValues.reading(data, over: worn)
     }
 
-    static func settings(_ words: String) -> Settings {
+    static func settings(_ words: String, over usual: Settings) -> Settings {
         var file: [String: [String: Any]] = [:]
         var top: [String: Any] = [:]
         for word in words.split(separator: ",") {
@@ -42,6 +42,7 @@ extension Capture {
         }
         let all = top.merging(file) { _, group in group }
         // The words are plain values, which always make a file.
-        return (try? JSONSerialization.data(withJSONObject: all)).map(Settings.reading) ?? Settings()
+        return (try? JSONSerialization.data(withJSONObject: all)).map { SavedValues.reading($0, over: usual) }
+            ?? usual
     }
 }

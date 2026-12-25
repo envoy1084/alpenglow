@@ -36,7 +36,7 @@ struct SettingRow {
         case .flag(let path): settings[keyPath: path] ? "On" : "Off"
         case .amount(let path, _, _, let label): label(settings[keyPath: path])
         case .choice(let names, let get, _):
-            names.indices.contains(get(settings)) ? names[get(settings)] : "Custom"
+            names.indices.contains(get(settings)) ? names[get(settings)] : "Your own"
         }
     }
 
