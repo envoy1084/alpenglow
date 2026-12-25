@@ -206,6 +206,11 @@ fragment Shaded paintGround(Screen screen [[stage_in]], GroundPlace in, constant
         projected = mix(1., .38, far);
     }
     float3 facing = normalize(mix(abs(plane), abs(broad), projected));
+    if (cliff && range < 6.) {
+        // When a fold turns edge-on to a projection its footprint collapses to a line.
+        float3 safe = clamp(facing, .38 * abs(plane), .08 + 1.75 * abs(plane));
+        facing = mix(safe, facing, smoothstep(3., 6., range));
+    }
     float upright = smoothstep(.64, .32, min(facing.y, broad.y)) * smoothstep(1100., 800., range);
     float grain = brokenNoise(at * .31);
     Covering on;
