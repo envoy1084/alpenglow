@@ -106,6 +106,18 @@ inline float brokenNoise(float2 p) {
     return sum;
 }
 
+// The same without the parts finer than `width`, the size of a pixel on `p`: those only show as their mean.
+inline float brokenNoise(float2 p, float width) {
+    float sum = 0., weight = .5;
+    for (int i = 0; i < 4; ++i, weight *= .5, width *= 2.) {
+        if (width > 1.)
+            return sum + weight * (1. - exp2(float(i) - 4.));
+        sum += weight * valueNoise(p);
+        p = float2x2(1.6, 1.2, -1.2, 1.6) * p + 7.3;
+    }
+    return sum;
+}
+
 // A fresh, well spread number for each pixel and frame. The temporal upscaler averages it away.
 inline float dither(float2 pixel, float frame) {
     return fract(52.9829189 * fract(dot(pixel + 5.588238 * fmod(frame, 64.), float2(.06711056, .00583715))));

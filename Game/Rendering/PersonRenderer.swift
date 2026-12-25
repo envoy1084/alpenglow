@@ -82,7 +82,7 @@ final class PersonRenderer {
     private let parts:
         [(
             name: String, level: Int, look: PersonLook, weave: MTLTexture, color: MTLTexture?,
-            triangles: Range<Int>
+            triangles: Range<Int>, reach: PartReach
         )]
     private let skins: PersonSkins
     /// The model is built smaller than its bones by this much about `middle`.
@@ -91,6 +91,8 @@ final class PersonRenderer {
     /// A guest has no level for the closest look.
     private let finest: Int
     private var level = 0
+    /// The bones of this frame, from the built pose to metres from the eye.
+    private var carried: [Matrix] = []
     private var now: [Joint] = []
     private var before: [Joint] = []
     /// Whether the picture is seen through the paddler's own eyes.
@@ -184,7 +186,17 @@ final class PersonRenderer {
         build = head.build ?? 1
         middle = head.middle.map { V3($0[0], $0[1], $0[2]) } ?? .zero
         finest = head.parts.map(\.level).min() ?? 0
-        parts = try head.parts.map { part in
+        let reaches = file.data.withUnsafeBytes { raw in
+            let points = UnsafeRawBufferPointer(rebasing: raw[file.body...])
+            let indices = UnsafeRawBufferPointer(
+                rebasing: points[(head.vertices * 48)...].prefix(head.indices * 4)
+            )
+            .bindMemory(to: UInt32.self)
+            return PartReach.all(
+                of: head.parts.map { indices[$0.start..<($0.start + $0.count)] }, points: points,
+                folding: head.poses.start..<(head.poses.start + head.poses.vertices), fold: head.poses.reach)
+        }
+        parts = try zip(head.parts, reaches).map { part, reach in
             var (look, name) = PersonLook.made(part.look)
             if let tone = head.tones?[part.look] {
                 look.color = V4(tone[0], tone[1], tone[2], look.color.w)
@@ -195,7 +207,7 @@ final class PersonRenderer {
                 ? skins.map(head.pictures?[part.look] ?? "Paddler_" + part.look, color: true) : nil
             return try (
                 part.look, part.level, look, skins.map("Paddler_" + name, color: false), color,
-                (part.start / 3)..<((part.start + part.count) / 3)
+                (part.start / 3)..<((part.start + part.count) / 3), reach
             )
         }
     }
@@ -204,7 +216,8 @@ final class PersonRenderer {
     func pose(_ body: Body, boat: ModelRenderer.Placed, time: Float, fov: Float, seated: Bool, moved: Bool) {
         let old = moved ? last ?? body.bones : body.bones
         let (small, tall) = scales
-        now = body.bones.map { Joint(boat.now * small * $0 * tall) }
+        carried = body.bones.map { boat.now * small * $0 * tall }
+        now = carried.map(Joint.init)
         before = old.map { Joint(boat.before * small * $0 * tall) }
         previousFolds = folds
         folds.set(Side.allCases.flatMap { keys.shares($0, body) })
@@ -250,8 +263,11 @@ final class PersonRenderer {
         joints.withUnsafeBytes { encoder.setVertexBytes($0.baseAddress!, length: $0.count, index: slot) }
     }
 
+    /// `view` is the picture's, to leave out what lies beside it.
     func draw(
-        _ encoder: MTLRenderCommandEncoder, sky: SkyLight, shadows: ShadowMaps, ridges: MTLTexture, mirror: Bool
+        _ encoder: MTLRenderCommandEncoder, sky: SkyLight, shadows: ShadowMaps, ridges: MTLTexture,
+        view: ViewSides,
+        mirror: Bool
     ) {
         encoder.setCullMode(.none)
         encoder.setFragmentBuffer(sky.ambient, offset: 0, index: 3)
@@ -274,7 +290,9 @@ final class PersonRenderer {
         let detail = max(finest, mirror ? max(1, level) : level)
         let headless = inside && !mirror
         for part in parts where part.level == detail && isShown(part.name) {
-            guard headless ? !Self.head.contains(part.name) : !Self.floors.contains(part.name) else { continue }
+            guard headless ? !Self.head.contains(part.name) : !Self.floors.contains(part.name),
+                part.reach.isSeen(in: view, bones: carried)
+            else { continue }
             encoder.setRenderPipelineState(
                 part.look.color.w == PersonLook.Kind.hair.rawValue ? skins.paintHair : skins.paint)
             let gloved = part.name == "Hands" && clothes.gloves

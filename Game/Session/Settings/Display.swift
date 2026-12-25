@@ -2,7 +2,7 @@ extension Settings {
     /// The window, the panel and how the finished picture is shown on it.
     struct Display: Codable, Equatable {
         enum FrameLimit: String, Codable, CaseIterable {
-            case thirty, forty, sixty, ninety, oneTwenty, off
+            case thirty, forty, sixty, eighty, ninety, oneTwenty, off
 
             /// Nil follows the display.
             private var frames: Int? {
@@ -10,6 +10,7 @@ extension Settings {
                 case .thirty: 30
                 case .forty: 40
                 case .sixty: 60
+                case .eighty: 80
                 case .ninety: 90
                 case .oneTwenty: 120
                 case .off: nil
@@ -17,10 +18,18 @@ extension Settings {
             }
 
             /// Pictures a second on a display that shows `refresh`. Forty is a third of 120. A display of 60 would
-            /// show them by turns for one and for two of its beats, so it gets an even 30.
-            func rate(on refresh: Int) -> Int {
+            /// show them by turns for one and for two of its beats, so it gets an even 30. Eighty needs a display that
+            /// can hold a picture for one and a half beats of 120. `step` is the least by which it can hold one longer,
+            /// in seconds: 0 for any time, nil where it shows every picture for whole beats.
+            func rate(on refresh: Int, step: Double? = nil) -> Int {
                 guard let frames, frames < refresh else { return refresh }
-                return self == .forty && refresh % 40 != 0 && refresh % 30 == 0 ? 30 : frames
+                switch self {
+                case .forty: return refresh % 40 != 0 && refresh % 30 == 0 ? 30 : frames
+                case .eighty:
+                    let step = step ?? 1 / Double(refresh), steps = step > 0 ? 1 / 80 / step : 1
+                    return abs(steps - steps.rounded()) < 0.01 ? frames : 60
+                default: return frames
+                }
             }
         }
 

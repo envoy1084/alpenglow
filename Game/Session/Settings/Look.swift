@@ -28,7 +28,7 @@ extension Settings {
         display.upscaling = level < .high ? .performance : .balanced
         display.frameLimit =
             switch level {
-            case .low: .sixty
+            case .low: .eighty
             case .medium, .high: .forty
             case .ultra: .thirty
             }
@@ -37,26 +37,29 @@ extension Settings {
     /// Milliseconds a frame takes on one Mac: the opening as `FirstLook` measures it, and each look at the smallest
     /// share it may draw, where the lake costs most. Another Mac is faster or slower by one factor.
     private static let known: (opening: Double, looks: [Graphics.Level: Double]) = (
-        21.9, [.medium: 21.7, .high: 26.7, .ultra: 35.3]
+        21.9, [.low: 13.3, .medium: 21.7, .high: 26.7, .ultra: 35.3]
     )
     /// Milliseconds of a second's pictures that may run over. The times are from the dearest spot of the shore, and few
     /// pictures late there are better than a poorer look everywhere.
     private static let slack = 80.0
 
     /// Whether this Mac is too slow for the look and the pictures a second that are chosen. Nobody knows for a mix.
-    func stutters(on refresh: Int) -> Bool {
+    func stutters(on refresh: Int, step: Double? = nil) -> Bool {
         guard let pace = display.pace, let look, let cost = Self.known.looks[look] else { return false }
-        return cost * pace / Self.known.opening * Double(display.frameLimit.rate(on: refresh)) > 1000 + Self.slack
+        let rate = display.frameLimit.rate(on: refresh, step: step)
+        return cost * pace / Self.known.opening * Double(rate) > 1000 + Self.slack
     }
 
     /// Chooses the richest look that keeps its pace on a Mac that takes `milliseconds` for the opening. One that has
     /// time left after the richest shows more pictures a second.
-    mutating func suit(_ milliseconds: Double, refresh: Int) {
+    mutating func suit(_ milliseconds: Double, refresh: Int, step: Double? = nil) {
         func keeps(_ level: Graphics.Level, _ limit: Display.FrameLimit) -> Bool {
             guard let cost = Self.known.looks[level] else { return false }
-            return cost * milliseconds / Self.known.opening * Double(limit.rate(on: refresh)) < 1000 + Self.slack
+            let rate = limit.rate(on: refresh, step: step)
+            return cost * milliseconds / Self.known.opening * Double(rate) < 1000 + Self.slack
         }
         choose(.low)
+        if !keeps(.low, .eighty) { display.frameLimit = .sixty }
         for level in [Graphics.Level.medium, .high, .ultra] {
             var next = self
             next.choose(level)

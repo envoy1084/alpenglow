@@ -36,10 +36,12 @@ final class LeadView {
     }
 
     func draw(
-        _ encoder: MTLRenderCommandEncoder, sky: SkyLight, shadows: ShadowMaps, ridges: MTLTexture, mirror: Bool
+        _ encoder: MTLRenderCommandEncoder, sky: SkyLight, shadows: ShadowMaps, ridges: MTLTexture,
+        view: ViewSides,
+        mirror: Bool
     ) {
         guard isShown else { return }
-        person.draw(encoder, sky: sky, shadows: shadows, ridges: ridges, mirror: mirror)
+        person.draw(encoder, sky: sky, shadows: shadows, ridges: ridges, view: view, mirror: mirror)
     }
 
     func castShadows(_ encoder: MTLRenderCommandEncoder) {

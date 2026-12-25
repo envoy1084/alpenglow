@@ -8,20 +8,21 @@ struct Covering {
 };
 
 // Soil on a slope under trees: dark with leaf mould and damp, with fallen leaves caught wherever they can lie.
-inline Sample woodedSoil(Spot spot, float size, texture2d_array<float> colors, texture2d_array<float> reliefs) {
+inline Sample woodedSoil(Spot spot, float footprint, float size, texture2d_array<float> colors,
+                         texture2d_array<float> reliefs) {
     float2 at = spot.at;
     Sample earth = matter(soil, spot, size, at, colors, reliefs);
     earth.color *= float3(.46, .42, .38);
     Sample leaves = matter(litter, spot, 1.4, at + 13., colors, reliefs);
     leaves.color *= .7;
-    return blend(earth, leaves, smoothstep(.36, .62, brokenNoise(at * 1.1 + 71.)) * .9);
+    return blend(earth, leaves, smoothstep(.36, .62, brokenNoise(at * 1.1 + 71., footprint * 1.1)) * .9);
 }
 
 // What the bank is made of within a few hundred metres of the eye.
 inline Sample bank(float3 world, float footprint, float3 n, float3 fine, Spot spot, float3 seen,
                    thread Covering &on, texture2d_array<float> colors, texture2d_array<float> reliefs) {
     float2 at = spot.at;
-    float grain = brokenNoise(at * .31), broad = brokenNoise(at * .047 + 9.);
+    float grain = brokenNoise(at * .31, footprint * .31), broad = brokenNoise(at * .047 + 9., footprint * .047);
     float steep = 1. - n.y;
     float shady = max(on.mist, on.wood * .85);
     float stony = max(on.beach, smoothstep(.4, .8, on.wet) * .8);
@@ -34,10 +35,11 @@ inline Sample bank(float3 world, float footprint, float3 n, float3 fine, Spot sp
             if (old > 0.)
                 ground = blend(ground, matter(mould, spot, 1.5, at, colors, reliefs), old);
             if (bare > 0.)
-                ground = blend(ground, woodedSoil(spot, 2.3, colors, reliefs), bare);
+                ground = blend(ground, woodedSoil(spot, footprint, 2.3, colors, reliefs), bare);
             // Moss runs over the shaded floor in cushions.
-            float cushion = smoothstep(.40 - on.mist * .1, .58 - on.mist * .1,
-                                       brokenNoise(at * .53 + 31.) * .7 + ground.relief.z * .3);
+            float cushion =
+                smoothstep(.40 - on.mist * .1, .58 - on.mist * .1,
+                           brokenNoise(at * .53 + 31., footprint * .53) * .7 + ground.relief.z * .3);
             ground.color =
                 mix(ground.color * .85, float3(.022, .034, .009) * (.5 + ground.relief.z), cushion * .46);
         }
@@ -73,7 +75,7 @@ inline Sample bank(float3 world, float footprint, float3 n, float3 fine, Spot sp
     if (on.cliff > 0.) {
         float2 side = at;
         // Walls under trees or beside a fall stay damp, dark and mossy.
-        float broken = smoothstep(.4, .6, brokenNoise(side * .21));
+        float broken = smoothstep(.4, .6, brokenNoise(side * .21, footprint * .21));
         Sample crag = broken < 1. ? matter(rock, spot, 3.7, side, colors, reliefs)
                                   : matter(face, spot, 5.1, side * 1.7, colors, reliefs);
         if (broken > 0. && broken < 1.)
@@ -90,18 +92,19 @@ inline Sample bank(float3 world, float footprint, float3 n, float3 fine, Spot sp
         crag.color *= mix(1., .36, dark * .85);
         crag.color = mix(crag.color, float3(.42, .42, .395), chalk * .35);
         // Iron stains a few walls ochre, the rest lean to blue.
-        crag.color *= mix(float3(.93, .99, 1.05), float3(1.05, 1., .90), brokenNoise(side * .09 + 3.));
-        float grown = smoothstep(.52, .75, brokenNoise(side * .4 + 17.)) * .55;
+        crag.color *=
+            mix(float3(.93, .99, 1.05), float3(1.05, 1., .90), brokenNoise(side * .09 + 3., footprint * .09));
+        float grown = smoothstep(.52, .75, brokenNoise(side * .4 + 17., footprint * .4)) * .55;
         if (grown > 0.)
             crag = blend(crag, matter(lichen, spot, 1.6, side, colors, reliefs), grown);
         if (on.earth > 0.) {
             // A bank the waves have cut: dark soil with stones in it, damp towards the foot.
             Sample cut = matter(soil, spot, 1.3, side, colors, reliefs);
             if (on.wood > 0.)
-                cut = blend(cut, woodedSoil(spot, 1.3, colors, reliefs), on.wood);
+                cut = blend(cut, woodedSoil(spot, footprint, 1.3, colors, reliefs), on.wood);
             cut.color *= mix(.55, 1., smoothstep(.2, 2.5, world.y));
             Sample rubble = matter(scree, spot, 1.1, side, colors, reliefs);
-            cut = blend(cut, rubble, smoothstep(.5, .66, brokenNoise(side * .9 + 23.)));
+            cut = blend(cut, rubble, smoothstep(.5, .66, brokenNoise(side * .9 + 23., footprint * .9)));
             // Turf creeps down over it wherever the waves do not reach.
             float turf =
                 smoothstep(.30, .46,
@@ -126,18 +129,18 @@ inline Sample bank(float3 world, float footprint, float3 n, float3 fine, Spot sp
     // scour.
     float damp = max(shady, smoothstep(.03, .26, on.wet + (grain - .5) * .12)) * smoothstep(.8, .5, on.wet);
     float holds = saturate(fine.y * 1.6 - .35) * max(on.cliff * .55, damp);
-    float cushion = brokenNoise(at * 1.9 + 51.);
+    float cushion = brokenNoise(at * 1.9 + 51., footprint * 1.9);
     float mossy = smoothstep(.56, .75, holds * .45 + cushion * .61 + (.5 - ground.relief.z) * .34) *
                   smoothstep(.15, .6, world.y + .26 * (grain - .5)) * step(.01, holds);
     if (mossy > 0.) {
         Sample pile = matter(lichen, spot, .62, at * 2., colors, reliefs);
         // Tips of single shoots, as fine as the pixels can hold.
         float shoots = mix(valueNoise(at * 310.), .5, smoothstep(.0015, .005, footprint));
-        float tuft = saturate(.18 + (pile.relief.z - .5) * .4 + brokenNoise(at * 23.) * .28 +
-                              brokenNoise(at * 97.) * .22 + shoots * .3);
+        float tuft = saturate(.18 + (pile.relief.z - .5) * .4 + brokenNoise(at * 23., footprint * 23.) * .28 +
+                              brokenNoise(at * 97., footprint * 97.) * .22 + shoots * .3);
         // Cushions a hand or a pace wide, dark where they meet.
-        float lumps =
-            .45 + .75 * smoothstep(.3, .62, brokenNoise(at * 4.3 + 9.)) * smoothstep(.2, .6, broad + .15);
+        float lumps = .45 + .75 * smoothstep(.3, .62, brokenNoise(at * 4.3 + 9., footprint * 4.3)) *
+                                smoothstep(.2, .6, broad + .15);
         ground.color =
             mix(ground.color,
                 mix(float3(.010, .018, .003), float3(.040, .058, .010), tuft * tuft * 1.7) * lumps, mossy);

@@ -16,10 +16,12 @@ struct Land {
 
 // Ground height in metres above the lake. `spacing` is how far apart the samples lie.
 inline float groundHeight(float2 at, float spacing, constant Survey &s, Land land) {
-    float h = land.basin.sample(smooth_, at / s.basin.z + .5, level(log2(max(1., spacing / s.basin.w)))).r *
-                  s.basin.y +
-              s.basin.x;
-    float edge = max(abs(at.x), abs(at.y)) / (s.shore.z * .5);
+    float edge = max(abs(at.x), abs(at.y)) / (s.shore.z * .5), h = 0.;
+    // Inside the finer squares nothing comes of the wide one.
+    if (edge > .9)
+        h = land.basin.sample(smooth_, at / s.basin.z + .5, level(log2(max(1., spacing / s.basin.w)))).r *
+                s.basin.y +
+            s.basin.x;
     if (edge < 1.) {
         float fine =
             land.shore.sample(smooth_, at / s.shore.z + .5, level(log2(max(1., spacing / s.shore.w)))).r;

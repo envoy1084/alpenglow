@@ -40,7 +40,9 @@ extension Director {
 
     /// The most pictures a second. The room costs so little that it always moves smoothly, whatever the lake is set to.
     var frameRate: Int {
-        isInRoom ? min(60, machine.refresh) : settings.display.frameLimit.rate(on: machine.refresh)
+        isInRoom
+            ? min(60, machine.refresh)
+            : settings.display.frameLimit.rate(on: machine.refresh, step: machine.refreshStep)
     }
 
     /// Whether every other picture is made from its neighbours.

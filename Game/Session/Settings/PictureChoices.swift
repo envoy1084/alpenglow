@@ -17,9 +17,9 @@ extension GraphicsQuality {
             ?? pick(display.fewest, (0.33...0.50, 0.42...0.58, 0.46...0.67, 0.50...0.67))
         isMotionSmoothed = display.smoothMotion
         mirrorShare = pick(graphics.reflections, (0.35, 0.5, 0.7, 0.7))
-        mirrorInterval = pick(graphics.reflections, (3, 2, 2, 1))
+        mirrorInterval = pick(graphics.reflections, (3, 2, 2, 2))
         shadowTexels = pick(graphics.shadows, (1024, 1536, 2048, 4096))
-        bankShadowInterval = pick(graphics.shadows, (3, 2, 2, 1))
+        bankShadowInterval = pick(graphics.shadows, (3, 2, 2, 2))
         treeReach = pick(graphics.treeDistance, (0.55, 0.75, 1, 1.5))
         treeShare = graphics.treeDensity
         groundReach = pick(graphics.ground, (0.45, 0.7, 1, 1.4))

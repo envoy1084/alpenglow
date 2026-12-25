@@ -132,6 +132,11 @@ extension Trials {
         let looks = found.map { $0 / 100 }
         check("faster Macs with a poorer look", Float(zip(looks, looks.dropFirst()).filter(>).count), 0...0, "")
         check("forty on a display of 60", Float(Settings.Display.FrameLimit.forty.rate(on: 60)), 30...30, "")
+        let eighty = Settings.Display.FrameLimit.eighty
+        check(
+            "eighty where a picture can stay half a beat longer", Float(eighty.rate(on: 120, step: 1 / 240)),
+            80...80, "")
+        check("eighty where it cannot", Float(eighty.rate(on: 120)), 60...60, "")
     }
 
     private static func leaves(_ settings: Settings) throws -> [String: String] {

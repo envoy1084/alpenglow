@@ -502,10 +502,11 @@ final class Renderer {
         models.draw(
             encoder, objects, sky: sky, shadows: shadows, ridges: terrain.ridges, view: frame.clip, pixel: pixel,
             far: mirror)
+        let view = ViewSides(frame.clip)
         if paddler {
-            person.draw(encoder, sky: sky, shadows: shadows, ridges: terrain.ridges, mirror: mirror)
+            person.draw(encoder, sky: sky, shadows: shadows, ridges: terrain.ridges, view: view, mirror: mirror)
         }
-        lead.draw(encoder, sky: sky, shadows: shadows, ridges: terrain.ridges, mirror: mirror)
+        lead.draw(encoder, sky: sky, shadows: shadows, ridges: terrain.ridges, view: view, mirror: mirror)
         terrain.place(
             encoder, frame, mirror: mirror, pixel: pixel)
         forest.draw(encoder, frame, sky: sky, shadows: shadows, mirror: mirror)
