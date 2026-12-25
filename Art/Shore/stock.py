@@ -25,10 +25,10 @@ LUMA = np.array([0.2126, 0.7152, 0.0722])
 # Helvetic limestone, dry: pale warm grey.
 STONE = np.array([1.03, 1.0, 0.925])
 STONE_BRIGHTNESS = 0.235
-WOOD = {"Trunk", "Snag", "Driftlog", "Branch", "Root"}
+WOOD = {"Trunk", "Snag", "Driftlog", "Branch", "Root", "Tangle"}
 LEAFY = {"Fern", "Shrub", "Creeper", "Weed", "Grass"}
 GAIN = {"Fern": 0.8, "Shrub": 0.85, "Creeper": 0.75, "Weed": 1.1, "Grass": 1.3, "Trunk": 1.6, "Snag": 0.9,
-        "Branch": 1.5, "Root": 0.8, "Driftlog": 0.95}
+        "Branch": 1.5, "Root": 0.8, "Tangle": 0.86, "Driftlog": 0.95}
 
 
 def octahedral(n):

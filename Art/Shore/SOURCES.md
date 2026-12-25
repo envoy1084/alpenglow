@@ -23,6 +23,9 @@ of existing wood scans change. `Lakeside.bin` marks the basin cells within 37 m 
 | Namaqualand Boulder 04 | Jenelle van Heerden | CC0 | https://polyhaven.com/a/namaqualand_boulder_04 |
 | Rock Face 01 | Dario Barresi | CC0 | https://polyhaven.com/a/rock_face_01 |
 | Rock Face 02 | Dario Barresi, Rico Cilliers | CC0 | https://polyhaven.com/a/rock_face_02 |
+| Coast Land Rocks 04 | Rob Tuytel, Rico Cilliers | CC0 | https://polyhaven.com/a/coast_land_rocks_04 |
+| Rock Moss Set 01 | Kless Gyzen | CC0 | https://polyhaven.com/a/rock_moss_set_01 |
+| Root Cluster 01 | Jenelle van Heerden, Rico Cilliers | CC0 | https://polyhaven.com/a/root_cluster_01 |
 | Rock Moss Set 02 | Kless Gyzen | CC0 | https://polyhaven.com/a/rock_moss_set_02 |
 | Dead Tree Trunk | Rob Tuytel | CC0 | https://polyhaven.com/a/dead_tree_trunk |
 | Dead Tree Trunk 02 | Jenelle van Heerden, Rico Cilliers | CC0 | https://polyhaven.com/a/dead_tree_trunk_02 |
