@@ -26,6 +26,10 @@ research/scratchpad/venv/bin/pip install numpy scipy pillow rasterio shapely mat
 
 The Makefile also reads three folders and a Blender file. Use `make waterfront`, `make paddler`, `make people` or `make wildlife` to rebuild one part.
 
+Run `make boathouse` to rebuild the room with Blender 5.3 and Cycles on Metal. It downloads the Poly Haven sources listed in the credits. The contour grid in `Art/Boathouse/Contour.png` records the swisstopo survey at 10 m intervals. The wall prints in `Journal.jpg` come from the game. The room shares the boat's gear textures from `make waterfront`.
+
+Use `--room main`, `table`, `boat`, `wall`, `doors`, `set`, `seat` or `bench` in a capture. Add `--doors 0.5` for half-open doors or `--lamps table=1,boat=0.3` to set the lamps. Unlisted lamps stay off. The table view follows the sun at the chosen hour.
+
 Wildlife models come from `Art/Wildlife/`. The renderer loads the close meshes as the camera approaches. Birds also have a rigged silhouette beyond 60 m. Use `--watch goosander --from -2,0.45,-0.6` in a capture to follow a family near the launch in early summer.
 
 ## Play
