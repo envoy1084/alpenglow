@@ -78,16 +78,16 @@ extension MTLComputeCommandEncoder {
     }
 
     public func set<Value: BitwiseCopyable>(_ value: Value, at index: Int) {
-        withUnsafeBytes(of: value) { setBytes($0.baseAddress!, length: $0.count, index: index) }
+        withPadded(value) { setBytes($0, length: $1, index: index) }
     }
 }
 
 extension MTLRenderCommandEncoder {
     /// The same value for both stages.
     public func set<Value: BitwiseCopyable>(_ value: Value, at index: Int) {
-        withUnsafeBytes(of: value) {
-            setVertexBytes($0.baseAddress!, length: $0.count, index: index)
-            setFragmentBytes($0.baseAddress!, length: $0.count, index: index)
+        withPadded(value) {
+            setVertexBytes($0, length: $1, index: index)
+            setFragmentBytes($0, length: $1, index: index)
         }
     }
 
@@ -98,4 +98,9 @@ extension MTLRenderCommandEncoder {
     public func setVertexTextures(_ textures: [MTLTexture?]) {
         for (index, texture) in textures.enumerated() { setVertexTexture(texture, index: index) }
     }
+}
+
+/// A shader's struct ends on its own alignment, where Swift's size stops at the last field. Two in a row are padded.
+private func withPadded<Value: BitwiseCopyable>(_ value: Value, _ body: (UnsafeRawPointer, Int) -> Void) {
+    withUnsafeBytes(of: (value, value)) { body($0.baseAddress!, MemoryLayout<Value>.stride) }
 }
