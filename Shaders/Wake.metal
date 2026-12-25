@@ -63,6 +63,18 @@ inline float hullDraft(float2 p, constant Hull &hull) {
     return hull.shape.z * hull.shape.w * powr(1. - h.x * h.x, .6) * smoothstep(1., .5, abs(h.y));
 }
 
+// The same over a whole cell, looked at every two centimetres. The hull is only a few cells wide, so with one
+// look at each the dent would jump about as it moves, and differently on every grid.
+inline float cellDraft(float2 p, float cell, constant Hull &hull) {
+    if (distance(p, hull.place.xy) > hull.shape.x + cell)
+        return 0.;
+    int looks = max(1, int(cell / .02 + .5));
+    float sum = 0.;
+    for (int i = 0; i < looks * looks; ++i)
+        sum += hullDraft(p + ((float2(i % looks, i / looks) + .5) / float(looks) - .5) * cell, hull);
+    return sum / float(looks * looks);
+}
+
 kernel void disturbWater(constant Frame &f [[buffer(0)]], constant Hull &hull [[buffer(1)]],
                          constant Push *pushes [[buffer(2)]], constant int &count [[buffer(3)]],
                          constant Survey &survey [[buffer(4)]], device int *splashes [[buffer(5)]],
@@ -72,8 +84,8 @@ kernel void disturbWater(constant Frame &f [[buffer(0)]], constant Hull &hull [[
                          uint2 size [[threads_per_grid]]) {
     uint n = size.x, cell = at.y * n + at.x;
     float2 p = cellPlace(at, float(n), f), v = lake[cell];
-    float dt = f.wake.w;
-    v.y -= 9.81 * hullDraft(p, hull) * dt;
+    float dt = f.wake.w, side = f.wake.z / float(n);
+    v.y -= 9.81 * cellDraft(p, side, hull) * dt;
     for (int i = 0; i < count; ++i) {
         float2 r = p - pushes[i].place.xy;
         float size = pushes[i].place.z, reach = dot(r, r) / (size * size);
@@ -82,7 +94,8 @@ kernel void disturbWater(constant Frame &f [[buffer(0)]], constant Hull &hull [[
         v.x += exp(-reach) * (pushes[i].force.x + dot(pushes[i].force.yz, r) / size) * dt;
     }
     // Drops that landed since the last frame.
-    v.x -= float(splashes[cell]) * 1e-6;
+    // Each spread its dent over the same few cells, so on small cells it has to go deeper for the same water.
+    v.x -= float(splashes[cell]) * 1e-6 * .0016 / (side * side);
     splashes[cell] = 0;
     // Water has no height over dry land. A steep bank sends waves back, a flat beach eats them.
     float ground = groundHeight(p, .5, survey, Land{basin, shore, falls});
@@ -107,9 +120,16 @@ kernel void holdStill(constant Frame &f [[buffer(0)]], constant Solid &solid [[b
                       texture2d<float> swell [[texture(4)]], uint2 id [[thread_position_in_grid]]) {
     float cell = f.wake.z / float(n);
     int2 at = int2(solid.turn.zw) + int2(id);
-    float2 p = (float2(at) + .5) * cell, d = p - solid.place.xy, x = solid.turn.xy;
-    float2 q = abs(float2(dot(d, x), dot(d, float2(-x.y, x.x)))) - solid.place.zw;
-    float inside = smoothstep(cell, -cell, length(max(q, 0.)) + min(max(q.x, q.y), 0.)) * insideWake(p, f);
+    float2 p = (float2(at) + .5) * cell, x = solid.turn.xy;
+    // Share of the cell the solid takes. Its edge is as soft on every grid, or it would throw back more on a
+    // coarse one.
+    float inside = 0.;
+    for (int i = 0; i < 4; ++i) {
+        float2 d = p + (float2(i & 1, i >> 1) - .5) * cell * .5 - solid.place.xy;
+        float2 q = abs(float2(dot(d, x), dot(d, float2(-x.y, x.x)))) - solid.place.zw;
+        inside += .25 * smoothstep(.04, -.04, length(max(q, 0.)) + min(max(q.x, q.y), 0.));
+    }
+    inside *= insideWake(p, f);
     if (inside <= 0.)
         return;
     int2 slot = (at % n + n) % n;
@@ -124,17 +144,22 @@ kernel void hearWake(constant Frame &f [[buffer(0)]], constant Hull &hull [[buff
                      uint2 count [[threads_per_grid]]) {
     float2 q = (float2(at) - float2(count - 1) * .5) * spacing, axis = hull.place.zw;
     float2 p = hull.place.xy + axis * q.x + float2(-axis.y, axis.x) * q.y;
-    // Waves shorter than the points are apart cannot lift the hull, so they are averaged out.
-    float sum = 0.;
-    for (int i = 0; i < 9; ++i)
-        sum += wakeAt(p + (float2(i % 3, i / 3) - 1.) * spacing * .33, f, wake).x;
-    heights[at.y * count.x + at.x] = sum / 9.;
+    // Waves shorter than the points are apart cannot lift the hull, so a round bell averages them out. A coarse
+    // grid blurs a little by itself. Allowing for that lets the boat feel the same lake on every grid.
+    float cell = f.wake.z / float(wake.get_width()), width = 2. * (.15 * .15 - cell * cell / 6.);
+    float sum = 0., whole = 0.;
+    for (int i = 0; i < 49; ++i) {
+        float2 o = (float2(i % 7, i / 7) - 3.) * .11;
+        float share = exp(-dot(o, o) / width);
+        sum += wakeAt(p + o, f, wake).x * share;
+        whole += share;
+    }
+    heights[at.y * count.x + at.x] = sum / whole;
 }
 
-kernel void moveWake(constant Frame &f [[buffer(0)]], texture2d<float, access::read> from [[texture(0)]],
-                     texture2d<float, access::write> to [[texture(1)]], uint2 at [[thread_position_in_grid]]) {
-    uint n = from.get_width();
-    float2 z = from.read(at).xy, o = from.read((n - at) % n).xy;
+// Carries one wave on. `z` is its place in the spectrum of height and potential, `o` that of the wave against
+// it.
+inline float2 movedOn(float2 z, float2 o, uint2 at, uint n, constant Frame &f) {
     float2 h = float2(z.x + o.x, z.y - o.y) * .5;
     float2 q = float2(z.y + o.y, o.x - z.x) * .5;
     int2 i = int2(at);
@@ -148,7 +173,33 @@ kernel void moveWake(constant Frame &f [[buffer(0)]], texture2d<float, access::r
         q = (q * c - h * (w / k) * s) * fade;
         h = a;
     }
-    to.write(float4(h.x - q.y, h.y + q.x, 0., 0.), at);
+    return float2(h.x - q.y, h.y + q.x);
+}
+
+// The columns there and back in one pass. A wave needs the one against it, which stands in the mirrored column,
+// so two columns travel together: this one in xy and its mirror in zw.
+kernel void moveWake(constant Frame &f [[buffer(0)]], texture2d<float, access::read> from [[texture(0)]],
+                     texture2d<float, access::write> to [[texture(1)]],
+                     threadgroup float4 *a [[threadgroup(0)]], threadgroup float4 *b [[threadgroup(1)]],
+                     uint line [[threadgroup_position_in_grid]], uint i [[thread_index_in_threadgroup]]) {
+    uint n = uint(points), other = (n - line) % n;
+    for (uint k = i; k < n; k += n / 4)
+        a[k] = float4(from.read(uint2(line, k)).xy, from.read(uint2(other, k)).xy);
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    threadgroup float4 *done = transformLine(a, b, i, false), *next = done == a ? b : a;
+    for (uint k = i; k < n; k += n / 4) {
+        float4 z = done[k], o = done[(n - k) % n];
+        next[k] =
+            float4(movedOn(z.xy, o.zw, uint2(line, k), n, f), movedOn(z.zw, o.xy, uint2(other, k), n, f)) /
+            float(n);
+    }
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    done = transformLine(next, done, i, true);
+    for (uint k = i; k < n; k += n / 4) {
+        to.write(float4(done[k].xy, 0., 0.), uint2(line, k));
+        if (other != line)
+            to.write(float4(done[k].zw, 0., 0.), uint2(other, k));
+    }
 }
 
 // Foam (x) and water smoothed by the boat (y), carried by the whirls, with that flow in zw.
@@ -162,28 +213,36 @@ kernel void carryFoam(constant Frame &f [[buffer(0)]], constant Hull &hull [[buf
     float2 p = cellPlace(at, n, f), flow = 0.;
     for (int i = 0; i < whirls; ++i) {
         float2 r = p - swirls[i].place.xy;
-        float d = length(r);
-        if (d < 1.2)
-            flow += swirlFlow(r, swirls[i].place.z, swirls[i].place.w) * smoothstep(1.2, .5, d);
+        if (dot(r, r) < 1.44)
+            flow += swirlFlow(r, swirls[i].place.z, swirls[i].place.w) * smoothstep(1.2, .5, length(r));
     }
     float2 v = from.sample(wrap, (p - flow * dt) / f.wake.z, level(0)).xy;
     v = select(float2(0.), v, isfinite(v));
     v *= float2(exp(-dt * mix(1.5, .42, saturate(v.x))), exp(-dt * .11));
-    float ragged = smoothstep(.35, .75, valueNoise(p * 34. + f.eye.w * 9.) * .6 + valueNoise(p * 11.) * .4);
-    float2 h = hullPlace(p, hull);
-    float speed = abs(hull.motion.x), side = abs(h.y);
-    if (abs(h.x) < 1. && side < 1.6) {
-        v.y = max(v.y, smoothstep(1.6, .7, side) * smoothstep(.3, 1.6, speed));
-        // Air drawn down along the skin comes up as a line of bubbles at the edge and the stern.
-        float edge = smoothstep(.75, 1., side) * smoothstep(1.35, 1.1, side);
-        v.x += edge * ragged * max(0., speed - .8) * (.7 + 2.6 * smoothstep(-.6, -1., h.x)) * dt;
+    // Torn foam is slow to work out, and hardly any of the lake makes some now.
+    float bubbles = 0.;
+    if (distance_squared(p, hull.place.xy) < hull.shape.x * hull.shape.x + .001) {
+        float2 h = hullPlace(p, hull);
+        float speed = abs(hull.motion.x), side = abs(h.y);
+        if (abs(h.x) < 1. && side < 1.6) {
+            v.y = max(v.y, smoothstep(1.6, .7, side) * smoothstep(.3, 1.6, speed));
+            // Air drawn down along the skin comes up as a line of bubbles at the edge and the stern.
+            float edge = smoothstep(.75, 1., side) * smoothstep(1.35, 1.1, side);
+            bubbles += edge * max(0., speed - .8) * (.7 + 2.6 * smoothstep(-.6, -1., h.x)) * dt;
+        }
     }
     for (int i = 0; i < count; ++i) {
         float2 r = p - pushes[i].place.xy;
-        float bell = exp(-dot(r, r) / (pushes[i].place.z * pushes[i].place.z));
-        v.x += bell * ragged * pushes[i].force.w * dt;
+        float reach = dot(r, r) / (pushes[i].place.z * pushes[i].place.z);
+        if (reach > 9.)
+            continue;
+        float bell = exp(-reach);
+        bubbles += bell * pushes[i].force.w * dt;
         v.y = max(v.y, bell * min(1., pushes[i].force.w));
     }
+    if (bubbles > 0.)
+        v.x +=
+            bubbles * smoothstep(.35, .75, valueNoise(p * 34. + f.eye.w * 9.) * .6 + valueNoise(p * 11.) * .4);
     v *= insideWake(p, f) > 0. ? 1. : 0.;
     to.write(float4(saturate(v), flow), at);
 }
@@ -197,9 +256,14 @@ kernel void storeWake(constant Frame &f [[buffer(0)]], constant Hull &hull [[buf
     // The dent the hull fills is not lake you can see. Adding it back leaves the waves alone.
     auto h = [&](int2 o) {
         uint2 q = uint2(int2(at + n) + o) % n;
-        return moved.read(q).x + hullDraft(cellPlace(q, float(n), f), hull);
+        return moved.read(q).x + cellDraft(cellPlace(q, float(n), f), cell, hull);
     };
     float2 slope = float2(h(int2(1, 0)) - h(int2(-1, 0)), h(int2(0, 1)) - h(int2(0, -1))) / (2. * cell);
+    // Two steps flatten the short waves of a coarse grid. Two more bring most of their steepness back.
+    if (n < 1024)
+        slope = (4. * slope -
+                 float2(h(int2(2, 0)) - h(int2(-2, 0)), h(int2(0, 2)) - h(int2(0, -2))) / (4. * cell)) /
+                3.;
     float height = h(0);
     lake[at.y * n + at.x] = moved.read(at).xy;
     shape.write(float4(height, slope, 0.), at);

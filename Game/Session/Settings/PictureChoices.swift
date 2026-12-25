@@ -21,6 +21,10 @@ extension GraphicsQuality {
         treeShare = graphics.treeDensity
         groundReach = pick(graphics.ground, (0.45, 0.7, 1, 1.4))
         waterCells = pick(graphics.water, (64, 96, 128, 192))
+        waterGrids = WaterGrids(
+            wake: pick(graphics.waterSimulation, (512, 1024, 1024, 1024)),
+            ripples: pick(graphics.waterSimulation, (256, 256, 512, 512)),
+            caustics: pick(graphics.waterSimulation, (384, 768, 768, 1024)))
         sprayShare = pick(graphics.spray, (0.3, 0.6, 1, 1.8))
         cloudWidth = pick(graphics.clouds, (2560, 3840, 5120, 7680))
         nearLight = graphics.nearLight

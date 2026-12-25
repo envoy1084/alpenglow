@@ -3,21 +3,21 @@
 
 // Sunlight gathered by the ripples, on a square of lake around the eye. Red, green and blue hold
 // the light at three depths under it. See Caustics.metal.
-constant int causticCells = 768;
 constant float causticSpan = 14.;
 constant float3 causticDepth = float3(.35, 1.2, 4.);
 
-inline float2 causticCentre(constant Frame &f) {
-    float cell = causticSpan / float(causticCells);
+inline float2 causticCentre(constant Frame &f, uint cells) {
+    float cell = causticSpan / float(cells);
     return floor(f.eye.xz / cell) * cell;
 }
 
 inline float gathered(float2 surface, float depth, float range, constant Frame &f, texture2d<float> light) {
-    float2 q = (surface - causticCentre(f)) / causticSpan;
+    uint cells = light.get_width();
+    float2 q = (surface - causticCentre(f, cells)) / causticSpan;
     float inside = 1. - smoothstep(.40, .49, max(abs(q.x), abs(q.y)));
     if (inside <= 0.)
         return 1.;
-    float blur = log2(max(1., range * f.up.w * float(causticCells) / causticSpan));
+    float blur = log2(max(1., range * f.up.w * float(cells) / causticSpan));
     float3 c = light.sample(smooth_, q + .5, level(blur)).rgb;
     float v = depth < causticDepth.x   ? mix(1., c.x, depth / causticDepth.x)
               : depth < causticDepth.y ? mix(c.x, c.y, log(depth / .35) / 1.232)

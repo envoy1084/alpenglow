@@ -16,15 +16,20 @@ inline float4 turned(float4 v, float2 by) {
     return float4(turned(v.xy, by), turned(v.zw, by));
 }
 
+// Four of them.
+inline float2x4 turned(float2x4 v, float2 by) {
+    return float2x4(turned(v[0], by), turned(v[1], by));
+}
+
 inline uint2 onLine(uint line, uint k) {
     return columns ? uint2(line, k) : uint2(k, line);
 }
 
 // The line starts in `a`. Returns the one of the two that ends up holding the result, without its scale.
 template <typename Wave>
-inline threadgroup Wave *transformLine(threadgroup Wave *a, threadgroup Wave *b, uint i) {
+inline threadgroup Wave *transformLine(threadgroup Wave *a, threadgroup Wave *b, uint i, bool back = inverse_) {
     uint n = uint(points), quarter = n / 4, span = 1;
-    float sign_ = inverse_ ? 1. : -1.;
+    float sign_ = back ? 1. : -1.;
     threadgroup Wave *from = a, *to = b;
     for (; span * 4 <= n; span *= 4) {
         uint k = i & (span - 1), j = ((i - k) << 2) + k;

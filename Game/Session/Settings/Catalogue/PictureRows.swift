@@ -60,6 +60,9 @@ extension SettingRow {
             needsRestart: true),
         level("Reflections", "How finely the shore stands in the lake.", "Water", \.graphics.reflections),
         level("Waves", "How fine the waves round the boat are.", "Water", \.graphics.water),
+        level(
+            "Ripples and wake", "How fine small waves, the wake and their light on the bed are.", "Water",
+            \.graphics.waterSimulation),
         level("Spray", "The number of drops from blade and bow.", "Water", \.graphics.spray),
         level("Shadows", "How sharp the edges of the sun's shadows are.", "Light", \.graphics.shadows),
         flag(

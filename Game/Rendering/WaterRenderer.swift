@@ -5,13 +5,17 @@ import simd
 
 /// The lake surface: swell shared with the physics, wind ripples, and the waves the boat makes.
 final class WaterRenderer {
-    private static let ripplePoints = 512
+    /// Points along each side of the tiles the lake is drawn with. Mirrors `finest` in Shaders/Waves.metal.
+    private static let tile = 512
 
-    private let raise, seed, rows, columns, store: MTLComputePipelineState
+    private let ripplePoints: Int
+    private let raise, seed, grow, finish, store: MTLComputePipelineState
     private let place, paint: MTLRenderPipelineState
     private let cover: MTLDepthStencilState
     private var grid: TerrainClipmap
-    private let slope, ripples, leans, chop, ripple: MTLTexture
+    private let slope, chopSeed, rippleSeed, ripples, leans, chop, ripple: MTLTexture
+    /// Direction and speed of the wind the ripples were seeded for.
+    private var seeded: V3?
     /// Sideways and upward shift of the swell, and the foam on its crests.
     let shape: MTLTexture
     let wake: WakeField
@@ -34,12 +38,18 @@ final class WaterRenderer {
     }
     private static let placeFormats: [MTLPixelFormat] = [.rgba32Float, .rg32Float, .rgba16Float]
 
-    init(_ device: MTLDevice, _ library: MTLLibrary, hull: HullField, cells: Int) throws {
-        let n = Self.ripplePoints
-        raise = try library.kernel("raiseSwell")
+    init(
+        _ device: MTLDevice, _ library: MTLLibrary, hull: HullField, cells: Int, grids: GraphicsQuality.WaterGrids
+    )
+        throws
+    {
+        let n = grids.ripples
+        ripplePoints = n
+        raise = try library.kernel(
+            "raiseSwell", constants: .waves(Self.tile, columns: false, inverse: true))
         seed = try library.kernel("seedRipples")
-        rows = try library.kernel("transformWaves", constants: .waves(n, columns: false, inverse: true))
-        columns = try library.kernel("transformWaves", constants: .waves(n, columns: true, inverse: true))
+        grow = try library.kernel("growRipples", constants: .waves(n, columns: false, inverse: true))
+        finish = try library.kernel("finishRipples", constants: .waves(n, columns: true, inverse: true))
         store = try library.kernel("storeRipples")
         mark = try library.kernel("markWater")
         place = try library.pipeline("raiseWater", "placeWater", configure: Self.addTargets)
@@ -47,14 +57,19 @@ final class WaterRenderer {
         cover = try device.depthTest(.always, write: false)
         self.hull = hull
         grid = try Self.surface(device, cells: cells)
-        shape = try device.computeTarget(.rgba16Float, 512, 512, label: "Swell", mipmaps: true)
-        slope = try device.computeTarget(.rgba16Float, 512, 512, label: "Swell slope", mipmaps: true)
-        ripples = try device.computeTarget(.rgba32Float, n, n, label: "Ripple spectrum")
-        leans = try device.computeTarget(.rgba32Float, n, n, label: "Ripple lean")
-        chop = try device.computeTarget(.rgba16Float, n, n, label: "Chop slope and its square", mipmaps: true)
-        ripple = try device.computeTarget(.rgba16Float, n, n, label: "Ripple slope and its square", mipmaps: true)
-        wake = try WakeField(device, library)
-        caustics = try CausticMap(device, library)
+        let wide = Self.tile
+        shape = try device.computeTarget(.rgba16Float, wide, wide, label: "Swell", mipmaps: true)
+        slope = try device.computeTarget(.rgba16Float, wide, wide, label: "Swell slope", mipmaps: true)
+        chopSeed = try device.computeTarget(.rgba16Float, n, n, label: "Chop at the start")
+        rippleSeed = try device.computeTarget(.rgba16Float, n, n, label: "Ripples at the start")
+        ripples = try device.computeTarget(.rgba16Float, n, n, label: "Ripple spectrum")
+        leans = try device.computeTarget(.rgba16Float, n, n, label: "Ripple lean")
+        chop = try device.computeTarget(
+            .rgba16Float, wide, wide, label: "Chop slope and its square", mipmaps: true)
+        ripple = try device.computeTarget(
+            .rgba16Float, wide, wide, label: "Ripple slope and its square", mipmaps: true)
+        wake = try WakeField(device, library, points: grids.wake)
+        caustics = try CausticMap(device, library, cells: grids.caustics)
         spray = try SprayRenderer(device, library)
     }
 
@@ -64,21 +79,26 @@ final class WaterRenderer {
     ) throws {
         self.hull.wear(outfit)
         try command.compute("Waves") { encoder in
-            let waves = swell.packed
-            encoder.setList(waves, at: 0)
-            encoder.set(Int32(waves.count), at: 1)
+            let order = SwellOrder(swell.packed)
+            encoder.setList(order.waves, at: 0)
+            encoder.setList(order.starts, at: 1)
             encoder.set(frame.wake.w, at: 2)
             encoder.setTextures([shape, slope])
-            encoder.run(raise, over: shape)
-            encoder.set(frame, at: 0)
-            encoder.setTextures([ripples, leans])
-            encoder.run(seed, over: ripples)
-            for grid in [ripples, leans] {
-                encoder.setTexture(grid, index: 0)
-                encoder.transform(rows, points: Self.ripplePoints, signals: 2)
-                encoder.transform(columns, points: Self.ripplePoints, signals: 2)
+            encoder.transform(raise, points: Self.tile, signals: 4)
+            let wind = V3(frame.wind.x, frame.wind.y, frame.wind.z)
+            // A shift this small does not show, and a turn of the weather is made of thousands of them.
+            if seeded.map({ distance($0, wind) > 0.01 * min($0.z, 1) }) ?? true {
+                seeded = wind
+                encoder.set(wind, at: 0)
+                encoder.setTextures([chopSeed, rippleSeed])
+                encoder.run(seed, over: chopSeed)
             }
-            encoder.setTextures([ripples, leans, chop, ripple])
+            encoder.set(frame.eye.w, at: 0)
+            encoder.setTextures([chopSeed, rippleSeed, ripples, leans])
+            encoder.transform(grow, points: ripplePoints, signals: 4)
+            encoder.setTextures([ripples, leans])
+            encoder.transform(finish, points: ripplePoints, signals: 4)
+            encoder.setTextures([ripples, leans, chop, ripple, rippleSeed])
             encoder.run(store, over: chop)
         }
         try command.mipmaps(shape, slope, chop, ripple)

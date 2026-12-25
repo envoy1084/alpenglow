@@ -16,6 +16,7 @@ extension Settings {
         var shadows = Level.high
         var reflections = Level.high
         var water = Level.high
+        var waterSimulation = Level.high
         var spray = Level.high
         var clouds = Level.high
         var buildings = Level.high
@@ -41,7 +42,7 @@ extension Settings {
 
         mutating func choose(_ level: Level) {
             (treeDistance, ground, shadows, reflections, water) = (level, level, level, level, level)
-            (spray, clouds, buildings) = (level, level, level)
+            (waterSimulation, spray, clouds, buildings) = (level, level, level, level)
             textures = level == .high ? .ultra : level
             nearLight = level != .low
             treeDensity = Self.density(level)
