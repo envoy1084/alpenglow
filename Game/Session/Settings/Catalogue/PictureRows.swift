@@ -5,11 +5,8 @@ extension SettingRow {
             title: "Look", note: "Your own mix, set one by one.", heading: "",
             kind: .choice(
                 ["Smooth", "Balanced", "Beautiful", "Everything"],
-                get: { settings in
-                    Settings.Graphics.Level.allCases.firstIndex {
-                        $0.rawValue == settings.graphics.preset.rawValue
-                    } ?? -1
-                }, set: { $0.graphics.choose(Settings.Graphics.Level.allCases[$1]) }),
+                get: { settings in settings.look.flatMap(Settings.Graphics.Level.allCases.firstIndex) ?? -1 },
+                set: { $0.choose(Settings.Graphics.Level.allCases[$1]) }),
             notes: [
                 "The lightest picture. Moves freely on every Mac.",
                 "Clear water and full woods, with some of the fine things left out.",
@@ -17,9 +14,9 @@ extension SettingRow {
                 "All there is, as fine as it goes. For strong Macs, and for pictures.",
             ]),
         pick(
-            "Movement", "Pictures a second. Fewer keep the Mac cool and quiet, more make every movement smoother.",
-            "", \.display.frameLimit, ["30", "60", "90", "120", "No limit"],
-            missing: { $0.refresh < 90 ? "This display shows \($0.refresh) pictures a second at most." : nil }),
+            "Movement",
+            "Pictures a second, up to what the display can show. Fewer keep the Mac cool, more move more smoothly.",
+            "", \.display.frameLimit, ["30", "40", "60", "90", "120", "No limit"]),
         flag(
             "Full screen", "The lake fills the display. A window can be any size.", "", \.display.fullScreen,
             risky: true),
@@ -65,9 +62,9 @@ extension SettingRow {
             \.graphics.waterSimulation),
         level("Spray", "The number of drops from blade and bow.", "Water", \.graphics.spray),
         level("Shadows", "How sharp the edges of the sun's shadows are.", "Light", \.graphics.shadows),
-        flag(
+        pick(
             "Light between things", "Things close together shade and light each other.", "Light",
-            \.graphics.nearLight),
+            \.graphics.nearLight, ["Off", "On", "Fine"]),
         level("Clouds", "How fine the clouds are.", "Light", \.graphics.clouds),
         percent("Blur when moving", "What moves fast goes soft.", "Lens", \.graphics.motionBlur),
         flag(
@@ -88,6 +85,10 @@ extension SettingRow {
         pick(
             "Pixels drawn", "Fewer are quicker, and the rest is filled in. By itself: as many as the Mac can.",
             "Sharpness", \.display.resolution, ["By itself", "33%", "42%", "50%", "67%", "85%", "100%"]),
+        level(
+            "Fewest pixels",
+            "How sharp the picture stays when a view is hard and the pixels are chosen by itself.",
+            "Sharpness", \.display.fewest),
         pick(
             "Filled in up to", "How fine the picture is after the missing pixels are filled in.", "Sharpness",
             \.display.upscaling, ["Simple", "Clear", "Fine", "Every pixel"]),

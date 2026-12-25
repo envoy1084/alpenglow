@@ -12,8 +12,11 @@ extension GraphicsQuality {
         self.init()
         // Without a limit of its own the rebuild goes up to every pixel of any display.
         rebuiltWidth = display.upscaling.width ?? 16384
+        drawn =
+            display.resolution.share.map { $0...$0 }
+            ?? pick(display.fewest, (0.33...0.50, 0.42...0.58, 0.46...0.67, 0.50...0.67))
         isMotionSmoothed = display.smoothMotion
-        mirrorShare = pick(graphics.reflections, (0.35, 0.5, 0.7, 1))
+        mirrorShare = pick(graphics.reflections, (0.35, 0.5, 0.7, 0.7))
         mirrorInterval = pick(graphics.reflections, (3, 2, 2, 1))
         shadowTexels = pick(graphics.shadows, (1024, 1536, 2048, 4096))
         bankShadowInterval = pick(graphics.shadows, (3, 2, 2, 1))
@@ -27,7 +30,12 @@ extension GraphicsQuality {
             caustics: pick(graphics.waterSimulation, (384, 768, 768, 1024)))
         sprayShare = pick(graphics.spray, (0.3, 0.6, 1, 1.8))
         cloudWidth = pick(graphics.clouds, (2560, 3840, 5120, 7680))
-        nearLight = graphics.nearLight ? NearRays(slices: 2, steps: 6) : nil
+        nearLight =
+            switch graphics.nearLight {
+            case .off: nil
+            case .on: NearRays(slices: 2, steps: 6)
+            case .fine: NearRays(slices: 3, steps: 8)
+            }
         buildingReach = pick(graphics.buildings, (0.5, 0.75, 1, 1.7))
     }
 }

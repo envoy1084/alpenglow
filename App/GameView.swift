@@ -92,7 +92,7 @@ final class GameView: GameSurface {
         let screen = window?.screen ?? NSScreen.main
         director.machine.refresh = screen?.maximumFramesPerSecond ?? 60
         director.machine.highRange = (screen?.maximumPotentialExtendedDynamicRangeColorComponentValue ?? 1) > 1.05
-        let limit = display.frameLimit.frames ?? director.machine.refresh
+        let limit = display.frameLimit.rate(on: director.machine.refresh)
         let steady = director.machine.refresh % limit == 0
         let isSmoothed = display.smoothMotion && director.machine.canSmooth && director.world != nil
         // Ninety does not divide 120. The display is asked for its own rate and each frame then waits its time.

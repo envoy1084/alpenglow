@@ -4,7 +4,7 @@ struct GraphicsQuality: Codable, Equatable {
     /// Pixels across of the picture MetalFX rebuilds. The film stage carries it on to the panel.
     var rebuiltWidth = 2304
     /// Least and most of the panel's width the scene is drawn at before that. The governor moves between them.
-    var drawn: ClosedRange<Float> = 0.42...0.75
+    var drawn: ClosedRange<Float> = 0.46...0.67
     /// Width of the lake's mirror picture against the scene's. Waves never let the lake show the finest detail.
     var mirrorShare: Float = 0.7
     /// Frames from one mirror picture to the next.

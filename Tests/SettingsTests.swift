@@ -27,28 +27,82 @@ extension Trials {
         let damaged = #"{"display": {"frameLimit": "ninetynine"}, "ride": {"wind": 0.5}, "unheardOf": 3}"#
         let read = Settings.reading(Data(damaged.utf8))
         check("a damaged file keeps what it can say", read.ride.wind, 0.5...0.5, "of the wind")
-        check("and leaves out the rest", read.display.frameLimit == .sixty ? 1 : 0, 1...1, "")
+        check(
+            "and leaves out the rest", read.display.frameLimit == Settings().display.frameLimit ? 1 : 0, 1...1, "")
 
         var idle: [String] = []
-        for row in SettingRow.graphics where !row.needsRestart && row.title != "Soft background" {
-            var up = Settings()
-            var down = Settings()
-            row.step(&up, 1)
-            row.step(&down, -1)
-            if picture(up) == picture(Settings()), picture(down) == picture(Settings()) { idle.append(row.title) }
+        // How bright the brightest light is only counts on a display that goes beyond white.
+        var usual = Settings()
+        usual.display.highRange = true
+        for row in SettingRow.graphics + SettingRow.drawing + SettingRow.picture {
+            let effects = [1, -1].map { by in
+                var next = usual
+                row.step(&next, by)
+                return result(next)
+            }
+            if effects.allSatisfy({ $0 == result(usual) }) { idle.append(row.title) }
         }
         if !idle.isEmpty { print("  nothing comes of \(idle.joined(separator: ", "))") }
-        check("graphics rows that change nothing", Float(idle.count), 0...0, "")
+        check("picture rows that change nothing", Float(idle.count), 0...0, "")
+        looks()
         drawnShare()
         try lakeSettings()
         bindings()
         try reader()
     }
 
-    private static func picture(_ settings: Settings) -> [String] {
-        [
-            "\(GraphicsQuality(settings.graphics, settings.display))", "\(Finish(settings, headroom: 1))",
+    /// Everything the renderer, the lens, the loader and the window take from the settings.
+    private static func result(_ settings: Settings) -> [String] {
+        let display = settings.display
+        return [
+            "\(GraphicsQuality(settings.graphics, display))", "\(Finish(settings, headroom: 2))",
+            "\(settings.graphics.texturesHalved) \(settings.graphics.depthOfField)",
+            "\(display.frameLimit.rate(on: 120)) \(display.fullScreen) \(display.verticalSync)",
+            "\(display.highRange) \(display.highRange ? display.highlights : 0) \(display.frames)",
         ]
+    }
+
+    /// The four looks are what they promise, and what the player chose alone stays.
+    private static func looks() {
+        typealias Level = Settings.Graphics.Level
+        func quality(_ level: Level) -> (GraphicsQuality, Settings) {
+            var settings = Settings()
+            settings.choose(level)
+            return (GraphicsQuality(settings.graphics, settings.display), settings)
+        }
+        check("the usual look", Settings().look == .high ? 1 : 0, 1...1, "")
+        for (richer, poorer) in [(Level.medium, Level.low), (.high, .medium), (.ultra, .high)] {
+            let ((a, _), (b, _)) = (quality(richer), quality(poorer))
+            // More to draw in every part, and never less.
+            let pairs: [(Float, Float)] = [
+                (a.drawn.lowerBound, b.drawn.lowerBound), (a.drawn.upperBound, b.drawn.upperBound),
+                (Float(a.rebuiltWidth), Float(b.rebuiltWidth)), (a.mirrorShare, b.mirrorShare),
+                (Float(-a.mirrorInterval), Float(-b.mirrorInterval)),
+                (Float(a.shadowTexels), Float(b.shadowTexels)),
+                (Float(-a.bankShadowInterval), Float(-b.bankShadowInterval)), (a.treeReach, b.treeReach),
+                (a.treeShare, b.treeShare), (a.groundReach, b.groundReach), (a.buildingReach, b.buildingReach),
+                (Float(a.waterCells), Float(b.waterCells)), (Float(a.waterGrids.wake), Float(b.waterGrids.wake)),
+                (Float(a.waterGrids.ripples), Float(b.waterGrids.ripples)),
+                (Float(a.waterGrids.caustics), Float(b.waterGrids.caustics)), (a.sprayShare, b.sprayShare),
+                (Float(a.cloudWidth), Float(b.cloudWidth)),
+                (Float(a.nearLight?.steps ?? 0), Float(b.nearLight?.steps ?? 0)),
+            ]
+            check("parts of \(richer) below \(poorer)", Float(pairs.filter { $0.0 < $0.1 }.count), 0...0, "")
+            check("parts above it", Float(pairs.filter { $0.0 > $0.1 }.count), 9...18, "")
+        }
+        var own = quality(.low).1
+        own.display.frameLimit = .thirty
+        own.graphics.filmGrain = 1
+        check("a look with another pace and taste keeps its name", own.look == .low ? 1 : 0, 1...1, "")
+        own.graphics.shadows = .high
+        check("one with other shadows is the player's own", own.look == nil ? 1 : 0, 1...1, "")
+        let old = Settings.reading(
+            Data(#"{"graphics": {"nearLight": false, "shadows": "low"}, "display": {"frameLimit": "sixty"}}"#.utf8)
+        )
+        let isKept =
+            old.graphics.nearLight == .off && old.graphics.shadows == .low && old.display.frameLimit == .sixty
+        check("choices from an earlier version stay", isKept ? 1 : 0, 1...1, "")
+        check("forty on a display of 60", Float(Settings.Display.FrameLimit.forty.rate(on: 60)), 30...30, "")
     }
 
     private static func leaves(_ settings: Settings) throws -> [String: String] {

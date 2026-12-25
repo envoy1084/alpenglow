@@ -2,24 +2,32 @@ extension Settings {
     /// The window, the panel and how the finished picture is shown on it.
     struct Display: Codable, Equatable {
         enum FrameLimit: String, Codable, CaseIterable {
-            case thirty, sixty, ninety, oneTwenty, off
+            case thirty, forty, sixty, ninety, oneTwenty, off
 
             /// Nil follows the display.
-            var frames: Int? {
+            private var frames: Int? {
                 switch self {
                 case .thirty: 30
+                case .forty: 40
                 case .sixty: 60
                 case .ninety: 90
                 case .oneTwenty: 120
                 case .off: nil
                 }
             }
+
+            /// Pictures a second on a display that shows `refresh`. Forty is a third of 120. A display of 60 would
+            /// show them by turns for one and for two of its beats, so it gets an even 30.
+            func rate(on refresh: Int) -> Int {
+                guard let frames, frames < refresh else { return refresh }
+                return self == .forty && refresh % 40 != 0 && refresh % 30 == 0 ? 30 : frames
+            }
         }
 
         enum Resolution: String, Codable, CaseIterable {
             case automatic, lowest, low, medium, high, higher, full
 
-            /// Share of the panel's width and height that is drawn. Nil follows the frame time.
+            /// Share of the panel's width and height that is drawn. Nil follows the frame time, see `fewest`.
             var share: Float? {
                 switch self {
                 case .automatic: nil
@@ -50,11 +58,13 @@ extension Settings {
         enum Readout: String, Codable, CaseIterable { case off, simple, full }
 
         var fullScreen = true
-        var frameLimit = FrameLimit.sixty
+        var frameLimit = FrameLimit.forty
         /// Shows a made picture between each two drawn ones.
         var smoothMotion = false
         var verticalSync = true
         var resolution = Resolution.automatic
+        /// How small the share may get by itself while a view is hard to draw.
+        var fewest = Graphics.Level.high
         var upscaling = Upscaling.balanced
         var sharpening: Float = 0
         var brightness: Float = 0

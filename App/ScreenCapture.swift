@@ -42,7 +42,7 @@ enum ScreenCapture {
                 weather: .fair, season: .july, stop: nil, when: Date().addingTimeInterval(-7300))
         }
         // The same share every time makes two pictures comparable.
-        if director.settings.display.resolution == .automatic { director.settings.display.resolution = .medium }
+        world.renderer.governor.fixed = director.settings.display.resolution.share ?? 0.5
         director.interface.skyline = skyline
         let spec = MTLTextureDescriptor.texture2DDescriptor(
             pixelFormat: .bgra8Unorm, width: size[0], height: size[1], mipmapped: false)
