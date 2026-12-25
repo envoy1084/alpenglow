@@ -17,7 +17,7 @@ scene.render.simplify_subdivision_render = 1
 import house  # noqa: F401, I001
 import table  # noqa: F401
 import furnish
-import exterior  # noqa: F401
+import exterior
 import charts
 import export
 from sources import BUILD
@@ -29,7 +29,9 @@ for obj in scene.objects:
         count = sum(len(p.vertices) - 2 for p in obj.data.polygons)
         mod = obj.modifiers.new("Budget", "DECIMATE")
         mod.ratio = min(1, max(48, min(11000, count * 0.12)) / count)
+courses = exterior.distant_roof()
 export.write(far=True)
+bpy.data.objects.remove(courses, do_unlink=True)
 receivers = charts.unwrap()
 export.write()
 # The bake needs no subdivision or fine surface maps. Retain the silhouettes for contact shadows.

@@ -82,6 +82,9 @@ def pieces(item, mesh, far):
     world = np.array(item.matrix_world)
     points = np.zeros(len(corners), VERTEX)
     points["place"] = vertices[corners] @ world[:3, :3].T + world[:3, 3]
+    if far and "lamp" in item:
+        # At this distance the glowing glass and the bulb cover the same few pixels.
+        points["place"] = vertices[corners] * [4, 4, 2] + world[:3, 3]
     points["normal"] = octahedral(read(mesh.corner_normals, "vector", 3) @ np.linalg.inv(world[:3, :3]))
     points["tone"] = np.array([128, 128, 128, 255])
     if item.get("timber"):
@@ -118,12 +121,14 @@ def pieces(item, mesh, far):
 
 def write(far=False):
     groups = {}
+    shell = {"walls", "floor", "beams", "courses", "leaf-1", "leaf1", "trim", "table", "legs", "bench"}
     bpy.context.view_layer.update()
     deps = bpy.context.evaluated_depsgraph_get()
     for item in bpy.context.scene.objects:
         if item.type not in ("MESH", "CURVE") or item.hide_render:
             continue
-        if far and item.name not in ("walls", "floor", "beams", "roof", "leaf-1", "leaf1", "trim"):
+        bulb = "lamp" in item and not item.get("prop")
+        if far and item.name not in shell and not bulb:
             continue
         node = item if far else item.evaluated_get(deps)
         mesh = node.to_mesh()

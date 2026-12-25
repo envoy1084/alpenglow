@@ -40,6 +40,23 @@ shingles.done(0).modifiers.clear()
 trim.done(0.004)
 
 
+def distant_roof():
+    # A course has the same profile at a distance. The joints along it no longer resolve.
+    courses = Boards("courses", slate)
+    for side in (-1, 1):
+        for row in range(24):
+            x = 4.21 - row * 0.174
+            courses.add(
+                (side * x, -3.15, 5.066 - slope * x),
+                (side * (x - 0.26), -3.15, 5.043 - slope * (x - 0.26)),
+                10.76,
+                0.018,
+                tone=R(0.88, 1.04),
+            )
+        courses.add((side * 0.068, -8.55, 5.07), (side * 0.068, 2.23, 5.07), 0.17, 0.03, (side * 0.6, 0, 1))
+    return courses.done(0)
+
+
 def heads(name, places, n, axis, radius):
     points, faces = [], []
     for pos in places:

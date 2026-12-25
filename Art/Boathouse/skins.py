@@ -5,7 +5,7 @@ import subprocess
 from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageFilter
 from sources import BUILD, HERE, MODELS, PH, WOOD
 
 
@@ -40,7 +40,14 @@ def pack(name, diffuse, normal=None, rough=None, metal=0):
     side = 2048
 
     def read(path):
-        return Image.open(path).convert("RGB").resize((side, side), Image.Resampling.LANCZOS)
+        image = Image.open(path).convert("RGB").resize((side, side), Image.Resampling.LANCZOS)
+        if name == "modified_thermos":
+            # Carry the chipped enamel over the maker's badge in all three maps.
+            patch = image.crop((384, 1544, 544, 1800))
+            mask = Image.new("L", patch.size)
+            mask.paste(255, (14, 10, 146, 246))
+            image.paste(patch, (552, 1544), mask.filter(ImageFilter.GaussianBlur(4)))
+        return image
 
     compress(name, "color", read(diffuse), block)
     surface = Image.new("RGBA", (side, side), (128, 128, 128, int(255 * metal)))
