@@ -12,7 +12,7 @@ import simd
 /// [--passes] [--script "drive=1:6 slide=1:0.8"] [--place x,z,heading] [--watch grebe --from 2,0.5,3]
 /// [--size 3024x1964] [--frames 60] [--steady] [--times list.txt] [--set graphics.water=low]
 /// `--scale .5` draws at that share of the size. `--scale .33-.5` moves it up and down between the two, a step every ten
-/// frames. `--goal 60` leaves it to the game, which gets a new frame 60 times a second.
+/// frames. `--goal 60` asks for a new frame 60 times a second and, without a scale, leaves the share to the game.
 /// `--smooth` draws 30 frames a second and also writes the frame before, `out.before.png`, and the generated picture
 /// between the two, `out.middle.png`. A film gets all of them.
 /// `--captures list.txt` loads the game once and draws every line of the list: "out.png --view 0 --after 4".
@@ -185,7 +185,7 @@ enum Capture {
         renderer.finish = Finish(settings, headroom: value("headroom").flatMap(Float.init) ?? 1)
         let shares = (value("scale") ?? "0.5").split(separator: "-").compactMap { Float($0) }
         let pace = value("goal").flatMap(Double.init).map { 1 / $0 }
-        renderer.governor.fixed = pace == nil ? shares.first ?? 0.5 : nil
+        renderer.governor.fixed = pace == nil || value("scale") != nil ? shares.first ?? 0.5 : nil
         renderer.governor.interval = pace ?? renderer.governor.interval
         let spec = MTLTextureDescriptor.texture2DDescriptor(
             pixelFormat: .bgra8Unorm, width: size[0], height: size[1], mipmapped: false)
@@ -217,7 +217,7 @@ enum Capture {
             while CACurrentMediaTime() < due { usleep(300) }
             let began = CACurrentMediaTime()
             if let pace { due = max(due + pace, began) }
-            if shares.count == 2, pace == nil { renderer.governor.fixed = Capture.moved(index / 10, shares) }
+            if shares.count == 2 { renderer.governor.fixed = Capture.moved(index / 10, shares) }
             Capture.ride(scene)
             for _ in 0..<steps { scene.update(step) }
             // Follow the nearest animal of a kind from a fixed offset.

@@ -54,7 +54,7 @@ extension Trials {
         check("and the mirror waits longer", Float(steering.relief), 2...2, "frames")
         // A view that is easy only as long as the mirror waits.
         changes = []
-        run(3600, 0.019, saving: 0.1)
+        run(3600, 0.021, saving: 0.1)
         check("changes in a minute that needs the wait", Float(changes.count), 0...20, "")
         run(900, 0.010)
         check("until there is room again", Float(steering.relief), 0...0, "frames")

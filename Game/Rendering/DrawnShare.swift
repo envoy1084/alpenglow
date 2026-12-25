@@ -45,15 +45,14 @@ struct DrawnShare {
         if now > aim {
             fall(range, aim, now)
         } else if recent.count == Self.many, settled > patience {
-            climb(range, aim, Self.slow(recent[...]))
+            climb(range, aim)
         }
     }
 
     private mutating func fall(_ range: ClosedRange<Float>, _ aim: Double, _ now: Double) {
         guard share > range.lowerBound else {
-            if settled > Self.strained, recent.count == Self.many, Self.slow(recent[...]) > aim,
-                relief < Self.mostRelief
-            {
+            // Fewer mirrors leave a dear frame as dear as it was, and only help when there are too many of them.
+            if settled > Self.strained, recent.count == Self.many, mean > aim, relief < Self.mostRelief {
                 relief += 1
                 takeBack()
                 restart()
@@ -72,16 +71,16 @@ struct DrawnShare {
         (climbed, patience) = (nil, min(patience * 2, Self.proven))
     }
 
-    private mutating func climb(_ range: ClosedRange<Float>, _ aim: Double, _ now: Double) {
+    private mutating func climb(_ range: ClosedRange<Float>, _ aim: Double) {
         if relief > 0 {
             // The mirror is worth more than a sharper picture. What its turns cost shows only once they are back.
-            guard now < aim * 0.93 else { return }
+            guard mean < aim * 0.93 else { return }
             relief -= 1
             climbed = 0
             return restart()
         }
         let next = min(range.upperBound, share + Self.step)
-        guard next > share, now * Self.cost(from: share, to: next) < aim * 0.95 else { return }
+        guard next > share, Self.slow(recent[...]) * Self.cost(from: share, to: next) < aim * 0.95 else { return }
         change(to: next)
         climbed = 0
     }
@@ -100,6 +99,8 @@ struct DrawnShare {
     private static func cost(from old: Float, to new: Float) -> Double {
         lasting + (1 - lasting) * Double((new * new) / (old * old))
     }
+
+    private var mean: Double { recent.reduce(0, +) / Double(recent.count) }
 
     /// The time nine of ten frames stay under. One hitch alone does not raise it.
     private static func slow(_ times: ArraySlice<Double>) -> Double {
