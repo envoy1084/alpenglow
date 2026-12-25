@@ -51,7 +51,8 @@ extension Director {
     /// Who paddles in through the doors is home.
     func comeHome(_ trip: Journey, _ kayak: Kayak) {
         let spot = Boathouse.local(kayak.position)
-        guard trip.distance > 60, spot.y < 0, spot.y > -8, abs(spot.x) < 1.6, !kayak.capsized,
+        guard trip.distance > 60 || trip.guide?.isFree == true, spot.y < 0, spot.y > -8, abs(spot.x) < 1.6,
+            !kayak.capsized,
             kayak.crew == .aboard, !fade.busy
         else { return }
         leave()

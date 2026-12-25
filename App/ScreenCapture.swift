@@ -52,6 +52,12 @@ enum ScreenCapture {
             open(screen, director)
             director.wish.drive = Capture.value("drive").flatMap(Float.init) ?? 0
             try follow(director, seconds: Capture.value("follow").flatMap(Float.init) ?? 0, output)
+            if screen == "homeward" {
+                // The day is over and has looked back. `--after 0` shows the offer.
+                settle(director, seconds: 36)
+                if Capture.value("after") != "0" { director.reelKey(skips: true, accepts: true) }
+                director.wish.drive = Capture.value("drive").flatMap(Float.init) ?? 0
+            }
             settle(director, seconds: Capture.value("after").flatMap(Float.init) ?? 3)
             if let row = Capture.value("row").flatMap(Int.init) {
                 director.focus(on: row)
@@ -150,8 +156,8 @@ enum ScreenCapture {
             director.interface.isStill = false
             return director.beginTrip(from: 0)
         }
-        guard ["hud", "tour", "pause", "question", "photo", "map"].contains(screen) else { return }
-        if screen == "tour" {
+        guard ["hud", "tour", "homeward", "pause", "question", "photo", "map"].contains(screen) else { return }
+        if ["tour", "homeward"].contains(screen) {
             director.beginTrip(from: Capture.value("chapter").flatMap(Int.init) ?? 0)
         } else {
             director.begin(at: Start.all.first { $0.name == Capture.value("start") } ?? Start.all[0])

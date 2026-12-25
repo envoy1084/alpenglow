@@ -11,6 +11,8 @@ extension Director {
     static let offer: Float = 150
     /// Seconds each picture of the day stays.
     static let remembrance: Float = 4.6
+    /// The way home is offered this long before the first of them.
+    private static let goodbye: Float = 4
 
     /// From the morning into the evening.
     func goToEvening() {
@@ -68,6 +70,7 @@ extension Director {
         if let card = reel.shot.card, reel.time > 0.8 { words.card = card }
         if reel.shot.isInWorld { words.thread = thread(scene, reel.time) }
         let after = reel.clock - reel.reel.seconds
+        words.canGoHome = reel.reel.kind == .ending && after > -Self.goodbye
         if after > 0, reel.reel.kind == .ending {
             let picture = Int(after / Self.remembrance)
             if interface.memories.indices.contains(picture) { words.memory = picture }
@@ -78,9 +81,33 @@ extension Director {
     }
 
     /// A key while a reel plays. The one into the evening ends for keys that skip, the last one for any.
-    func reelKey(skips: Bool) {
+    func reelKey(skips: Bool, accepts: Bool = false) {
         guard interface.stage == .reel, !fade.busy, let reel = scene?.camera.reel else { return }
+        if accepts, interface.reelWords.canGoHome { return paddleHome() }
         if skips || reel.reel.kind == .ending { leaveReel() }
+    }
+
+    /// Off the open doors, with the lamps lit inside. The last strokes are the player's, see `comeHome`.
+    private func paddleHome() {
+        fade.through { [self] in
+            guard interface.stage == .reel, let scene, var trip = journey else { return }
+            interface.reelWords = ReelView.Words()
+            interface.memories = []
+            let off = Boathouse.world([Boathouse.slip.x, 18, 0])
+            let start = Start(
+                name: "Home", note: "", place: [off.x, off.z], heading: Boathouse.bearing + .pi)
+            scene.part()
+            scene.begin(at: start)
+            // It has grown late on the way.
+            scene.weather.hour = max(scene.weather.hour, 21.55)
+            scene.steamer.rest(at: .iseltwald)
+            scene.boathouse.doors = 1
+            scene.boathouse.lamps = [1, 1, 0.8, 0.8]
+            scene.camera.select(settings.cameras.view)
+            trip.leap(to: start.place)
+            journey = trip
+            interface.stage = .playing
+        }
     }
 
     private func leaveReel() {

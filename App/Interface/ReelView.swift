@@ -9,6 +9,8 @@ struct ReelView: View {
         /// Which of the day's pictures fills the screen.
         var memory: Int?
         var canSkip = false
+        /// The day is over: one may paddle home from here.
+        var canGoHome = false
     }
 
     /// Places as shares of the picture.
@@ -42,9 +44,11 @@ struct ReelView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading).transition(.opacity)
             }
             SkipHint(interface: interface).opacity(words.canSkip ? 0.7 : 0)
+            WayHome(interface: interface).opacity(words.canGoHome ? 0.9 : 0)
         }
         .animation(.easeInOut(duration: 1.2), value: words.memory)
         .animation(.easeInOut(duration: 1.0), value: words.card)
+        .animation(.easeInOut(duration: 1.0), value: words.canGoHome)
         .animation(.easeInOut(duration: 1.0), value: words.thread == nil)
         .allowsHitTesting(false)
     }
@@ -61,6 +65,23 @@ struct SkipHint: View {
             .padding(.trailing, interface.layout.margin).padding(.bottom, 40 * scale)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
             .allowsHitTesting(false)
+    }
+}
+
+/// Two ways on after the last picture of the day.
+private struct WayHome: View {
+    let interface: Interface
+    @Environment(\.textScale) private var scale
+
+    var body: some View {
+        let hasPad = interface.pad != nil
+        HStack(spacing: 34 * scale) {
+            LegendButton(glyphs: hasPad ? interface.symbols(.east) : [.key("Esc")], label: "Stay on the lake")
+            LegendButton(glyphs: hasPad ? interface.symbols(.south) : [.key("Return")], label: "Paddle home")
+        }
+        .legible()
+        .padding(.trailing, interface.layout.margin).padding(.bottom, 40 * scale)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
     }
 }
 
