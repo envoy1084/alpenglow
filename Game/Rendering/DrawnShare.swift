@@ -17,10 +17,12 @@ struct DrawnShare {
     /// not allowed.
     private(set) var relief = 0
     private var recent: [Double] = []
-    /// Frames since the last change, and since the last climb.
+    /// Frames since the last change, and since a climb that has not been taken back so far.
     private var settled = 0
-    private var climbed = 1000
-    /// Frames between two climbs. Doubled when one was a mistake, so that the share does not swing.
+    private var climbed: Int?
+    /// Frames a climb must last to count as right, which is also the longest wait for the next.
+    private static let proven = 10 * many
+    /// Frames from a change to a climb. Doubled when a climb was a mistake, so that the picture does not swing.
     private var patience = DrawnShare.many
 
     init(_ share: Float = 0.5) { self.share = share }
@@ -35,9 +37,9 @@ struct DrawnShare {
     /// Call once a frame. `aim` is what nine of ten frames should stay under.
     mutating func steer(within range: ClosedRange<Float>, aim: Double) {
         settled += 1
-        climbed += 1
+        climbed = climbed.map { $0 + 1 }
+        if let climbed, climbed > Self.proven { (self.climbed, patience) = (nil, Self.many) }
         if !range.contains(share) { return change(to: min(range.upperBound, max(range.lowerBound, share))) }
-        if climbed > 10 * Self.many { patience = Self.many }
         guard recent.count >= Self.least else { return }
         let now = Self.slow(recent.suffix(Self.few))
         if now > aim {
@@ -53,15 +55,21 @@ struct DrawnShare {
                 relief < Self.mostRelief
             {
                 relief += 1
+                takeBack()
                 restart()
             }
             return
         }
-        if climbed < 10 * Self.many { patience = min(patience * 2, 20 * Self.many) }
+        takeBack()
         // Two steps at most: a single hitch must not cost the whole picture its sharpness.
         let next = max(range.lowerBound, share - Self.step)
         let isEnough = now * Self.cost(from: share, to: next) < aim
         change(to: isEnough ? next : max(range.lowerBound, next - Self.step))
+    }
+
+    private mutating func takeBack() {
+        guard climbed != nil else { return }
+        (climbed, patience) = (nil, min(patience * 2, Self.proven))
     }
 
     private mutating func climb(_ range: ClosedRange<Float>, _ aim: Double, _ now: Double) {

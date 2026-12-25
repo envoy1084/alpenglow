@@ -9,13 +9,15 @@ extension Trials {
         let (range, aim) = (Float(0.33)...Float(0.5), 0.0145)
         var underway: [(Double, Float, Int)] = []
         var (frame, late, changes) = (0, 0, [(frame: Int, share: Float)]())
-        func run(_ frames: Int, _ cost: Double) {
+        func run(_ frames: Int, _ cost: Double, saving: Double = 0) {
             for _ in 0..<frames {
-                let share = steering.share
+                let (share, relief) = (steering.share, steering.relief)
                 steering.steer(within: range, aim: aim)
-                if steering.share != share { changes.append((frame, steering.share)) }
+                if steering.share != share || steering.relief != relief { changes.append((frame, steering.share)) }
                 let size = Double(steering.share * steering.share) / 0.25
-                let time = cost * (0.6 + 0.4 * size) * (frame % (3 + steering.relief) == 0 ? 1.12 : 0.97)
+                let time =
+                    cost * (0.6 + 0.4 * size) * (frame % (3 + steering.relief) == 0 ? 1.12 : 0.97)
+                    * (1 - saving * Double(steering.relief))
                 underway.append((time, steering.share, steering.relief))
                 if time > 1.0 / 60 { late += 1 }
                 if underway.count > 2 {
@@ -50,6 +52,10 @@ extension Trials {
         run(400, 0.03)
         check("the smallest share is kept", steering.share, 0.33...0.33, "")
         check("and the mirror waits longer", Float(steering.relief), 2...2, "frames")
+        // A view that is easy only as long as the mirror waits.
+        changes = []
+        run(3600, 0.019, saving: 0.1)
+        check("changes in a minute that needs the wait", Float(changes.count), 0...20, "")
         run(900, 0.010)
         check("until there is room again", Float(steering.relief), 0...0, "frames")
         let share = steering.share
