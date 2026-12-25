@@ -119,6 +119,13 @@ inline float3 turfed(float3 seen, float2 at) {
     return mix(seen, turf, green * .85);
 }
 
+// Relief measured on one of the three faces, X, Y or Z, as a lean in the world.
+inline float3 tilted(float2 relief, int face) {
+    float3 u = face == 0 ? float3(0., 0., 1.) : float3(1., 0., 0.),
+           v = face == 1 ? float3(0., 0., 1.) : float3(0., 1., 0.);
+    return u * relief.x + v * relief.y;
+}
+
 // Metres of lake that light from the bed crosses on its way to an eye above it.
 inline float murk(float3 offset, float height) {
     float out = length_squared(offset.xz) / dot(offset, offset);
@@ -280,15 +287,16 @@ paintGround(Screen screen [[stage_in]], GroundPlace in, constant Frame &f [[buff
     if (shelter.known)
         roof = shelter.roof() * (1. - .85 * upright);
     if (near > 0.) {
-        // Each block of four pixels takes one of the three faces a slope could be painted from. The upscaler
-        // blends them.
-        float3 share = facing * facing * facing * facing;
-        share *= smoothstep(.08, .32, share / max(max(share.x, share.y), share.z));
-        float pick = dither(floor(screen.clip.xy * .5), f.jitter.w) * (share.x + share.y + share.z);
-        int side = pick < share.y ? 1 : pick < share.y + share.x ? 0 : 2;
+        // A slope is painted from the face it turns to most. Where a second one is nearly as good, they meet
+        // along a border as ragged as the stones, which lies still.
+        float ragged = .7 * brokenNoise(world.xz * 6.1 + world.y * 4.3) - .35;
+        float3 share = facing * facing;
+        share *= share * float3(1., 1. + ragged, 1. - ragged);
+        int side = share.y >= max(share.x, share.z) ? 1 : share.x >= share.z ? 0 : 2;
         Spot face_ = side == 1 ? spot : side == 0 ? Spot{world.zy, dx.zy, dy.zy} : Spot{world.xy, dx.xy, dy.xy};
         Sample ground = bank(world, footprint, broad, n, face_, seen, on, colors, reliefs);
         fineGround(ground, face_, range, reliefs);
+        float3 tilt = tilted(ground.relief.xy, side);
         if (cliff) {
             float4 marks = cliffMarks(in.stray.x);
             float seep = marks.y * smoothstep(.12, .54, ground.relief.z);
@@ -302,7 +310,7 @@ paintGround(Screen screen [[stage_in]], GroundPlace in, constant Frame &f [[buff
             stone *= mix(.45, 1.08, smoothstep(.21, .67, world.y + grain * .21));
             stone *= mix(float3(1.), float3(1.35, .86, .53), stain * (.22 + .78 * seep));
             ground.color = mix(ground.color, stone, marks.w);
-            ground.relief.xy *= 1. - .26 * wear * marks.w;
+            tilt *= 1. - .26 * wear * marks.w;
             ground.roughness = mix(ground.roughness, .32, seep * marks.w);
             s.open *= mix(1., .06 + .94 * marks.x, marks.w);
             roof *= 1. - marks.w * smoothstep(.18, -.45, n.y);
@@ -318,7 +326,7 @@ paintGround(Screen screen [[stage_in]], GroundPlace in, constant Frame &f [[buff
         // Deeper down, fine lake chalk settles between the stones.
         float silt = smoothstep(-1.5, -6., world.y + (grain - .5) * 3.) * (1. - on.cliff);
         ground.color = mix(ground.color, float3(.17, .165, .125), silt * .75);
-        ground.relief.xy *= 1. - silt * .7;
+        tilt *= 1. - silt * .7;
         ground.roughness = mix(ground.roughness, mix(.25, .5, on.wood), wet * step(0., world.y));
         // Light under leaves has lost its blue. Bare stone shows it only in `leafLight`, or it would look like
         // clay.
@@ -330,9 +338,6 @@ paintGround(Screen screen [[stage_in]], GroundPlace in, constant Frame &f [[buff
         float hard = saturate(max(max(on.cliff * (1. - on.earth), on.beach), wet));
         sheen = mix(sheen, mix(.008, .035, hard) * saturate(.4 + ground.relief.z), near);
         s.roughness = mix(s.roughness, ground.roughness, near);
-        float3 u = side == 0 ? float3(0., 0., 1.) : float3(1., 0., 0.),
-               v = side == 1 ? float3(0., 0., 1.) : float3(0., 1., 0.);
-        float3 tilt = u * ground.relief.x + v * ground.relief.y;
         float3 fine = normalize(n + (tilt - dot(tilt, n) * n) * 1.15);
         s.normal = normalize(mix(n, fine, near * saturate(1.2 - footprint * 4.)));
         s.open *= mix(1.,
