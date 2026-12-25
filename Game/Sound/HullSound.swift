@@ -26,11 +26,13 @@ final class HullSound {
 
     init(_ board: SoundBoard) throws {
         self.board = board
-        let trickle = try board.library.first("Trickle")
         let stream = try board.library.first("Stream")
-        bow = board.add(Emitter(.water, near: 1.4, falloff: 0.5, recording: stream, grain: 0.35, seed: 31))
-        left = board.add(Emitter(.water, near: 1.2, falloff: 0.5, recording: trickle, grain: 0.22, seed: 37))
-        right = board.add(Emitter(.water, near: 1.2, falloff: 0.5, recording: trickle, grain: 0.22, seed: 41))
+        // Water that laps on a small boat, recorded close by. At speed its pieces run together.
+        let parting = try board.library.first("Bow")
+        let lapping = try board.library.first("Lapping")
+        bow = board.add(Emitter(.water, near: 1.4, falloff: 0.5, recording: parting, grain: 0.5, seed: 31))
+        left = board.add(Emitter(.water, near: 1.2, falloff: 0.5, recording: lapping, grain: 0.42, seed: 37))
+        right = board.add(Emitter(.water, near: 1.2, falloff: 0.5, recording: lapping, grain: 0.42, seed: 41))
         keel = board.add(
             Emitter(
                 .water, near: 1.5, falloff: 0.5, recording: try board.library.first("Scrape"), grain: 0.25,
@@ -108,14 +110,14 @@ final class HullSound {
         let v = abs(kayak.speed)
         var texture = Texture(place: place)
         let lift = 1 + 0.26 * min(1, v / 1.6)
-        texture.rush = lift * 0.014 * pow(v / 1.6, 2.3)
+        texture.rush = lift * 0.007 * pow(v / 1.6, 2.3)
         texture.tone = 700 + 480 * v
         texture.width = 1.7
-        texture.grain = lift * 0.030 * pow(v / 1.6, 1.7) * (1 + 0.5 * min(1, max(-0.8, rise * 2.5)))
+        texture.grain = lift * 0.085 * pow(v / 1.6, 1.4) * (1 + 0.5 * min(1, max(-0.8, rise * 2.5)))
         texture.pace = 0.8 + 0.16 * v
         texture.bubbles = 20 * v * v
         texture.radius = 2.4
-        texture.ring = lift * 0.04
+        texture.ring = lift * 0.024
         board.textures[bow] = texture
     }
 
@@ -133,10 +135,10 @@ final class HullSound {
             // Water folding under the chine at rest, a steady run along the skin under way.
             texture.bubbles = 9 * lap[i] + 12 * v * v
             texture.radius = 6.5 - min(3.6, v * 2)
-            texture.ring = lift * (0.03 + 0.05 * lap[i])
-            texture.grain = lift * 0.024 * pow(v / 1.5, 1.5) + 0.02 * lap[i] * lap[i]
+            texture.ring = lift * (0.016 + 0.026 * lap[i])
+            texture.grain = lift * 0.045 * pow(v / 1.5, 1.4) + 0.035 * lap[i]
             texture.pace = 0.72 + 0.2 * v
-            texture.rush = lift * 0.010 * pow(v / 1.5, 2)
+            texture.rush = lift * 0.005 * pow(v / 1.5, 2)
             texture.tone = 460 + 260 * v
             board.textures[emitter] = texture
         }

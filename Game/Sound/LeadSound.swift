@@ -7,11 +7,11 @@ final class LeadSound {
     private let board: SoundBoard
     private let bow: Int
     private let drops: Int
-    private let blade: [[Clip]]
+    /// Her blades sound like the player's: what the water does to them, and nothing else.
+    private let paddle: PaddleSound
     private let knocks: [Clip]
     private let laugh, hum: Clip
     private var noise = Noise(373)
-    private var wet = [false, false]
     private var down = false
     private var nextDrop: Float = 0
     private var nextVoice: Float = 180
@@ -19,12 +19,12 @@ final class LeadSound {
 
     init(_ board: SoundBoard) throws {
         self.board = board
-        blade = try (0...3).map { try board.library.all("Blade\($0)") }
+        paddle = try PaddleSound(board, seed: 400, near: 2.2, falloff: 0.9)
         knocks = try board.library.all("BumpWood")
         laugh = try board.library.first("Laugh")
         hum = try board.library.first("Hum")
         bow = board.add(
-            Emitter(.water, near: 2, recording: try board.library.first("Trickle"), grain: 0.25, seed: 375))
+            Emitter(.water, near: 2, recording: try board.library.first("Bow"), grain: 0.42, seed: 375))
         drops = board.add(Emitter(.paddle, near: 1.8, seed: 377))
     }
 
@@ -32,7 +32,7 @@ final class LeadSound {
         guard let lead, dt > 0, simd_distance_squared(lead.kayak.position, listener) < 150 * 150 else {
             board.textures[bow].grain = 0
             board.textures[bow].rush = 0
-            wet = [false, false]
+            paddle.rest()
             down = false
             return
         }
@@ -41,25 +41,11 @@ final class LeadSound {
         let load = min(1, (length(kayak.blades[0].force) + length(kayak.blades[1].force)) / 95)
         board.textures[bow] = Texture(
             place: kayak.point([0, 0, -1.65]),
-            rush: 0.016 * speed * speed, tone: 700 + 640 * speed, grain: 0.008 + 0.045 * speed + 0.035 * load,
+            rush: 0.006 * speed * speed, tone: 700 + 640 * speed, grain: 0.008 + 0.045 * speed + 0.035 * load,
             pace: 0.78 + 0.2 * speed)
         let gap = distance(kayak.position, listener)
         let delay = gap / 343
-        for side in Side.allCases {
-            let index = side.rawValue
-            let water = kayak.blades[index]
-            let contact = water.depth > (wet[index] ? -0.04 : 0)
-            guard contact != wet[index] else { continue }
-            wet[index] = contact
-            let place = kayak.point(kayak.blade(side))
-            let force = min(1, length(water.slip) / 4)
-            let bank = contact ? min(3, Int(force * 4)) : 0
-            board.play(
-                Shot(
-                    clip: blade[bank].any(&noise), group: .paddle, place: place,
-                    gain: contact ? 0.11 + force * 0.19 : 0.055, pace: noise.between(0.9, 1.06), near: 1.8,
-                    delay: delay, reflect: contact))
-        }
+        paddle.update(kayak, dt)
         // The gesture lowers the shaft three times. Test the actual crossing so an interrupted gesture stops.
         let held = lead.body.habits.held(Hold.rest.paddle)
         let tapping = lead.body.habits.isSaying && held.centre.y < Hold.rest.paddle.centre.y - 0.052

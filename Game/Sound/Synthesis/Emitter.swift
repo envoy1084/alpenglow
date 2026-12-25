@@ -56,6 +56,9 @@ final class Emitter {
     private var now = Texture()
     private var heard = false
     private var splash: Float = 0
+    /// Water takes about 3 ms to open. A burst that starts at once is heard as a crack in the loudspeaker.
+    private var opening: Float = 0
+    private var mist: Float = 0
     private var splashFall: Float = 0
     private var splashTone: Float = 2600
     private var quiet = 0
@@ -156,14 +159,20 @@ final class Emitter {
             splashFilter.tune(centre, width: 1.7)
             for n in 0..<count {
                 splash *= splashFall
-                scratch[n] += splashFilter.pass(noise.white()).band * splash * splash * 0.8
+                opening += (splash - opening) * 0.007
+                scratch[n] += splashFilter.pass(noise.white()).band * opening * opening * 0.8
             }
+        } else {
+            opening = 0
         }
         if spray > 1e-4 {
             for n in 0..<count {
-                scratch[n] += sprayFilter.pass(noise.white()).band * spray
+                mist += (spray - mist) * 0.007
+                scratch[n] += sprayFilter.pass(noise.white()).band * mist
                 spray *= sprayFall
             }
+        } else {
+            mist = 0
         }
         bubbles.stream(rate: target.bubbles, radius: target.radius * 0.001, level: target.ring, count: count)
         bubbles.render(into: scratch, count: count)

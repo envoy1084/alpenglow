@@ -106,6 +106,8 @@ INSTRUMENTS = {
 
 # Sound effects from the ElevenLabs library, saved by hand from a signed-in account as 48 kHz WAV. See CREDITS.md.
 LIBRARY = ("needles", "leaves", "breeze", "ridge", "lapping")
+# Made with its sound effects model, each in up to four takes: "swirl-3" is the third take of the swirl.
+MADE = ("strokes", "swirl", "bow", "drips", "slap")
 
 
 def _fetch(url, target):
@@ -133,10 +135,10 @@ def recording(name):
         file = FREESOUND[name]
         folder = int(file.split("_")[0]) // 1000
         return decode(_fetch(f"https://cdn.freesound.org/previews/{folder}/{file}", CACHE / "freesound" / file))
-    if name in LIBRARY:
-        path = CACHE / "elevenlabs" / f"{name}.wav"
+    if name in LIBRARY or name.split("-")[0] in MADE:
+        path = CACHE / "elevenlabs" / (f"{name}.wav" if name in LIBRARY else f"{name}.mp3")
         if not path.exists():
-            raise FileNotFoundError(f"{path} is missing. Save it from the ElevenLabs sound library, see CREDITS.md.")
+            raise FileNotFoundError(f"{path} is missing. It comes from an ElevenLabs account, see CREDITS.md.")
         return decode(path)
     if name in PLACES:
         path = PLACES[name][0]

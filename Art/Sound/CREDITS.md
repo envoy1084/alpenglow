@@ -8,6 +8,8 @@ Run `research/scratchpad/venv/bin/python Art/Sound/clips.py strokes boathouse` t
 
 The 16 blade contacts use the public preview of [Kayaking on the Chattahoochie after dark](https://freesound.org/s/155853/) by britelife, CC0.
 
+Everything after the contact is made with the ElevenLabs sound effects model (v3, 25 December 2026): the pulls, the eddies, the flat slaps, the drops, and the water at the bow. Wind in needles, leaves, breeze, ridge and lapping come from its library. Neither can be fetched by a script. Both lie in `research/scratchpad/sources/elevenlabs`. Rebuild with `clips.py weather paddling`.
+
 ## The valley
 
 Run `research/scratchpad/venv/bin/python Art/Sound/clips.py valley` to rebuild these clips. The bake cuts, filters and normalizes the original recordings. The game changes speed and level with distance and movement.

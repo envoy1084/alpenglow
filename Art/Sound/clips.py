@@ -135,6 +135,53 @@ def strokes():
             save(f"Blade{force}", index, fade(band(water, 280, 15000), 0.015, 0.14))
 
 
+# Single pulls of a blade: (take, from, to). The soft ones roll dark water, the hard ones break it up.
+PULLS = {
+    "PullSoft": [
+        ("swirl-1", 3.60, 4.46), ("swirl-1", 5.40, 6.25), ("swirl-1", 6.56, 7.42), ("swirl-1", 7.58, 8.50),
+        ("swirl-1", 8.96, 9.82), ("swirl-1", 10.20, 11.04), ("swirl-2", 6.36, 7.28), ("swirl-4", 3.42, 4.52),
+        ("swirl-4", 5.52, 6.64), ("swirl-4", 7.50, 8.50), ("swirl-4", 9.26, 10.30)],
+    "PullHard": [
+        ("strokes-4", 5.20, 6.16), ("strokes-4", 6.56, 7.46), ("strokes-4", 8.00, 8.88), ("strokes-4", 9.40, 10.38),
+        ("strokes-4", 10.88, 11.80), ("strokes-3", 3.86, 5.20)],
+}  # fmt: skip
+SLAPS = [
+    ("slap-1", 6.82, 7.30), ("slap-1", 8.57, 9.05), ("slap-2", 3.30, 3.80), ("slap-2", 5.36, 6.05),
+    ("slap-3", 3.81, 4.45), ("slap-4", 5.54, 6.20)]  # fmt: skip
+
+
+def paddling():
+    """What the lake does around a blade: the pull, the eddies behind it, a flat slap, and drops. And water at the bow."""
+    for name, cuts in PULLS.items():
+        for number, (take, start, end) in enumerate(cuts, 1):
+            whole = band(recording(take), 130, 13000)
+            power = np.convolve(whole**2, np.ones(RATE // 4) / (RATE // 4), "valid")
+            still = int(np.argmin(np.where(power > 1e-10, power, np.inf)))
+            x = gate(whole, whole[still : still + RATE // 4], 1.8, 0.05)[int(start * RATE) : int(end * RATE)]
+            x = fade(x, 0.05, 0.2)
+            # Alike in loudness, so that the force of the stroke alone decides it.
+            x *= 0.16 / np.sqrt(np.mean(np.sort(x**2)[len(x) // 2 :]))
+            save(name, number, np.tanh(x / 0.8) * 0.8, min(0.9, np.abs(np.tanh(x / 0.8) * 0.8).max()))
+    for number, (take, start, end) in enumerate(SLAPS, 1):
+        save("Slap", number, fade(band(recording(take), 90, 14000)[int(start * RATE) : int(end * RATE)], 0.002, 0.2), 0.8)
+    for name, takes, low, high in (
+        ("Swirl", [("swirl-3", 4.2, 11.0)], 130, 9000),
+        ("Bow", [("bow-2", 0.3, 19.7), ("bow-3", 0.3, 19.7)], 170, 11000),
+    ):
+        x = np.concatenate([level(band(recording(t)[int(a * RATE) : int(b * RATE)], low, high), 0.8, 0.6) for t, a, b in takes])
+        x = np.tanh(x / np.std(x) / 5) * 5 * 0.14
+        save(name, 1, fade(x, 0.02, 0.02), np.abs(x).max())
+    number = 0
+    for take in range(1, 5):
+        x = band(recording(f"drips-{take}"), 600, 14000)
+        loud = np.sqrt(np.convolve(x**2, np.ones(480) / 480, "same"))
+        peaks, _ = signal.find_peaks(loud, height=8 * np.median(loud), distance=int(0.35 * RATE))
+        for peak in peaks[:4]:
+            start = max(0, peak - int(0.02 * RATE))
+            number += 1
+            save("Drop", number, fade(x[start : start + int(0.2 * RATE)], 0.004, 0.12), 0.6)
+
+
 def level(x, seconds=0.6, share=0.8):
     """Take the slow rise and fall out of a bed. The gusts of the game bring their own."""
     power = signal.sosfiltfilt(signal.butter(1, 1 / seconds, fs=RATE, output="sos"), x**2)
@@ -400,7 +447,7 @@ def valley():
 
 if __name__ == "__main__":
     wanted = sys.argv[1:]
-    for make in (recordings, cow_bells, church_bell, steamer, knocks, scrape, body, interface, strokes, boathouse, valley, weather):
+    for make in (recordings, cow_bells, church_bell, steamer, knocks, scrape, body, interface, strokes, boathouse, valley, weather, paddling):
         if wanted and make.__name__ not in wanted:
             continue
         # The blade, room and valley packs must match whether baked alone or after all the older recordings.
