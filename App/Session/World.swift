@@ -11,6 +11,7 @@ struct World {
     let places: [Place]
     let trip: Trip
     let events: [StagedEvent]
+    let spots: [PhotoSpot]
     let credits: [CreditSection]
 
     /// Blocks for some seconds, so call it off the main thread. `passed` gets the share that is done, after each part.
@@ -33,6 +34,7 @@ struct World {
         return World(
             scene: scene, renderer: renderer, sound: sound, places: try Place.load(resources),
             trip: try Trip.load(resources), events: try StagedEvent.load(resources),
+            spots: try PhotoSpot.load(resources),
             credits: try CreditSection.load(resources))
     }
 

@@ -77,5 +77,24 @@ extension Trials {
         }
         check("the steamer has water under her", shallow, 2.5...300, "m")
         check("the steamer clears the walls", room, 0...50, "m")
+
+        // Somebody rests right on her way out, and later paddles off it.
+        let rower = SIMD2<Float>(-690, 240)
+        var gap: Float = 999
+        var clock: Float = 0
+        steamer = Steamer()
+        func sail(_ seconds: Float, around boat: SIMD2<Float>) {
+            for _ in 0..<Int(seconds * 240) {
+                clock += 1.0 / 240
+                steamer.watch(for: boat)
+                steamer.advance(to: clock)
+                gap = min(gap, distance(boat, steamer.place) - Steamer.half)
+            }
+        }
+        sail(160, around: rower)
+        check("the steamer stops before a small boat", gap, 5...20, "m")
+        check("and lies still", steamer.speed, 0...0.1, "m/s")
+        sail(60, around: [-690, 340])
+        check("and goes on when the way is free", steamer.speed, 4...6, "m/s")
     }
 }

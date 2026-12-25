@@ -12,7 +12,7 @@ struct HintCoach {
         Lesson(actions: [.forward], label: "Paddle"),
         Lesson(actions: [.left, .right], label: "Turn"),
         Lesson(actions: [.leanLeft, .leanRight], label: "Lean into a turn"),
-        Lesson(actions: [.camera], label: "Change the view"),
+        Lesson(actions: [.camera], label: "Change the view, or hold to film"),
         Lesson(actions: [.brace], label: "Brace on the water"),
     ]
     private static let full = [

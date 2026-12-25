@@ -24,6 +24,22 @@ extension Trials {
         let before = scene.staging.director.log.count
         run(scene, 90)
         check("events while someone is taught", Float(scene.staging.director.log.count - before), 0...0, "")
+
+        // From first light on, a still morning, wind after noon and a quiet evening.
+        for roll in [Float(0.1), 0.6, 0.9] {
+            var days = DayCycle()
+            days.begin(with: .clear, roll: roll)
+            var weather = Weather(.clear, hour: 6)
+            var most: (hour: Float, wind: Float) = (0, 0)
+            var evening: Float = 0
+            while weather.hour < 22 {
+                days.advance(0.5, &weather)
+                if weather.windSpeed > most.wind { most = (weather.hour, weather.windSpeed) }
+                if weather.hour > 21.8 { evening = weather.windSpeed }
+            }
+            check("the day blows hardest at", most.hour, 12.5...17.5, "h")
+            check("and is quiet at night", evening, 0.5...1.8, "m/s")
+        }
     }
 
     /// `pace` is how many times faster than the clock the day goes.

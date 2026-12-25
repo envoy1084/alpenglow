@@ -11,10 +11,12 @@ struct Weather: Equatable {
     private var fullWind: Float = 2.6
     /// How much of it the player lets through.
     var windShare: Float = 1
+    /// What a passing gust adds, in metres per second.
+    var gust: Float = 0
     /// Metres per second at ten metres, as everything on the lake feels it.
     var windSpeed: Float {
-        get { fullWind * windShare }
-        set { fullWind = newValue }
+        get { (fullWind + gust) * windShare }
+        set { (fullWind, gust) = (newValue, 0) }
     }
     /// Compass bearing the wind comes from, in degrees. The day breeze runs up the lake from the south-west.
     var windFrom: Float = 238

@@ -86,7 +86,9 @@ struct Outing: Codable, Equatable {
         return day
     }
 
-    func apply(to days: inout DayCycle) {
+    /// `roll` from 0 to 1 decides what becomes of the day.
+    func apply(to days: inout DayCycle, roll: Float = .random(in: 0..<1)) {
+        days.begin(with: weather, roll: roll)
         days.pace = passing.pace
         days.holds = !changing
     }

@@ -170,6 +170,11 @@ extension Settings.Units {
         case .nautical: String(format: "%.2f nmi", metres / 1852)
         }
     }
+
+    /// A few boat lengths, as people say them.
+    func short(_ metres: Float) -> String {
+        self == .imperial ? "\(Int((metres * 1.09361).rounded())) yards" : "\(Int(metres.rounded())) metres"
+    }
 }
 
 struct NameView: View {

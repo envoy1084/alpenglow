@@ -51,7 +51,7 @@ extension Director {
         let actions = bindings.actions(trigger)
         for action in actions {
             switch action {
-            case .camera: nextCamera()
+            case .camera: pressCamera()
             // On its way out of the boat the same button means that.
             case .photo where !(actions.contains(.exit) && (scene?.kayak.needsExit ?? false)): openPhoto()
             case .ahead: scene?.camera.recentre()

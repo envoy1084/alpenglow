@@ -101,6 +101,7 @@ enum ScreenCapture {
 
     /// Does what the guide asks, up to so many seconds or until the day is over. Then the hands rest.
     private static func follow(_ director: Director, seconds: Float, _ output: MTLTexture) throws {
+        guard seconds > 0 else { return }
         for _ in 0..<Int(seconds * 60) {
             guard let guide = director.journey?.guide, !guide.isFree else { break }
             let isLast = guide.chapter == guide.trip.chapters.count - 1
@@ -121,6 +122,9 @@ enum ScreenCapture {
         ]
         if screen == "title" || screen == "home" { return }
         director.showMenu()
+        if let name = Capture.value("start"), let start = Start.all.first(where: { $0.name == name }) {
+            director.interface.start = start
+        }
         if screen == "leaving" {
             // The way out through the doors. `--after` picks the moment.
             director.interface.isStill = false
@@ -157,6 +161,15 @@ enum ScreenCapture {
             director.scene?.camera.select(view)
         }
         settle(director, seconds: 1)
+        // `--lena` has her out by herself, `--filming` keeps the key for the view down.
+        if Capture.value("lena") != nil, let world = director.world {
+            director.setLenaOut(world.scene, world, roll: 0)
+        }
+        if Capture.value("filming") != nil {
+            director.pressCamera()
+            director.cameraHeldDown = true
+            director.wish.drive = 1
+        }
         if screen == "map" {
             director.wish.drive = 1
             settle(director, seconds: Capture.value("paddle").flatMap(Float.init) ?? 60)

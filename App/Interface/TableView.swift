@@ -78,15 +78,25 @@ struct TripTable: View {
     private func pins(_ spots: TableSpots) -> some View {
         let heads = Start.all.map { spots($0.place, lift: Boathouse.pin) }
         return ForEach(Array(Start.all.enumerated()), id: \.offset) { index, start in
-            // Two pins that stand close send their names to either side.
-            let isCrowded = heads.contains { $0.x > heads[index].x && $0.x < heads[index].x + 170 * scale }
-            PinName(
-                name: start.name, isChosen: start == interface.start, isOver: over == index, isLeft: isCrowded
-            )
-            .onHover { over = $0 ? index : nil }
-            .onTapGesture { director.press(0, choice: index) }
-            .position(heads[index])
+            if start.way.isEmpty {
+                pin(index, start, heads)
+            } else if start == interface.start {
+                Thread(path: spots.thread(start.way)).transition(.opacity)
+            }
         }
+    }
+
+    private func pin(_ index: Int, _ start: Start, _ heads: [CGPoint]) -> some View {
+        // Two pins that stand close send their names to either side.
+        let isCrowded = zip(heads, Start.all).contains {
+            $1.way.isEmpty && $0.x > heads[index].x && $0.x < heads[index].x + 170 * scale
+        }
+        return PinName(
+            name: start.name, isChosen: start == interface.start, isOver: over == index, isLeft: isCrowded
+        )
+        .onHover { over = $0 ? index : nil }
+        .onTapGesture { director.press(0, choice: index) }
+        .position(heads[index])
     }
 
     private func day(_ spots: TableSpots) -> some View {

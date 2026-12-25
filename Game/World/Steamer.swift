@@ -56,6 +56,21 @@ struct Steamer {
     /// How fast her clock runs, so that she can keep an appointment.
     private(set) var haste: Float = 1
     private var whistleUntil: Float = -1
+    /// 1 on a free way, 0 when somebody lies right before the bow.
+    private var heed: Float = 1
+
+    /// The captain looks out for small boats: she whistles, and slows until the way is free.
+    mutating func watch(for boat: SIMD2<Float>) {
+        let off = boat - place
+        let gap = dot(off, ahead) - Self.half
+        let beside = abs(off.x * ahead.y - off.y * ahead.x)
+        guard speed > 0.02 || heed < 1, gap > -8, gap < 130, beside < 11 else {
+            heed = min(1, heed + 0.0004)
+            return
+        }
+        if heed == 1 { whistle() }
+        heed = min(heed, max(0, min(0.999, (gap - 14) / 90)))
+    }
 
     /// She sounds her whistle now.
     mutating func whistle() { whistleUntil = time + 2.6 }
@@ -148,7 +163,7 @@ struct Steamer {
 
     /// Seconds since the game began.
     mutating func advance(to time: Float) {
-        lead += (haste - 1) * max(0, time - self.time)
+        lead += (haste * heed - 1) * max(0, time - self.time)
         self.time = time
         var clock = (time + lead).truncatingRemainder(dividingBy: round)
         if clock < 0 { clock += round }
@@ -173,7 +188,7 @@ struct Steamer {
             done = length - speed * rest / 2
         }
         let left = whole - t
-        speed *= haste
+        speed *= haste * heed
         whistling = clock > stop.leaves - 3 && t < 1 || left < 70 && left > 67 || time < whistleUntil
         let travelled = stop.distance + done
         let here = spot(travelled)

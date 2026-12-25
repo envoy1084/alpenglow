@@ -17,7 +17,8 @@ extension Scene {
     /// Runs in every frame. Nothing happens without events, and never while the player is busy.
     func stageEvents(_ dt: Float) {
         if var gust = staging.gust {
-            let blows = gust.update(dt, &weather.windSpeed)
+            let blows = gust.update(dt)
+            weather.gust = gust.strength
             staging.gust = blows ? gust : nil
             squall = blows ? gust.squall : nil
         }
@@ -67,7 +68,7 @@ extension Scene {
             return V3(steamer.place.x, 6, steamer.place.y)
         case .gust:
             guard staging.gust == nil, squall == nil else { return nil }
-            staging.gust = PassingGust(over: weather.windSpeed, gain: staging.seed.between(2.6, 4))
+            staging.gust = PassingGust(gain: staging.seed.between(2.6, 4))
             let way = weather.windDirection
             return kayak.position - V3(way.x, 0, way.y) * 80
         case .firstSun, .sunHere, .alpenglow:

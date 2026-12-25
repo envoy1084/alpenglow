@@ -89,9 +89,11 @@ extension Director {
     /// The keys to show now. A guided day says it in words first and shows the keys to who takes long.
     func hintsNow(_ kayak: Kayak) -> [([Action], String)] {
         guard settings.ride.hints, !interface.isQuiet else { return [] }
+        if ride.cue > 0 { return [([.photo], "Worth a picture")] }
         let needsHelp = kayak.capsized || kayak.crew != .aboard || kayak.bilge.litres > 0
         guard !needsHelp, let guide = journey?.guide, !guide.isFree else {
-            return hints.current(kayak, known: progress.learned, mode: settings.controlMode)
+            return isAtRest && !needsHelp
+                ? [] : hints.current(kayak, known: progress.learned, mode: settings.controlMode)
         }
         if guide.isAway { return [([.restart], "Hold to go back to Lena")] }
         return guide.prompt.map { [$0.keys(settings.controlMode)] } ?? []

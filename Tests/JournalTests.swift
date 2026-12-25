@@ -24,6 +24,21 @@ extension Trials {
             1...1, "")
         album.remove(rest)
 
+        // Three strokes and forty metres of glide, twice. Only the first is news.
+        var feats = Feats()
+        let told = (0..<2).flatMap { round in
+            (0..<60).compactMap { second in
+                let strokes = round * 3 + min(3, second)
+                return feats.update(
+                    1,
+                    Feats.Moment(
+                        place: [Float(max(0, second - 3)), 0], speed: second < 43 ? 1 : 0.2, strokes: strokes,
+                        isPulling: second < 3))
+            }
+        }
+        check("best glide", told.first?.value ?? 0, 39...41, "m")
+        check("times it was told", Float(told.count), 1...1, "")
+
         var progress = Progress()
         for index in 0..<201 {
             let trip = Trials.journey()

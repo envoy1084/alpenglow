@@ -177,6 +177,7 @@ final class Scene {
             for _ in 0..<clock.advance(dt) {
                 swell.advance(clock.seconds)
                 ticks += 1
+                steamer.watch(for: [kayak.position.x, kayak.position.z])
                 steamer.advance(to: Float(ticks) * clock.seconds)
                 swell.wash = steamer.wash
                 moorings.update(

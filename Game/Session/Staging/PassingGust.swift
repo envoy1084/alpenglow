@@ -6,26 +6,21 @@ struct PassingGust {
     /// Seconds it blows over the boat.
     private static let stay: Float = 20
 
-    /// How much wind it brings in the end, and has brought so far.
-    private let gain: Float
-    private var brought: Float = 0
-    /// The wind it left behind in the last frame.
-    private var wind: Float
+    /// How much wind it brings in the end.
+    let gain: Float
+    /// How much of it blows now, in metres per second.
+    private(set) var strength: Float = 0
     private var away = Self.reach
 
-    init(over wind: Float, gain: Float) { (self.wind, self.gain) = (wind, gain) }
+    init(gain: Float) { self.gain = gain }
 
     var squall: Squall { Squall(away: away) }
 
-    /// Changes the wind. False once it is over, or when somebody chose another weather.
-    mutating func update(_ dt: Float, _ wind: inout Float) -> Bool {
-        guard abs(wind - self.wind) < 0.5 else { return false }
+    /// False once it is over.
+    mutating func update(_ dt: Float) -> Bool {
         away -= Self.pace * dt
         let isHere = away < 0 && away > -Self.pace * Self.stay
-        let change = isHere ? min(gain - brought, 1.6 * dt) : -min(brought, 0.3 * dt)
-        brought += change
-        wind = max(0, wind + change)
-        self.wind = wind
-        return away > 0 || isHere || brought > 0.01
+        strength += isHere ? min(gain - strength, 1.6 * dt) : -min(strength, 0.3 * dt)
+        return away > 0 || isHere || strength > 0
     }
 }

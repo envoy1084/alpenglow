@@ -68,6 +68,7 @@ final class PlayerHands {
                 director.wish = Wish(actions)
             }
             director.restartHeldDown = actions.on(.restart)
+            director.cameraHeldDown = actions.on(.camera)
             director.scene?.camera.glancing = actions.on(.glance)
             turn += (keys * Self.turning.keys + stick * Self.turning.stick) * dt
             let nearer = actions.axis(.nearer, .farther)

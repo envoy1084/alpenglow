@@ -15,6 +15,8 @@ struct Progress: Codable, Equatable {
     var time: Float = 0
     /// Times the paddler came back up.
     var rolls = 0
+    /// The player's own best at small things. See `Feats`.
+    var feats: [String: Float] = [:]
     /// Names of the places that greeted the boat.
     var places: Set<String> = []
     /// The trips one can look back at, the newest last.

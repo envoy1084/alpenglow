@@ -28,6 +28,9 @@ final class Director {
     var untilLookBack: Float?
     var stillness: Float = 0
     var compassLeft: Float = 0
+    var ride = FreeRide()
+    var film: FilmHold?
+    var cameraHeldDown = false
     var shownHeading: Float = 0
     var messageLeft: Float = 0
     var nameLeft: Float = 0
@@ -213,6 +216,7 @@ final class Director {
             if scene.lead.map({ simd_distance($0.spot, guide.post) < 45 }) != true { meetLead(guide, scene) }
         } else {
             scene.part()
+            world.map { setLenaOut(scene, $0) }
         }
         journey = Journey(
             from: SIMD2(kayak.position.x, kayak.position.z),
@@ -296,6 +300,8 @@ final class Director {
     @discardableResult func stopJourney() -> Day? {
         let day = bankJourney()
         waitingView = nil
+        film = nil
+        ride = FreeRide()
         scene?.camera.aside = 0
         scene?.beacons = []
         scene?.lane = nil
@@ -494,7 +500,9 @@ final class Director {
         focusLens(dt, scene)
         lookWait -= dt
         if playing {
+            holdCamera(dt, isDown: cameraHeldDown, scene)
             travel(dt, scene, world)
+            rideFreely(dt, scene, world)
             lookBack(dt, scene)
             rumble.update(dt, scene.kayak)
         }

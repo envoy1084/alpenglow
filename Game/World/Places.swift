@@ -26,6 +26,8 @@ struct Start: Equatable {
     let place: SIMD2<Float>
     /// Compass heading in radians.
     let heading: Float
+    /// The shore to follow from there, when that is what the trip is for.
+    var way: [SIMD2<Float>] = []
 
     static let all = [
         Start(
@@ -39,5 +41,13 @@ struct Start: Equatable {
         Start(
             name: "Bönigen", note: "The western end of the lake, with the hotel ahead", place: [-5740, 3085],
             heading: 4.2),
+        Start(
+            name: "The long way",
+            note: "Five kilometres along the wooded shore, with nobody to keep up with",
+            place: [-690, 318], heading: 1.17,
+            way: [
+                [-690, 318], [-420, 170], [-60, -30], [256, 60], [640, -290], [1240, -700], [1950, -1130],
+                [2330, -1330], [3300, -2090],
+            ]),
     ]
 }
